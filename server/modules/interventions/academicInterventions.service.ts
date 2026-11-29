@@ -159,7 +159,7 @@ function assertNoConfidentialCounsellingPayload(payload: Record<string, unknown>
 
 function resolveStudent(db: PortalDatabase, regNo: string) {
   const norm = regNo.trim().toUpperCase();
-  const stu = db.students.find((s) => s.registrationNumber.toUpperCase() === norm);
+  const stu = db.studentAccounts.find((s) => s.registrationNumber.toUpperCase() === norm);
   const prog = db.certificationState.progressions.find(
     (p) => p.studentRegNo.toUpperCase() === norm
   );

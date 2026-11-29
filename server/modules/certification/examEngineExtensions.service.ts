@@ -396,7 +396,7 @@ export function markObjectiveAnswer(
       }
       let matched = 0;
       for (const pair of pairs) {
-        if (normalizeText(submittedMap[pair.prompt]) === normalizeText(pair.match)) {
+        if (normalizeText(submittedMap[pair.left]) === normalizeText(pair.right)) {
           matched += 1;
         }
       }
@@ -502,10 +502,10 @@ export const examEngineExtensionsService = {
           : q.options
           ? [...q.options]
           : undefined;
-      const matchingPrompts = q.matchingPairs?.map((p) => p.prompt);
+      const matchingPrompts = q.matchingPairs?.map((p) => p.left);
       const matchingChoices = q.matchingPairs
         ? seededShuffle(
-            q.matchingPairs.map((p) => p.match),
+            q.matchingPairs.map((p) => p.right),
             `${seed}:match:${q.id}`
           )
         : undefined;
@@ -637,8 +637,9 @@ export const examEngineExtensionsService = {
     }
 
     // File extension & size validation
-    const ext = doc.originalFileName.includes('.')
-      ? `.${doc.originalFileName.split('.').pop()!.toLowerCase()}`
+    const fileName = doc.originalFileName || 'document';
+    const ext = fileName.includes('.')
+      ? `.${fileName.split('.').pop()!.toLowerCase()}`
       : '';
     const allowedExts = (
       input.allowedExtensions && input.allowedExtensions.length > 0
@@ -653,8 +654,9 @@ export const examEngineExtensionsService = {
       );
     }
 
+    const fileBytes = doc.fileSizeBytes || 0;
     const maxBytes = input.maxFileSizeBytes ?? 25 * 1024 * 1024;
-    if (doc.fileSizeBytes > maxBytes) {
+    if (fileBytes > maxBytes) {
       throw new ExamEngineError(400, `File exceeds maximum allowed size (${maxBytes} bytes).`);
     }
 
@@ -681,9 +683,9 @@ export const examEngineExtensionsService = {
       questionId: input.questionId,
       studentRegNo,
       documentId: doc.id,
-      fileName: doc.originalFileName,
+      fileName,
       fileExtension: ext,
-      fileSizeBytes: doc.fileSizeBytes,
+      fileSizeBytes: fileBytes,
       scanStatus: doc.scanStatus,
       attemptNumber: prior.length + 1,
       status: 'SUBMITTED',
@@ -839,13 +841,13 @@ export const examEngineExtensionsService = {
       (s) =>
         s.studentRegNo.toUpperCase() === targetReg &&
         (s.examId === sess.examId || s.id === sessionId) &&
-        (s.status === 'ACTIVE' || s.status === 'DISCONNECTED' || s.status === 'NOT_STARTED')
+        s.status === 'ACTIVE'
     );
     const now = new Date().toISOString();
     if (secSession) {
       secSession.status = 'TERMINATED';
-      secSession.terminatedReason = cleanReason;
-      secSession.submittedAtIso = now;
+      secSession.terminationReason = cleanReason;
+      secSession.submittedAt = now;
     }
 
     const incidentId = `INC-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -853,21 +855,24 @@ export const examEngineExtensionsService = {
       id: incidentId,
       sessionId: secSession?.id || sess.id,
       examId: sess.examId,
+      examTitle: sess.examCode || sess.examId,
+      studentId: secSession?.studentId || targetReg,
       studentRegNo: targetReg,
       studentName: candidate.studentName,
-      category: 'POLICY_VIOLATION',
-      severity: 'CRITICAL',
+      severity: 'HIGH',
       status: 'CONFIRMED',
       summary: `Controlled session termination by ${actor.fullName}: ${cleanReason}`,
-      actionTaken: 'TERMINATE_SESSION',
+      eventCount: 1,
       reviewedByName: actor.fullName,
-      reviewNotes: cleanReason,
-      createdAtIso: now,
+      reviewerNotes: cleanReason,
+      reviewedAt: now,
+      createdAt: now,
+      updatedAt: now,
     });
 
     cs.auditLogs.unshift({
       id: `caud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      domain: 'INVIGILATION',
+      domain: 'INVIGILATOR',
       actorId: actor.id,
       actorName: actor.fullName,
       actorRole: actor.role,

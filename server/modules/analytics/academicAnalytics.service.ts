@@ -331,7 +331,7 @@ export const academicAnalyticsService = {
     ensureExamEngineExtensionsState(db);
 
     const normReg = studentRegNo.trim().toUpperCase();
-    const student = db.students.find((s) => s.registrationNumber.toUpperCase() === normReg);
+    const student = db.studentAccounts.find((s) => s.registrationNumber.toUpperCase() === normReg);
     const prog = cs.progressions.find((p) => p.studentRegNo.toUpperCase() === normReg);
 
     const officialResults = getOfficialSubmissionsFromStore().filter(
@@ -433,7 +433,7 @@ export const academicAnalyticsService = {
 
     db.certificationState.auditLogs.unshift({
       id: `caud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      domain: 'REPORTS',
+      domain: 'ACADEMIC',
       actorId: actor.id,
       actorName: actor.fullName,
       actorRole: actor.role,

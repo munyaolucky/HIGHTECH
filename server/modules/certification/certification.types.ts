@@ -256,8 +256,11 @@ export interface CandidateProgressionRecord {
   updatedAt: string;
 }
 
+export type QuestionDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
+
 export interface QuestionVersionSnapshot {
   version: number;
+  status?: string;
   title?: string;
   prompt: string;
   marks: number;
@@ -332,6 +335,7 @@ export interface QuestionBankEntry {
   approvedAt?: string;
   reviewerComments: QuestionReviewerComment[];
   approvalHistory: QuestionApprovalHistoryItem[];
+  reviewNotes?: string;
   examPaperIds: string[];
   versions: QuestionVersionSnapshot[];
   createdAt: string;

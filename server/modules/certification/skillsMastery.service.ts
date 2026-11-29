@@ -362,7 +362,7 @@ export function ensureSkillsState(db: PortalDatabase) {
 }
 
 function resolveStudentName(db: PortalDatabase, studentRegNo: string): string {
-  const stu = db.students.find(
+  const stu = db.studentAccounts.find(
     (s) => s.registrationNumber.toLowerCase() === studentRegNo.trim().toLowerCase()
   );
   if (stu) return stu.fullName;
