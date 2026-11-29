@@ -626,7 +626,7 @@ export default function WebsiteHeader({
                     <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
                     <div>
                       <div>Central Reg Generator</div>
-                      <div className="text-[10px] text-slate-500">HCA/<wbr/>STAFF/2026/001 Engine</div>
+                      <div className="text-[10px] text-slate-500">HCA/<wbr />STAFF/2026/001 Engine</div>
                     </div>
                   </button>
                   {/* Finance & HR */}
@@ -864,11 +864,10 @@ export default function WebsiteHeader({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   onClick={(e) => navigateTarget(item.target, e)}
-                  className={`relative h-full flex items-center gap-1 text-[12px] whitespace-nowrap shrink-0 transition-colors ${
-                    active
-                      ? "text-[#193968] font-bold"
-                      : "text-[#3d4e69] hover:text-[#193968] font-medium"
-                  }`}
+                  className={`relative h-full flex items-center gap-1 text-[12px] whitespace-nowrap shrink-0 transition-colors ${active
+                    ? "text-[#193968] font-bold"
+                    : "text-[#3d4e69] hover:text-[#193968] font-medium"
+                    }`}
                 >
                   <span>{item.label}</span>
                   {hasChildren && (
@@ -878,17 +877,15 @@ export default function WebsiteHeader({
                     />
                   )}
                   <span
-                    className={`absolute left-0 right-0 bottom-3.5 h-[3px] rounded-full bg-[#214b88] transition-opacity duration-150 ${
-                      active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                    }`}
+                    className={`absolute left-0 right-0 bottom-3.5 h-[3px] rounded-full bg-[#214b88] transition-opacity duration-150 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      }`}
                   />
                 </a>
 
                 {hasChildren && item.children && (
                   <div
-                    className={`absolute top-[calc(100%-2px)] left-0 ${
-                      isCombinedMenu ? "min-w-[280px] max-h-[75vh] overflow-y-auto" : "min-w-[235px]"
-                    } p-2.5 bg-white border border-[#e6ebf2] border-t-[3px] border-t-[#e31c32] rounded-b-lg shadow-[0_12px_30px_rgba(12,35,70,0.15)] opacity-0 invisible translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-150 z-50`}
+                    className={`absolute top-[calc(100%-2px)] left-0 ${isCombinedMenu ? "min-w-[280px] max-h-[75vh] overflow-y-auto" : "min-w-[235px]"
+                      } p-2.5 bg-white border border-[#e6ebf2] border-t-[3px] border-t-[#e31c32] rounded-b-lg shadow-[0_12px_30px_rgba(12,35,70,0.15)] opacity-0 invisible translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-150 z-50`}
                   >
                     <div className="px-2.5 py-2 text-xs font-extrabold text-[#193968] border-b border-[#edf0f5] mb-1">
                       {item.label}
@@ -965,9 +962,8 @@ export default function WebsiteHeader({
       <div
         id="ht-mobile-navigation"
         aria-hidden={!mobileMenuOpen}
-        className={`xl:hidden border-t border-[#e9edf3] bg-white px-5 pb-6 pt-3 max-h-[calc(100dvh-120px)] overflow-y-auto shadow-lg ${
-          mobileMenuOpen ? "block" : "hidden"
-        }`}
+        className={`xl:hidden border-t border-[#e9edf3] bg-white px-5 pb-6 pt-3 max-h-[calc(100dvh-120px)] overflow-y-auto shadow-lg ${mobileMenuOpen ? "block" : "hidden"
+          }`}
       >
         <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 mb-3 flex items-center justify-between">
           <div>
@@ -1001,9 +997,8 @@ export default function WebsiteHeader({
                     tabIndex={mobileMenuOpen ? 0 : -1}
                     aria-current={active ? "page" : undefined}
                     onClick={(e) => navigateTarget(item.target, e)}
-                    className={`flex-1 py-3 px-1 text-sm font-semibold ${
-                      active ? "text-[#e31c32]" : "text-[#344966]"
-                    }`}
+                    className={`flex-1 py-3 px-1 text-sm font-semibold ${active ? "text-[#e31c32]" : "text-[#344966]"
+                      }`}
                   >
                     {item.label}
                   </a>
@@ -1018,9 +1013,8 @@ export default function WebsiteHeader({
                     >
                       <ChevronDown
                         size={18}
-                        className={`transition-transform duration-150 ${
-                          isExpanded ? "rotate-180" : ""
-                        }`}
+                        className={`transition-transform duration-150 ${isExpanded ? "rotate-180" : ""
+                          }`}
                       />
                     </button>
                   )}
@@ -1034,11 +1028,10 @@ export default function WebsiteHeader({
                         href={child.href}
                         tabIndex={mobileMenuOpen ? 0 : -1}
                         onClick={(e) => navigateTarget(child.target, e)}
-                        className={`py-2 px-3 text-xs border-l-2 ${
-                          child.isSectionHeader
-                            ? "border-[#193968] bg-[#f0f4fa] text-[#193968] font-black uppercase tracking-wider mt-1.5"
-                            : "border-[#e31c32] text-[#536783] hover:text-[#193968] hover:bg-slate-50 font-medium"
-                        }`}
+                        className={`py-2 px-3 text-xs border-l-2 ${child.isSectionHeader
+                          ? "border-[#193968] bg-[#f0f4fa] text-[#193968] font-black uppercase tracking-wider mt-1.5"
+                          : "border-[#e31c32] text-[#536783] hover:text-[#193968] hover:bg-slate-50 font-medium"
+                          }`}
                       >
                         {child.label}
                       </a>
