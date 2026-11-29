@@ -397,7 +397,12 @@ export const aiAssessmentService = {
           prompt: item.prompt,
           options: item.options,
           correctAnswerKey: item.correctAnswerKey || '',
-          explanation: item.explanation,
+          explanationForLecturer: item.explanation,
+          rubricSummary: item.explanation || 'Mark awarded for correct answer matching criteria.',
+          aiAssistedDraft: true,
+          reviewerComments: [],
+          approvalHistory: [],
+          examPaperIds: [],
           reviewNotes: 'Generated via AI Studio — pending human lecturer inspection & approval.',
           versions: [
             {

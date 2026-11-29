@@ -14,7 +14,7 @@
       "PARTNER": 0,
       "GUEST": 1
     },
-    "eventRegSeq": 11,
+    "eventRegSeq": 10,
     "eventCodeSeq": 8,
     "eventCertSeq": 2
   },
@@ -379,7 +379,21 @@
         "certification.evidence.review",
         "certification.eligibility.view",
         "certification.approval.manage",
-        "certification.reports.view"
+        "certification.reports.view",
+        "skills.evidence.review",
+        "skills.catalogue.manage",
+        "exam.ai.generate",
+        "exam.ai.review",
+        "exam.marks.approve",
+        "exam.results.approve",
+        "exam.results.release",
+        "analytics.exams.view",
+        "analytics.questions.view",
+        "analytics.students.view",
+        "analytics.reports.export",
+        "interventions.referral.create",
+        "interventions.referral.review",
+        "interventions.plan.manage"
       ],
       "departmentId": "dept-governance",
       "employeeNumber": "HCA/ADMIN/2026/001",
@@ -506,7 +520,17 @@
         "certification.evidence.review",
         "certification.eligibility.view",
         "certification.approval.manage",
-        "certification.reports.view"
+        "certification.reports.view",
+        "skills.evidence.review",
+        "exam.marks.approve",
+        "exam.results.approve",
+        "exam.results.release",
+        "analytics.exams.view",
+        "analytics.questions.view",
+        "analytics.students.view",
+        "analytics.reports.export",
+        "interventions.referral.review",
+        "interventions.plan.manage"
       ],
       "departmentId": "dept-principal",
       "employeeNumber": "HCA/STAFF/2026/000",
@@ -628,7 +652,17 @@
         "certification.evidence.review",
         "certification.eligibility.view",
         "certification.approval.manage",
-        "certification.reports.view"
+        "certification.reports.view",
+        "skills.evidence.review",
+        "exam.marks.approve",
+        "exam.results.approve",
+        "exam.results.release",
+        "analytics.exams.view",
+        "analytics.questions.view",
+        "analytics.students.view",
+        "analytics.reports.export",
+        "interventions.referral.review",
+        "interventions.plan.manage"
       ],
       "departmentId": "dept-registry",
       "employeeNumber": "HCA/STAFF/2026/005",
@@ -838,7 +872,17 @@
         "certification.pathways.manage",
         "certification.pathways.view",
         "certification.evidence.review",
-        "certification.eligibility.view"
+        "certification.eligibility.view",
+        "skills.evidence.submit",
+        "skills.evidence.review",
+        "exam.ai.generate",
+        "exam.ai.review",
+        "exam.mark",
+        "analytics.exams.view",
+        "analytics.questions.view",
+        "analytics.students.view",
+        "interventions.referral.create",
+        "interventions.plan.manage"
       ],
       "departmentId": "dept-computing",
       "assignedUnits": [
@@ -1030,7 +1074,23 @@
         "certification.pathways.view",
         "certification.evidence.review",
         "certification.eligibility.view",
-        "certification.reports.view"
+        "certification.reports.view",
+        "skills.evidence.submit",
+        "skills.evidence.review",
+        "skills.catalogue.manage",
+        "exam.ai.generate",
+        "exam.ai.review",
+        "exam.mark",
+        "exam.moderate",
+        "exam.marks.approve",
+        "exam.results.approve",
+        "analytics.exams.view",
+        "analytics.questions.view",
+        "analytics.students.view",
+        "analytics.reports.export",
+        "interventions.referral.create",
+        "interventions.referral.review",
+        "interventions.plan.manage"
       ],
       "departmentId": "dept-computing",
       "employeeNumber": "HCA/STAFF/2026/009",
@@ -1151,7 +1211,20 @@
         "certification.evidence.review",
         "certification.eligibility.view",
         "certification.approval.manage",
-        "certification.reports.view"
+        "certification.reports.view",
+        "skills.evidence.review",
+        "skills.catalogue.manage",
+        "exam.ai.generate",
+        "exam.ai.review",
+        "exam.mark",
+        "exam.moderate",
+        "exam.marks.approve",
+        "exam.results.approve",
+        "exam.results.release",
+        "analytics.exams.view",
+        "analytics.questions.view",
+        "analytics.students.view",
+        "analytics.reports.export"
       ],
       "departmentId": "dept-exams",
       "employeeNumber": "HCA/STAFF/2026/011",
@@ -1217,7 +1290,12 @@
         "event.audit.view",
         "certification.pathways.view",
         "certification.eligibility.view",
-        "certification.reports.view"
+        "certification.reports.view",
+        "analytics.exams.view",
+        "analytics.questions.view",
+        "analytics.students.view",
+        "analytics.reports.export",
+        "exam.moderate"
       ],
       "departmentId": "dept-qa",
       "employeeNumber": "HCA/STAFF/2026/012",
@@ -1802,7 +1880,17 @@
         "certification.pathways.manage",
         "certification.pathways.view",
         "certification.evidence.review",
-        "certification.eligibility.view"
+        "certification.eligibility.view",
+        "skills.evidence.submit",
+        "skills.evidence.review",
+        "exam.ai.generate",
+        "exam.ai.review",
+        "exam.mark",
+        "analytics.exams.view",
+        "analytics.questions.view",
+        "analytics.students.view",
+        "interventions.referral.create",
+        "interventions.plan.manage"
       ],
       "departmentId": "dept-finance",
       "assignedUnits": [
@@ -3173,7 +3261,7 @@
       "odpcBasis": "Kenya Data Protection Act (2019) — Academic Admissions & Statutory Enrolment Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-transcript_certificate",
@@ -3184,7 +3272,7 @@
       "odpcBasis": "TVETA / KNEC / CUE Permanent Academic Credential Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-fee_statement",
@@ -3195,7 +3283,7 @@
       "odpcBasis": "Public Finance & Tax Audit Retention Mandate (7 Years)",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-exam_schedule",
@@ -3206,7 +3294,7 @@
       "odpcBasis": "Examination Integrity & KNEC/TVET CDACC Assessment Custody",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-employment_contract",
@@ -3217,7 +3305,7 @@
       "odpcBasis": "Kenya Employment Act & ODPC Confidential Personnel Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-institutional_policy",
@@ -3228,7 +3316,7 @@
       "odpcBasis": "Institutional Governance & Regulatory Compliance",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-official_memo",
@@ -3239,7 +3327,7 @@
       "odpcBasis": "Institutional Administrative Governance Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-student_welfare_confidential",
@@ -3250,7 +3338,7 @@
       "odpcBasis": "ODPC Sensitive Personal Health & Welfare Data Safeguard",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-student_registration_record",
@@ -3261,7 +3349,7 @@
       "odpcBasis": "Academic Registry Student Lifecycle Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-absence_explanation",
@@ -3272,7 +3360,7 @@
       "odpcBasis": "Attendance Accountability & ODPC Sensitive Medical Safeguard",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-assignment_submission",
@@ -3283,7 +3371,7 @@
       "odpcBasis": "Academic Assessment & Internal Verification Evidence",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-practical_project_file",
@@ -3294,7 +3382,7 @@
       "odpcBasis": "TVET CDACC Practical Portfolio of Evidence (POE)",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-industrial_attachment_doc",
@@ -3305,7 +3393,7 @@
       "odpcBasis": "TVETA Mandatory Industrial Attachment Assessment Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-scholarship_bursary_doc",
@@ -3316,7 +3404,7 @@
       "odpcBasis": "Student Financial Aid & Audit Trail Compliance",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-lesson_plan",
@@ -3327,7 +3415,7 @@
       "odpcBasis": "TVET Academic Quality & Teaching Delivery Compliance",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-scheme_of_work",
@@ -3338,7 +3426,7 @@
       "odpcBasis": "Curriculum Planning & HOD Verification Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-record_of_work",
@@ -3349,7 +3437,7 @@
       "odpcBasis": "Lecturer Accountability & Contact Hour Audit",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-learning_material",
@@ -3360,7 +3448,7 @@
       "odpcBasis": "Instructional Content Repository",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-attendance_register_doc",
@@ -3371,7 +3459,7 @@
       "odpcBasis": "75% Examination Eligibility Audit Evidence",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-academic_class_resource",
@@ -3382,7 +3470,7 @@
       "odpcBasis": "Continuous Assessment & Moderation Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-department_report",
@@ -3393,7 +3481,7 @@
       "odpcBasis": "Departmental & Academic Board Governance",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-meeting_minutes",
@@ -3404,7 +3492,7 @@
       "odpcBasis": "Official Institutional Decision Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-institutional_report",
@@ -3415,7 +3503,7 @@
       "odpcBasis": "Regulatory Accreditation & Statutory Inspection Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-library_digital_resource",
@@ -3426,7 +3514,7 @@
       "odpcBasis": "Copyright-Compliant Institutional Digital Repository",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-event_media_programme",
@@ -3437,7 +3525,7 @@
       "odpcBasis": "Campus Events & Stakeholder Communications Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "ret-website_media_asset",
@@ -3448,7 +3536,7 @@
       "odpcBasis": "Public Institutional Communications Registry",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     }
   ],
   "documentRequests": [
@@ -3469,8 +3557,8 @@
       "dueDate": "2026-12-05",
       "status": "OPEN",
       "fulfilledDocumentId": null,
-      "createdAt": "2026-11-29T16:48:58.531Z",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "createdAt": "2026-11-29T18:12:49.605Z",
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     },
     {
       "id": "dreq-seed-002",
@@ -3489,8 +3577,8 @@
       "dueDate": "2026-12-01",
       "status": "OPEN",
       "fulfilledDocumentId": null,
-      "createdAt": "2026-11-29T16:48:58.531Z",
-      "updatedAt": "2026-11-29T16:48:58.531Z"
+      "createdAt": "2026-11-29T18:12:49.605Z",
+      "updatedAt": "2026-11-29T18:12:49.605Z"
     }
   ],
   "registrations": [
@@ -7569,7 +7657,7 @@
       "eventDate": "2026-12-08",
       "feeAmount": 0,
       "startTime": "02:00 PM",
-      "updatedAt": "2026-11-23T09:04:35.026Z",
+      "updatedAt": "2026-02-24T10:00:00.000Z",
       "approvedAt": "2026-02-24T09:15:00.000Z",
       "isMultiDay": false,
       "meetingUrl": "https://meet.hitech.ac.ke/assessment-webinar-2026",
@@ -7604,7 +7692,7 @@
       "feedbackEnabled": true,
       "fullDescription": "Join the Academic Registry and Examinations Office online for clear guidance on TVETA/CDACC modular assessment rubrics, KNEC candidate registration verification, academic progression rules, and industrial attachment logbook expectations.",
       "publishedByName": "N. Muthoni",
-      "registeredCount": 2,
+      "registeredCount": 1,
       "requiresApproval": false,
       "shortDescription": "Interactive online seminar walking candidates, parents, and trainers through national CBET practical portfolios and exam registration timelines.",
       "studentFeeAmount": 0,
@@ -8416,39 +8504,6 @@
       "specialRequirements": "Medium academic gown size + 2 guest passes",
       "studentOrStaffNumber": "HCA/STU/2025/042",
       "organizationOrInstitution": "HI-TECH College"
-    },
-    {
-      "id": "ereg-c1c54ade-c",
-      "email": "amina.wanjiku@student.hitech.ac.ke",
-      "phone": "+254 712 345 678",
-      "status": "CONFIRMED",
-      "eventId": "evt-knec-cdacc-webinar",
-      "qrToken": "HTE-QR-D0141319AE7B4182",
-      "fullName": "Amina Wanjiku",
-      "amountDue": 0,
-      "checkedIn": false,
-      "updatedAt": "2026-11-23T09:04:35.026Z",
-      "amountPaid": 0,
-      "checkedOut": false,
-      "reviewNote": null,
-      "ticketType": "Student Ticket",
-      "checkedInAt": null,
-      "checkedOutAt": null,
-      "registeredAt": "2026-11-23T09:04:35.026Z",
-      "checkedInById": null,
-      "paymentStatus": "PAID",
-      "attendanceMode": "ONLINE",
-      "organiserNotes": "",
-      "reviewedByName": null,
-      "certificateCode": null,
-      "checkedInByName": null,
-      "consentAccepted": true,
-      "lookupTokenHash": "d7e4664da2199b3f0f7d83e1c0bb0854a3384ede9e5d00bca3c226296954ff15",
-      "registrationNumber": "HTE-EVT-2026-0011",
-      "participantCategory": "Student",
-      "specialRequirements": "",
-      "studentOrStaffNumber": "HCA/STU/2026/001",
-      "organizationOrInstitution": "HI-TECH College"
     }
   ],
   "collegeEventVenues": [
@@ -8719,30 +8774,6 @@
     }
   ],
   "collegeEventNotifications": [
-    {
-      "id": "enot-e0d372f5",
-      "status": "DISPATCHED",
-      "channel": "SMS",
-      "eventId": "evt-knec-cdacc-webinar",
-      "message": "HI-TECH College: Reg HTE-EVT-2026-0011 (CONFIRMED) for KNEC & CDACC Competency Assessment Readiness Webinar on 2026-12-08.",
-      "subject": "Event Registration SMS Receipt",
-      "createdAt": "2026-11-23T09:04:35.027Z",
-      "recipientName": "Amina Wanjiku",
-      "registrationId": "ereg-c1c54ade-c",
-      "recipientTarget": "+254 712 345 678"
-    },
-    {
-      "id": "enot-f1744069",
-      "status": "DISPATCHED",
-      "channel": "EMAIL",
-      "eventId": "evt-knec-cdacc-webinar",
-      "message": "Hello Amina Wanjiku, your registration number is HTE-EVT-2026-0011. Status: Confirmed. Date: 2026-12-08 (02:00 PM). Venue: Online Live Broadcast (HI-TECH Digital Classroom).",
-      "subject": "Event Registration Confirmed: KNEC & CDACC Competency Assessment Readiness Webinar",
-      "createdAt": "2026-11-23T09:04:35.027Z",
-      "recipientName": "Amina Wanjiku",
-      "registrationId": "ereg-c1c54ade-c",
-      "recipientTarget": "amina.wanjiku@student.hitech.ac.ke"
-    },
     {
       "id": "enot-1",
       "status": "DISPATCHED",
@@ -9067,6 +9098,24 @@
   ],
   "secureExamSessions": [
     {
+      "id": "EXAMSESS-7012B9AC",
+      "examId": "sec-exam-net-cat",
+      "status": "EXPIRED",
+      "answers": [],
+      "createdAt": "2026-11-23T06:38:53.497Z",
+      "expiresAt": "2026-11-23T07:38:53.497Z",
+      "startedAt": "2026-11-23T06:38:53.497Z",
+      "studentId": "usr-hod-001",
+      "updatedAt": "2026-11-29T17:54:55.380Z",
+      "studentName": "Dr. Margaret Wambui",
+      "submittedAt": "2026-11-29T17:54:55.380Z",
+      "studentRegNo": "HCA/STAFF/2026/009",
+      "attemptNumber": 1,
+      "connectionLost": false,
+      "lastHeartbeatAt": "2026-11-23T06:38:53.497Z",
+      "totalMarksAwarded": 0
+    },
+    {
       "id": "EXAMSESS-714FE3B8",
       "examId": "sec-exam-net-cat",
       "status": "EXPIRED",
@@ -9157,6 +9206,26 @@
     }
   ],
   "secureExamAuditLogs": [
+    {
+      "id": "SECAUD-4E2CA342",
+      "action": "SESSION_EXPIRED",
+      "detail": "Auto-finalized expired session EXAMSESS-7012B9AC while retaining 0 saved answer(s).",
+      "examId": "sec-exam-net-cat",
+      "actorId": "system-expiry-worker",
+      "actorName": "Server Expiry Timer",
+      "sessionId": "EXAMSESS-7012B9AC",
+      "timestampIso": "2026-11-29T17:54:55.381Z"
+    },
+    {
+      "id": "SECAUD-82476123",
+      "action": "SESSION_STARTED",
+      "detail": "Attempt #1 started for Computer Networking CAT (expires 2026-11-23T07:38:53.497Z).",
+      "examId": "sec-exam-net-cat",
+      "actorId": "usr-hod-001",
+      "actorName": "Dr. Margaret Wambui",
+      "sessionId": "EXAMSESS-7012B9AC",
+      "timestampIso": "2026-11-23T06:38:53.498Z"
+    },
     {
       "id": "SECAUD-B6A6AA11",
       "action": "SESSION_EXPIRED",

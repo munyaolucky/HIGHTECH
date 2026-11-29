@@ -331,7 +331,7 @@ export const academicAnalyticsService = {
     ensureExamEngineExtensionsState(db);
 
     const normReg = studentRegNo.trim().toUpperCase();
-    const student = db.studentAccounts.find((s) => s.registrationNumber.toUpperCase() === normReg);
+    const student = db.studentAccounts.find((s) => s.admissionNumber.toUpperCase() === normReg);
     const prog = cs.progressions.find((p) => p.studentRegNo.toUpperCase() === normReg);
 
     const officialResults = getOfficialSubmissionsFromStore().filter(
@@ -385,7 +385,7 @@ export const academicAnalyticsService = {
     return {
       studentRegNo: normReg,
       studentName: student?.fullName || prog?.studentName || normReg,
-      programmeName: prog?.programmeName || student?.course || 'ICT & Digital Certification',
+      programmeName: prog?.programmeName || student?.programme || 'ICT & Digital Certification',
       officialExamsTaken: unitScores.length,
       averagePercentage:
         unitScores.length > 0

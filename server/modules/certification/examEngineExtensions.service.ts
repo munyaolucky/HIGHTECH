@@ -855,7 +855,7 @@ export const examEngineExtensionsService = {
       id: incidentId,
       sessionId: secSession?.id || sess.id,
       examId: sess.examId,
-      examTitle: sess.examCode || sess.examId,
+      examTitle: sess.examId,
       studentId: secSession?.studentId || targetReg,
       studentRegNo: targetReg,
       studentName: candidate.studentName,
