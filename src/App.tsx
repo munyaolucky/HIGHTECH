@@ -780,7 +780,11 @@ export default function App() {
                   }}
                   onNavigateForgotPassword={() => navigateToPortal("/portal/forgot-password")}
                   onNavigateActivate={() => navigateToActivation()}
+                  onNavigateApply={() => navigateToWebsite("apply", false)}
                   onNavigateHome={() => navigateToWebsite("home", false)}
+                  onNavigatePrivacy={() => navigateToWebsite("privacy-policy", false)}
+                  onNavigateTerms={() => navigateToWebsite("terms", false)}
+                  onNavigateContact={() => navigateToWebsite("contact", false)}
                 />
               ) : route.mode === "forgot-password" ? (
                 <ForgotPasswordPage onBackToLogin={() => navigateToPortal("portal-login")} />

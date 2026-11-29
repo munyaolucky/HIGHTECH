@@ -544,12 +544,731 @@ export interface CertificationEligibilityResult {
 
 export interface CertificationAuditLog {
   id: string;
-  domain: 'ACADEMIC' | 'CREDITS' | 'PROGRESSION' | 'QUESTION_BANK' | 'INVIGILATOR' | 'MARKING' | 'CERTIFICATES';
+  domain:
+    | 'ACADEMIC'
+    | 'CREDITS'
+    | 'PROGRESSION'
+    | 'QUESTION_BANK'
+    | 'INVIGILATOR'
+    | 'MARKING'
+    | 'CERTIFICATES'
+    | 'AWARDING_BODIES'
+    | 'QUALIFICATIONS'
+    | 'LEARNING';
   actorId: string;
   actorName: string;
   actorRole: string;
   action: string;
   detail: string;
+  createdAt: string;
+}
+
+export type AwardingBodyCategory =
+  | 'INTERNAL'
+  | 'PROFESSIONAL'
+  | 'REGULATORY'
+  | 'INTERNATIONAL'
+  | 'INDUSTRY'
+  | 'OTHER';
+
+export type AwardingBodyStatus = 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
+
+export interface AwardingBodyRecord {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  category: AwardingBodyCategory;
+  country: string;
+  website: string;
+  accreditationRef: string;
+  description: string;
+  isInternal: boolean;
+  status: AwardingBodyStatus;
+  verificationUrlTemplate: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type QualificationStatus = 'DRAFT' | 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
+
+export type RequirementType =
+  | 'COURSE_UNIT'
+  | 'CREDIT_TOTAL'
+  | 'EXTERNAL_EXAM'
+  | 'PRACTICAL_ASSESSMENT'
+  | 'PROJECT'
+  | 'ATTENDANCE'
+  | 'WORK_EXPERIENCE'
+  | 'DOCUMENT'
+  | 'COMPETENCY'
+  | 'APPROVAL';
+
+export interface QualificationDefinitionRecord {
+  id: string;
+  awardingBodyId: string;
+  code: string;
+  title: string;
+  level: string;
+  category: string;
+  version: number;
+  programId?: string | null;
+  totalCredits: number;
+  minimumPassMark: number;
+  validityMonths?: number | null;
+  description: string;
+  status: QualificationStatus;
+  certificateTitle: string;
+  requiresHumanApproval: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QualificationRequirementRecord {
+  id: string;
+  qualificationId: string;
+  code: string;
+  title: string;
+  description: string;
+  requirementType: RequirementType;
+  isMandatory: boolean;
+  weight: number;
+  minimumScore?: number | null;
+  requiredValue?: string | null;
+  credits: number;
+  sequence: number;
+  configuration: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type StudentQualificationStatus =
+  | 'REGISTERED'
+  | 'IN_PROGRESS'
+  | 'REQUIREMENTS_PENDING'
+  | 'ELIGIBLE'
+  | 'APPROVED'
+  | 'CERTIFIED'
+  | 'SUSPENDED'
+  | 'WITHDRAWN';
+
+export type EvidenceStatus =
+  | 'NOT_SUBMITTED'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'WAIVED';
+
+export type RequirementEvaluationStatus =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'EVIDENCE_PENDING'
+  | 'PASSED'
+  | 'FAILED'
+  | 'WAIVED'
+  | 'BLOCKED';
+
+export interface StudentQualificationRequirementEvaluation {
+  requirementId: string;
+  code: string;
+  title: string;
+  requirementType: RequirementType;
+  isMandatory: boolean;
+  status: RequirementEvaluationStatus;
+  evidenceStatus: EvidenceStatus;
+  achievedScore?: number | null;
+  minimumScore?: number | null;
+  requiredValue?: string | null;
+  message: string;
+}
+
+export interface MultiBodyEligibilityEvaluation {
+  studentQualificationId: string;
+  studentRegNo: string;
+  studentName: string;
+  qualificationId: string;
+  qualificationCode: string;
+  qualificationTitle: string;
+  awardingBodyId: string;
+  awardingBodyName: string;
+  status: 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'PENDING_REVIEW';
+  eligible: boolean;
+  requiresHumanApproval: boolean;
+  humanApprovalGranted: boolean;
+  requirementsPassed: number;
+  requirementsFailed: number;
+  requirementsPending: number;
+  requirementsWaived: number;
+  mandatoryTotal: number;
+  optionalTotal: number;
+  blockers: string[];
+  results: StudentQualificationRequirementEvaluation[];
+  checkedAt: string;
+  auditId: string;
+}
+
+export interface StudentQualificationRecord {
+  id: string;
+  studentRegNo: string;
+  studentName: string;
+  qualificationId: string;
+  status: StudentQualificationStatus;
+  enrolledAt: string;
+  targetCompletionDate?: string | null;
+  completedAt?: string | null;
+  approvedById?: string | null;
+  approvedByName?: string | null;
+  approvedAt?: string | null;
+  digitalCertificateId?: string | null;
+  eligibilitySnapshot?: MultiBodyEligibilityEvaluation | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EvidenceAuditItem {
+  action: 'SUBMITTED' | 'REVIEWED' | 'ACCEPTED' | 'REJECTED' | 'WAIVED';
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  note: string;
+  timestamp: string;
+}
+
+export interface StudentQualificationEvidenceRecord {
+  id: string;
+  studentQualificationId: string;
+  requirementId: string;
+  studentRegNo: string;
+  status: EvidenceStatus;
+  score?: number | null;
+  numericValue?: number | null;
+  textValue?: string | null;
+  fileUrl?: string | null;
+  externalExamRef?: string | null;
+  submittedById?: string | null;
+  submittedByName?: string | null;
+  submittedAt?: string | null;
+  reviewedById?: string | null;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  reviewNotes?: string | null;
+  waiverReason?: string | null;
+  auditTrail: EvidenceAuditItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QualificationEligibilityAuditRecord {
+  id: string;
+  studentQualificationId: string;
+  studentRegNo: string;
+  qualificationId: string;
+  status: 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'PENDING_REVIEW';
+  eligible: boolean;
+  blockers: string[];
+  results: StudentQualificationRequirementEvaluation[];
+  checkedById: string;
+  checkedByName: string;
+  checkedAt: string;
+}
+
+export type LearningPathwayStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type LessonType = 'CONCEPT' | 'INTERACTIVE' | 'PRACTICE' | 'CHALLENGE' | 'QUIZ';
+export type LearningExerciseType =
+  | 'MULTIPLE_CHOICE'
+  | 'TRUE_FALSE'
+  | 'MULTIPLE_SELECT'
+  | 'MATCHING'
+  | 'ORDERING'
+  | 'FILL_BLANK'
+  | 'SHORT_ANSWER'
+  | 'PRACTICAL_TASK';
+
+export interface LearningPathwayRecord {
+  id: string;
+  awardingBodyId: string;
+  qualificationId?: string | null;
+  code: string;
+  title: string;
+  description: string;
+  level: string;
+  status: LearningPathwayStatus;
+  isSequential: boolean;
+  estimatedHours: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LearningModuleRecord {
+  id: string;
+  pathwayId: string;
+  code: string;
+  title: string;
+  description: string;
+  sequence: number;
+  unlockXpRequired: number;
+  estimatedMinutes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LearningLessonRecord {
+  id: string;
+  moduleId: string;
+  code: string;
+  title: string;
+  lessonType: LessonType;
+  content: {
+    summary: string;
+    keyConcepts: string[];
+    readingMinutes?: number;
+    practicePrompt?: string;
+  };
+  sequence: number;
+  xpReward: number;
+  estimatedMinutes: number;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LearningExerciseRecord {
+  id: string;
+  lessonId: string;
+  exerciseType: LearningExerciseType;
+  prompt: string;
+  options: Array<string | { left: string; right: string }>;
+  answerKey: unknown;
+  explanation: string;
+  xpValue: number;
+  sequence: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LearningBadge {
+  code: string;
+  title: string;
+  description: string;
+  earnedAt: string;
+}
+
+export interface LearningEnrollmentRecord {
+  id: string;
+  studentRegNo: string;
+  studentName: string;
+  pathwayId: string;
+  status: 'ACTIVE' | 'PAUSED' | 'COMPLETED';
+  totalXp: number;
+  currentLevel: number;
+  currentStreakDays: number;
+  longestStreakDays: number;
+  lastActivityDate?: string | null;
+  completedLessonsCount: number;
+  badges: LearningBadge[];
+  enrolledAt: string;
+  updatedAt: string;
+}
+
+export interface LearningLessonProgressRecord {
+  id: string;
+  enrollmentId: string;
+  lessonId: string;
+  studentRegNo: string;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+  bestScorePct: number;
+  xpAwarded: number;
+  attemptsCount: number;
+  completedAt?: string | null;
+  updatedAt: string;
+}
+
+export interface LearningExerciseAttemptRecord {
+  id: string;
+  exerciseId: string;
+  lessonId: string;
+  studentRegNo: string;
+  submittedAnswer: unknown;
+  isCorrect: boolean;
+  scorePct: number;
+  feedback: string;
+  xpEarned: number;
+  idempotencyKey: string;
+  attemptedAt: string;
+}
+
+export interface LearningXpTransactionRecord {
+  id: string;
+  enrollmentId: string;
+  studentRegNo: string;
+  pathwayId: string;
+  sourceType: 'EXERCISE' | 'LESSON_COMPLETION' | 'STREAK_BONUS' | 'ADJUSTMENT';
+  sourceId: string;
+  idempotencyKey: string;
+  xpDelta: number;
+  balanceAfter: number;
+  description: string;
+  createdAt: string;
+}
+
+// ============================================================================
+// SKILLS & COMPETENCY MASTERY ENGINE
+// ============================================================================
+
+export type SkillLevel =
+  | 'NOT_ASSESSED'
+  | 'BEGINNER'
+  | 'DEVELOPING'
+  | 'COMPETENT'
+  | 'PROFICIENT'
+  | 'EXPERT';
+
+export type SkillEvidenceStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'ACCEPTED'
+  | 'REJECTED';
+
+export type SkillEvidenceType =
+  | 'LESSON_EXERCISE'
+  | 'PRACTICAL_ASSESSMENT'
+  | 'PROJECT'
+  | 'EXAM'
+  | 'PORTFOLIO'
+  | 'LECTURER_REVIEW'
+  | 'EXTERNAL_CREDENTIAL'
+  | 'OTHER';
+
+export interface SkillCategoryRecord {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SkillRecord {
+  id: string;
+  categoryId: string;
+  code: string;
+  name: string;
+  description: string;
+  moduleCode?: string | null;
+  targetLevel: SkillLevel;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentSkillRecord {
+  id: string;
+  studentRegNo: string;
+  studentName: string;
+  skillId: string;
+  masteryScore: number; // 0..100 rounded to 2 decimals
+  level: SkillLevel;
+  acceptedEvidenceCount: number;
+  lastAssessedAt?: string | null;
+  updatedAt: string;
+}
+
+export interface SkillEvidenceAuditLogRecord {
+  id: string;
+  evidenceId: string;
+  action: 'SUBMITTED' | 'REVIEWED' | 'ACCEPTED' | 'REJECTED';
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  previousStatus?: SkillEvidenceStatus | null;
+  newStatus: SkillEvidenceStatus;
+  note: string;
+  createdAt: string;
+}
+
+export interface SkillEvidenceRecord {
+  id: string;
+  studentRegNo: string;
+  skillId: string;
+  evidenceType: SkillEvidenceType;
+  sourceType: string;
+  sourceId: string;
+  title: string;
+  description: string;
+  score: number;
+  maxScore: number;
+  weight: number;
+  status: SkillEvidenceStatus;
+  documentId?: string | null;
+  submittedById: string;
+  submittedAt: string;
+  assessorId?: string | null;
+  assessorName?: string | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+  updatedAt: string;
+}
+
+// ============================================================================
+// PRACTICAL EXAMS, RUBRICS, MULTI-ROUND MARKING & RESULT RELEASE
+// ============================================================================
+
+export type PracticalSubmissionStatus =
+  | 'STARTED'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'GRADED'
+  | 'REJECTED';
+
+export interface PracticalTaskSubmissionRecord {
+  id: string;
+  examSessionId: string;
+  questionId: string;
+  studentRegNo: string;
+  documentId: string;
+  fileName: string;
+  fileExtension: string;
+  fileSizeBytes: number;
+  scanStatus: string;
+  attemptNumber: number;
+  status: PracticalSubmissionStatus;
+  score?: number | null;
+  maxScore: number;
+  reviewerId?: string | null;
+  reviewerName?: string | null;
+  reviewNotes?: string | null;
+  startedAt: string;
+  submittedAt: string;
+  reviewedAt?: string | null;
+}
+
+export interface ExamMarkingCriterionRecord {
+  id: string;
+  rubricId: string;
+  label: string;
+  description: string;
+  maxMarks: number;
+  sortOrder: number;
+}
+
+export interface ExamMarkingRubricRecord {
+  id: string;
+  examId: string;
+  questionId?: string | null;
+  title: string;
+  description: string;
+  maxMarks: number;
+  criteria: ExamMarkingCriterionRecord[];
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ExamMarkingRound = 'FIRST' | 'SECOND' | 'FINAL';
+export type ExamMarkingRecordStatus = 'DRAFT' | 'SUBMITTED' | 'MODERATED' | 'APPROVED';
+
+export interface ExamMarkingRecord {
+  id: string;
+  markingSubmissionId: string;
+  examId: string;
+  studentRegNo: string;
+  round: ExamMarkingRound;
+  markerId: string;
+  markerName: string;
+  objectiveScore: number;
+  manualScore: number;
+  totalScore: number;
+  maxScore: number;
+  criterionScores: Array<{
+    criterionId: string;
+    label: string;
+    score: number;
+    maxMarks: number;
+    comment?: string;
+  }>;
+  feedback: string;
+  status: ExamMarkingRecordStatus;
+  approverId?: string | null;
+  approverName?: string | null;
+  approvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExamModerationRecord {
+  id: string;
+  markingSubmissionId: string;
+  markingRecordId: string;
+  moderatorId: string;
+  moderatorName: string;
+  previousTotalScore: number;
+  adjustedTotalScore: number;
+  reason: string;
+  outcome: 'CONFIRMED' | 'ADJUSTED' | 'REFERRED_BACK';
+  createdAt: string;
+}
+
+export type ExamResultDecisionStatus = 'PENDING' | 'APPROVED' | 'RELEASED' | 'WITHHELD';
+
+export interface ExamResultDecisionRecord {
+  id: string;
+  markingSubmissionId: string;
+  examId: string;
+  studentRegNo: string;
+  finalScore: number;
+  maxScore: number;
+  passed: boolean;
+  status: ExamResultDecisionStatus;
+  approvedById?: string | null;
+  approvedByName?: string | null;
+  approvedAt?: string | null;
+  releasedById?: string | null;
+  releasedByName?: string | null;
+  releasedAt?: string | null;
+  updatedAt: string;
+}
+
+// ============================================================================
+// AI-ASSISTED EXAMINATION CREATION & MARKING STUDIO
+// ============================================================================
+
+export type AIAssessmentJobType = 'GENERATE_QUESTIONS' | 'SUGGEST_MARKING';
+export type AIAssessmentJobStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type AIHumanDecision =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'EDITED'
+  | 'REJECTED'
+  | 'REFERRED_TO_HUMAN';
+
+export interface AIAssessmentJobRecord {
+  id: string;
+  jobType: AIAssessmentJobType;
+  status: AIAssessmentJobStatus;
+  providerName: string;
+  modelName: string;
+  requestedById: string;
+  requestedByName: string;
+  targetEntityId?: string | null;
+  inputSummary: Record<string, unknown>;
+  outputSummary: Record<string, unknown>;
+  errorMessage?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
+}
+
+export interface AIAssessmentReviewRecord {
+  id: string;
+  jobId: string;
+  targetType: 'QUESTION_DRAFT' | 'MARKING_SUGGESTION';
+  targetId: string;
+  markingSubmissionId?: string | null;
+  suggestedScore?: number | null;
+  suggestedFeedback?: string | null;
+  confidenceScore?: number | null;
+  humanDecision: AIHumanDecision;
+  lecturerOverrideScore?: number | null;
+  lecturerOverrideFeedback?: string | null;
+  reviewerId?: string | null;
+  reviewerName?: string | null;
+  reviewNote?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
+// ============================================================================
+// ACADEMIC INTERVENTION & STUDENT SUCCESS (STRICTLY NON-COUNSELLING)
+// ============================================================================
+
+export type WarningRuleCode =
+  | 'LOW_ATTENDANCE'
+  | 'REPEATED_UNIT_FAILURE'
+  | 'MISSING_ASSIGNMENTS';
+
+export interface AcademicWarningAlertRecord {
+  id: string;
+  studentRegNo: string;
+  studentName: string;
+  departmentId: string;
+  ruleCode: WarningRuleCode;
+  periodKey: string;
+  severity: 'WATCH' | 'WARNING' | 'CRITICAL';
+  metricSummary: string;
+  status: 'OPEN' | 'REFERRED' | 'RESOLVED' | 'DISMISSED';
+  referralId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AcademicReferralStatus =
+  | 'SUBMITTED'
+  | 'UNDER_HOD_REVIEW'
+  | 'ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'CLOSED';
+
+export interface AcademicReferralRecord {
+  id: string;
+  referralRef: string;
+  studentRegNo: string;
+  studentName: string;
+  departmentId: string;
+  unitCode: string;
+  reasonCategory: 'ATTENDANCE' | 'ASSESSMENT_FAILURE' | 'COURSEWORK_BACKLOG' | 'PROGRESSION_RISK';
+  summary: string;
+  referredById: string;
+  referredByName: string;
+  assignedHodId?: string | null;
+  assignedAdvisorId?: string | null;
+  assignedAdvisorName?: string | null;
+  status: AcademicReferralStatus;
+  decisionNote?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InterventionPlanRecord {
+  id: string;
+  referralId: string;
+  studentRegNo: string;
+  title: string;
+  academicGoal: string;
+  targetDate: string;
+  ownerAdvisorId: string;
+  ownerAdvisorName: string;
+  status: 'ACTIVE' | 'COMPLETED' | 'ESCALATED' | 'CANCELLED';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InterventionActivityRecord {
+  id: string;
+  planId: string;
+  studentRegNo: string;
+  title: string;
+  instructions: string;
+  dueDate: string;
+  status: 'PENDING' | 'COMPLETED' | 'VERIFIED' | 'OVERDUE';
+  documentId?: string | null;
+  studentCompletionNote?: string | null;
+  completedAt?: string | null;
+  createdAt: string;
+}
+
+export interface InterventionReviewRecord {
+  id: string;
+  planId: string;
+  reviewerId: string;
+  reviewerName: string;
+  outcome: 'ON_TRACK' | 'NEEDS_SUPPORT' | 'COMPLETED' | 'ESCALATED_TO_DEAN';
+  progressNote: string;
+  nextReviewDate?: string | null;
   createdAt: string;
 }
 
@@ -574,6 +1293,37 @@ export interface CertificationModuleState {
   markingSubmissions: ExamMarkingSubmission[];
   certificates: DigitalCertificateRecord[];
   auditLogs: CertificationAuditLog[];
+  awardingBodies: AwardingBodyRecord[];
+  qualifications: QualificationDefinitionRecord[];
+  qualificationRequirements: QualificationRequirementRecord[];
+  studentQualifications: StudentQualificationRecord[];
+  studentQualificationEvidence: StudentQualificationEvidenceRecord[];
+  qualificationEligibilityAudits: QualificationEligibilityAuditRecord[];
+  learningPathways: LearningPathwayRecord[];
+  learningModules: LearningModuleRecord[];
+  learningLessons: LearningLessonRecord[];
+  learningExercises: LearningExerciseRecord[];
+  learningEnrollments: LearningEnrollmentRecord[];
+  learningLessonProgress: LearningLessonProgressRecord[];
+  learningExerciseAttempts: LearningExerciseAttemptRecord[];
+  learningXpTransactions: LearningXpTransactionRecord[];
+  skillCategories?: SkillCategoryRecord[];
+  skills?: SkillRecord[];
+  studentSkills?: StudentSkillRecord[];
+  skillEvidence?: SkillEvidenceRecord[];
+  skillEvidenceAuditLogs?: SkillEvidenceAuditLogRecord[];
+  practicalTaskSubmissions?: PracticalTaskSubmissionRecord[];
+  examMarkingRubrics?: ExamMarkingRubricRecord[];
+  examMarkingRecords?: ExamMarkingRecord[];
+  examModerationRecords?: ExamModerationRecord[];
+  examResultDecisions?: ExamResultDecisionRecord[];
+  aiAssessmentJobs?: AIAssessmentJobRecord[];
+  aiAssessmentReviews?: AIAssessmentReviewRecord[];
+  academicWarningAlerts?: AcademicWarningAlertRecord[];
+  academicReferrals?: AcademicReferralRecord[];
+  interventionPlans?: InterventionPlanRecord[];
+  interventionActivities?: InterventionActivityRecord[];
+  interventionReviews?: InterventionReviewRecord[];
   sequences: {
     txSeq: number;
     qSeq: number;
@@ -581,3 +1331,5 @@ export interface CertificationModuleState {
     certSeq: number;
   };
 }
+
+

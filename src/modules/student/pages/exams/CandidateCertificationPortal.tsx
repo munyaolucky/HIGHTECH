@@ -6,13 +6,17 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Coins,
+  Compass,
   ExternalLink,
   GraduationCap,
+  Layers,
   Play,
   Printer,
   QrCode,
   RefreshCw,
   ShieldCheck,
+  TrendingUp,
+  Upload,
 } from 'lucide-react';
 import {
   buildFallbackCatalog,
@@ -22,8 +26,18 @@ import {
 } from '../../exams/secure/secureExamData';
 import type { ExamSession } from '../../exams/secure/examTypes';
 import { studentPortalService } from '../../../../services/studentPortalService';
+import CandidateMultiBodyViews from './CandidateMultiBodyViews';
 
-export type CandidateHubTab = 'overview' | 'modules' | 'examinations' | 'credits' | 'results-certificates';
+export type CandidateHubTab =
+  | 'overview'
+  | 'modules'
+  | 'examinations'
+  | 'credits'
+  | 'results-certificates'
+  | 'learning-paths'
+  | 'qualifications'
+  | 'skills-passport'
+  | 'success-plan';
 
 interface CandidateCertificationPortalProps {
   initialTab?: CandidateHubTab;
@@ -55,6 +69,16 @@ export default function CandidateCertificationPortal({
   const [data, setData] = useState<any>(null);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [readinessConfirmed, setReadinessConfirmed] = useState<Record<string, boolean>>({});
+  const [practicalSubs, setPracticalSubs] = useState<any[]>([]);
+  const [myDmsDocs, setMyDmsDocs] = useState<any[]>([]);
+  const [practicalForm, setPracticalForm] = useState({
+    examSessionId: 'isess-001',
+    questionId: 'prac-q-01',
+    documentId: '',
+  });
+  const [studentAnalytics, setStudentAnalytics] = useState<any>(null);
+  const [studentInterventions, setStudentInterventions] = useState<any>(null);
+  const [activityDocId, setActivityDocId] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -64,8 +88,30 @@ export default function CandidateCertificationPortal({
     setLoading(true);
     setError(null);
     try {
-      const payload = await candApi<any>('/api/candidate/dashboard');
+      const [payload, pracRows, docsRes, myAna, myIntv] = await Promise.all([
+        candApi<any>('/api/candidate/dashboard'),
+        candApi<any[]>('/api/exam-engine/candidate/practical/submissions').catch(() => []),
+        candApi<any>('/api/documents').catch(() => []),
+        candApi<any>('/api/analytics/students/me').catch(() => null),
+        candApi<any>('/api/interventions/me').catch(() => null),
+      ]);
       setData(payload);
+      setPracticalSubs(pracRows);
+      const docList = Array.isArray(docsRes)
+        ? docsRes
+        : docsRes?.documents || docsRes?.items || [];
+      setMyDmsDocs(docList);
+      if (docList[0]?.id) {
+        setPracticalForm((prev) => (prev.documentId ? prev : { ...prev, documentId: docList[0].id }));
+      }
+      if (payload?.upcomingExams?.[0]?.sessionId) {
+        setPracticalForm((prev) => ({
+          ...prev,
+          examSessionId: prev.examSessionId || payload.upcomingExams[0].sessionId,
+        }));
+      }
+      setStudentAnalytics(myAna);
+      setStudentInterventions(myIntv);
     } catch (err) {
       setError(
         err instanceof Error
@@ -157,10 +203,14 @@ export default function CandidateCertificationPortal({
 
   const tabs: { id: CandidateHubTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
     { id: 'overview', label: 'Certification Overview', icon: GraduationCap },
+    { id: 'learning-paths', label: 'Learning Paths & XP', icon: Compass },
+    { id: 'qualifications', label: 'Qualifications & Evidence', icon: Layers },
     { id: 'modules', label: 'My Assigned Modules', icon: BookOpen },
     { id: 'examinations', label: 'Scheduled Exams & Launch', icon: ClipboardCheck },
     { id: 'credits', label: 'Exam Credit Wallet', icon: Coins },
     { id: 'results-certificates', label: 'Results & Certificates', icon: Award },
+    { id: 'skills-passport', label: 'Digital Skills Passport', icon: ShieldCheck },
+    { id: 'success-plan', label: 'Academic Progress & Support Plan', icon: TrendingUp },
   ];
 
   return (
@@ -434,6 +484,119 @@ export default function CandidateCertificationPortal({
               </label>
             </div>
           ))}
+
+          {/* PRACTICAL TASK DMS ARTIFACT SUBMISSION */}
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+                  <Upload size={16} /> Practical Examination DMS Deliverable Submission
+                </h2>
+                <p className="text-slate-600 dark:text-slate-300">
+                  Attach a clean, verified Document Management System (DMS) file owned by your candidate account.
+                </p>
+              </div>
+              <span className="font-mono text-slate-500">
+                {practicalSubs.length} submission(s)
+              </span>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await candApi('/api/exam-engine/candidate/practical/submit', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      examSessionId: practicalForm.examSessionId.trim(),
+                      questionId: practicalForm.questionId.trim(),
+                      documentId: practicalForm.documentId.trim(),
+                    }),
+                  });
+                  onNotify?.('ok', 'Practical deliverable submitted and queued for rubric grading.');
+                  await loadCandidateHub();
+                } catch (err) {
+                  onNotify?.(
+                    'err',
+                    err instanceof Error ? err.message : 'Unable to submit practical deliverable.'
+                  );
+                }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-4 gap-2.5"
+            >
+              <input
+                required
+                placeholder="Exam Session ID"
+                value={practicalForm.examSessionId}
+                onChange={(e) =>
+                  setPracticalForm({ ...practicalForm, examSessionId: e.target.value })
+                }
+                className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+              />
+              <input
+                required
+                placeholder="Practical Question ID"
+                value={practicalForm.questionId}
+                onChange={(e) => setPracticalForm({ ...practicalForm, questionId: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+              />
+              {myDmsDocs.length > 0 ? (
+                <select
+                  value={practicalForm.documentId}
+                  onChange={(e) =>
+                    setPracticalForm({ ...practicalForm, documentId: e.target.value })
+                  }
+                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                >
+                  {myDmsDocs.map((doc: any) => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.originalFileName || doc.title} ({doc.scanStatus || doc.id})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  required
+                  placeholder="Owned DMS Document ID"
+                  value={practicalForm.documentId}
+                  onChange={(e) =>
+                    setPracticalForm({ ...practicalForm, documentId: e.target.value })
+                  }
+                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                />
+              )}
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-[#102D50] text-white font-semibold whitespace-nowrap shrink-0"
+              >
+                Submit Practical Artifact
+              </button>
+            </form>
+
+            {practicalSubs.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                {practicalSubs.map((sub: any) => (
+                  <div
+                    key={sub.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div>
+                      <strong className="font-mono text-slate-900 dark:text-white">
+                        {sub.fileName}
+                      </strong>
+                      <span className="block text-slate-500 font-mono">
+                        Session {sub.examSessionId} · Task {sub.questionId} · Attempt #{sub.attemptNumber} · Scan {sub.scanStatus}
+                      </span>
+                    </div>
+                    <div className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                      {sub.status}
+                      {sub.score !== null ? ` (${sub.score}/${sub.maxScore})` : ''}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -573,6 +736,224 @@ export default function CandidateCertificationPortal({
                 </div>
               ))
             )}
+          </div>
+        </div>
+      )}
+
+      {/* LEARNING PATHS, MULTI-BODY QUALIFICATIONS & DIGITAL SKILLS PASSPORT */}
+      {(activeTab === 'learning-paths' ||
+        activeTab === 'qualifications' ||
+        activeTab === 'skills-passport') && (
+        <CandidateMultiBodyViews view={activeTab} onNotify={onNotify} />
+      )}
+
+      {/* ACADEMIC PROGRESS & STRUCTURED SUPPORT PLAN */}
+      {activeTab === 'success-plan' && (
+        <div className="space-y-6 text-xs">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
+                Official Academic Performance &amp; Qualification Readiness
+              </h2>
+              {studentAnalytics ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-3 font-mono tabular-nums">
+                    <div className="rounded-xl bg-[#F4F7FB] dark:bg-slate-800/60 p-3">
+                      <span className="font-sans text-slate-500 block">Overall Avg</span>
+                      <strong className="text-lg text-[#102D50] dark:text-white">
+                        {studentAnalytics.averagePercentage ?? 0}%
+                      </strong>
+                    </div>
+                    <div className="rounded-xl bg-[#F4F7FB] dark:bg-slate-800/60 p-3">
+                      <span className="font-sans text-slate-500 block">Strengths</span>
+                      <strong className="text-lg text-emerald-700 dark:text-emerald-400">
+                        {studentAnalytics.strengths?.length ?? 0}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl bg-[#F4F7FB] dark:bg-slate-800/60 p-3">
+                      <span className="font-sans text-slate-500 block">Support Areas</span>
+                      <strong className="text-lg text-amber-700 dark:text-amber-300">
+                        {studentAnalytics.supportAreas?.length ?? 0}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {studentAnalytics.strengths?.length > 0 && (
+                    <div>
+                      <h3 className="font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                        Unit &amp; Skill Strengths
+                      </h3>
+                      <div className="space-y-1.5">
+                        {studentAnalytics.strengths.map((st: any, idx: number) => (
+                          <div
+                            key={idx}
+                            className="flex justify-between rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2"
+                          >
+                            <span>{st.examTitle || st.examCode}</span>
+                            <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                              {st.percentage}%
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {studentAnalytics.supportAreas?.length > 0 && (
+                    <div>
+                      <h3 className="font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                        Targeted Improvement Areas
+                      </h3>
+                      <div className="space-y-1.5">
+                        {studentAnalytics.supportAreas.map((sa: any, idx: number) => (
+                          <div
+                            key={idx}
+                            className="flex justify-between rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/40 dark:bg-amber-950/20 px-3 py-2"
+                          >
+                            <span>{sa.examTitle || sa.examCode}</span>
+                            <strong className="font-mono tabular-nums text-amber-800 dark:text-amber-300">
+                              {sa.percentage}%
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {studentAnalytics.qualificationReadiness?.length > 0 && (
+                    <div>
+                      <h3 className="font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                        Mandatory Qualification Criteria (PASSED / WAIVED)
+                      </h3>
+                      <div className="space-y-1.5">
+                        {studentAnalytics.qualificationReadiness.map((qr: any, idx: number) => {
+                          const pct =
+                            qr.mandatoryTotal > 0
+                              ? Math.round((qr.mandatorySatisfied / qr.mandatoryTotal) * 100)
+                              : 0;
+                          return (
+                            <div
+                              key={idx}
+                              className="flex justify-between rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 font-mono tabular-nums"
+                            >
+                              <span>{qr.qualificationTitle}</span>
+                              <span>
+                                {qr.mandatorySatisfied}/{qr.mandatoryTotal} ({pct}%)
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-slate-500">
+                  Official performance metrics will populate once approved assessment scores are published.
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
+                My Academic Support Plans &amp; Milestones
+              </h2>
+              {(studentInterventions?.plans || []).length === 0 ? (
+                <p className="text-slate-500">
+                  You have no active academic remediation plans. Keep up your study momentum!
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {(studentInterventions?.plans || []).map((plan: any) => {
+                    const planActivities = (studentInterventions?.activities || []).filter(
+                      (a: any) => a.planId === plan.id
+                    );
+                    return (
+                      <div
+                        key={plan.id}
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <strong className="text-sm text-slate-900 dark:text-white">
+                            {plan.title}
+                          </strong>
+                          <span className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                            {plan.status}
+                          </span>
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-300">
+                          Goal: {plan.academicGoal} · Target: <span className="font-mono">{plan.targetDate}</span>
+                        </p>
+                        <div className="space-y-2 pt-1">
+                          {planActivities.map((act: any) => (
+                            <div
+                              key={act.id}
+                              className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-3 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-slate-900 dark:text-white">
+                                  {act.title}
+                                </span>
+                                <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                                  {act.status}
+                                </span>
+                              </div>
+                              <p className="text-slate-600 dark:text-slate-300">{act.instructions}</p>
+                              {act.status !== 'COMPLETED' && (
+                                <div className="flex flex-wrap items-center gap-2 pt-1">
+                                  <input
+                                    placeholder="Optional DMS Document ID"
+                                    value={activityDocId[act.id] || ''}
+                                    onChange={(e) =>
+                                      setActivityDocId((prev) => ({
+                                        ...prev,
+                                        [act.id]: e.target.value,
+                                      }))
+                                    }
+                                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        await candApi(
+                                          `/api/interventions/activities/${encodeURIComponent(act.id)}/complete`,
+                                          {
+                                            method: 'POST',
+                                            body: JSON.stringify({
+                                              documentId: activityDocId[act.id]?.trim() || undefined,
+                                            }),
+                                          }
+                                        );
+                                        onNotify?.(
+                                          'ok',
+                                          `Completed activity "${act.title}" in your academic support plan.`
+                                        );
+                                        await loadCandidateHub();
+                                      } catch (err) {
+                                        onNotify?.(
+                                          'err',
+                                          err instanceof Error
+                                            ? err.message
+                                            : 'Unable to mark activity complete.'
+                                        );
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold whitespace-nowrap shrink-0"
+                                  >
+                                    Mark Activity Complete
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

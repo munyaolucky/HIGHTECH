@@ -51,6 +51,7 @@ import {
   PackageCheck,
   PackageMinus,
   Presentation,
+  QrCode,
   Receipt,
   RotateCcw,
   Settings,
@@ -142,6 +143,7 @@ const iconMap: Record<string, ElementType> = {
   ShieldCheck,
   AlertTriangle,
   Bus,
+  QrCode,
 };
 
 interface Props {

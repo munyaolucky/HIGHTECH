@@ -370,7 +370,16 @@
         "examinations.manage",
         "credits.manage",
         "credits.approve",
-        "certificates.issue"
+        "certificates.issue",
+        "certification.bodies.manage",
+        "certification.qualifications.manage",
+        "certification.requirements.manage",
+        "certification.pathways.manage",
+        "certification.pathways.view",
+        "certification.evidence.review",
+        "certification.eligibility.view",
+        "certification.approval.manage",
+        "certification.reports.view"
       ],
       "departmentId": "dept-governance",
       "employeeNumber": "HCA/ADMIN/2026/001",
@@ -489,7 +498,15 @@
         "event.settings.manage",
         "event.audit.view",
         "credits.approve",
-        "certificates.issue"
+        "certificates.issue",
+        "certification.bodies.manage",
+        "certification.qualifications.manage",
+        "certification.requirements.manage",
+        "certification.pathways.view",
+        "certification.evidence.review",
+        "certification.eligibility.view",
+        "certification.approval.manage",
+        "certification.reports.view"
       ],
       "departmentId": "dept-principal",
       "employeeNumber": "HCA/STAFF/2026/000",
@@ -603,7 +620,15 @@
         "event.audit.view",
         "examinations.manage",
         "credits.manage",
-        "certificates.issue"
+        "certificates.issue",
+        "certification.bodies.manage",
+        "certification.qualifications.manage",
+        "certification.requirements.manage",
+        "certification.pathways.view",
+        "certification.evidence.review",
+        "certification.eligibility.view",
+        "certification.approval.manage",
+        "certification.reports.view"
       ],
       "departmentId": "dept-registry",
       "employeeNumber": "HCA/STAFF/2026/005",
@@ -809,7 +834,11 @@
         "event.attendance.view",
         "event.feedback.manage",
         "event.report.view",
-        "exams.invigilate"
+        "exams.invigilate",
+        "certification.pathways.manage",
+        "certification.pathways.view",
+        "certification.evidence.review",
+        "certification.eligibility.view"
       ],
       "departmentId": "dept-computing",
       "assignedUnits": [
@@ -996,7 +1025,12 @@
         "event.report.export",
         "event.audit.view",
         "exams.invigilate",
-        "credits.manage"
+        "credits.manage",
+        "certification.pathways.manage",
+        "certification.pathways.view",
+        "certification.evidence.review",
+        "certification.eligibility.view",
+        "certification.reports.view"
       ],
       "departmentId": "dept-computing",
       "employeeNumber": "HCA/STAFF/2026/009",
@@ -1108,7 +1142,16 @@
         "reports.view",
         "exams.invigilate",
         "credits.manage",
-        "certificates.issue"
+        "certificates.issue",
+        "certification.bodies.manage",
+        "certification.qualifications.manage",
+        "certification.requirements.manage",
+        "certification.pathways.manage",
+        "certification.pathways.view",
+        "certification.evidence.review",
+        "certification.eligibility.view",
+        "certification.approval.manage",
+        "certification.reports.view"
       ],
       "departmentId": "dept-exams",
       "employeeNumber": "HCA/STAFF/2026/011",
@@ -1171,7 +1214,10 @@
         "event.attendance.view",
         "event.feedback.manage",
         "event.report.export",
-        "event.audit.view"
+        "event.audit.view",
+        "certification.pathways.view",
+        "certification.eligibility.view",
+        "certification.reports.view"
       ],
       "departmentId": "dept-qa",
       "employeeNumber": "HCA/STAFF/2026/012",
@@ -1752,7 +1798,11 @@
         "event.attendance.view",
         "event.feedback.manage",
         "event.report.view",
-        "exams.invigilate"
+        "exams.invigilate",
+        "certification.pathways.manage",
+        "certification.pathways.view",
+        "certification.evidence.review",
+        "certification.eligibility.view"
       ],
       "departmentId": "dept-finance",
       "assignedUnits": [
@@ -3123,7 +3173,7 @@
       "odpcBasis": "Kenya Data Protection Act (2019) — Academic Admissions & Statutory Enrolment Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-transcript_certificate",
@@ -3134,7 +3184,7 @@
       "odpcBasis": "TVETA / KNEC / CUE Permanent Academic Credential Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-fee_statement",
@@ -3145,7 +3195,7 @@
       "odpcBasis": "Public Finance & Tax Audit Retention Mandate (7 Years)",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-exam_schedule",
@@ -3156,7 +3206,7 @@
       "odpcBasis": "Examination Integrity & KNEC/TVET CDACC Assessment Custody",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-employment_contract",
@@ -3167,7 +3217,7 @@
       "odpcBasis": "Kenya Employment Act & ODPC Confidential Personnel Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-institutional_policy",
@@ -3178,7 +3228,7 @@
       "odpcBasis": "Institutional Governance & Regulatory Compliance",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-official_memo",
@@ -3189,7 +3239,7 @@
       "odpcBasis": "Institutional Administrative Governance Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-student_welfare_confidential",
@@ -3200,7 +3250,7 @@
       "odpcBasis": "ODPC Sensitive Personal Health & Welfare Data Safeguard",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-student_registration_record",
@@ -3211,7 +3261,7 @@
       "odpcBasis": "Academic Registry Student Lifecycle Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-absence_explanation",
@@ -3222,7 +3272,7 @@
       "odpcBasis": "Attendance Accountability & ODPC Sensitive Medical Safeguard",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-assignment_submission",
@@ -3233,7 +3283,7 @@
       "odpcBasis": "Academic Assessment & Internal Verification Evidence",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-practical_project_file",
@@ -3244,7 +3294,7 @@
       "odpcBasis": "TVET CDACC Practical Portfolio of Evidence (POE)",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-industrial_attachment_doc",
@@ -3255,7 +3305,7 @@
       "odpcBasis": "TVETA Mandatory Industrial Attachment Assessment Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-scholarship_bursary_doc",
@@ -3266,7 +3316,7 @@
       "odpcBasis": "Student Financial Aid & Audit Trail Compliance",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-lesson_plan",
@@ -3277,7 +3327,7 @@
       "odpcBasis": "TVET Academic Quality & Teaching Delivery Compliance",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-scheme_of_work",
@@ -3288,7 +3338,7 @@
       "odpcBasis": "Curriculum Planning & HOD Verification Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-record_of_work",
@@ -3299,7 +3349,7 @@
       "odpcBasis": "Lecturer Accountability & Contact Hour Audit",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-learning_material",
@@ -3310,7 +3360,7 @@
       "odpcBasis": "Instructional Content Repository",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-attendance_register_doc",
@@ -3321,7 +3371,7 @@
       "odpcBasis": "75% Examination Eligibility Audit Evidence",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-academic_class_resource",
@@ -3332,7 +3382,7 @@
       "odpcBasis": "Continuous Assessment & Moderation Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-department_report",
@@ -3343,7 +3393,7 @@
       "odpcBasis": "Departmental & Academic Board Governance",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-meeting_minutes",
@@ -3354,7 +3404,7 @@
       "odpcBasis": "Official Institutional Decision Record",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-institutional_report",
@@ -3365,7 +3415,7 @@
       "odpcBasis": "Regulatory Accreditation & Statutory Inspection Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-library_digital_resource",
@@ -3376,7 +3426,7 @@
       "odpcBasis": "Copyright-Compliant Institutional Digital Repository",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-event_media_programme",
@@ -3387,7 +3437,7 @@
       "odpcBasis": "Campus Events & Stakeholder Communications Archive",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "ret-website_media_asset",
@@ -3398,7 +3448,7 @@
       "odpcBasis": "Public Institutional Communications Registry",
       "active": true,
       "updatedById": "usr-admin-001",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     }
   ],
   "documentRequests": [
@@ -3419,8 +3469,8 @@
       "dueDate": "2026-12-05",
       "status": "OPEN",
       "fulfilledDocumentId": null,
-      "createdAt": "2026-11-27T05:56:01.389Z",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "createdAt": "2026-11-29T16:48:58.531Z",
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     },
     {
       "id": "dreq-seed-002",
@@ -3439,8 +3489,8 @@
       "dueDate": "2026-12-01",
       "status": "OPEN",
       "fulfilledDocumentId": null,
-      "createdAt": "2026-11-27T05:56:01.389Z",
-      "updatedAt": "2026-11-27T05:56:01.389Z"
+      "createdAt": "2026-11-29T16:48:58.531Z",
+      "updatedAt": "2026-11-29T16:48:58.531Z"
     }
   ],
   "registrations": [
@@ -9662,6 +9712,8 @@
         "examBody": "ICDL",
         "certificationTitle": "ICDL Digital Certificate",
         "requiredModulesCount": 6,
+        "minimumPassMark": 75,
+        "requiredCredits": 6,
         "status": "ACTIVE"
       },
       {
@@ -9675,6 +9727,8 @@
         "examBody": "TVET_CDACC",
         "certificationTitle": "TVET CDACC ICT Level 5 Certificate",
         "requiredModulesCount": 4,
+        "minimumPassMark": 50,
+        "requiredCredits": 4,
         "status": "ACTIVE"
       },
       {
@@ -9688,6 +9742,8 @@
         "examBody": "HI_TECH_INTERNAL",
         "certificationTitle": "Diploma in Applied AI & Machine Learning",
         "requiredModulesCount": 4,
+        "minimumPassMark": 60,
+        "requiredCredits": 4,
         "status": "ACTIVE"
       },
       {
@@ -9701,6 +9757,8 @@
         "examBody": "NITA",
         "certificationTitle": "NITA Certified Network & Cyber Analyst",
         "requiredModulesCount": 4,
+        "minimumPassMark": 60,
+        "requiredCredits": 4,
         "status": "ACTIVE"
       },
       {
@@ -9714,6 +9772,8 @@
         "examBody": "KASNEB",
         "certificationTitle": "KASNEB Certified Public Accountant — Part I",
         "requiredModulesCount": 3,
+        "minimumPassMark": 50,
+        "requiredCredits": 3,
         "status": "ACTIVE"
       }
     ],
@@ -10537,11 +10597,15 @@
       {
         "id": "qb-icdl-01",
         "code": "ICDL-M04-Q01",
+        "title": "Using SUM() Across Cell Ranges",
         "examBody": "ICDL",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
         "programmeId": "prog-icdl-001",
         "programmeName": "ICDL Certification",
         "moduleCode": "ICDL-M04",
         "moduleTitle": "Spreadsheets",
+        "topicId": "qtop-icdl-sum",
         "topic": "Formulas & Functions",
         "questionType": "SINGLE_CHOICE_MCQ",
         "difficulty": "EASY",
@@ -10555,6 +10619,7 @@
         ],
         "correctAnswerKey": "=SUM(B2:B10)",
         "rubricSummary": "Exact single-choice match: 5 marks.",
+        "explanationForLecturer": "SUM(B2:B10) aggregates numeric values across contiguous cells B2 to B10.",
         "status": "APPROVED",
         "version": 1,
         "aiAssistedDraft": false,
@@ -10563,9 +10628,39 @@
         "reviewerName": "Prof. Mary Wangui",
         "approvedByName": "Dr. Kiprop Chemweno",
         "approvedAt": "2026-11-24T09:00:00.000Z",
+        "reviewerComments": [
+          {
+            "actorName": "Prof. Mary Wangui",
+            "actorRole": "HOD",
+            "status": "UNDER_REVIEW",
+            "comment": "Aligned with ICDL Spreadsheets Syllabus 6.0 Section 3.2.",
+            "createdAt": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "approvalHistory": [
+          {
+            "action": "CREATED",
+            "actorName": "Dr. Peter Otieno",
+            "actorRole": "LECTURER",
+            "version": 1,
+            "timestamp": "2026-11-24T09:00:00.000Z"
+          },
+          {
+            "action": "APPROVED",
+            "actorName": "Dr. Kiprop Chemweno",
+            "actorRole": "EXAMINATIONS_OFFICER",
+            "comment": "Approved for ICDL Spreadsheets bank.",
+            "version": 1,
+            "timestamp": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "examPaperIds": [
+          "paper-icdl-m04"
+        ],
         "versions": [
           {
             "version": 1,
+            "title": "Using SUM() Across Cell Ranges",
             "prompt": "Which spreadsheet function calculates the arithmetic total of cells B2 through B10?",
             "marks": 5,
             "options": [
@@ -10575,8 +10670,16 @@
               "=MAX(B2:B10)"
             ],
             "correctAnswerSummary": "=SUM(B2:B10)",
+            "rubricSummary": "Exact single-choice match: 5 marks.",
+            "explanationForLecturer": "SUM(B2:B10) aggregates numeric values across contiguous cells B2 to B10.",
             "editedByName": "Dr. Peter Otieno",
             "changeNote": "Initial approved ICDL Spreadsheets bank entry",
+            "approvedByName": "Dr. Kiprop Chemweno",
+            "approvedAt": "2026-11-24T09:00:00.000Z",
+            "publishedAt": "2026-11-24T09:00:00.000Z",
+            "paperIdsUsingVersion": [
+              "paper-icdl-m04"
+            ],
             "editedAt": "2026-11-24T09:00:00.000Z"
           }
         ],
@@ -10586,11 +10689,15 @@
       {
         "id": "qb-icdl-02",
         "code": "ICDL-M04-Q02",
+        "title": "Absolute Cell Referencing Syntax",
         "examBody": "ICDL",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
         "programmeId": "prog-icdl-001",
         "programmeName": "ICDL Certification",
         "moduleCode": "ICDL-M04",
         "moduleTitle": "Spreadsheets",
+        "topicId": "qtop-icdl-abs",
         "topic": "Absolute Cell Referencing",
         "questionType": "TRUE_FALSE",
         "difficulty": "MEDIUM",
@@ -10602,6 +10709,7 @@
         ],
         "correctAnswerKey": "True",
         "rubricSummary": "Binary objective scoring: 5 marks.",
+        "explanationForLecturer": "The $ prefix fixes both column B and row 2 during fill operations.",
         "status": "APPROVED",
         "version": 1,
         "aiAssistedDraft": false,
@@ -10610,9 +10718,23 @@
         "reviewerName": "Prof. Mary Wangui",
         "approvedByName": "Dr. Kiprop Chemweno",
         "approvedAt": "2026-11-24T09:00:00.000Z",
+        "reviewerComments": [],
+        "approvalHistory": [
+          {
+            "action": "APPROVED",
+            "actorName": "Dr. Kiprop Chemweno",
+            "actorRole": "EXAMINATIONS_OFFICER",
+            "version": 1,
+            "timestamp": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "examPaperIds": [
+          "paper-icdl-m04"
+        ],
         "versions": [
           {
             "version": 1,
+            "title": "Absolute Cell Referencing Syntax",
             "prompt": "Using $B$2 in a formula locks both the column and row reference when copied across cells.",
             "marks": 5,
             "options": [
@@ -10620,8 +10742,14 @@
               "False"
             ],
             "correctAnswerSummary": "True",
+            "rubricSummary": "Binary objective scoring: 5 marks.",
             "editedByName": "Dr. Peter Otieno",
             "changeNote": "Initial approved item",
+            "approvedByName": "Dr. Kiprop Chemweno",
+            "approvedAt": "2026-11-24T09:00:00.000Z",
+            "paperIdsUsingVersion": [
+              "paper-icdl-m04"
+            ],
             "editedAt": "2026-11-24T09:00:00.000Z"
           }
         ],
@@ -10631,30 +10759,61 @@
       {
         "id": "qb-icdl-03",
         "code": "ICDL-M04-Q03",
+        "title": "Department Expenditure Pivot Table Lab",
         "examBody": "ICDL",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
         "programmeId": "prog-icdl-001",
         "programmeName": "ICDL Certification",
         "moduleCode": "ICDL-M04",
         "moduleTitle": "Spreadsheets",
+        "topicId": "qtop-icdl-pivot",
         "topic": "Pivot Tables & Auditing",
         "questionType": "PRACTICAL_TASK",
         "difficulty": "HARD",
         "marks": 15,
         "prompt": "Build a monthly department expenditure summary using Pivot Tables and format currency values in KES.",
         "correctAnswerKey": "Pivot grouped by Department + Month with SUM(AmountKes) formatted as KES #,##0",
+        "practicalChecklist": [
+          "Insert PivotTable from expenditure range without blank headers",
+          "Assign Department to Rows and Month to Columns",
+          "Apply SUM(AmountKes) and format cells as KES #,##0"
+        ],
         "rubricSummary": "5 marks grouping · 5 marks aggregation · 5 marks KES number format",
+        "explanationForLecturer": "Verify candidates use PivotTable aggregation rather than manual copy-paste.",
         "status": "UNDER_REVIEW",
         "version": 1,
         "aiAssistedDraft": false,
         "authorId": "usr-lect-001",
         "authorName": "Dr. Peter Otieno",
         "reviewerName": "Prof. Mary Wangui",
+        "reviewerComments": [
+          {
+            "actorName": "Prof. Mary Wangui",
+            "actorRole": "HOD",
+            "status": "UNDER_REVIEW",
+            "comment": "Confirm sample workbook attachment path before final approval.",
+            "createdAt": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "approvalHistory": [
+          {
+            "action": "SUBMITTED_FOR_REVIEW",
+            "actorName": "Dr. Peter Otieno",
+            "actorRole": "LECTURER",
+            "version": 1,
+            "timestamp": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "examPaperIds": [],
         "versions": [
           {
             "version": 1,
+            "title": "Department Expenditure Pivot Table Lab",
             "prompt": "Build a monthly department expenditure summary using Pivot Tables and format currency values in KES.",
             "marks": 15,
             "correctAnswerSummary": "Pivot grouped by Department + Month with SUM(AmountKes)",
+            "rubricSummary": "5 marks grouping · 5 marks aggregation · 5 marks KES number format",
             "editedByName": "Dr. Peter Otieno",
             "changeNote": "Submitted for HOD review",
             "editedAt": "2026-11-24T09:00:00.000Z"
@@ -10666,18 +10825,24 @@
       {
         "id": "qb-ict-01",
         "code": "ICT204-Q01",
+        "title": "Usable Hosts in /26 IPv4 Subnet",
         "examBody": "TVET_CDACC",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
         "programmeId": "prog-ict-cert",
         "programmeName": "ICT Technician Certificate",
         "moduleCode": "ICT 204",
         "moduleTitle": "Computer Networking & Subnetting",
+        "topicId": "qtop-tvet-subnet",
         "topic": "IPv4 Subnetting",
         "questionType": "NUMERICAL",
         "difficulty": "MEDIUM",
         "marks": 10,
         "prompt": "How many usable host IPv4 addresses exist in a /26 subnet?",
         "correctAnswerKey": "62",
+        "numericalTolerance": 0,
         "rubricSummary": "Exact integer 62 (2^6 - 2)",
+        "explanationForLecturer": "A /26 mask leaves 6 host bits: 2^6 - 2 = 62 usable host addresses.",
         "status": "APPROVED",
         "version": 1,
         "aiAssistedDraft": false,
@@ -10686,19 +10851,307 @@
         "reviewerName": "Prof. Mary Wangui",
         "approvedByName": "Dr. Kiprop Chemweno",
         "approvedAt": "2026-11-24T09:00:00.000Z",
+        "reviewerComments": [],
+        "approvalHistory": [
+          {
+            "action": "APPROVED",
+            "actorName": "Dr. Kiprop Chemweno",
+            "actorRole": "EXAMINATIONS_OFFICER",
+            "version": 1,
+            "timestamp": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "examPaperIds": [],
         "versions": [
           {
             "version": 1,
+            "title": "Usable Hosts in /26 IPv4 Subnet",
             "prompt": "How many usable host IPv4 addresses exist in a /26 subnet?",
             "marks": 10,
             "correctAnswerSummary": "62",
+            "rubricSummary": "Exact integer 62 (2^6 - 2)",
             "editedByName": "Dr. Peter Otieno",
             "changeNote": "Approved TVET networking question",
+            "approvedByName": "Dr. Kiprop Chemweno",
+            "approvedAt": "2026-11-24T09:00:00.000Z",
             "editedAt": "2026-11-24T09:00:00.000Z"
           }
         ],
         "createdAt": "2026-11-24T09:00:00.000Z",
         "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qb-kas-01",
+        "code": "KAS-CPA-Q01",
+        "title": "Double-Entry Principle for Asset Acquisition",
+        "examBody": "KASNEB",
+        "departmentId": "cdept-bus",
+        "departmentName": "Business Studies & Accountancy",
+        "programmeId": "prog-cpa",
+        "programmeName": "KASNEB CPA Foundation",
+        "moduleCode": "CPA-FA1",
+        "moduleTitle": "Financial Accounting",
+        "topicId": "qtop-kas-ledger",
+        "topic": "Double Entry & Trial Balance",
+        "questionType": "MULTIPLE_RESPONSE_MCQ",
+        "difficulty": "MEDIUM",
+        "marks": 4,
+        "prompt": "Which two ledger entries record the purchase of office equipment paid immediately via bank transfer?",
+        "options": [
+          "Debit Office Equipment Asset Account",
+          "Credit Bank Account",
+          "Credit Office Equipment Asset Account",
+          "Debit Accounts Payable"
+        ],
+        "correctAnswerKey": "Debit Office Equipment Asset Account | Credit Bank Account",
+        "correctAnswers": [
+          "Debit Office Equipment Asset Account",
+          "Credit Bank Account"
+        ],
+        "rubricSummary": "2 marks per correct ledger side; partial credit allowed.",
+        "explanationForLecturer": "Non-current asset increases are debited; cash/bank decreases are credited.",
+        "status": "APPROVED",
+        "version": 1,
+        "aiAssistedDraft": false,
+        "authorId": "usr-lect-002",
+        "authorName": "CPA Benson Mutai",
+        "reviewerName": "CPA Benson Mutai",
+        "approvedByName": "Dr. Kiprop Chemweno",
+        "approvedAt": "2026-11-24T09:00:00.000Z",
+        "reviewerComments": [],
+        "approvalHistory": [
+          {
+            "action": "APPROVED",
+            "actorName": "Dr. Kiprop Chemweno",
+            "actorRole": "EXAMINATIONS_OFFICER",
+            "version": 1,
+            "timestamp": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "examPaperIds": [],
+        "versions": [
+          {
+            "version": 1,
+            "title": "Double-Entry Principle for Asset Acquisition",
+            "prompt": "Which two ledger entries record the purchase of office equipment paid immediately via bank transfer?",
+            "marks": 4,
+            "options": [
+              "Debit Office Equipment Asset Account",
+              "Credit Bank Account",
+              "Credit Office Equipment Asset Account",
+              "Debit Accounts Payable"
+            ],
+            "correctAnswerSummary": "Debit Office Equipment Asset Account | Credit Bank Account",
+            "editedByName": "CPA Benson Mutai",
+            "changeNote": "Initial approved KASNEB CPA Foundation item",
+            "approvedByName": "Dr. Kiprop Chemweno",
+            "approvedAt": "2026-11-24T09:00:00.000Z",
+            "editedAt": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qb-nita-01",
+        "code": "NITA-CYB-Q01",
+        "title": "Incident Response Lifecycle Ordering",
+        "examBody": "NITA",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
+        "programmeId": "prog-cyber",
+        "programmeName": "Cybersecurity & Ethical Defense",
+        "moduleCode": "CYB-101",
+        "moduleTitle": "Network Defense & Incident Response",
+        "topicId": "qtop-nita-ir",
+        "topic": "Incident Response Phases",
+        "questionType": "ORDERING",
+        "difficulty": "HARD",
+        "marks": 6,
+        "prompt": "Arrange the NIST incident response lifecycle stages in the correct operational sequence.",
+        "orderingItems": [
+          "Preparation",
+          "Detection & Analysis",
+          "Containment, Eradication & Recovery",
+          "Post-Incident Activity"
+        ],
+        "correctAnswerKey": "Preparation -> Detection & Analysis -> Containment, Eradication & Recovery -> Post-Incident Activity",
+        "rubricSummary": "All 4 stages in sequence for full 6 marks.",
+        "explanationForLecturer": "Tests standard incident triage ordering prior to containment.",
+        "status": "DRAFT",
+        "version": 1,
+        "aiAssistedDraft": false,
+        "authorId": "usr-lect-001",
+        "authorName": "Dr. Peter Otieno",
+        "reviewerComments": [],
+        "approvalHistory": [
+          {
+            "action": "CREATED",
+            "actorName": "Dr. Peter Otieno",
+            "actorRole": "LECTURER",
+            "version": 1,
+            "timestamp": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "examPaperIds": [],
+        "versions": [
+          {
+            "version": 1,
+            "title": "Incident Response Lifecycle Ordering",
+            "prompt": "Arrange the NIST incident response lifecycle stages in the correct operational sequence.",
+            "marks": 6,
+            "correctAnswerSummary": "Preparation -> Detection & Analysis -> Containment, Eradication & Recovery -> Post-Incident Activity",
+            "editedByName": "Dr. Peter Otieno",
+            "changeNote": "Initial NITA cybersecurity draft",
+            "editedAt": "2026-11-24T09:00:00.000Z"
+          }
+        ],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "questionTopics": [
+      {
+        "id": "qtop-icdl-sum",
+        "code": "ICDL-M04-T01",
+        "name": "Formulas & Functions",
+        "examBody": "ICDL",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
+        "programmeId": "prog-icdl-001",
+        "programmeName": "ICDL Certification",
+        "moduleCode": "ICDL-M04",
+        "moduleTitle": "Spreadsheets",
+        "learningOutcome": "Apply SUM, AVERAGE, COUNT, MIN, MAX and logical IF formulas accurately.",
+        "createdByName": "Prof. Mary Wangui",
+        "createdAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qtop-icdl-abs",
+        "code": "ICDL-M04-T02",
+        "name": "Absolute Cell Referencing",
+        "examBody": "ICDL",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
+        "programmeId": "prog-icdl-001",
+        "programmeName": "ICDL Certification",
+        "moduleCode": "ICDL-M04",
+        "moduleTitle": "Spreadsheets",
+        "learningOutcome": "Distinguish relative, mixed, and absolute ($) references during autofill.",
+        "createdByName": "Prof. Mary Wangui",
+        "createdAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qtop-icdl-pivot",
+        "code": "ICDL-M04-T03",
+        "name": "Pivot Tables & Auditing",
+        "examBody": "ICDL",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
+        "programmeId": "prog-icdl-001",
+        "programmeName": "ICDL Certification",
+        "moduleCode": "ICDL-M04",
+        "moduleTitle": "Spreadsheets",
+        "learningOutcome": "Aggregate multi-department ledgers using PivotTables and currency formatting.",
+        "createdByName": "Dr. Peter Otieno",
+        "createdAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qtop-tvet-subnet",
+        "code": "ICT204-T01",
+        "name": "IPv4 Subnetting",
+        "examBody": "TVET_CDACC",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
+        "programmeId": "prog-ict-cert",
+        "programmeName": "ICT Technician Certificate",
+        "moduleCode": "ICT 204",
+        "moduleTitle": "Computer Networking & Subnetting",
+        "learningOutcome": "Calculate CIDR host ranges, broadcast addresses, and VLSM allocations.",
+        "createdByName": "Dr. Peter Otieno",
+        "createdAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qtop-kas-ledger",
+        "code": "KAS-FA1-T01",
+        "name": "Double Entry & Trial Balance",
+        "examBody": "KASNEB",
+        "departmentId": "cdept-bus",
+        "departmentName": "Business Studies & Accountancy",
+        "programmeId": "prog-cpa",
+        "programmeName": "KASNEB CPA Foundation",
+        "moduleCode": "CPA-FA1",
+        "moduleTitle": "Financial Accounting",
+        "learningOutcome": "Record asset, liability, equity, and cash transactions accurately in ledgers.",
+        "createdByName": "CPA Benson Mutai",
+        "createdAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qtop-nita-ir",
+        "code": "NITA-CYB-T01",
+        "name": "Incident Response Phases",
+        "examBody": "NITA",
+        "departmentId": "cdept-ict",
+        "departmentName": "ICT & Computing",
+        "programmeId": "prog-cyber",
+        "programmeName": "Cybersecurity & Ethical Defense",
+        "moduleCode": "CYB-101",
+        "moduleTitle": "Network Defense & Incident Response",
+        "learningOutcome": "Execute NIST incident triage, containment, and post-incident auditing.",
+        "createdByName": "Dr. Peter Otieno",
+        "createdAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "examTemplates": [
+      {
+        "id": "tmpl-icdl-m04",
+        "code": "TMPL-ICDL-M04",
+        "name": "ICDL Spreadsheets Standard Blueprint",
+        "examBody": "ICDL",
+        "programmeId": "prog-icdl-001",
+        "moduleCode": "ICDL-M04",
+        "durationMinutes": 60,
+        "totalMarks": 100,
+        "passMark": 75,
+        "targetQuestionCount": 20,
+        "creditCost": 1,
+        "randomizeQuestions": true,
+        "randomizeOptions": true,
+        "negativeMarking": false,
+        "negativeMarkingPenalty": 0,
+        "maxAttempts": 2,
+        "difficultyDistribution": {
+          "EASY": 30,
+          "MEDIUM": 50,
+          "HARD": 20
+        },
+        "createdByName": "Dr. Kiprop Chemweno",
+        "createdAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "tmpl-tvet-cat",
+        "code": "TMPL-TVET-CAT",
+        "name": "TVET CDACC Continuous Assessment Blueprint",
+        "examBody": "TVET_CDACC",
+        "programmeId": "prog-ict-cert",
+        "moduleCode": "ICT 204",
+        "durationMinutes": 45,
+        "totalMarks": 50,
+        "passMark": 25,
+        "targetQuestionCount": 10,
+        "creditCost": 1,
+        "randomizeQuestions": true,
+        "randomizeOptions": true,
+        "negativeMarking": false,
+        "negativeMarkingPenalty": 0,
+        "maxAttempts": 1,
+        "difficultyDistribution": {
+          "EASY": 40,
+          "MEDIUM": 40,
+          "HARD": 20
+        },
+        "createdByName": "Dr. Kiprop Chemweno",
+        "createdAt": "2026-11-24T09:00:00.000Z"
       }
     ],
     "examPapers": [
@@ -10709,6 +11162,7 @@
         "examBody": "ICDL",
         "programmeId": "prog-icdl-001",
         "moduleCode": "ICDL-M04",
+        "templateId": "tmpl-icdl-m04",
         "durationMinutes": 60,
         "totalMarks": 10,
         "passMark": 7,
@@ -10716,13 +11170,41 @@
         "randomizeQuestions": true,
         "randomizeOptions": true,
         "negativeMarking": false,
+        "negativeMarkingPenalty": 0,
         "maxAttempts": 2,
+        "difficultyDistribution": {
+          "EASY": 50,
+          "MEDIUM": 50,
+          "HARD": 0
+        },
         "questionIds": [
           "qb-icdl-01",
           "qb-icdl-02"
         ],
+        "questionSelections": [
+          {
+            "questionId": "qb-icdl-01",
+            "code": "ICDL-M04-Q01",
+            "title": "Using SUM() Across Cell Ranges",
+            "version": 1,
+            "topic": "Formulas & Functions",
+            "difficulty": "EASY",
+            "marks": 5
+          },
+          {
+            "questionId": "qb-icdl-02",
+            "code": "ICDL-M04-Q02",
+            "title": "Absolute Cell Referencing Syntax",
+            "version": 1,
+            "topic": "Absolute Cell Referencing",
+            "difficulty": "MEDIUM",
+            "marks": 5
+          }
+        ],
         "status": "PUBLISHED",
         "createdByName": "Dr. Peter Otieno",
+        "submittedByName": "Dr. Peter Otieno",
+        "submittedAt": "2026-11-24T09:00:00.000Z",
         "approvedByName": "Dr. Kiprop Chemweno",
         "publishedAt": "2026-11-24T09:00:00.000Z",
         "createdAt": "2026-11-24T09:00:00.000Z"
@@ -10891,11 +11373,1258 @@
         "createdAt": "2026-11-24T09:00:00.000Z"
       }
     ],
+    "awardingBodies": [
+      {
+        "id": "ab-hitech",
+        "code": "HITECH",
+        "name": "HI-TECH College of Technology & Applied Sciences",
+        "shortName": "HI-TECH College",
+        "category": "INTERNAL",
+        "country": "Kenya",
+        "website": "https://hitech.ac.ke",
+        "accreditationRef": "TVETA/INST/2026/001",
+        "description": "Internal institutional awarding framework for applied computing, engineering, software development, and competency awards.",
+        "isInternal": true,
+        "status": "ACTIVE",
+        "verificationUrlTemplate": "https://portal.hitech.ac.ke/verify/{serialNumber}",
+        "metadata": {
+          "creditModel": "Modular Competency & Applied Credits",
+          "supportsLearningPaths": true
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "ab-icdl",
+        "code": "ICDL",
+        "name": "ICDL Digital Skills Certification Model",
+        "shortName": "ICDL",
+        "category": "INTERNATIONAL",
+        "country": "International",
+        "website": "https://icdl.org",
+        "accreditationRef": "ICDL-TC-KE-408",
+        "description": "Modular digital literacy certification framework featuring workplace practical assessments and digital skills profiles.",
+        "isInternal": false,
+        "status": "ACTIVE",
+        "verificationUrlTemplate": "https://portal.hitech.ac.ke/verify/{serialNumber}",
+        "metadata": {
+          "passingStandardPercent": 75,
+          "modularProfile": true
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "ab-adaptive",
+        "code": "ADAPTIVE_SKILLS",
+        "name": "Interactive & Adaptive Mastery Framework",
+        "shortName": "Adaptive Paths",
+        "category": "INDUSTRY",
+        "country": "Global / Kenya",
+        "website": "https://hitech.ac.ke/learning-paths",
+        "accreditationRef": "HCA-PATH-2026",
+        "description": "Gamified, bite-sized guided learning paths with XP, daily streaks, and interactive exercises supporting exam readiness.",
+        "isInternal": true,
+        "status": "ACTIVE",
+        "verificationUrlTemplate": "https://portal.hitech.ac.ke/verify/{serialNumber}",
+        "metadata": {
+          "xpMotivationalOnly": true,
+          "adaptivePractice": true
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "ab-kasneb",
+        "code": "KASNEB",
+        "name": "KASNEB Professional Accountancy Model",
+        "shortName": "KASNEB",
+        "category": "PROFESSIONAL",
+        "country": "Kenya",
+        "website": "https://kasneb.or.ke",
+        "accreditationRef": "KASNEB-TUITION-114",
+        "description": "Professional examination sittings, unit exemptions, and staged accountancy & governance qualifications.",
+        "isInternal": false,
+        "status": "ACTIVE",
+        "verificationUrlTemplate": "https://portal.hitech.ac.ke/verify/{serialNumber}",
+        "metadata": {
+          "sittingCycles": [
+            "April",
+            "August",
+            "December"
+          ]
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "ab-tvet",
+        "code": "TVET_CDACC",
+        "name": "TVET / CDACC Competency-Based Education Model",
+        "shortName": "TVET CDACC",
+        "category": "REGULATORY",
+        "country": "Kenya",
+        "website": "https://tvetcdacc.go.ke",
+        "accreditationRef": "TVETA/PRIVATE/TVC/0094",
+        "description": "Competency-based education and training (CBET) requiring unit mastery, portfolio evidence, practical observation, and industrial attachment.",
+        "isInternal": false,
+        "status": "ACTIVE",
+        "verificationUrlTemplate": "https://portal.hitech.ac.ke/verify/{serialNumber}",
+        "metadata": {
+          "portfolioRequired": true,
+          "attachmentWeeks": 12
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "ab-nita",
+        "code": "NITA",
+        "name": "NITA Occupational Trade Test Framework",
+        "shortName": "NITA",
+        "category": "REGULATORY",
+        "country": "Kenya",
+        "website": "https://nita.go.ke",
+        "accreditationRef": "NITA/TT/CENTRE/219",
+        "description": "Trade testing and practical occupational competency awards across Grade III, II, and I applied disciplines.",
+        "isInternal": false,
+        "status": "ACTIVE",
+        "verificationUrlTemplate": "https://portal.hitech.ac.ke/verify/{serialNumber}",
+        "metadata": {
+          "practicalWeightPercent": 70
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "qualifications": [
+      {
+        "id": "qual-icdl-pro",
+        "awardingBodyId": "ab-icdl",
+        "code": "QUAL-ICDL-PRO",
+        "title": "ICDL Professional Digital Workforce Certificate",
+        "level": "Professional Level 4",
+        "category": "Digital Literacy & Productivity",
+        "version": 1,
+        "programId": "prog-icdl-001",
+        "totalCredits": 6,
+        "minimumPassMark": 75,
+        "validityMonths": 36,
+        "description": "Requires completion of core ICDL practical units at 75%+ pass standard and verified registrar approval.",
+        "status": "ACTIVE",
+        "certificateTitle": "ICDL Digital Certificate",
+        "requiresHumanApproval": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qual-hitech-aiml",
+        "awardingBodyId": "ab-hitech",
+        "code": "QUAL-HITECH-AIML",
+        "title": "HI-TECH Diploma in Applied AI & Cloud Engineering",
+        "level": "Diploma Level 6",
+        "category": "Software & Applied Intelligence",
+        "version": 1,
+        "programId": "prog-ai-ml",
+        "totalCredits": 40,
+        "minimumPassMark": 60,
+        "validityMonths": null,
+        "description": "Internal HI-TECH institutional diploma combining coursework, capstone system project, attendance compliance, and panel review.",
+        "status": "ACTIVE",
+        "certificateTitle": "Diploma in Applied AI & Machine Learning",
+        "requiresHumanApproval": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qual-tvet-ict5",
+        "awardingBodyId": "ab-tvet",
+        "code": "QUAL-TVET-ICT5",
+        "title": "TVET CDACC ICT Technician Level 5 Qualification",
+        "level": "CBET Level 5",
+        "category": "Information & Communication Technology",
+        "version": 1,
+        "programId": "prog-ict-cert",
+        "totalCredits": 30,
+        "minimumPassMark": 50,
+        "validityMonths": null,
+        "description": "Competency-based qualification integrating networking practical assessment, attendance, and supervised industrial attachment.",
+        "status": "ACTIVE",
+        "certificateTitle": "TVET CDACC ICT Level 5 Certificate",
+        "requiresHumanApproval": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qual-kasneb-cpa1",
+        "awardingBodyId": "ab-kasneb",
+        "code": "QUAL-KASNEB-CPA1",
+        "title": "KASNEB Certified Public Accountant — Foundation",
+        "level": "Professional Part I",
+        "category": "Accountancy & Finance",
+        "version": 1,
+        "programId": "prog-cpa",
+        "totalCredits": 24,
+        "minimumPassMark": 50,
+        "validityMonths": null,
+        "description": "Requires verified external KASNEB examination sitting results and national ID documentation.",
+        "status": "ACTIVE",
+        "certificateTitle": "KASNEB Certified Public Accountant — Part I",
+        "requiresHumanApproval": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qual-nita-cyber",
+        "awardingBodyId": "ab-nita",
+        "code": "QUAL-NITA-CYB",
+        "title": "NITA Trade Test Grade II — Network & Cyber Security",
+        "level": "Grade II Trade Test",
+        "category": "Cybersecurity & Systems Operations",
+        "version": 1,
+        "programId": "prog-cyber",
+        "totalCredits": 20,
+        "minimumPassMark": 60,
+        "validityMonths": 48,
+        "description": "Practical trade assessment requiring live incident triage, firewall configuration, and safety compliance.",
+        "status": "ACTIVE",
+        "certificateTitle": "NITA Certified Network & Cyber Analyst",
+        "requiresHumanApproval": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "qualificationRequirements": [
+      {
+        "id": "qreq-icdl-1",
+        "qualificationId": "qual-icdl-pro",
+        "code": "REQ-ICDL-M01",
+        "title": "Computer Essentials Mastery Unit",
+        "description": "Pass ICDL-M01 Computer Essentials theory & practical assessment (min 75%).",
+        "requirementType": "COURSE_UNIT",
+        "isMandatory": true,
+        "weight": 1,
+        "minimumScore": 75,
+        "requiredValue": "ICDL-M01",
+        "credits": 1,
+        "sequence": 1,
+        "configuration": {
+          "moduleCode": "ICDL-M01"
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-icdl-2",
+        "qualificationId": "qual-icdl-pro",
+        "code": "REQ-ICDL-M03",
+        "title": "Word Processing Practical Assessment",
+        "description": "Pass ICDL-M03 Word Processing practical assessment (min 75%).",
+        "requirementType": "PRACTICAL_ASSESSMENT",
+        "isMandatory": true,
+        "weight": 1,
+        "minimumScore": 75,
+        "requiredValue": "ICDL-M03",
+        "credits": 1,
+        "sequence": 2,
+        "configuration": {
+          "moduleCode": "ICDL-M03"
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-icdl-3",
+        "qualificationId": "qual-icdl-pro",
+        "code": "REQ-ICDL-M04",
+        "title": "Spreadsheets & Financial Modelling Assessment",
+        "description": "Pass ICDL-M04 Spreadsheets practical assessment (min 75%).",
+        "requirementType": "PRACTICAL_ASSESSMENT",
+        "isMandatory": true,
+        "weight": 1,
+        "minimumScore": 75,
+        "requiredValue": "ICDL-M04",
+        "credits": 1,
+        "sequence": 3,
+        "configuration": {
+          "moduleCode": "ICDL-M04"
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-icdl-4",
+        "qualificationId": "qual-icdl-pro",
+        "code": "REQ-ICDL-ATT",
+        "title": "Minimum 75% Class & Lab Attendance",
+        "description": "Verified term attendance record at or above 75%.",
+        "requirementType": "ATTENDANCE",
+        "isMandatory": true,
+        "weight": 1,
+        "minimumScore": 75,
+        "requiredValue": "75%",
+        "credits": 0,
+        "sequence": 4,
+        "configuration": {
+          "minimumAttendancePct": 75
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-icdl-5",
+        "qualificationId": "qual-icdl-pro",
+        "code": "REQ-ICDL-OPT-PORT",
+        "title": "Optional Digital Skills Portfolio Showcase",
+        "description": "Optional workplace automation showcase for honours distinction.",
+        "requirementType": "PROJECT",
+        "isMandatory": false,
+        "weight": 1,
+        "minimumScore": null,
+        "requiredValue": "OPTIONAL",
+        "credits": 0,
+        "sequence": 5,
+        "configuration": {
+          "bonusDistinction": true
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-ai-1",
+        "qualificationId": "qual-hitech-aiml",
+        "code": "REQ-AI-CAPSTONE",
+        "title": "Applied AI Capstone System Project",
+        "description": "Build and defend a working ML service with evaluation metrics and documentation.",
+        "requirementType": "PROJECT",
+        "isMandatory": true,
+        "weight": 2,
+        "minimumScore": 60,
+        "requiredValue": "CAPSTONE-PASS",
+        "credits": 12,
+        "sequence": 1,
+        "configuration": {
+          "rubricScale": 100
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-ai-2",
+        "qualificationId": "qual-hitech-aiml",
+        "code": "REQ-AI-ATT",
+        "title": "Studio & Lab Attendance Requirement",
+        "description": "Maintain minimum 75% attendance across scheduled cohorts.",
+        "requirementType": "ATTENDANCE",
+        "isMandatory": true,
+        "weight": 1,
+        "minimumScore": 75,
+        "requiredValue": "75%",
+        "credits": 0,
+        "sequence": 2,
+        "configuration": {
+          "minimumAttendancePct": 75
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-ai-3",
+        "qualificationId": "qual-hitech-aiml",
+        "code": "REQ-AI-ID",
+        "title": "Verified Academic Transcript & Identity Clearance",
+        "description": "Upload verified identity & clearance record to platform documents.",
+        "requirementType": "DOCUMENT",
+        "isMandatory": true,
+        "weight": 1,
+        "minimumScore": null,
+        "requiredValue": "VERIFIED",
+        "credits": 0,
+        "sequence": 3,
+        "configuration": {
+          "acceptedMimeTypes": [
+            "application/pdf"
+          ]
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-tvet-1",
+        "qualificationId": "qual-tvet-ict5",
+        "code": "REQ-TVET-NET",
+        "title": "ICT 204 Computer Networking Competency",
+        "description": "Demonstrate IPv4 subnetting and LAN switching competency (min 50%).",
+        "requirementType": "COURSE_UNIT",
+        "isMandatory": true,
+        "weight": 2,
+        "minimumScore": 50,
+        "requiredValue": "ICT 204",
+        "credits": 10,
+        "sequence": 1,
+        "configuration": {
+          "moduleCode": "ICT 204"
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-tvet-2",
+        "qualificationId": "qual-tvet-ict5",
+        "code": "REQ-TVET-IND",
+        "title": "Industrial Attachment Logbook (12 Weeks)",
+        "description": "Completed employer-signed industrial attachment verification document.",
+        "requirementType": "WORK_EXPERIENCE",
+        "isMandatory": true,
+        "weight": 1,
+        "minimumScore": null,
+        "requiredValue": "12 weeks",
+        "credits": 8,
+        "sequence": 2,
+        "configuration": {
+          "requiredWeeks": 12
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-kas-1",
+        "qualificationId": "qual-kasneb-cpa1",
+        "code": "REQ-KAS-EXAM",
+        "title": "Official KASNEB Sitting Result Verification",
+        "description": "Submit KASNEB candidate sitting number and verified pass result slip.",
+        "requirementType": "EXTERNAL_EXAM",
+        "isMandatory": true,
+        "weight": 2,
+        "minimumScore": 50,
+        "requiredValue": "KASNEB-PASS",
+        "credits": 24,
+        "sequence": 1,
+        "configuration": {
+          "requiresExternalRef": true
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "qreq-nita-1",
+        "qualificationId": "qual-nita-cyber",
+        "code": "REQ-NITA-TRADE",
+        "title": "NITA Practical Network Defense Trade Test",
+        "description": "Pass hands-on incident containment & firewall hardening evaluation (min 60%).",
+        "requirementType": "PRACTICAL_ASSESSMENT",
+        "isMandatory": true,
+        "weight": 2,
+        "minimumScore": 60,
+        "requiredValue": "GRADE-II-PASS",
+        "credits": 20,
+        "sequence": 1,
+        "configuration": {
+          "examinerVerificationRequired": true
+        },
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "studentQualifications": [
+      {
+        "id": "sq-amina-icdl",
+        "studentRegNo": "HCA/STU/2026/001",
+        "studentName": "Amina Wanjiku",
+        "qualificationId": "qual-icdl-pro",
+        "status": "IN_PROGRESS",
+        "enrolledAt": "2026-09-10T08:00:00.000Z",
+        "targetCompletionDate": "2026-12-18",
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sq-amina-ai",
+        "studentRegNo": "HCA/STU/2026/001",
+        "studentName": "Amina Wanjiku",
+        "qualificationId": "qual-hitech-aiml",
+        "status": "REGISTERED",
+        "enrolledAt": "2026-10-05T08:00:00.000Z",
+        "targetCompletionDate": "2027-08-30",
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sq-brian-tvet",
+        "studentRegNo": "HCA/STU/2026/014",
+        "studentName": "Brian Kipkorir",
+        "qualificationId": "qual-tvet-ict5",
+        "status": "REQUIREMENTS_PENDING",
+        "enrolledAt": "2026-09-12T08:00:00.000Z",
+        "targetCompletionDate": "2027-04-16",
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sq-mercy-icdl",
+        "studentRegNo": "HCA/STU/2026/025",
+        "studentName": "Mercy Nyambura",
+        "qualificationId": "qual-icdl-pro",
+        "status": "CERTIFIED",
+        "enrolledAt": "2026-06-01T08:00:00.000Z",
+        "completedAt": "2026-11-20T12:00:00.000Z",
+        "approvedById": "usr-exam-001",
+        "approvedByName": "Dr. Kiprop Chemweno",
+        "approvedAt": "2026-11-20T11:45:00.000Z",
+        "digitalCertificateId": "cert-2026-001",
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "studentQualificationEvidence": [
+      {
+        "id": "sqe-amina-icdl-1",
+        "studentQualificationId": "sq-amina-icdl",
+        "requirementId": "qreq-icdl-1",
+        "studentRegNo": "HCA/STU/2026/001",
+        "status": "ACCEPTED",
+        "score": 88,
+        "textValue": "Passed Computer Essentials assessment and OS file management practicals.",
+        "submittedById": "stu-001",
+        "submittedByName": "Amina Wanjiku",
+        "submittedAt": "2026-11-10T10:00:00.000Z",
+        "reviewedById": "usr-exam-001",
+        "reviewedByName": "Dr. Kiprop Chemweno",
+        "reviewedAt": "2026-11-10T14:30:00.000Z",
+        "reviewNotes": "Verified against session EXM-2026-M01 mark sheet.",
+        "auditTrail": [
+          {
+            "action": "ACCEPTED",
+            "actorId": "usr-exam-001",
+            "actorName": "Dr. Kiprop Chemweno",
+            "actorRole": "EXAMINATIONS_OFFICER",
+            "note": "Verified ICDL-M01 pass at 88%.",
+            "timestamp": "2026-11-10T14:30:00.000Z"
+          }
+        ],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sqe-amina-icdl-2",
+        "studentQualificationId": "sq-amina-icdl",
+        "requirementId": "qreq-icdl-2",
+        "studentRegNo": "HCA/STU/2026/001",
+        "status": "ACCEPTED",
+        "score": 84,
+        "textValue": "ICDL-M03 Word Processing Practical Score 84/100.",
+        "fileUrl": "/api/documents/doc-icdl-m03-amina",
+        "submittedById": "stu-001",
+        "submittedByName": "Amina Wanjiku",
+        "submittedAt": "2026-11-18T12:00:00.000Z",
+        "reviewedById": "usr-hod-001",
+        "reviewedByName": "Prof. Mary Wangui",
+        "reviewedAt": "2026-11-19T15:00:00.000Z",
+        "reviewNotes": "Approved and released.",
+        "auditTrail": [
+          {
+            "action": "ACCEPTED",
+            "actorId": "usr-hod-001",
+            "actorName": "Prof. Mary Wangui",
+            "actorRole": "HOD",
+            "note": "Verified ICDL-M03 practical submission (84%).",
+            "timestamp": "2026-11-19T15:00:00.000Z"
+          }
+        ],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sqe-amina-icdl-4",
+        "studentQualificationId": "sq-amina-icdl",
+        "requirementId": "qreq-icdl-4",
+        "studentRegNo": "HCA/STU/2026/001",
+        "status": "ACCEPTED",
+        "score": 92,
+        "numericValue": 92,
+        "textValue": "Term 3 Attendance Compliance: 92%",
+        "submittedById": "usr-lect-001",
+        "submittedByName": "Dr. Peter Otieno",
+        "submittedAt": "2026-11-22T09:00:00.000Z",
+        "reviewedById": "usr-lect-001",
+        "reviewedByName": "Dr. Peter Otieno",
+        "reviewedAt": "2026-11-22T09:00:00.000Z",
+        "reviewNotes": "Attendance verified above 75% institutional minimum.",
+        "auditTrail": [
+          {
+            "action": "ACCEPTED",
+            "actorId": "usr-lect-001",
+            "actorName": "Dr. Peter Otieno",
+            "actorRole": "LECTURER",
+            "note": "Verified 92% attendance.",
+            "timestamp": "2026-11-22T09:00:00.000Z"
+          }
+        ],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sqe-amina-ai-1",
+        "studentQualificationId": "sq-amina-ai",
+        "requirementId": "qreq-ai-1",
+        "studentRegNo": "HCA/STU/2026/001",
+        "status": "SUBMITTED",
+        "textValue": "Campus Predictive Timetable & Attendance Assistant prototype uploaded.",
+        "fileUrl": "/api/documents/doc-ai-capstone-amina",
+        "submittedById": "stu-001",
+        "submittedByName": "Amina Wanjiku",
+        "submittedAt": "2026-11-23T16:10:00.000Z",
+        "auditTrail": [
+          {
+            "action": "SUBMITTED",
+            "actorId": "stu-001",
+            "actorName": "Amina Wanjiku",
+            "actorRole": "STUDENT",
+            "note": "Submitted capstone project architecture dossier for supervisor review.",
+            "timestamp": "2026-11-23T16:10:00.000Z"
+          }
+        ],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sqe-mercy-1",
+        "studentQualificationId": "sq-mercy-icdl",
+        "requirementId": "qreq-icdl-1",
+        "studentRegNo": "HCA/STU/2026/025",
+        "status": "ACCEPTED",
+        "score": 91,
+        "reviewedById": "usr-exam-001",
+        "reviewedByName": "Dr. Kiprop Chemweno",
+        "reviewedAt": "2026-11-15T10:00:00.000Z",
+        "auditTrail": [],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sqe-mercy-2",
+        "studentQualificationId": "sq-mercy-icdl",
+        "requirementId": "qreq-icdl-2",
+        "studentRegNo": "HCA/STU/2026/025",
+        "status": "ACCEPTED",
+        "score": 89,
+        "reviewedById": "usr-exam-001",
+        "reviewedByName": "Dr. Kiprop Chemweno",
+        "reviewedAt": "2026-11-16T10:00:00.000Z",
+        "auditTrail": [],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sqe-mercy-3",
+        "studentQualificationId": "sq-mercy-icdl",
+        "requirementId": "qreq-icdl-3",
+        "studentRegNo": "HCA/STU/2026/025",
+        "status": "ACCEPTED",
+        "score": 94,
+        "reviewedById": "usr-exam-001",
+        "reviewedByName": "Dr. Kiprop Chemweno",
+        "reviewedAt": "2026-11-18T10:00:00.000Z",
+        "auditTrail": [],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "sqe-mercy-4",
+        "studentQualificationId": "sq-mercy-icdl",
+        "requirementId": "qreq-icdl-4",
+        "studentRegNo": "HCA/STU/2026/025",
+        "status": "ACCEPTED",
+        "score": 96,
+        "reviewedById": "usr-exam-001",
+        "reviewedByName": "Dr. Kiprop Chemweno",
+        "reviewedAt": "2026-11-19T10:00:00.000Z",
+        "auditTrail": [],
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "qualificationEligibilityAudits": [],
+    "learningPathways": [
+      {
+        "id": "lp-icdl-mastery",
+        "awardingBodyId": "ab-icdl",
+        "qualificationId": "qual-icdl-pro",
+        "code": "PATH-ICDL-SPREADSHEETS",
+        "title": "Workplace Digital & Spreadsheet Mastery Path",
+        "description": "Bite-sized interactive lessons, formula challenges, and instant feedback designed to prepare candidates for ICDL practical certification.",
+        "level": "Intermediate",
+        "status": "PUBLISHED",
+        "isSequential": true,
+        "estimatedHours": 8,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lp-hitech-ai",
+        "awardingBodyId": "ab-adaptive",
+        "qualificationId": "qual-hitech-aiml",
+        "code": "PATH-HITECH-AI-CORE",
+        "title": "Applied Python & Data Reasoning Sprint",
+        "description": "Interactive coding, logic ordering, and ethical AI challenges with XP streaks and progressive levels.",
+        "level": "Foundation",
+        "status": "PUBLISHED",
+        "isSequential": false,
+        "estimatedHours": 10,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "learningModules": [
+      {
+        "id": "lmod-1",
+        "pathwayId": "lp-icdl-mastery",
+        "code": "UNIT-01",
+        "title": "Spreadsheet Formulas & Absolute References",
+        "description": "Master SUM, IF, VLOOKUP/XLOOKUP, and cell anchoring before practical assessments.",
+        "sequence": 1,
+        "unlockXpRequired": 0,
+        "estimatedMinutes": 35,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lmod-2",
+        "pathwayId": "lp-icdl-mastery",
+        "code": "UNIT-02",
+        "title": "Cyber Hygiene & Cloud Safety",
+        "description": "Spot phishing, manage encryption, and secure institutional credentials.",
+        "sequence": 2,
+        "unlockXpRequired": 50,
+        "estimatedMinutes": 30,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lmod-3",
+        "pathwayId": "lp-hitech-ai",
+        "code": "AI-01",
+        "title": "Data Pipelines & Model Evaluation",
+        "description": "Order ML workflows cleanly and distinguish precision vs recall metrics.",
+        "sequence": 1,
+        "unlockXpRequired": 0,
+        "estimatedMinutes": 40,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "learningLessons": [
+      {
+        "id": "lles-1",
+        "moduleId": "lmod-1",
+        "code": "LES-101",
+        "title": "Cell Ranges, SUM & Relative vs Absolute ($)",
+        "lessonType": "INTERACTIVE",
+        "content": {
+          "summary": "When copying formulas down a ledger column, relative references shift automatically while $ anchors fixed tax rates or fee ceilings.",
+          "keyConcepts": [
+            "=SUM(B2:B10) adds every numeric cell from B2 through B10",
+            "Prefixing column and row with $ ($C$2) locks a cell across copy-paste operations",
+            "Conditional =IF(score>=75, \"PASS\", \"REVIEW\") enforces pass thresholds cleanly"
+          ],
+          "readingMinutes": 5
+        },
+        "sequence": 1,
+        "xpReward": 30,
+        "estimatedMinutes": 12,
+        "isPublished": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lles-2",
+        "moduleId": "lmod-1",
+        "code": "LES-102",
+        "title": "Lookup Tables & Audit Checks",
+        "lessonType": "CHALLENGE",
+        "content": {
+          "summary": "Use XLOOKUP or VLOOKUP with exact match mode to pull student programme fees from master tariff tables.",
+          "keyConcepts": [
+            "Always specify FALSE / 0 for exact match when looking up registration numbers",
+            "Wrap lookups in IFERROR to surface clean missing-record flags instead of #N/A"
+          ],
+          "readingMinutes": 6
+        },
+        "sequence": 2,
+        "xpReward": 40,
+        "estimatedMinutes": 15,
+        "isPublished": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lles-3",
+        "moduleId": "lmod-2",
+        "code": "LES-201",
+        "title": "Phishing Detection & Two-Factor Defense",
+        "lessonType": "PRACTICE",
+        "content": {
+          "summary": "Verify sender domains, inspect TLS locks, and protect institutional portals with authenticator MFA.",
+          "keyConcepts": [
+            "Never share OTP or authenticator codes with anyone",
+            "Check full domain spelling before entering institutional credentials"
+          ],
+          "readingMinutes": 5
+        },
+        "sequence": 1,
+        "xpReward": 35,
+        "estimatedMinutes": 12,
+        "isPublished": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lles-4",
+        "moduleId": "lmod-3",
+        "code": "LES-AI-01",
+        "title": "Train, Validate & Evaluate Sequence",
+        "lessonType": "INTERACTIVE",
+        "content": {
+          "summary": "Prevent data leakage by splitting datasets before feature scaling or hyperparameter tuning.",
+          "keyConcepts": [
+            "Split Train / Validation / Test sets before fitting scalers",
+            "Never tune model hyperparameters directly on the final hold-out test set"
+          ],
+          "readingMinutes": 6
+        },
+        "sequence": 1,
+        "xpReward": 35,
+        "estimatedMinutes": 15,
+        "isPublished": true,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "learningExercises": [
+      {
+        "id": "lex-1",
+        "lessonId": "lles-1",
+        "exerciseType": "MULTIPLE_CHOICE",
+        "prompt": "Which formula locks both column C and row 2 when copied across rows and columns?",
+        "options": [
+          "$C$2",
+          "C$2",
+          "$C2",
+          "C2"
+        ],
+        "answerKey": "$C$2",
+        "explanation": "Placing $ before both the column letter and row number creates an absolute reference.",
+        "xpValue": 15,
+        "sequence": 1,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lex-2",
+        "lessonId": "lles-1",
+        "exerciseType": "FILL_BLANK",
+        "prompt": "Complete the Excel formula prefix that computes an arithmetic total of cells B2 through B10: =____(B2:B10)",
+        "options": [],
+        "answerKey": "SUM",
+        "explanation": "The SUM function totals numeric values across a range.",
+        "xpValue": 15,
+        "sequence": 2,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lex-3",
+        "lessonId": "lles-2",
+        "exerciseType": "TRUE_FALSE",
+        "prompt": "Using exact match mode (FALSE) in VLOOKUP prevents returning an approximate fee bracket when a registration code is missing.",
+        "options": [
+          "True",
+          "False"
+        ],
+        "answerKey": "True",
+        "explanation": "Exact match (FALSE / 0) guarantees only matching IDs return values instead of sorted approximations.",
+        "xpValue": 15,
+        "sequence": 1,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lex-4",
+        "lessonId": "lles-2",
+        "exerciseType": "MULTIPLE_SELECT",
+        "prompt": "Select ALL functions commonly used to handle lookup errors and summarize department fees cleanly.",
+        "options": [
+          "IFERROR",
+          "SUMIF",
+          "FONTBOLD",
+          "XLOOKUP"
+        ],
+        "answerKey": [
+          "IFERROR",
+          "SUMIF",
+          "XLOOKUP"
+        ],
+        "explanation": "IFERROR, SUMIF, and XLOOKUP are valid spreadsheet functions; FONTBOLD does not exist.",
+        "xpValue": 20,
+        "sequence": 2,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lex-5",
+        "lessonId": "lles-3",
+        "exerciseType": "ORDERING",
+        "prompt": "Arrange the phishing response steps in the safest institutional order.",
+        "options": [
+          "Report suspicious link to IT Security",
+          "Do not click links or enter credentials",
+          "Verify domain through official bookmark",
+          "Reset password if any token was shared"
+        ],
+        "answerKey": [
+          "Do not click links or enter credentials",
+          "Verify domain through official bookmark",
+          "Report suspicious link to IT Security",
+          "Reset password if any token was shared"
+        ],
+        "explanation": "Stop interaction first, verify independently, report to IT, and rotate credentials if exposed.",
+        "xpValue": 20,
+        "sequence": 1,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      },
+      {
+        "id": "lex-6",
+        "lessonId": "lles-4",
+        "exerciseType": "ORDERING",
+        "prompt": "Order the supervised machine learning workflow steps to avoid data leakage.",
+        "options": [
+          "Evaluate once on held-out test set",
+          "Split into Train / Validation / Test sets",
+          "Fit feature scaler on training split only",
+          "Train & tune model on Train / Validation"
+        ],
+        "answerKey": [
+          "Split into Train / Validation / Test sets",
+          "Fit feature scaler on training split only",
+          "Train & tune model on Train / Validation",
+          "Evaluate once on held-out test set"
+        ],
+        "explanation": "Splitting before fitting scalers keeps validation and test statistics out of training.",
+        "xpValue": 20,
+        "sequence": 1,
+        "createdAt": "2026-11-24T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "learningEnrollments": [
+      {
+        "id": "lenr-amina-icdl",
+        "studentRegNo": "HCA/STU/2026/001",
+        "studentName": "Amina Wanjiku",
+        "pathwayId": "lp-icdl-mastery",
+        "status": "ACTIVE",
+        "totalXp": 60,
+        "currentLevel": 1,
+        "currentStreakDays": 3,
+        "longestStreakDays": 5,
+        "lastActivityDate": "2026-11-24",
+        "completedLessonsCount": 1,
+        "badges": [
+          {
+            "code": "FIRST_LESSON",
+            "title": "First Milestone Completed",
+            "description": "Completed your first interactive digital mastery lesson.",
+            "earnedAt": "2026-11-22T10:00:00.000Z"
+          },
+          {
+            "code": "STREAK_3",
+            "title": "3-Day Learning Streak",
+            "description": "Maintained consistent daily practice across three days.",
+            "earnedAt": "2026-11-24T08:45:00.000Z"
+          }
+        ],
+        "enrolledAt": "2026-11-20T09:00:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "learningLessonProgress": [
+      {
+        "id": "llp-amina-1",
+        "enrollmentId": "lenr-amina-icdl",
+        "lessonId": "lles-1",
+        "studentRegNo": "HCA/STU/2026/001",
+        "status": "COMPLETED",
+        "bestScorePct": 100,
+        "xpAwarded": 30,
+        "attemptsCount": 1,
+        "completedAt": "2026-11-22T10:15:00.000Z",
+        "updatedAt": "2026-11-24T09:00:00.000Z"
+      }
+    ],
+    "learningExerciseAttempts": [
+      {
+        "id": "lea-amina-1",
+        "exerciseId": "lex-1",
+        "lessonId": "lles-1",
+        "studentRegNo": "HCA/STU/2026/001",
+        "submittedAnswer": "$C$2",
+        "isCorrect": true,
+        "scorePct": 100,
+        "feedback": "Correct! Placing $ before both the column letter and row number creates an absolute reference.",
+        "xpEarned": 15,
+        "idempotencyKey": "ex-xp:HCA/STU/2026/001:lex-1",
+        "attemptedAt": "2026-11-22T10:05:00.000Z"
+      },
+      {
+        "id": "lea-amina-2",
+        "exerciseId": "lex-2",
+        "lessonId": "lles-1",
+        "studentRegNo": "HCA/STU/2026/001",
+        "submittedAnswer": "SUM",
+        "isCorrect": true,
+        "scorePct": 100,
+        "feedback": "Correct! The SUM function totals numeric values across a range.",
+        "xpEarned": 15,
+        "idempotencyKey": "ex-xp:HCA/STU/2026/001:lex-2",
+        "attemptedAt": "2026-11-22T10:10:00.000Z"
+      }
+    ],
+    "learningXpTransactions": [
+      {
+        "id": "lxp-1",
+        "enrollmentId": "lenr-amina-icdl",
+        "studentRegNo": "HCA/STU/2026/001",
+        "pathwayId": "lp-icdl-mastery",
+        "sourceType": "EXERCISE",
+        "sourceId": "lex-1",
+        "idempotencyKey": "ex-xp:HCA/STU/2026/001:lex-1",
+        "xpDelta": 15,
+        "balanceAfter": 15,
+        "description": "Solved exercise lex-1 in Cell Ranges, SUM & Relative vs Absolute ($)",
+        "createdAt": "2026-11-22T10:05:00.000Z"
+      },
+      {
+        "id": "lxp-2",
+        "enrollmentId": "lenr-amina-icdl",
+        "studentRegNo": "HCA/STU/2026/001",
+        "pathwayId": "lp-icdl-mastery",
+        "sourceType": "EXERCISE",
+        "sourceId": "lex-2",
+        "idempotencyKey": "ex-xp:HCA/STU/2026/001:lex-2",
+        "xpDelta": 15,
+        "balanceAfter": 30,
+        "description": "Solved exercise lex-2 in Cell Ranges, SUM & Relative vs Absolute ($)",
+        "createdAt": "2026-11-22T10:10:00.000Z"
+      },
+      {
+        "id": "lxp-3",
+        "enrollmentId": "lenr-amina-icdl",
+        "studentRegNo": "HCA/STU/2026/001",
+        "pathwayId": "lp-icdl-mastery",
+        "sourceType": "LESSON_COMPLETION",
+        "sourceId": "lles-1",
+        "idempotencyKey": "lesson-xp:HCA/STU/2026/001:lles-1",
+        "xpDelta": 30,
+        "balanceAfter": 60,
+        "description": "Completed lesson LES-101: Cell Ranges, SUM & Relative vs Absolute ($)",
+        "createdAt": "2026-11-22T10:15:00.000Z"
+      }
+    ],
     "sequences": {
       "txSeq": 4,
-      "qSeq": 4,
+      "qSeq": 6,
       "paperSeq": 1,
       "certSeq": 1
     }
-  }
+  },
+  "qrCodes": [
+    {
+      "id": "qr-stu-001",
+      "code": "HTQR-STU-2026-001",
+      "type": "STUDENT_ID",
+      "status": "ACTIVE",
+      "tokenHash": "0df88aeb9c58c76ced89e825607e5df505a41b351c297c90d9630eadce64ae80",
+      "ownerUserId": "HCA/STU/2026/001",
+      "ownerLabel": "Amina Wanjiku",
+      "referenceId": "HCA/STU/2026/001",
+      "referenceType": "Student",
+      "label": "Student ID Card — Amina Wanjiku",
+      "metadataJson": {
+        "campus": "Nairobi Main Campus",
+        "programmeCode": "ICDL-001"
+      },
+      "expiresAt": null,
+      "revokedAt": null,
+      "revokedById": null,
+      "createdById": "usr-admin-001",
+      "createdByName": "Grace Nyambura",
+      "createdAt": "2026-11-24T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "lastScannedAt": null
+    },
+    {
+      "id": "qr-stu-025",
+      "code": "HTQR-STU-2026-025",
+      "type": "STUDENT_ID",
+      "status": "ACTIVE",
+      "tokenHash": "2a7a6e0c1fa6d67c2fd0e0b21b19a852dd8431a61dd963975340c673d9a67bc7",
+      "ownerUserId": "HCA/STU/2026/025",
+      "ownerLabel": "Mercy Nyambura",
+      "referenceId": "HCA/STU/2026/025",
+      "referenceType": "Student",
+      "label": "Student ID Card — Mercy Nyambura",
+      "metadataJson": {
+        "campus": "Nairobi Main Campus",
+        "programmeCode": "ICDL-001"
+      },
+      "expiresAt": null,
+      "revokedAt": null,
+      "revokedById": null,
+      "createdById": "usr-admin-001",
+      "createdByName": "Grace Nyambura",
+      "createdAt": "2026-11-24T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "lastScannedAt": null
+    },
+    {
+      "id": "qr-stf-lect-001",
+      "code": "HTQR-STF-2026-001",
+      "type": "STAFF_ID",
+      "status": "ACTIVE",
+      "tokenHash": "e1ae5985c2d1e6e26c42d448664309d9402ccf0b9f591a1f6fb2717393d5c2e1",
+      "ownerUserId": "usr-lect-001",
+      "ownerLabel": "Dr. Peter Otieno",
+      "referenceId": "usr-lect-001",
+      "referenceType": "Staff",
+      "label": "Staff ID Badge — Dr. Peter Otieno",
+      "metadataJson": {
+        "department": "School of Computing & Informatics",
+        "campus": "Nairobi Main Campus"
+      },
+      "expiresAt": null,
+      "revokedAt": null,
+      "revokedById": null,
+      "createdById": "usr-admin-001",
+      "createdByName": "Grace Nyambura",
+      "createdAt": "2026-11-24T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "lastScannedAt": null
+    },
+    {
+      "id": "qr-doc-cert-001",
+      "code": "HTQR-DOC-2026-001",
+      "type": "DOCUMENT_VERIFICATION",
+      "status": "ACTIVE",
+      "tokenHash": "1c2e973b595a4bbb8845e88894b1889b8dbd89ea11a6dc3f5c852dfc7cbd01b5",
+      "ownerUserId": "HCA/STU/2026/025",
+      "ownerLabel": "Mercy Nyambura",
+      "referenceId": "HCA-CERT-2026-0001",
+      "referenceType": "DigitalCertificate",
+      "label": "Certificate Verification — HCA-CERT-2026-0001",
+      "metadataJson": {
+        "serialNumber": "HCA-CERT-2026-0001",
+        "examBody": "ICDL"
+      },
+      "expiresAt": null,
+      "revokedAt": null,
+      "revokedById": null,
+      "createdById": "usr-exam-001",
+      "createdByName": "Dr. Kiprop Chemweno",
+      "createdAt": "2026-11-24T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "lastScannedAt": null
+    },
+    {
+      "id": "qr-evt-001",
+      "code": "HTQR-EVT-2026-001",
+      "type": "EVENT",
+      "status": "ACTIVE",
+      "tokenHash": "8639c04bbc8019e7b77f8165a4ad1eabe83004e8e439220e87fb41f50cfd00b4",
+      "ownerUserId": null,
+      "ownerLabel": "College Events Office",
+      "referenceId": "evt-tech-summit",
+      "referenceType": "CollegeEvent",
+      "label": "Event Check-In — Digital Skills & Innovation Summit",
+      "metadataJson": {
+        "venue": "Main Auditorium"
+      },
+      "expiresAt": "2027-01-31T23:59:59.000Z",
+      "revokedAt": null,
+      "revokedById": null,
+      "createdById": "usr-admin-001",
+      "createdByName": "Grace Nyambura",
+      "createdAt": "2026-11-24T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "lastScannedAt": null
+    },
+    {
+      "id": "qr-lib-001",
+      "code": "HTQR-LIB-2026-001",
+      "type": "LIBRARY",
+      "status": "ACTIVE",
+      "tokenHash": "8c99aac84755447f53cb242570af56516c3f616aaa6d3a171d144ba3d3eb1748",
+      "ownerUserId": null,
+      "ownerLabel": "Learning Resource Centre",
+      "referenceId": "LIB-BK-2026-041",
+      "referenceType": "LibraryResource",
+      "label": "Library Circulation — ICDL Spreadsheets Lab Manual",
+      "metadataJson": {
+        "shelf": "ICT-B2",
+        "loanPeriodDays": 14
+      },
+      "expiresAt": null,
+      "revokedAt": null,
+      "revokedById": null,
+      "createdById": "usr-lib-001",
+      "createdByName": "Chief Librarian",
+      "createdAt": "2026-11-24T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "lastScannedAt": null
+    },
+    {
+      "id": "qr-ast-001",
+      "code": "HTQR-AST-2026-001",
+      "type": "ASSET",
+      "status": "ACTIVE",
+      "tokenHash": "00b04007dbf85486e414e040d0b7a6ce0c6e7a5e63ec3a960229781688457e36",
+      "ownerUserId": null,
+      "ownerLabel": "ICT Lab Operations",
+      "referenceId": "AST-LAB1-PC01",
+      "referenceType": "Asset",
+      "label": "Lab Workstation — Computer Lab 01 Station PC-01",
+      "metadataJson": {
+        "campus": "Nairobi Main Campus",
+        "location": "Computer Lab 01"
+      },
+      "expiresAt": null,
+      "revokedAt": null,
+      "revokedById": null,
+      "createdById": "usr-admin-001",
+      "createdByName": "Grace Nyambura",
+      "createdAt": "2026-11-24T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "lastScannedAt": null
+    }
+  ],
+  "qrScanLogs": [
+    {
+      "id": "qrlog-seed-001",
+      "qrCodeId": "qr-doc-cert-001",
+      "code": "HTQR-DOC-2026-001",
+      "type": "DOCUMENT_VERIFICATION",
+      "scannedById": "usr-admin-001",
+      "scannedByName": "Grace Nyambura",
+      "scannedByRole": "ADMIN",
+      "purpose": "DOCUMENT_VERIFY",
+      "status": "SUCCESS",
+      "ipAddress": "127.0.0.1",
+      "deviceInfo": "Registrar Desktop Console",
+      "detail": "Verified authentic certificate HCA-CERT-2026-0001.",
+      "metadataJson": {
+        "serialNumber": "HCA-CERT-2026-0001"
+      },
+      "scannedAt": "2026-11-24T09:00:00.000Z"
+    }
+  ]
 }

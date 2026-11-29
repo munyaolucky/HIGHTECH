@@ -1,0 +1,869 @@
+## **Next implementation slice: Examination Management and Marking**
+
+This stage connects the adaptive assessments to HI-TECH College’s existing examination system. It must extend the existing exam routes and `UnitResult` workflow rather than create duplicate examination records.
+
+The implementation covers:
+
+1. Examination sessions, schedules and candidate registration.
+2. Candidate eligibility and examination attendance.
+3. Supervisor dashboard with live candidate statuses.
+4. Practical examination submissions and file evidence.
+5. Objective, essay and practical marking.
+6. Rubrics, moderation and second marking.
+7. AI-assisted marking with mandatory lecturer approval.
+8. Result approval, release and qualification-eligibility integration.
+
+**Integration note:** I don't have the current repository source in this conversation. The code below is a proposed implementation contract, not a claim that files have been changed or tested. Existing model and field names must be reconciled against your current Prisma schema before migration.
+
+### **1. Prisma schema additions**
+
+Add these models alongside the existing examination models. The ID fields deliberately remain scalar references for now, so this proposal does not assume the names of your existing `Exam`, `ExamSubmission` or `Student` models. Connect the relations after checking the current schema.
+
+```
+enum ExamSessionStatus {
+  SCHEDULED
+  READY
+  LIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum ExamCandidateStatus {
+  REGISTERED
+  CHECKED_IN
+  ACTIVE
+  DISCONNECTED
+  SUBMITTED
+  EXPIRED
+  TERMINATED
+  ABSENT
+}
+
+enum ExamIncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ExamIncidentStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum ExamMarkingStatus {
+  PENDING
+  IN_PROGRESS
+  SUBMITTED
+  MODERATED
+  APPROVED
+  REJECTED
+}
+
+enum ExamMarkingRound {
+  FIRST
+  SECOND
+  FINAL
+}
+
+enum ExamResultDecisionStatus {
+  PENDING
+  APPROVED
+  WITHHELD
+  REJECTED
+  RELEASED
+}
+
+model ExamSession {
+  id                String            @id @default(cuid())
+  examId            String
+  title             String
+  venue             String?
+  startsAt          DateTime
+  endsAt            DateTime
+  status            ExamSessionStatus @default(SCHEDULED)
+  instructions      String?
+  supervisorIds     String[]          @default([])
+  createdById       String
+  candidates        ExamCandidate[]
+  incidents         ExamIncident[]
+  resultDecisions   ExamResultDecision[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([examId, startsAt])
+  @@index([status, startsAt])
+}
+
+model ExamCandidate {
+  id                String              @id @default(cuid())
+  sessionId         String
+  studentId         String
+  registrationCode  String
+  status            ExamCandidateStatus @default(REGISTERED)
+  checkedInAt       DateTime?
+  startedAt         DateTime?
+  lastHeartbeatAt   DateTime?
+  disconnectedAt    DateTime?
+  submittedAt       DateTime?
+  terminatedAt      DateTime?
+  terminationReason String?
+  submissionId      String?
+  session           ExamSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  incidents         ExamIncident[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([sessionId, studentId])
+  @@unique([sessionId, registrationCode])
+  @@index([sessionId, status])
+  @@index([studentId, createdAt])
+}
+
+model ExamIncident {
+  id              String              @id @default(cuid())
+  sessionId       String
+  candidateId     String?
+  reportedById    String
+  category        String
+  description     String
+  severity        ExamIncidentSeverity @default(MEDIUM)
+  status          ExamIncidentStatus   @default(OPEN)
+  resolution      String?
+  resolvedById    String?
+  resolvedAt      DateTime?
+  session         ExamSession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  candidate       ExamCandidate?       @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([sessionId, status, severity])
+  @@index([candidateId, createdAt])
+}
+
+model ExamMarkingRubric {
+  id          String                 @id @default(cuid())
+  examId      String
+  title       String
+  description String?
+  totalMarks  Decimal                @db.Decimal(8, 2)
+  isActive    Boolean                @default(true)
+  criteria    ExamMarkingCriterion[]
+  createdById String
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@index([examId, isActive])
+}
+
+model ExamMarkingCriterion {
+  id          String           @id @default(cuid())
+  rubricId    String
+  title       String
+  description String?
+  maxMarks    Decimal          @db.Decimal(8, 2)
+  sortOrder   Int              @default(0)
+  rubric      ExamMarkingRubric @relation(fields: [rubricId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([rubricId, sortOrder])
+}
+
+model ExamMarkingRecord {
+  id             String            @id @default(cuid())
+  submissionId  String
+  markerId       String
+  round          ExamMarkingRound  @default(FIRST)
+  status         ExamMarkingStatus @default(PENDING)
+  marksAwarded   Decimal           @default(0) @db.Decimal(8, 2)
+  maximumMarks   Decimal           @db.Decimal(8, 2)
+  feedback       String?
+  markingData    Json?
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  approvedById   String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([submissionId, markerId, round])
+  @@index([submissionId, status])
+  @@index([markerId, status])
+}
+
+model ExamModerationRecord {
+  id               String   @id @default(cuid())
+  markingRecordId  String
+  moderatorId      String
+  originalMarks    Decimal  @db.Decimal(8, 2)
+  moderatedMarks   Decimal  @db.Decimal(8, 2)
+  reason           String
+  decision         String
+  createdAt        DateTime @default(now())
+
+  @@index([markingRecordId, createdAt])
+}
+
+model ExamResultDecision {
+  id             String                   @id @default(cuid())
+  sessionId      String
+  studentId      String
+  submissionId   String
+  status         ExamResultDecisionStatus @default(PENDING)
+  finalMarks     Decimal?                 @db.Decimal(8, 2)
+  grade          String?
+  decisionNote   String?
+  decidedById    String?
+  decidedAt      DateTime?
+  releasedAt     DateTime?
+  session        ExamSession              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  @@unique([sessionId, studentId])
+  @@index([sessionId, status])
+  @@index([studentId, status])
+}
+```
+
+**Important design rules**
+
+- `ExamCandidate.submissionId` must point to the existing submission record. Do not create a second submission system if one already exists.
+- `ExamMarkingRecord` stores a marker's assessment of a submission. A second marker creates a separate `SECOND` round.
+- `ExamResultDecision` controls approval and release; a marker must not release results merely by submitting marks.
+- Keep examination results separate from `UnitResult` until the existing academic approval workflow explicitly transfers approved results into it.
+- AI-generated marks must be stored as suggestions in `markingData`, never as an approved final result.
+
+### **2. Supervisor dashboard service**
+
+Create `apps/api/src/services/exam-supervisor.ts`.
+
+This service provides session statistics, candidate inspection, heartbeat updates, incident reporting and controlled termination. The authenticated user and permission checks belong in the route middleware.
+
+```
+import { PrismaClient, ExamCandidateStatus } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+export async function getSessionMonitor(sessionId: string) {
+  const session = await prisma.examSession.findUnique({
+    where: { id: sessionId },
+    include: {
+      candidates: {
+        orderBy: { registrationCode: "asc" },
+        include: {
+          incidents: {
+            orderBy: { createdAt: "desc" },
+            take: 5,
+          },
+        },
+      },
+      incidents: {
+        where: { status: { in: ["OPEN", "UNDER_REVIEW"] } },
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+
+  if (!session) {
+    throw new Error("EXAM_SESSION_NOT_FOUND");
+  }
+
+  const counts = {
+    registered: 0,
+    checkedIn: 0,
+    active: 0,
+    disconnected: 0,
+    submitted: 0,
+    expired: 0,
+    terminated: 0,
+    absent: 0,
+  };
+
+  for (const candidate of session.candidates) {
+    switch (candidate.status) {
+      case "REGISTERED":
+        counts.registered++;
+        break;
+      case "CHECKED_IN":
+        counts.checkedIn++;
+        break;
+      case "ACTIVE":
+        counts.active++;
+        break;
+      case "DISCONNECTED":
+        counts.disconnected++;
+        break;
+      case "SUBMITTED":
+        counts.submitted++;
+        break;
+      case "EXPIRED":
+        counts.expired++;
+        break;
+      case "TERMINATED":
+        counts.terminated++;
+        break;
+      case "ABSENT":
+        counts.absent++;
+        break;
+    }
+  }
+
+  return {
+    session: {
+      id: session.id,
+      title: session.title,
+      examId: session.examId,
+      startsAt: session.startsAt,
+      endsAt: session.endsAt,
+      status: session.status,
+    },
+    counts,
+    candidates: session.candidates,
+    openIncidents: session.incidents,
+  };
+}
+
+export async function recordCandidateHeartbeat(
+  candidateId: string,
+  studentId: string,
+) {
+  const candidate = await prisma.examCandidate.findFirst({
+    where: { id: candidateId, studentId },
+  });
+
+  if (!candidate) {
+    throw new Error("CANDIDATE_NOT_FOUND");
+  }
+
+  if (candidate.status !== "ACTIVE" &&
+      candidate.status !== "DISCONNECTED") {
+    throw new Error("CANDIDATE_NOT_ACTIVE");
+  }
+
+  return prisma.examCandidate.update({
+    where: { id: candidate.id },
+    data: {
+      status: "ACTIVE",
+      lastHeartbeatAt: new Date(),
+      disconnectedAt: null,
+    },
+  });
+}
+
+export async function markCandidateDisconnected(
+  candidateId: string,
+) {
+  const candidate = await prisma.examCandidate.findUnique({
+    where: { id: candidateId },
+  });
+
+  if (!candidate) {
+    throw new Error("CANDIDATE_NOT_FOUND");
+  }
+
+  if (candidate.status !== "ACTIVE") {
+    return candidate;
+  }
+
+  return prisma.examCandidate.update({
+    where: { id: candidateId },
+    data: {
+      status: "DISCONNECTED",
+      disconnectedAt: new Date(),
+    },
+  });
+}
+
+export async function terminateCandidate(input: {
+  candidateId: string;
+  supervisorId: string;
+  reason: string;
+}) {
+  const reason = input.reason.trim();
+
+  if (reason.length < 10) {
+    throw new Error("TERMINATION_REASON_TOO_SHORT");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const candidate = await tx.examCandidate.findUnique({
+      where: { id: input.candidateId },
+    });
+
+    if (!candidate) {
+      throw new Error("CANDIDATE_NOT_FOUND");
+    }
+
+    if (
+      candidate.status === "SUBMITTED" ||
+      candidate.status === "EXPIRED" ||
+      candidate.status === "TERMINATED"
+    ) {
+      throw new Error("CANDIDATE_CANNOT_BE_TERMINATED");
+    }
+
+    const updated = await tx.examCandidate.update({
+      where: { id: candidate.id },
+      data: {
+        status: "TERMINATED",
+        terminatedAt: new Date(),
+        terminationReason: reason,
+      },
+    });
+
+    await tx.examIncident.create({
+      data: {
+        sessionId: candidate.sessionId,
+        candidateId: candidate.id,
+        reportedById: input.supervisorId,
+        category: "SUPERVISOR_TERMINATION",
+        description: reason,
+        severity: "HIGH",
+      },
+    });
+
+    return updated;
+  });
+}
+
+export async function reportExamIncident(input: {
+  sessionId: string;
+  candidateId?: string;
+  supervisorId: string;
+  category: string;
+  description: string;
+  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+}) {
+  if (input.description.trim().length < 10) {
+    throw new Error("INCIDENT_DESCRIPTION_TOO_SHORT");
+  }
+
+  if (input.candidateId) {
+    const candidate = await prisma.examCandidate.findFirst({
+      where: {
+        id: input.candidateId,
+        sessionId: input.sessionId,
+      },
+      select: { id: true },
+    });
+
+    if (!candidate) {
+      throw new Error("CANDIDATE_NOT_IN_SESSION");
+    }
+  }
+
+  return prisma.examIncident.create({
+    data: {
+      sessionId: input.sessionId,
+      candidateId: input.candidateId,
+      reportedById: input.supervisorId,
+      category: input.category,
+      description: input.description.trim(),
+      severity: input.severity,
+    },
+  });
+}
+```
+
+Remove the unused `ExamCandidateStatus` import if your lint configuration treats unused imports as errors.
+
+### **3. Marking service**
+
+Create `apps/api/src/services/exam-marking.ts`.
+
+The service enforces the separation between marking, moderation and final approval. It does not automatically publish marks.
+
+```
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+type MarkInput = {
+  submissionId: string;
+  markerId: string;
+  round: "FIRST" | "SECOND" | "FINAL";
+  marksAwarded: number;
+  maximumMarks: number;
+  feedback?: string;
+  markingData?: Record<string, unknown>;
+};
+
+export async function saveExamMark(input: MarkInput) {
+  if (!Number.isFinite(input.marksAwarded) ||
+      !Number.isFinite(input.maximumMarks)) {
+    throw new Error("INVALID_MARK_VALUE");
+  }
+
+  if (input.maximumMarks <= 0 ||
+      input.marksAwarded < 0 ||
+      input.marksAwarded > input.maximumMarks) {
+    throw new Error("MARK_OUT_OF_RANGE");
+  }
+
+  const existing = await prisma.examMarkingRecord.findUnique({
+    where: {
+      submissionId_markerId_round: {
+        submissionId: input.submissionId,
+        markerId: input.markerId,
+        round: input.round,
+      },
+    },
+  });
+
+  if (existing?.status === "APPROVED") {
+    throw new Error("APPROVED_MARK_CANNOT_BE_CHANGED");
+  }
+
+  return prisma.examMarkingRecord.upsert({
+    where: {
+      submissionId_markerId_round: {
+        submissionId: input.submissionId,
+        markerId: input.markerId,
+        round: input.round,
+      },
+    },
+    create: {
+      submissionId: input.submissionId,
+      markerId: input.markerId,
+      round: input.round,
+      marksAwarded: input.marksAwarded,
+      maximumMarks: input.maximumMarks,
+      feedback: input.feedback,
+      markingData: input.markingData,
+      status: "SUBMITTED",
+      submittedAt: new Date(),
+    },
+    update: {
+      marksAwarded: input.marksAwarded,
+      maximumMarks: input.maximumMarks,
+      feedback: input.feedback,
+      markingData: input.markingData,
+      status: "SUBMITTED",
+      submittedAt: new Date(),
+    },
+  });
+}
+
+export async function compareMarkingRounds(submissionId: string) {
+  const records = await prisma.examMarkingRecord.findMany({
+    where: {
+      submissionId,
+      status: { in: ["SUBMITTED", "MODERATED", "APPROVED"] },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const first = records.find((record) => record.round === "FIRST");
+  const second = records.find((record) => record.round === "SECOND");
+
+  if (!first) {
+    throw new Error("FIRST_MARKING_NOT_FOUND");
+  }
+
+  if (!second) {
+    return {
+      requiresSecondMarking: false,
+      firstMark: Number(first.marksAwarded),
+      secondMark: null,
+      difference: null,
+    };
+  }
+
+  const difference = Math.abs(
+    Number(first.marksAwarded) - Number(second.marksAwarded),
+  );
+
+  return {
+    requiresSecondMarking: true,
+    firstMark: Number(first.marksAwarded),
+    secondMark: Number(second.marksAwarded),
+    difference,
+  };
+}
+
+export async function moderateExamMark(input: {
+  markingRecordId: string;
+  moderatorId: string;
+  moderatedMarks: number;
+  reason: string;
+}) {
+  if (input.reason.trim().length < 10) {
+    throw new Error("MODERATION_REASON_TOO_SHORT");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const record = await tx.examMarkingRecord.findUnique({
+      where: { id: input.markingRecordId },
+    });
+
+    if (!record) {
+      throw new Error("MARKING_RECORD_NOT_FOUND");
+    }
+
+    if (record.status !== "SUBMITTED") {
+      throw new Error("MARK_NOT_READY_FOR_MODERATION");
+    }
+
+    const maximum = Number(record.maximumMarks);
+
+    if (
+      !Number.isFinite(input.moderatedMarks) ||
+      input.moderatedMarks < 0 ||
+      input.moderatedMarks > maximum
+    ) {
+      throw new Error("MODERATED_MARK_OUT_OF_RANGE");
+    }
+
+    await tx.examModerationRecord.create({
+      data: {
+        markingRecordId: record.id,
+        moderatorId: input.moderatorId,
+        originalMarks: record.marksAwarded,
+        moderatedMarks: input.moderatedMarks,
+        reason: input.reason.trim(),
+        decision: "MODIFIED",
+      },
+    });
+
+    return tx.examMarkingRecord.update({
+      where: { id: record.id },
+      data: {
+        marksAwarded: input.moderatedMarks,
+        status: "MODERATED",
+      },
+    });
+  });
+}
+
+export async function approveExamMark(input: {
+  markingRecordId: string;
+  approverId: string;
+}) {
+  return prisma.examMarkingRecord.updateMany({
+    where: {
+      id: input.markingRecordId,
+      status: { in: ["SUBMITTED", "MODERATED"] },
+      markerId: { not: input.approverId },
+    },
+    data: {
+      status: "APPROVED",
+      approvedAt: new Date(),
+      approvedById: input.approverId,
+    },
+  });
+}
+```
+
+The approval function above is a basic separation-of-duties safeguard. Production approval must additionally verify the user's examination approval permission, the exam's marking policy, required second marking and moderation status. A `count` of zero must be treated as a failed approval, not success.
+
+### **4. API endpoints and permission contract**
+
+Extend the existing examination router rather than mounting a duplicate router with overlapping paths.
+
+| Method | Endpoint                                   | Permission                   | Purpose                |
+| ------ | ------------------------------------------ | ---------------------------- | ---------------------- |
+| GET    | `/sessions/:id/monitor`                    | `exams.supervise`            | Live session dashboard |
+| POST   | `/sessions/:id/incidents`                  | `exams.incidents.create`     | Report incident        |
+| POST   | `/candidates/:id/heartbeat`                | Authenticated candidate      | Update connection      |
+| POST   | `/candidates/:id/terminate`                | `exams.candidates.terminate` | Terminate with reason  |
+| POST   | `/submissions/:id/marks`                   | `exams.mark`                 | Submit lecturer marks  |
+| GET    | `/submissions/:id/mark-comparison`         | `exams.moderate`             | Compare marking rounds |
+| POST   | `/marking/:id/moderate`                    | `exams.moderate`             | Record moderation      |
+| POST   | `/marking/:id/approve`                     | `exams.marks.approve`        | Approve a mark         |
+| POST   | `/sessions/:id/results/:studentId/approve` | `exams.results.approve`      | Approve final result   |
+| POST   | `/sessions/:id/results/:studentId/release` | `exams.results.release`      | Release result         |
+
+**Security requirements**
+
+- Derive `studentId`, `markerId`, supervisor identity and approver identity from the authenticated session. Never trust those IDs from request bodies.
+- Verify that the supervisor is assigned to the session or has an authorised higher-level permission.
+- Verify that a candidate belongs to the session before allowing an intervention.
+- Do not allow a lecturer to approve their own marks where independent approval is required.
+- Log every intervention, marking change, moderation decision and result release in the institution's audit system.
+- Do not expose answer keys or private marking notes through student endpoints.
+
+### **5. Result approval and release**
+
+Add to `apps/api/src/services/exam-results.ts`.
+
+This keeps result approval separate from lecturer marking and prevents releasing a result that has no approved marking record.
+
+```
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+export async function approveExamResult(input: {
+  sessionId: string;
+  studentId: string;
+  submissionId: string;
+  approverId: string;
+  finalMarks: number;
+  maximumMarks: number;
+  grade?: string;
+  note?: string;
+}) {
+  if (
+    !Number.isFinite(input.finalMarks) ||
+    !Number.isFinite(input.maximumMarks) ||
+    input.maximumMarks <= 0 ||
+    input.finalMarks < 0 ||
+    input.finalMarks > input.maximumMarks
+  ) {
+    throw new Error("INVALID_FINAL_MARKS");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const candidate = await tx.examCandidate.findFirst({
+      where: {
+        sessionId: input.sessionId,
+        studentId: input.studentId,
+        submissionId: input.submissionId,
+        status: "SUBMITTED",
+      },
+    });
+
+    if (!candidate) {
+      throw new Error("SUBMITTED_CANDIDATE_NOT_FOUND");
+    }
+
+    const approvedMark = await tx.examMarkingRecord.findFirst({
+      where: {
+        submissionId: input.submissionId,
+        status: "APPROVED",
+      },
+    });
+
+    if (!approvedMark) {
+      throw new Error("APPROVED_MARKING_REQUIRED");
+    }
+
+    const existing = await tx.examResultDecision.findUnique({
+      where: {
+        sessionId_studentId: {
+          sessionId: input.sessionId,
+          studentId: input.studentId,
+        },
+      },
+    });
+
+    if (existing?.status === "RELEASED") {
+      throw new Error("RESULT_ALREADY_RELEASED");
+    }
+
+    return tx.examResultDecision.upsert({
+      where: {
+        sessionId_studentId: {
+          sessionId: input.sessionId,
+          studentId: input.studentId,
+        },
+      },
+      create: {
+        sessionId: input.sessionId,
+        studentId: input.studentId,
+        submissionId: input.submissionId,
+        status: "APPROVED",
+        finalMarks: input.finalMarks,
+        grade: input.grade,
+        decisionNote: input.note,
+        decidedById: input.approverId,
+        decidedAt: new Date(),
+      },
+      update: {
+        status: "APPROVED",
+        finalMarks: input.finalMarks,
+        grade: input.grade,
+        decisionNote: input.note,
+        decidedById: input.approverId,
+        decidedAt: new Date(),
+      },
+    });
+  });
+}
+
+export async function releaseExamResult(input: {
+  sessionId: string;
+  studentId: string;
+}) {
+  return prisma.$transaction(async (tx) => {
+    const decision = await tx.examResultDecision.findUnique({
+      where: {
+        sessionId_studentId: {
+          sessionId: input.sessionId,
+          studentId: input.studentId,
+        },
+      },
+    });
+
+    if (!decision || decision.status !== "APPROVED") {
+      throw new Error("RESULT_NOT_APPROVED");
+    }
+
+    return tx.examResultDecision.update({
+      where: { id: decision.id },
+      data: {
+        status: "RELEASED",
+        releasedAt: new Date(),
+      },
+    });
+  });
+}
+```
+
+The final marks supplied to approval must be checked against the approved marking record and the exam's configured marking policy. The code above establishes the workflow boundary; it does not yet implement grade-band calculation, second-marker reconciliation or transfer into the existing `UnitResult` model.
+
+### **6. Examination Supervisor Dashboard UI specification**
+
+[Why Live Proctoring is Key to Conducting High-Stake Online Exams](https://images.openai.com/static-rsc-4/6HOTFPcXE4H60PC8O3iDmqSqePGOHaP4yd3gv6MeZ_jip9Tws2HfzZGhHAHdyEHcEH6mafo2yj3Fon9vYl7GxiIuZUGnSI5x7c5qugnteqhpTm1ChGmEENII-inlTtxUyJEuEElMyao5dp66J3NOK16GFM3GiSdeuwTKK0oZ-hA?purpose=inline)
+
+[Online Exam Platform Checklist: How to Choose the Right One | Synap Blog](https://images.openai.com/static-rsc-4/HfoHCguhqE6z62hXL-cZnEinonLPaIoiHO4qYUxXJVbwackUMjy-f3GqGqKuGQlwu5bkT8IZGNZX-e4N1cyf1oUbvuASwfenbJdggwYVq7FBgMGml2RN_MZUSwpiL_IoTUA4Gp7OfcvV9Ax9UBP6_KqivvtTUdBODaPRIg66Hec?purpose=inline)
+
+[Coordinator dashboard](https://images.openai.com/static-rsc-4/CQ59Z5tCAtDMxn6FJB2WRJbpqWR79rDjrW29JrQEeseqFDdgSMx5cPJvrMNaI7tTdxPkHBXgGJE7w7b0FYXTO4lVAl6mQJ01xJzK8bWN1jvB-nCxirb2vsSwUODRBZtu09O7xEHKm8UVNkb4opHnPeVOk6-1mqidLaY7CznQg7c?purpose=inline)
+
+14
+
+The supervisor dashboard should have these sections:
+
+| Dashboard area           | Required information and actions                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------ |
+| Session overview         | Exam name, session time, venue, supervisor and session status                              |
+| Candidate statistics     | Registered, checked in, active, disconnected, submitted, expired, terminated and absent    |
+| Live candidate table     | Registration number, student, connection, start time, last heartbeat and submission status |
+| Candidate inspection     | Candidate details, attendance, submission, incidents and permitted recovery actions        |
+| Incident centre          | Severity, incident category, candidate, reporter, status and resolution                    |
+| Supervisor interventions | Reconnect assistance, manual submission, termination and recovery with reasons             |
+| Examination reports      | Attendance, candidate activity, submission and incident reports                            |
+| Audit history            | Who performed an action, what changed, when and why                                        |
+
+The separate student **Exam and Assessment** area should show upcoming examinations, eligibility, examination instructions, check-in, active exam, saved answers, submission confirmation and released results. It should not expose supervisor controls or marking tools.
+
+### **7. Next integration and verification**
+
+Before adding these models to the live schema, inspect the current source and reconcile the proposed scalar IDs with existing records. In particular, check:
+
+- `apps/api/prisma/schema.prisma`
+- `apps/api/src/routes/exams.ts` or the actual examination route modules
+- Existing submission and answer models
+- Existing `UnitResult` approval/release workflow
+- The current supervisor dashboard and student examination components
+
+After reconciliation, run:
+
+```
+cd apps/api
+npx prisma format
+npx prisma validate
+npx prisma migrate dev --name extend_exam_supervision_and_marking
+npx prisma generate
+npx tsc --noEmit
+```
+
+Then test candidate ownership, session access, termination audit records, duplicate marking, second-marker restrictions, moderation, approval and result release.
+
+**Next slice:** examination question bank and practical examination engine — question authoring, question versions, randomised papers, matching/order/numeric/tolerance marking, practical task instructions, file uploads, desktop-software evidence, and lecturer marking rubrics.
+
+Status: Proposed code only. No repository files have been modified, and migrations or tests have not been run.

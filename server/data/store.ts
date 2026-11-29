@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { QrCodeRecord, QrScanLogRecord } from '../modules/qr/qr.types.ts';
+import { createQrModuleSeed } from '../modules/qr/qr.seed.ts';
 import {
   ROLE_TO_STAFF_PERMISSIONS,
   type StaffPermission,
@@ -769,6 +771,8 @@ export interface PortalDatabase {
   financeRefundRequests: FinanceRefundRequestRecord[];
   financeAuditLogs: FinanceAuditLogRecord[];
   certificationState: CertificationModuleState;
+  qrCodes: QrCodeRecord[];
+  qrScanLogs: QrScanLogRecord[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -2246,6 +2250,7 @@ function createSeedDatabase(): PortalDatabase {
         ...createSecureExamSeed(),
         ...createFinanceModuleSeed(),
         certificationState: createCertificationSeed(),
+        ...createQrModuleSeed(),
       };
     })(),
   };
@@ -2549,6 +2554,8 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
           },
         }
       : seed.certificationState,
+    qrCodes: Array.isArray(loaded.qrCodes) ? loaded.qrCodes : seed.qrCodes,
+    qrScanLogs: Array.isArray(loaded.qrScanLogs) ? loaded.qrScanLogs : seed.qrScanLogs,
   };
 }
 

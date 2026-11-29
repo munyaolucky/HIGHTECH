@@ -42,6 +42,11 @@ export default function InvigilatorPortalWorkspace({ onBack }: InvigilatorPortal
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [dashboard, setDashboard] = useState<any>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string>('isess-001');
+  const [monitorData, setMonitorData] = useState<any>(null);
+  const [terminateForm, setTerminateForm] = useState({
+    studentRegNo: 'HCA/STU/2026/025',
+    reason: '',
+  });
 
   const [checkInForm, setCheckInForm] = useState({
     studentRegNo: 'HCA/STU/2026/025',
@@ -53,21 +58,40 @@ export default function InvigilatorPortalWorkspace({ onBack }: InvigilatorPortal
     notes: 'All candidates verified, temporary disconnections recovered cleanly without answer loss.',
   });
 
+  const loadMonitor = useCallback(async (sessionId: string) => {
+    if (!sessionId) return;
+    try {
+      const mData = await invigApi<any>(
+        `/api/exam-engine/invigilator/sessions/${encodeURIComponent(sessionId)}/monitor`
+      );
+      setMonitorData(mData);
+    } catch {
+      setMonitorData(null);
+    }
+  }, []);
+
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await invigApi<any>('/api/invigilator/dashboard');
       setDashboard(data);
-      if (data.sessions?.length && !data.sessions.some((s: any) => s.id === selectedSessionId)) {
-        setSelectedSessionId(data.sessions[0].id);
+      const nextSessionId =
+        data.sessions?.length && !data.sessions.some((s: any) => s.id === selectedSessionId)
+          ? data.sessions[0].id
+          : selectedSessionId;
+      if (nextSessionId !== selectedSessionId) {
+        setSelectedSessionId(nextSessionId);
+      }
+      if (nextSessionId) {
+        await loadMonitor(nextSessionId);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load invigilator dashboard.');
     } finally {
       setLoading(false);
     }
-  }, [selectedSessionId]);
+  }, [selectedSessionId, loadMonitor]);
 
   useEffect(() => {
     void loadDashboard();
@@ -75,6 +99,34 @@ export default function InvigilatorPortalWorkspace({ onBack }: InvigilatorPortal
 
   const activeSession =
     dashboard?.sessions?.find((s: any) => s.id === selectedSessionId) || dashboard?.sessions?.[0];
+
+  const handleControlledTerminate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeSession) return;
+    try {
+      const res = await invigApi<any>(
+        `/api/exam-engine/invigilator/sessions/${encodeURIComponent(activeSession.id)}/terminate`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            studentRegNo: terminateForm.studentRegNo.trim(),
+            reason: terminateForm.reason.trim(),
+          }),
+        }
+      );
+      setBanner({
+        type: 'ok',
+        text: `Controlled termination recorded for ${res.studentRegNo} (Incident ${res.incidentId}).`,
+      });
+      setTerminateForm((prev) => ({ ...prev, reason: '' }));
+      await loadDashboard();
+    } catch (err) {
+      setBanner({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to terminate candidate session.',
+      });
+    }
+  };
 
   const handleCheckIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -463,8 +515,120 @@ export default function InvigilatorPortalWorkspace({ onBack }: InvigilatorPortal
         </div>
       )}
 
-      {/* TAB 3: LIVE PROCTORING & INCIDENT REVIEW (EXISTING SUPERVISOR DASHBOARD) */}
-      {activeTab === 'live-monitor' && <ExaminationSupervisorDashboard />}
+      {/* TAB 3: LIVE PROCTORING & INCIDENT REVIEW */}
+      {activeTab === 'live-monitor' && (
+        <div className="space-y-6">
+          {activeSession && (
+            <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-5">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
+                      Session Connection State Breakdown ({monitorData?.sessionRef || activeSession.sessionRef})
+                    </h2>
+                    <p className="text-slate-600 dark:text-slate-300">
+                      Real-time candidate roster telemetry. Disconnected candidates remain in recovery grace state until verified or submitted.
+                    </p>
+                  </div>
+                  <select
+                    value={activeSession.id}
+                    onChange={(e) => {
+                      setSelectedSessionId(e.target.value);
+                      void loadMonitor(e.target.value);
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                  >
+                    {(dashboard?.sessions || []).map((s: any) => (
+                      <option key={s.id} value={s.id}>
+                        {s.sessionRef} — {s.examTitle}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    ['REGISTERED', monitorData?.counts?.REGISTERED ?? activeSession.candidates.length],
+                    ['CHECKED_IN', monitorData?.counts?.CHECKED_IN ?? 0],
+                    ['ACTIVE', monitorData?.counts?.ACTIVE ?? 0],
+                    ['DISCONNECTED', monitorData?.counts?.DISCONNECTED ?? 0],
+                    ['SUBMITTED', monitorData?.counts?.SUBMITTED ?? 0],
+                    ['EXPIRED', monitorData?.counts?.EXPIRED ?? 0],
+                    ['TERMINATED', monitorData?.counts?.TERMINATED ?? 0],
+                    ['ABSENT', monitorData?.counts?.ABSENT ?? 0],
+                  ].map(([stateLabel, countVal]) => (
+                    <div
+                      key={String(stateLabel)}
+                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F4F7FB] dark:bg-slate-800/60 p-3"
+                    >
+                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 block">
+                        {stateLabel}
+                      </span>
+                      <strong className="mt-1 text-xl font-bold font-mono tabular-nums text-[#102D50] dark:text-white block">
+                        {countVal}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <form
+                onSubmit={handleControlledTerminate}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 text-xs"
+              >
+                <h2 className="text-sm font-bold text-red-800 dark:text-red-300 flex items-center gap-2">
+                  <ShieldAlert size={16} /> Controlled Candidate Session Termination
+                </h2>
+                <p className="text-slate-600 dark:text-slate-300">
+                  Requires an explicit incident reason (minimum 10 characters) and automatically logs a permanent exam security incident.
+                </p>
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-300 mb-1">
+                    Candidate Registration Number
+                  </label>
+                  <select
+                    value={terminateForm.studentRegNo}
+                    onChange={(e) =>
+                      setTerminateForm({ ...terminateForm, studentRegNo: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                  >
+                    {activeSession.candidates.map((c: any) => (
+                      <option key={c.studentRegNo} value={c.studentRegNo}>
+                        {c.studentRegNo} — {c.studentName} ({c.examConnectionState})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-300 mb-1">
+                    Termination Reason (min 10 chars)
+                  </label>
+                  <textarea
+                    required
+                    minLength={10}
+                    rows={2}
+                    placeholder="Document verified examination breach or invigilator directive..."
+                    value={terminateForm.reason}
+                    onChange={(e) =>
+                      setTerminateForm({ ...terminateForm, reason: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-semibold whitespace-nowrap shrink-0"
+                >
+                  Terminate Candidate Session &amp; Log Incident
+                </button>
+              </form>
+            </div>
+          )}
+
+          <ExaminationSupervisorDashboard />
+        </div>
+      )}
 
       {/* TAB 4: CLOSURE REPORT */}
       {activeTab === 'closure-report' && activeSession && (

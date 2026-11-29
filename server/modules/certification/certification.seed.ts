@@ -1,7 +1,9 @@
 import type { CertificationModuleState } from './certification.types.ts';
+import { createMultiBodyCertificationSeed } from './multiBodyCertification.seed.ts';
 
 export function createCertificationSeed(): CertificationModuleState {
   const now = '2026-11-24T09:00:00.000Z';
+  const multiBodySeed = createMultiBodyCertificationSeed(now);
 
   return {
     departments: [
@@ -1555,6 +1557,7 @@ export function createCertificationSeed(): CertificationModuleState {
         createdAt: now,
       },
     ],
+    ...multiBodySeed,
     sequences: {
       txSeq: 4,
       qSeq: 6,

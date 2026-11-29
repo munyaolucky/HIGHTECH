@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { getDb, saveDb } from '../../data/store.ts';
+import { createMultiBodyCertificationSeed } from './multiBodyCertification.seed.ts';
 import type {
   CandidateAttendanceStatus,
   CandidateProgressionRecord,
@@ -86,6 +87,50 @@ function ensureExamAdminCollections(state: CertificationModuleState): void {
     if (typeof p.requiredCredits !== 'number') {
       p.requiredCredits = p.requiredModulesCount || 4;
     }
+  }
+
+  const mbSeed = createMultiBodyCertificationSeed();
+  if (!Array.isArray(state.awardingBodies) || state.awardingBodies.length === 0) {
+    state.awardingBodies = mbSeed.awardingBodies;
+  }
+  if (!Array.isArray(state.qualifications) || state.qualifications.length === 0) {
+    state.qualifications = mbSeed.qualifications;
+  }
+  if (!Array.isArray(state.qualificationRequirements) || state.qualificationRequirements.length === 0) {
+    state.qualificationRequirements = mbSeed.qualificationRequirements;
+  }
+  if (!Array.isArray(state.studentQualifications)) {
+    state.studentQualifications = mbSeed.studentQualifications;
+  }
+  if (!Array.isArray(state.studentQualificationEvidence)) {
+    state.studentQualificationEvidence = mbSeed.studentQualificationEvidence;
+  }
+  if (!Array.isArray(state.qualificationEligibilityAudits)) {
+    state.qualificationEligibilityAudits = mbSeed.qualificationEligibilityAudits;
+  }
+  if (!Array.isArray(state.learningPathways) || state.learningPathways.length === 0) {
+    state.learningPathways = mbSeed.learningPathways;
+  }
+  if (!Array.isArray(state.learningModules) || state.learningModules.length === 0) {
+    state.learningModules = mbSeed.learningModules;
+  }
+  if (!Array.isArray(state.learningLessons) || state.learningLessons.length === 0) {
+    state.learningLessons = mbSeed.learningLessons;
+  }
+  if (!Array.isArray(state.learningExercises) || state.learningExercises.length === 0) {
+    state.learningExercises = mbSeed.learningExercises;
+  }
+  if (!Array.isArray(state.learningEnrollments)) {
+    state.learningEnrollments = mbSeed.learningEnrollments;
+  }
+  if (!Array.isArray(state.learningLessonProgress)) {
+    state.learningLessonProgress = mbSeed.learningLessonProgress;
+  }
+  if (!Array.isArray(state.learningExerciseAttempts)) {
+    state.learningExerciseAttempts = mbSeed.learningExerciseAttempts;
+  }
+  if (!Array.isArray(state.learningXpTransactions)) {
+    state.learningXpTransactions = mbSeed.learningXpTransactions;
   }
 }
 

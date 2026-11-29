@@ -53,6 +53,19 @@ import {
 import { isPostgresConfigured } from './src/db/index.ts';
 import { ensurePostgresSeeded } from './server/lib/pg-sync.ts';
 import { enforceAccountSecurityGate } from './server/middleware/auth.ts';
+import qrCodesRouter from './server/modules/qr/qr.routes.ts';
+import {
+  awardingBodiesRoutes,
+  certificationFrameworkRoutes,
+  learningRoutes,
+  qualificationsRoutes,
+  studentQualificationsRoutes,
+} from './server/modules/certification/multiBodyCertification.routes.ts';
+import { skillsRoutes } from './server/modules/certification/skillsMastery.routes.ts';
+import { examEngineExtensionsRoutes } from './server/modules/certification/examEngineExtensions.routes.ts';
+import { aiAssessmentRoutes } from './server/modules/certification/aiAssessment.routes.ts';
+import { analyticsRoutes } from './server/modules/analytics/academicAnalytics.routes.ts';
+import { interventionsRoutes } from './server/modules/interventions/academicInterventions.routes.ts';
 
 async function startServer() {
   const app = express();
@@ -119,6 +132,17 @@ async function startServer() {
   app.use('/api/student/academic', studentAcademicRoutes);
   app.use('/api/payments', mpesaWebhookRoutes);
   app.use('/api/finance', staffFinanceRoutes);
+  app.use('/api/qr-codes', qrCodesRouter);
+  app.use('/api/awarding-bodies', awardingBodiesRoutes);
+  app.use('/api/qualifications', qualificationsRoutes);
+  app.use('/api/student-qualifications', studentQualificationsRoutes);
+  app.use('/api/learning', learningRoutes);
+  app.use('/api/certification', certificationFrameworkRoutes);
+  app.use('/api/skills', skillsRoutes);
+  app.use('/api/exam-engine', examEngineExtensionsRoutes);
+  app.use('/api/ai-assessment', aiAssessmentRoutes);
+  app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/interventions', interventionsRoutes);
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes
   app.use('/api', (_req, res) => {

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Coins,
   FileCheck2,
+  Globe,
   GraduationCap,
   Layers,
   Plus,
@@ -17,6 +18,9 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
+import ExamAdminQuestionBankWorkspace from './ExamAdminQuestionBankWorkspace';
+import MultiBodyCertificationWorkspace from './MultiBodyCertificationWorkspace';
+import SkillsAndMarkingExtensionsPanel from './SkillsAndMarkingExtensionsPanel';
 
 export type AdminCertTab =
   | 'overview'
@@ -25,7 +29,9 @@ export type AdminCertTab =
   | 'credits'
   | 'progression'
   | 'question-bank'
-  | 'results-certificates';
+  | 'results-certificates'
+  | 'awarding-bodies'
+  | 'skills-studio';
 
 interface AdminCertificationWorkspaceProps {
   initialTab?: AdminCertTab;
@@ -34,21 +40,8 @@ interface AdminCertificationWorkspaceProps {
   onBack?: () => void;
 }
 
-const QUESTION_TYPES = [
-  'SINGLE_CHOICE_MCQ',
-  'MULTIPLE_RESPONSE_MCQ',
-  'TRUE_FALSE',
-  'SHORT_ANSWER',
-  'ESSAY',
-  'FILL_IN_BLANKS',
-  'MATCHING',
-  'ORDERING',
-  'NUMERICAL',
-  'PRACTICAL_TASK',
-  'PROGRAMMING_CODE',
-  'PRONUNCIATION_AUDIO',
-  'SPELLING_LANGUAGE',
-] as const;
+type AdminCertTabUnusedGuard = never;
+void (0 as unknown as AdminCertTabUnusedGuard);
 
 const EXAM_BODIES = [
   'ICDL',
@@ -100,14 +93,10 @@ export default function AdminCertificationWorkspace({
   const [catalog, setCatalog] = useState<any>(null);
   const [creditData, setCreditData] = useState<any>(null);
   const [progressions, setProgressions] = useState<any[]>([]);
-  const [questions, setQuestions] = useState<any[]>([]);
-  const [papers, setPapers] = useState<any[]>([]);
   const [markings, setMarkings] = useState<any[]>([]);
   const [certificates, setCertificates] = useState<any[]>([]);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [qbBodyFilter, setQbBodyFilter] = useState('ALL');
-  const [qbStatusFilter, setQbStatusFilter] = useState('ALL');
 
   // Forms
   const [bulkImportText, setBulkImportText] = useState(
@@ -143,39 +132,9 @@ export default function AdminCertificationWorkspace({
     reason: 'Term 3 examination credit top-up',
   });
 
-  const [newQForm, setNewQForm] = useState({
-    examBody: 'ICDL',
-    programmeId: 'prog-icdl-001',
-    moduleCode: 'ICDL-M04',
-    topic: 'Formulas & Functions',
-    questionType: 'SINGLE_CHOICE_MCQ',
-    difficulty: 'MEDIUM',
-    marks: 5,
-    prompt: '',
-    optionsRaw: 'Option A | Option B | Option C | Option D',
-    correctAnswerKey: 'Option A',
-  });
-
-  const [aiDraftForm, setAiDraftForm] = useState({
-    programmeId: 'prog-icdl-001',
-    moduleCode: 'ICDL-M04',
-    topic: 'Spreadsheet Auditing & Pivot Charts',
-    count: 2,
-    difficulty: 'MEDIUM',
-  });
-
-  const [paperForm, setPaperForm] = useState({
-    title: 'ICDL Spreadsheets Mock Paper',
-    examBody: 'ICDL',
-    programmeId: 'prog-icdl-001',
-    moduleCode: 'ICDL-M04',
-    durationMinutes: 45,
-    totalMarks: 10,
-    passMark: 7,
-    creditCost: 1,
-    questionIds: ['qb-icdl-01', 'qb-icdl-02'] as string[],
-  });
-
+  const [eligibilityRegNo, setEligibilityRegNo] = useState('HCA/STU/2026/025');
+  const [eligibilityProgId, setEligibilityProgId] = useState('prog-icdl-001');
+  const [eligibilityResult, setEligibilityResult] = useState<any>(null);
   const [verifyInput, setVerifyInput] = useState('HCA-CERT-2026-0001');
   const [verifyResult, setVerifyResult] = useState<any>(null);
 
@@ -193,8 +152,6 @@ export default function AdminCertificationWorkspace({
         cat,
         cred,
         prog,
-        qb,
-        pprs,
         mrk,
         certs,
       ] = await Promise.all([
@@ -203,8 +160,6 @@ export default function AdminCertificationWorkspace({
         apiJson<any>('/api/academic/catalog'),
         apiJson<any>('/api/exam-credits/overview'),
         apiJson<any[]>('/api/admin/progressions'),
-        apiJson<any[]>('/api/exam-admin/questions'),
-        apiJson<any[]>('/api/exam-admin/papers'),
         apiJson<any[]>('/api/exam-admin/marking'),
         apiJson<any[]>('/api/exam-admin/certificates'),
       ]);
@@ -213,8 +168,6 @@ export default function AdminCertificationWorkspace({
       setCatalog(cat);
       setCreditData(cred);
       setProgressions(prog);
-      setQuestions(qb);
-      setPapers(pprs);
       setMarkings(mrk);
       setCertificates(certs);
     } catch (err) {
@@ -320,83 +273,31 @@ export default function AdminCertificationWorkspace({
     }
   };
 
-  const handleCreateQuestion = async (e: React.FormEvent) => {
+  const handleCheckEligibility = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const options =
-        newQForm.questionType === 'SINGLE_CHOICE_MCQ' ||
-        newQForm.questionType === 'MULTIPLE_RESPONSE_MCQ'
-          ? newQForm.optionsRaw.split('|').map((s) => s.trim()).filter(Boolean)
-          : newQForm.questionType === 'TRUE_FALSE'
-          ? ['True', 'False']
-          : undefined;
-      await apiJson('/api/exam-admin/questions', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...newQForm,
-          options,
-        }),
-      });
-      setNewQForm((p) => ({ ...p, prompt: '' }));
-      notifyOk('Created new question bank item in DRAFT status.');
-      await loadAll();
-    } catch (err) {
-      notifyErr(err);
-    }
-  };
-
-  const handleGenerateAiDraft = async () => {
-    try {
-      const res = await apiJson<{ createdCount: number }>('/api/exam-admin/questions/ai-draft', {
-        method: 'POST',
-        body: JSON.stringify(aiDraftForm),
-      });
-      notifyOk(
-        `Generated ${res.createdCount} AI-assisted DRAFT question(s). Review and approve before exam use.`
+      const q = eligibilityProgId ? `?programmeId=${encodeURIComponent(eligibilityProgId)}` : '';
+      const data = await apiJson<any>(
+        `/api/exam-admin/certificates/eligibility/${encodeURIComponent(eligibilityRegNo.trim())}${q}`
       );
-      await loadAll();
+      setEligibilityResult(data);
     } catch (err) {
+      setEligibilityResult(null);
       notifyErr(err);
     }
   };
 
-  const handleReviewQuestion = async (id: string, status: 'UNDER_REVIEW' | 'APPROVED' | 'DRAFT') => {
+  const handleIssueEligibleCertificate = async () => {
+    if (!eligibilityResult?.eligible) return;
     try {
-      await apiJson(`/api/exam-admin/questions/${id}/review`, {
+      const cert = await apiJson<any>('/api/exam-admin/certificates/issue', {
         method: 'POST',
-        body: JSON.stringify({ status }),
-      });
-      notifyOk(`Question status updated to ${status}.`);
-      await loadAll();
-    } catch (err) {
-      notifyErr(err);
-    }
-  };
-
-  const handleNewRevisionFromApproved = async (q: any) => {
-    try {
-      await apiJson(`/api/exam-admin/questions/${q.id}`, {
-        method: 'PATCH',
         body: JSON.stringify({
-          prompt: `${q.prompt} (Updated Revision)`,
-          changeNote: `Created v${q.version + 1} revision by ${userName}`,
+          studentRegNo: eligibilityResult.student.studentRegNo,
+          programmeId: eligibilityResult.programme.id,
         }),
       });
-      notifyOk(`Created immutable v${q.version + 1} draft revision from approved question ${q.code}.`);
-      await loadAll();
-    } catch (err) {
-      notifyErr(err);
-    }
-  };
-
-  const handleBuildPaper = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await apiJson('/api/exam-admin/papers', {
-        method: 'POST',
-        body: JSON.stringify(paperForm),
-      });
-      notifyOk('Created exam paper blueprint. Ready for publication.');
+      notifyOk(`Issued digital certificate ${cert.serialNumber}.`);
       await loadAll();
     } catch (err) {
       notifyErr(err);
@@ -424,22 +325,9 @@ export default function AdminCertificationWorkspace({
     { id: 'progression', label: 'Student Progression', icon: GraduationCap },
     { id: 'question-bank', label: 'Question Bank & Papers', icon: BookOpen },
     { id: 'results-certificates', label: 'Marking & QR Certificates', icon: Award },
+    { id: 'awarding-bodies', label: 'Awarding Bodies & Pathways', icon: Globe },
+    { id: 'skills-studio', label: 'Skills, Rubrics & AI Studio', icon: Sparkles },
   ];
-
-  const filteredQuestions = questions.filter((q) => {
-    if (qbBodyFilter !== 'ALL' && q.examBody !== qbBodyFilter) return false;
-    if (qbStatusFilter !== 'ALL' && q.status !== qbStatusFilter) return false;
-    if (searchQuery.trim()) {
-      const term = searchQuery.toLowerCase();
-      return (
-        q.code.toLowerCase().includes(term) ||
-        q.moduleCode.toLowerCase().includes(term) ||
-        q.prompt.toLowerCase().includes(term) ||
-        q.topic.toLowerCase().includes(term)
-      );
-    }
-    return true;
-  });
 
   if (loading && !analytics) {
     return (
@@ -1340,392 +1228,266 @@ export default function AdminCertificationWorkspace({
           TAB 6: CENTRAL QUESTION BANK, VERSIONING & PAPER BUILDER
           ==================================================================== */}
       {activeTab === 'question-bank' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Create Question Draft */}
-            <form
-              onSubmit={handleCreateQuestion}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 text-xs"
-            >
-              <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
-                Author Question Bank Item (Starts as DRAFT)
-              </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                <select
-                  value={newQForm.examBody}
-                  onChange={(e) => setNewQForm({ ...newQForm, examBody: e.target.value })}
-                  className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  {EXAM_BODIES.map((b) => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
-                <input
-                  value={newQForm.moduleCode}
-                  onChange={(e) => setNewQForm({ ...newQForm, moduleCode: e.target.value })}
-                  placeholder="Module Code"
-                  className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                />
-                <select
-                  value={newQForm.questionType}
-                  onChange={(e) => setNewQForm({ ...newQForm, questionType: e.target.value })}
-                  className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  {QUESTION_TYPES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
-              <textarea
-                required
-                rows={2}
-                placeholder="Enter question stem..."
-                value={newQForm.prompt}
-                onChange={(e) => setNewQForm({ ...newQForm, prompt: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  value={newQForm.correctAnswerKey}
-                  onChange={(e) => setNewQForm({ ...newQForm, correctAnswerKey: e.target.value })}
-                  placeholder="Correct Answer Key"
-                  className="col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  value={newQForm.marks}
-                  onChange={(e) => setNewQForm({ ...newQForm, marks: Number(e.target.value) })}
-                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#102D50] text-white font-semibold"
-                >
-                  Save Draft Question
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleGenerateAiDraft()}
-                  className="px-3.5 py-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 text-[#1769AA] dark:text-blue-300 font-semibold flex items-center gap-1.5"
-                >
-                  <Sparkles size={14} /> AI Draft Questions (Human Review Required)
-                </button>
-              </div>
-            </form>
-
-            {/* Exam Paper Builder */}
-            <form
-              onSubmit={handleBuildPaper}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 text-xs"
-            >
-              <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
-                Exam Paper Builder (Validates Question Marks == Total Marks)
-              </h2>
-              <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  required
-                  value={paperForm.title}
-                  onChange={(e) => setPaperForm({ ...paperForm, title: e.target.value })}
-                  placeholder="Paper Title"
-                  className="col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                />
-                <label className="block">
-                  <span className="text-slate-500">Total Marks</span>
-                  <input
-                    type="number"
-                    value={paperForm.totalMarks}
-                    onChange={(e) => setPaperForm({ ...paperForm, totalMarks: Number(e.target.value) })}
-                    className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-slate-500">Pass Mark</span>
-                  <input
-                    type="number"
-                    value={paperForm.passMark}
-                    onChange={(e) => setPaperForm({ ...paperForm, passMark: Number(e.target.value) })}
-                    className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
-                  />
-                </label>
-              </div>
-              <div className="space-y-1 max-h-28 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                {questions
-                  .filter((q) => q.status === 'APPROVED')
-                  .map((q) => (
-                    <label key={q.id} className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={paperForm.questionIds.includes(q.id)}
-                        onChange={(e) => {
-                          setPaperForm((prev) => ({
-                            ...prev,
-                            questionIds: e.target.checked
-                              ? [...prev.questionIds, q.id]
-                              : prev.questionIds.filter((id) => id !== q.id),
-                          }));
-                        }}
-                      />
-                      <span className="font-mono font-bold">{q.code}</span>
-                      <span className="truncate flex-1">{q.prompt}</span>
-                      <span className="font-mono tabular-nums">{q.marks}m</span>
-                    </label>
-                  ))}
-              </div>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-[#1769AA] text-white font-semibold"
-              >
-                Validate Marks &amp; Build Paper
-              </button>
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
-                {papers.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between">
-                    <span className="font-mono">{p.code} · {p.title} ({p.totalMarks}m)</span>
-                    {p.status !== 'PUBLISHED' ? (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await apiJson(`/api/exam-admin/papers/${p.id}/publish`, {
-                            method: 'POST',
-                            body: JSON.stringify({ status: 'PUBLISHED' }),
-                          });
-                          notifyOk(`Published paper ${p.code}.`);
-                          await loadAll();
-                        }}
-                        className="text-[#1769AA] font-semibold hover:underline"
-                      >
-                        Publish
-                      </button>
-                    ) : (
-                      <span className="text-emerald-700 font-semibold">PUBLISHED</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </form>
-          </div>
-
-          {/* Question Bank Directory */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
-                Central Question Bank ({filteredQuestions.length})
-              </h2>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <select
-                  value={qbBodyFilter}
-                  onChange={(e) => setQbBodyFilter(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  <option value="ALL">All Bodies</option>
-                  {EXAM_BODIES.map((b) => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
-                <select
-                  value={qbStatusFilter}
-                  onChange={(e) => setQbStatusFilter(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  <option value="ALL">All Statuses</option>
-                  <option value="DRAFT">DRAFT</option>
-                  <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                  <option value="APPROVED">APPROVED</option>
-                </select>
-              </div>
-            </div>
-            <div className="space-y-2.5">
-              {filteredQuestions.map((q) => (
-                <div
-                  key={q.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-slate-500 dark:text-slate-400">
-                      <strong className="text-[#102D50] dark:text-white">{q.code}</strong>
-                      <span>v{q.version}</span>
-                      <span>· {q.examBody} · {q.moduleCode}</span>
-                      <span>· {q.questionType}</span>
-                      <span className="tabular-nums">· {q.marks} marks</span>
-                      <span className="font-semibold text-[#1769AA] dark:text-blue-400">{q.status}</span>
-                      {q.aiAssistedDraft && <span className="text-amber-700 dark:text-amber-300">· AI Draft</span>}
-                    </div>
-                    <p className="text-sm font-medium text-slate-900 dark:text-white">{q.prompt}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {q.status === 'DRAFT' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleReviewQuestion(q.id, 'UNDER_REVIEW')}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
-                      >
-                        Submit Review
-                      </button>
-                    )}
-                    {(q.status === 'DRAFT' || q.status === 'UNDER_REVIEW') && (
-                      <button
-                        type="button"
-                        onClick={() => void handleReviewQuestion(q.id, 'APPROVED')}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold"
-                      >
-                        Approve Item
-                      </button>
-                    )}
-                    {q.status === 'APPROVED' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleNewRevisionFromApproved(q)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
-                      >
-                        Create v{q.version + 1} Revision
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <ExamAdminQuestionBankWorkspace userRole={userRole} userName={userName} />
       )}
 
       {/* ====================================================================
           TAB 7: MARKING, MODERATION & QR DIGITAL CERTIFICATES
           ==================================================================== */}
       {activeTab === 'results-certificates' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Marking & AI-Assisted Review Gate */}
+        <div className="space-y-6">
+          {/* Programme Pass Mark & Certification Eligibility Gate */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-            <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-              <FileCheck2 size={16} /> Marking &amp; Human Moderation Queue
-            </h2>
-            <div className="space-y-3 text-xs">
-              {markings.map((m) => (
-                <div
-                  key={m.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <strong className="text-slate-900 dark:text-white">
-                      {m.attemptRef} · {m.studentName} ({m.studentRegNo})
-                    </strong>
-                    <span className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
-                      {m.moderationStatus}
-                    </span>
-                  </div>
-                  <p className="text-slate-600 dark:text-slate-300">
-                    {m.examTitle} · Objective: <strong className="font-mono tabular-nums">{m.objectiveScore}</strong> ·
-                    Manual: <strong className="font-mono tabular-nums">{m.manualScore}</strong> /{' '}
-                    <span className="font-mono tabular-nums">{m.totalMarks}</span> (Pass {m.passMark})
-                  </p>
-                  {m.aiDraftFeedback && (
-                    <p className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-2.5 text-amber-900 dark:text-amber-200">
-                      {m.aiDraftFeedback}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    {m.moderationStatus !== 'RELEASED' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await apiJson(`/api/exam-admin/marking/${m.id}/grade`, {
-                                method: 'POST',
-                                body: JSON.stringify({
-                                  manualScore: m.aiDraftScore || 38,
-                                  lecturerFeedback: 'Verified by human lecturer.',
-                                }),
-                              });
-                              notifyOk(`Human marking verified for ${m.attemptRef}.`);
-                              await loadAll();
-                            } catch (err) {
-                              notifyErr(err);
-                            }
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-[#102D50] text-white font-semibold"
-                        >
-                          Verify Human Score
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await apiJson(`/api/exam-admin/marking/${m.id}/approve-release`, {
-                                method: 'POST',
-                                body: JSON.stringify({ moderatorNote: 'Approved for release' }),
-                              });
-                              notifyOk(`Released result for ${m.attemptRef}.`);
-                              await loadAll();
-                            } catch (err) {
-                              notifyErr(err);
-                            }
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold"
-                        >
-                          Approve &amp; Release
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+                <Award size={16} /> Check Certification Eligibility (Pass Mark &amp; Credit Gate)
+              </h2>
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                Server-Enforced Issuance Gate
+              </span>
             </div>
-          </div>
-
-          {/* Digital Certificates & QR Verification */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-            <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-              <QrCode size={16} /> Digital Certificates &amp; QR Verification
-            </h2>
-            <form onSubmit={handleVerifyCertificate} className="flex gap-2 text-xs">
+            <form onSubmit={handleCheckEligibility} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
               <input
-                value={verifyInput}
-                onChange={(e) => setVerifyInput(e.target.value)}
-                placeholder="Serial or code (e.g. HCA-CERT-2026-0001)"
-                className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                required
+                value={eligibilityRegNo}
+                onChange={(e) => setEligibilityRegNo(e.target.value)}
+                placeholder="Candidate Reg No (e.g. HCA/STU/2026/025)"
+                className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
               />
+              <select
+                value={eligibilityProgId}
+                onChange={(e) => setEligibilityProgId(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+              >
+                {(catalog?.programmes || []).map((p: any) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name} (Pass {p.minimumPassMark ?? 50}%)
+                  </option>
+                ))}
+              </select>
               <button
                 type="submit"
-                className="px-3.5 py-2 rounded-lg bg-[#1769AA] text-white font-semibold whitespace-nowrap shrink-0"
+                className="px-4 py-2 rounded-lg bg-[#102D50] text-white font-semibold hover:bg-[#173f6e] whitespace-nowrap shrink-0"
               >
-                Verify Serial
+                Check Certification Eligibility
               </button>
             </form>
-            {verifyResult && (
-              <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 p-3.5 text-xs space-y-1">
-                <div className="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
-                  <CheckCircle2 size={15} /> Authentic HI-TECH Digital Certificate
+
+            {eligibilityResult && (
+              <div
+                className={`rounded-xl border p-4 text-xs space-y-2 ${
+                  eligibilityResult.eligible
+                    ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30'
+                    : 'border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    {eligibilityResult.student.studentName} ({eligibilityResult.student.studentRegNo}) —{' '}
+                    {eligibilityResult.programme.name}
+                  </div>
+                  <span
+                    className={`font-mono font-bold ${
+                      eligibilityResult.eligible
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : 'text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {eligibilityResult.eligible ? 'ELIGIBLE FOR CERTIFICATION' : 'NOT YET ELIGIBLE'}
+                  </span>
                 </div>
-                <p className="text-emerald-900 dark:text-emerald-200">
-                  Recipient: <strong>{verifyResult.recipientName}</strong> ({verifyResult.studentRegNo})
-                </p>
-                <p className="font-mono text-emerald-800 dark:text-emerald-300">
-                  {verifyResult.serialNumber} · {verifyResult.qualificationTitle} ({verifyResult.examBody})
-                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-slate-700 dark:text-slate-300">
+                  <div>Pass Mark: {eligibilityResult.programme.minimumPassMark}%</div>
+                  <div>
+                    Credits: {eligibilityResult.credits.achieved}/{eligibilityResult.credits.required}
+                  </div>
+                  <div>
+                    Completed Units: {eligibilityResult.completedUnits.length}
+                  </div>
+                  <div>
+                    Required Units: {eligibilityResult.requiredUnits.length}
+                  </div>
+                </div>
+                {eligibilityResult.issues.length > 0 && (
+                  <ul className="list-disc pl-5 space-y-0.5 text-amber-900 dark:text-amber-200">
+                    {eligibilityResult.issues.map((issue: string) => (
+                      <li key={issue}>{issue}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    disabled={!eligibilityResult.eligible}
+                    onClick={() => void handleIssueEligibleCertificate()}
+                    className={`px-4 py-2 rounded-lg text-white font-semibold whitespace-nowrap shrink-0 ${
+                      eligibilityResult.eligible
+                        ? 'bg-emerald-700 hover:bg-emerald-800'
+                        : 'bg-slate-400 cursor-not-allowed'
+                    }`}
+                  >
+                    Issue Digital Certificate
+                  </button>
+                </div>
               </div>
             )}
-            <div className="space-y-2 text-xs">
-              {certificates.map((cert) => (
-                <div
-                  key={cert.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-1"
-                >
-                  <div className="flex justify-between font-mono font-bold text-[#102D50] dark:text-white">
-                    <span>{cert.serialNumber}</span>
-                    <span className="text-emerald-700 dark:text-emerald-400">{cert.status}</span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Marking & AI-Assisted Review Gate */}
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+                <FileCheck2 size={16} /> Marking &amp; Human Moderation Queue
+              </h2>
+              <div className="space-y-3 text-xs">
+                {markings.map((m) => (
+                  <div
+                    key={m.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <strong className="text-slate-900 dark:text-white">
+                        {m.attemptRef} · {m.studentName} ({m.studentRegNo})
+                      </strong>
+                      <span className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                        {m.moderationStatus}
+                      </span>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300">
+                      {m.examTitle} · Objective: <strong className="font-mono tabular-nums">{m.objectiveScore}</strong> ·
+                      Manual: <strong className="font-mono tabular-nums">{m.manualScore}</strong> /{' '}
+                      <span className="font-mono tabular-nums">{m.totalMarks}</span> (Pass {m.passMark})
+                    </p>
+                    {m.aiDraftFeedback && (
+                      <p className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-2.5 text-amber-900 dark:text-amber-200">
+                        {m.aiDraftFeedback}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {m.moderationStatus !== 'RELEASED' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await apiJson(`/api/exam-admin/marking/${m.id}/grade`, {
+                                  method: 'POST',
+                                  body: JSON.stringify({
+                                    manualScore: m.aiDraftScore || 38,
+                                    lecturerFeedback: 'Verified by human lecturer.',
+                                  }),
+                                });
+                                notifyOk(`Human marking verified for ${m.attemptRef}.`);
+                                await loadAll();
+                              } catch (err) {
+                                notifyErr(err);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#102D50] text-white font-semibold"
+                          >
+                            Verify Human Score
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await apiJson(`/api/exam-admin/marking/${m.id}/approve-release`, {
+                                  method: 'POST',
+                                  body: JSON.stringify({ moderatorNote: 'Approved for release' }),
+                                });
+                                notifyOk(`Released result for ${m.attemptRef}.`);
+                                await loadAll();
+                              } catch (err) {
+                                notifyErr(err);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold"
+                          >
+                            Approve &amp; Release
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <p className="font-semibold text-slate-900 dark:text-white">
-                    {cert.studentName} ({cert.studentRegNo}) — {cert.qualificationTitle}
+                ))}
+              </div>
+            </div>
+
+            {/* Digital Certificates & QR Verification */}
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+                <QrCode size={16} /> Digital Certificates &amp; QR Verification
+              </h2>
+              <form onSubmit={handleVerifyCertificate} className="flex gap-2 text-xs">
+                <input
+                  value={verifyInput}
+                  onChange={(e) => setVerifyInput(e.target.value)}
+                  placeholder="Serial or code (e.g. HCA-CERT-2026-0001)"
+                  className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                />
+                <button
+                  type="submit"
+                  className="px-3.5 py-2 rounded-lg bg-[#1769AA] text-white font-semibold whitespace-nowrap shrink-0"
+                >
+                  Verify Serial
+                </button>
+              </form>
+              {verifyResult && (
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 p-3.5 text-xs space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle2 size={15} /> Authentic HI-TECH Digital Certificate
+                  </div>
+                  <p className="text-emerald-900 dark:text-emerald-200">
+                    Recipient: <strong>{verifyResult.recipientName}</strong> ({verifyResult.studentRegNo})
                   </p>
-                  <p className="font-mono text-slate-500 truncate">{cert.qrPayload}</p>
+                  <p className="font-mono text-emerald-800 dark:text-emerald-300">
+                    {verifyResult.serialNumber} · {verifyResult.qualificationTitle} ({verifyResult.examBody})
+                  </p>
                 </div>
-              ))}
+              )}
+              <div className="space-y-2 text-xs">
+                {certificates.map((cert) => (
+                  <div
+                    key={cert.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-1"
+                  >
+                    <div className="flex justify-between font-mono font-bold text-[#102D50] dark:text-white">
+                      <span>{cert.serialNumber}</span>
+                      <span className="text-emerald-700 dark:text-emerald-400">{cert.status}</span>
+                    </div>
+                    <p className="font-semibold text-slate-900 dark:text-white">
+                      {cert.studentName} ({cert.studentRegNo}) — {cert.qualificationTitle}
+                    </p>
+                    <p className="font-mono text-slate-500 truncate">{cert.qrPayload}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
+      )}
+
+      {/* ====================================================================
+          TAB 8: MULTI-BODY CERTIFICATION FRAMEWORK & LEARNING PATHWAYS
+          ==================================================================== */}
+      {activeTab === 'awarding-bodies' && (
+        <MultiBodyCertificationWorkspace
+          onRefreshParent={() => void loadAll()}
+          onNotify={(type, text) => setBanner({ type, text })}
+        />
+      )}
+
+      {/* ====================================================================
+          TAB 9: SKILLS MASTERY, MULTI-ROUND RUBRICS & AI ASSESSMENT STUDIO
+          ==================================================================== */}
+      {activeTab === 'skills-studio' && (
+        <SkillsAndMarkingExtensionsPanel
+          userRole={userRole}
+          userName={userName}
+          markings={markings}
+          onRefreshParent={() => void loadAll()}
+          onNotify={(type, text) => setBanner({ type, text })}
+        />
       )}
     </div>
   );

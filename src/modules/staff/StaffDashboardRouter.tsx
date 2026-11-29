@@ -77,6 +77,9 @@ import PrincipalAttendanceOversight from './teaching/PrincipalAttendanceOversigh
 import AdminAttendancePolicyView from './teaching/AdminAttendancePolicyView';
 import AdminCertificationWorkspace, { type AdminCertTab } from '../certification/AdminCertificationWorkspace';
 import InvigilatorPortalWorkspace from '../examination/InvigilatorPortalWorkspace';
+import QrManagementWorkspace from '../qr/QrManagementWorkspace';
+import AcademicAnalyticsWorkspace from '../analytics/AcademicAnalyticsWorkspace';
+import AcademicInterventionWorkspace from '../interventions/AcademicInterventionWorkspace';
 import {
   DashboardEmpty,
   DashboardError,
@@ -561,7 +564,9 @@ export default function StaffDashboardRouter({
     activePath === '/staff/admin/credits' ||
     activePath === '/staff/admin/progression' ||
     activePath === '/staff/admin/question-bank' ||
-    activePath === '/staff/admin/results-certificates'
+    activePath === '/staff/admin/results-certificates' ||
+    activePath === '/staff/admin/awarding-bodies' ||
+    activePath === '/staff/admin/skills-studio'
   ) {
     if (!hasStaffPermission(user.permissions, 'admin.certification.manage')) {
       return (
@@ -579,6 +584,8 @@ export default function StaffDashboardRouter({
       '/staff/admin/progression': 'progression',
       '/staff/admin/question-bank': 'question-bank',
       '/staff/admin/results-certificates': 'results-certificates',
+      '/staff/admin/awarding-bodies': 'awarding-bodies',
+      '/staff/admin/skills-studio': 'skills-studio',
     };
     return (
       <AdminCertificationWorkspace
@@ -588,6 +595,32 @@ export default function StaffDashboardRouter({
         onBack={() => onNavigate('/staff/dashboard')}
       />
     );
+  }
+  if (activePath === '/staff/analytics') {
+    if (!hasStaffPermission(user.permissions, 'analytics.exams.view')) {
+      return (
+        <StaffAccessDeniedView
+          message="Official Examination Analytics requires authorized academic, examinations, or quality assurance permissions."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <AcademicAnalyticsWorkspace onBack={() => onNavigate('/staff/dashboard')} />;
+  }
+  if (activePath === '/staff/interventions') {
+    if (
+      !hasStaffPermission(user.permissions, 'interventions.plan.manage') &&
+      !hasStaffPermission(user.permissions, 'interventions.referral.create') &&
+      !hasStaffPermission(user.permissions, 'interventions.referral.review')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Academic Interventions require Lecturer, HOD, Registrar, Principal, or Administrator authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <AcademicInterventionWorkspace onBack={() => onNavigate('/staff/dashboard')} />;
   }
   if (activePath === '/staff/invigilator') {
     if (!hasStaffPermission(user.permissions, 'exams.invigilate.sessions')) {
@@ -599,6 +632,9 @@ export default function StaffDashboardRouter({
       );
     }
     return <InvigilatorPortalWorkspace onBack={() => onNavigate('/staff/dashboard')} />;
+  }
+  if (activePath === '/staff/qr-codes') {
+    return <QrManagementWorkspace user={user} onBack={() => onNavigate('/staff/dashboard')} />;
   }
   if (activePath === '/staff/admin/baseline') {
     if (!hasStaffPermission(user.permissions, 'platform.baseline.read')) {
