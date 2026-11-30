@@ -93,7 +93,10 @@ function buildRoleStatistics(
 ): StaffDashboardSummary['statistics'] {
   const perms = user.permissions;
   const openTasks = db.tasks.filter(
-    (t) => t.staffId === user.id && t.status !== 'COMPLETED'
+    (t) =>
+      (t.staffId === user.id || t.assignedToId === user.id) &&
+      t.status !== 'COMPLETED' &&
+      t.status !== 'CANCELLED'
   ).length;
 
   switch (user.role) {
@@ -467,7 +470,7 @@ export const staffService = {
   ): PaginatedResult<ServerStaffTask> {
     const db = getDb();
     const filtered = db.tasks.filter((t) => {
-      if (t.staffId !== user.id && t.role !== user.role) return false;
+      if (t.staffId !== user.id && t.assignedToId !== user.id && t.role !== user.role) return false;
       if (opts.status !== 'ALL' && t.status !== opts.status) return false;
       if (opts.search) {
         const q = opts.search.toLowerCase();
@@ -514,7 +517,7 @@ export const staffService = {
   ): ServerStaffTask | null {
     const db = getDb();
     const target = db.tasks.find(
-      (t) => t.id === taskId && (t.staffId === user.id || t.role === user.role)
+      (t) => t.id === taskId && (t.staffId === user.id || t.assignedToId === user.id || t.role === user.role)
     );
     if (!target) return null;
     target.status = status;

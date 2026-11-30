@@ -1212,10 +1212,14 @@ export interface AcademicWarningAlertRecord {
 export type AcademicReferralStatus =
   | 'SUBMITTED'
   | 'UNDER_HOD_REVIEW'
+  | 'ACCEPTED'
   | 'ASSIGNED'
   | 'IN_PROGRESS'
+  | 'AWAITING_STUDENT'
+  | 'ESCALATED'
   | 'COMPLETED'
-  | 'CLOSED';
+  | 'CLOSED'
+  | 'REJECTED';
 
 export interface AcademicReferralRecord {
   id: string;
@@ -1233,6 +1237,19 @@ export interface AcademicReferralRecord {
   assignedAdvisorName?: string | null;
   status: AcademicReferralStatus;
   decisionNote?: string | null;
+  priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+  targetResolutionDate?: string | null;
+  linkedTaskIds?: string[];
+  lastReviewedById?: string | null;
+  lastReviewedAt?: string | null;
+  reviewHistory?: Array<{
+    reviewerId: string;
+    reviewerName: string;
+    fromStatus: AcademicReferralStatus;
+    toStatus: AcademicReferralStatus;
+    note: string;
+    createdAt: string;
+  }>;
   createdAt: string;
   updatedAt: string;
 }

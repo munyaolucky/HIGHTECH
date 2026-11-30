@@ -11,7 +11,9 @@ const roleAcademicDomainPerms = (role: StaffRole): string[] =>
       p.startsWith('analytics.') ||
       p.startsWith('interventions.') ||
       p.startsWith('skills.') ||
-      p.startsWith('exam.')
+      p.startsWith('exam.') ||
+      p.startsWith('staff.tasks.') ||
+      p.startsWith('tasks.')
   );
 
 export type StaffRole =

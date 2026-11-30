@@ -12,7 +12,15 @@ import { registrationService } from './registrationService';
 
 const STORAGE_KEY = 'hitech_staff_portal_workspace_v1';
 
-export type StaffTaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'URGENT';
+export type StaffTaskStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'URGENT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'REJECTED'
+  | 'CANCELLED';
 
 export interface StaffTask {
   id: string;

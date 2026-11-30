@@ -1,0 +1,3994 @@
+I’ll put the source code directly in the chat in numbered parts so it can be copied into your repository. I’ll include the actual implementation files, not just pseudocode or a feature checklist.
+
+The scope is the Task Centre, academic referrals, their integration, tests and the remaining notification/reporting components. I’ll preserve the project’s existing **Express + TypeScript + Drizzle/PostgreSQL + React/Vite** architecture. The code below is for the updated archive’s implementation; it is not a replacement for the rest of the college application.
+
+## **Part 1 — Task Centre backend**
+
+Create the following files under `server/modules/tasks/`.
+
+### **1.&#x20;**`server/modules/tasks/taskCentre.service.ts`
+
+This backend preserves the existing task store and adds controlled visibility, assignment, workflow transitions, comments, evidence references and recurring instances.
+
+```
+// server/modules/tasks/taskCentre.service.ts
+import { getDb, saveDb, type ServerStaffTask, type StaffTaskStatus } from '../../data/store.ts';
+
+export type TaskPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+export type TaskVisibility = 'PRIVATE' | 'ASSIGNEE' | 'DEPARTMENT' | 'CAMPUS';
+
+export type TaskActor = {
+  id: string;
+  fullName: string;
+  role: string;
+  permissions: string[];
+  departmentId?: string | null;
+  campusId?: string | null;
+  registrationNumber?: string | null;
+};
+
+export type TaskCreateInput = {
+  title: string;
+  description: string;
+  assignedToId?: string;
+  assignedToName?: string;
+  assignedToRole?: string;
+  assignedToRegistrationNumber?: string;
+  departmentId?: string;
+  campusId?: string;
+  dueAt?: string;
+  priority?: TaskPriority;
+  visibility?: TaskVisibility;
+  sourceReferralId?: string;
+  sourceModule?: string;
+  sourceRecordId?: string;
+  parentTaskId?: string;
+  recurrence?: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'TERMLY';
+  watcherIds?: string[];
+};
+
+export class TaskCentreError extends Error {
+  statusCode: number;
+
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.statusCode = statusCode;
+    this.name = 'TaskCentreError';
+  }
+}
+
+const MANAGER_ROLES = new Set([
+  'ADMIN',
+  'PRINCIPAL',
+  'DEPUTY_PRINCIPAL',
+  'ACADEMIC_DEAN',
+  'HOD',
+  'REGISTRAR',
+  'HR',
+  'FINANCE_OFFICER',
+  'EXAMINATIONS_OFFICER',
+  'STUDENT_AFFAIRS',
+  'LIBRARIAN',
+  'IT_SUPPORT',
+]);
+
+const TERMINAL = new Set<StaffTaskStatus>(['COMPLETED', 'CANCELLED']);
+
+const STATUS_TRANSITIONS: Record<StaffTaskStatus, StaffTaskStatus[]> = {
+  PENDING: ['IN_PROGRESS', 'URGENT', 'CANCELLED'],
+  URGENT: ['IN_PROGRESS', 'CANCELLED'],
+  IN_PROGRESS: ['SUBMITTED', 'URGENT', 'CANCELLED'],
+  SUBMITTED: ['UNDER_REVIEW', 'IN_PROGRESS'],
+  UNDER_REVIEW: ['COMPLETED', 'REJECTED'],
+  REJECTED: ['IN_PROGRESS', 'CANCELLED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+export function canTransitionTask(
+  current: StaffTaskStatus,
+  next: StaffTaskStatus,
+): boolean {
+  return (STATUS_TRANSITIONS[current] || []).includes(next);
+}
+
+export function calculateNextRecurringDueAt(
+  dueAt: string | undefined,
+  recurrence: NonNullable<ServerStaffTask['recurrence']>,
+  referenceTime = new Date(),
+): string | undefined {
+  if (recurrence === 'NONE') return undefined;
+
+  const nextDue = dueAt ? new Date(dueAt) : new Date(referenceTime);
+
+  if (Number.isNaN(nextDue.getTime())) {
+    throw new TaskCentreError(400, 'Recurring task due date is invalid.');
+  }
+
+  if (recurrence === 'DAILY') nextDue.setDate(nextDue.getDate() + 1);
+  if (recurrence === 'WEEKLY') nextDue.setDate(nextDue.getDate() + 7);
+  if (recurrence === 'MONTHLY') nextDue.setMonth(nextDue.getMonth() + 1);
+  if (recurrence === 'TERMLY') nextDue.setMonth(nextDue.getMonth() + 4);
+
+  return nextDue.toISOString();
+}
+
+function now() {
+  return new Date().toISOString();
+}
+
+function id(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function has(actor: TaskActor, permission: string) {
+  return actor.permissions.includes(permission);
+}
+
+function isManager(actor: TaskActor) {
+  return MANAGER_ROLES.has(actor.role);
+}
+
+function ensureTaskArrays(task: ServerStaffTask) {
+  task.comments ??= [];
+  task.history ??= [];
+  task.completionEvidence ??= [];
+  return task;
+}
+
+function record(
+  task: ServerStaffTask,
+  actor: TaskActor,
+  action: string,
+  extra: Partial<NonNullable<ServerStaffTask['history']>[number]> = {},
+) {
+  ensureTaskArrays(task).history!.unshift({
+    id: id('th'),
+    actorId: actor.id,
+    actorName: actor.fullName,
+    action,
+    createdAt: now(),
+    ...extra,
+  });
+}
+
+export function canViewTask(task: ServerStaffTask, actor: TaskActor): boolean {
+  // Record participants always retain access to their own task.
+  if (
+    task.createdById === actor.id ||
+    task.staffId === actor.id ||
+    task.assignedToId === actor.id
+  ) {
+    return true;
+  }
+
+  if (task.visibility === 'PRIVATE') return false;
+
+  if (task.watcherIds?.includes(actor.id)) return true;
+
+  if (
+    actor.role === 'STUDENT' &&
+    task.assignedToRole === 'STUDENT' &&
+    task.assignedToRegistrationNumber &&
+    actor.registrationNumber
+  ) {
+    return (
+      task.assignedToRegistrationNumber.toUpperCase() ===
+      actor.registrationNumber.toUpperCase()
+    );
+  }
+
+  if (
+    task.visibility !== 'PRIVATE' &&
+    task.departmentId &&
+    task.departmentId === actor.departmentId &&
+    isManager(actor) &&
+    has(actor, 'staff.tasks.update')
+  ) {
+    return true;
+  }
+
+  if (
+    task.visibility === 'DEPARTMENT' &&
+    task.departmentId &&
+    task.departmentId === actor.departmentId
+  ) {
+    return (
+      has(actor, 'staff.tasks.view') ||
+      has(actor, 'tasks.view.department')
+    );
+  }
+
+  if (
+    task.visibility === 'CAMPUS' &&
+    task.campusId &&
+    task.campusId === actor.campusId
+  ) {
+    return (
+      has(actor, 'staff.tasks.view') ||
+      has(actor, 'tasks.view.all')
+    );
+  }
+
+  return (
+    has(actor, 'tasks.view.all') &&
+    actor.role !== 'STUDENT' &&
+    actor.role !== 'PARENT'
+  );
+}
+
+export function canManageTask(task: ServerStaffTask, actor: TaskActor): boolean {
+  if (task.createdById === actor.id) return true;
+
+  if (task.assignedToId === actor.id || task.staffId === actor.id) {
+    return false;
+  }
+
+  return (
+    isManager(actor) &&
+    has(actor, 'staff.tasks.update') &&
+    (!task.departmentId ||
+      !actor.departmentId ||
+      task.departmentId === actor.departmentId) &&
+    (!task.campusId ||
+      !actor.campusId ||
+      task.campusId === actor.campusId)
+  );
+}
+
+function cleanText(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+export function validateTaskCreateInput(input: TaskCreateInput): void {
+  if (cleanText(input.title, 160).length < 3) {
+    throw new TaskCentreError(400, 'Task title must contain at least 3 characters.');
+  }
+
+  if (cleanText(input.description, 5000).length < 3) {
+    throw new TaskCentreError(400, 'Task description must contain at least 3 characters.');
+  }
+
+  if (input.dueAt && Number.isNaN(Date.parse(input.dueAt))) {
+    throw new TaskCentreError(400, 'Task due date is invalid.');
+  }
+
+  if (
+    input.priority &&
+    !['LOW', 'NORMAL', 'HIGH', 'CRITICAL'].includes(input.priority)
+  ) {
+    throw new TaskCentreError(400, 'Invalid task priority.');
+  }
+
+  if (
+    input.visibility &&
+    !['PRIVATE', 'ASSIGNEE', 'DEPARTMENT', 'CAMPUS'].includes(input.visibility)
+  ) {
+    throw new TaskCentreError(400, 'Invalid task visibility.');
+  }
+}
+
+export const taskCentreService = {
+  list(
+    actor: TaskActor,
+    filters: {
+      status?: string;
+      priority?: string;
+      search?: string;
+      assignedToMe?: boolean;
+      createdByMe?: boolean;
+    } = {},
+  ) {
+    const db = getDb();
+
+    let rows = db.tasks.filter((task) => canViewTask(task, actor));
+
+    if (filters.status && filters.status !== 'ALL') {
+      rows = rows.filter((task) => task.status === filters.status);
+    }
+
+    if (filters.priority && filters.priority !== 'ALL') {
+      rows = rows.filter(
+        (task) => (task.priority || 'NORMAL') === filters.priority,
+      );
+    }
+
+    if (filters.assignedToMe) {
+      rows = rows.filter(
+        (task) =>
+          task.assignedToId === actor.id ||
+          task.staffId === actor.id ||
+          (actor.role === 'STUDENT' &&
+            task.assignedToRole === 'STUDENT' &&
+            Boolean(
+              actor.registrationNumber &&
+                task.assignedToRegistrationNumber?.toUpperCase() ===
+                  actor.registrationNumber.toUpperCase(),
+            )),
+      );
+    }
+
+    if (filters.createdByMe) {
+      rows = rows.filter((task) => task.createdById === actor.id);
+    }
+
+    if (filters.search) {
+      const query = filters.search.toLowerCase();
+
+      rows = rows.filter((task) =>
+        `${task.title} ${task.description} ${task.assignedToName || ''}`
+          .toLowerCase()
+          .includes(query),
+      );
+    }
+
+    return rows
+      .map((task) => ({ ...ensureTaskArrays(task) }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  get(actor: TaskActor, taskId: string) {
+    const task = getDb().tasks.find((item) => item.id === taskId);
+
+    if (!task || !canViewTask(task, actor)) {
+      throw new TaskCentreError(404, 'Task not found in your permitted scope.');
+    }
+
+    return { ...ensureTaskArrays(task) };
+  },
+
+  create(actor: TaskActor, input: TaskCreateInput) {
+    validateTaskCreateInput(input);
+
+    const db = getDb();
+    const assigningOther = Boolean(
+      input.assignedToId && input.assignedToId !== actor.id,
+    );
+
+    if (
+      input.visibility === 'DEPARTMENT' &&
+      (!isManager(actor) ||
+        !has(actor, 'staff.tasks.update') ||
+        !actor.departmentId)
+    ) {
+      throw new TaskCentreError(
+        403,
+        'Department-visible tasks require a manager with departmental scope.',
+      );
+    }
+
+    if (
+      input.visibility === 'CAMPUS' &&
+      (!isManager(actor) ||
+        !has(actor, 'tasks.view.all') ||
+        !actor.campusId)
+    ) {
+      throw new TaskCentreError(
+        403,
+        'Campus-visible tasks require explicit campus-wide task permission.',
+      );
+    }
+
+    if (input.watcherIds?.length) {
+      if (
+        actor.role === 'STUDENT' ||
+        actor.role === 'PARENT' ||
+        input.watcherIds.length > 20
+      ) {
+        throw new TaskCentreError(403, 'Invalid task watcher list.');
+      }
+
+      for (const watcherId of input.watcherIds) {
+        const watcher = db.staffAccounts.find(
+          (staff) => staff.id === watcherId && staff.status === 'ACTIVE',
+        );
+
+        if (!watcher) {
+          throw new TaskCentreError(
+            404,
+            'A selected task watcher is not an active staff account.',
+          );
+        }
+
+        if (
+          actor.departmentId &&
+          watcher.departmentId !== actor.departmentId
+        ) {
+          throw new TaskCentreError(
+            403,
+            'Task watchers must belong to your department.',
+          );
+        }
+
+        if (actor.campusId && watcher.campusId !== actor.campusId) {
+          throw new TaskCentreError(
+            403,
+            'Task watchers must belong to your campus.',
+          );
+        }
+      }
+    }
+
+    if (
+      assigningOther &&
+      (!isManager(actor) || !has(actor, 'staff.tasks.update'))
+    ) {
+      throw new TaskCentreError(
+        403,
+        'You are not authorised to assign tasks to other users.',
+      );
+    }
+
+    if (
+      actor.role === 'STUDENT' &&
+      (assigningOther || input.sourceReferralId)
+    ) {
+      throw new TaskCentreError(
+        403,
+        'Students may only create personal tasks.',
+      );
+    }
+
+    const dueAt = input.dueAt
+      ? new Date(input.dueAt).toISOString()
+      : undefined;
+
+    const assignedToId = input.assignedToId || actor.id;
+
+    let assignedRole =
+      assignedToId === actor.id
+        ? actor.role
+        : String(input.assignedToRole || '');
+
+    let resolvedAssigneeName = cleanText(input.assignedToName, 160);
+
+    if (assigningOther && assignedRole !== 'STUDENT') {
+      const staff = db.staffAccounts.find(
+        (candidate) =>
+          candidate.id === assignedToId &&
+          candidate.status === 'ACTIVE',
+      );
+
+      if (!staff) {
+        throw new TaskCentreError(
+          404,
+          'The selected staff assignee is not an active staff account.',
+        );
+      }
+
+      if (
+        actor.departmentId &&
+        staff.departmentId !== actor.departmentId
+      ) {
+        throw new TaskCentreError(
+          403,
+          'You cannot assign tasks outside your department.',
+        );
+      }
+
+      if (
+        actor.campusId &&
+        staff.campusId !== actor.campusId &&
+        !actor.permissions.includes('tasks.assign.cross_campus')
+      ) {
+        throw new TaskCentreError(
+          403,
+          'You cannot assign tasks outside your campus.',
+        );
+      }
+
+      assignedRole = staff.role;
+      resolvedAssigneeName = staff.fullName;
+    }
+
+    if (assigningOther && assignedRole === 'STUDENT') {
+      const registrationNumber = cleanText(
+        input.assignedToRegistrationNumber,
+        80,
+      ).toUpperCase();
+
+      if (!registrationNumber) {
+        throw new TaskCentreError(
+          400,
+          'A student registration number is required for student tasks.',
+        );
+      }
+
+      const studentAccount = db.studentAccounts.find(
+        (item) =>
+          item.admissionNumber.toUpperCase() === registrationNumber &&
+          item.status === 'ACTIVE',
+      );
+
+      if (!studentAccount) {
+        throw new TaskCentreError(
+          404,
+          'Active student registration number was not found.',
+        );
+      }
+
+      if (studentAccount.id !== assignedToId) {
+        throw new TaskCentreError(
+          403,
+          'Student account ID and registration number do not identify the same student.',
+        );
+      }
+
+      const programme = db.programmes.find(
+        (item) =>
+          item.name.toLowerCase() === studentAccount.programme.toLowerCase(),
+      );
+
+      const institutionWide = [
+        'ADMIN',
+        'PRINCIPAL',
+        'DEPUTY_PRINCIPAL',
+        'ACADEMIC_DEAN',
+      ].includes(actor.role);
+
+      if (
+        actor.campusId &&
+        studentAccount.campusId !== actor.campusId &&
+        !institutionWide &&
+        !has(actor, 'tasks.assign.cross_campus')
+      ) {
+        throw new TaskCentreError(
+          403,
+          'You cannot assign a task to a student outside your campus.',
+        );
+      }
+
+      if (
+        actor.departmentId &&
+        programme &&
+        programme.departmentId !== actor.departmentId &&
+        !institutionWide &&
+        !has(actor, 'tasks.assign.cross_department')
+      ) {
+        throw new TaskCentreError(
+          403,
+          'You cannot assign a task to a student outside your department.',
+        );
+      }
+
+      resolvedAssigneeName = studentAccount.fullName;
+    }
+
+    if (input.parentTaskId) {
+      const parent = db.tasks.find(
+        (candidate) => candidate.id === input.parentTaskId,
+      );
+
+      if (!parent || !canViewTask(parent, actor)) {
+        throw new TaskCentreError(
+          404,
+          'Parent task was not found in your scope.',
+        );
+      }
+    }
+
+    if (input.sourceReferralId) {
+      const referral = db.certificationState.academicReferrals?.find(
+        (item) => item.id === input.sourceReferralId,
+      );
+
+      if (!referral) {
+        throw new TaskCentreError(
+          404,
+          'Linked academic referral was not found.',
+        );
+      }
+
+      if (actor.role === 'STUDENT' || actor.role === 'PARENT') {
+        throw new TaskCentreError(
+          403,
+          'Students and parents cannot create referral-linked tasks.',
+        );
+      }
+
+      const canAccessReferral =
+        referral.referredById === actor.id ||
+        referral.assignedHodId === actor.id ||
+        referral.assignedAdvisorId === actor.id ||
+        (Boolean(
+          actor.departmentId &&
+            actor.departmentId === referral.departmentId,
+        ) &&
+          (actor.permissions.includes('interventions.referral.review') ||
+            ['ADMIN', 'PRINCIPAL', 'ACADEMIC_DEAN'].includes(actor.role)));
+
+      if (!canAccessReferral) {
+        throw new TaskCentreError(
+          403,
+          'You cannot create a task from a referral outside your authorised scope.',
+        );
+      }
+    }
+
+    const createdAt = now();
+
+    const task: ServerStaffTask = {
+      id: id('tsk'),
+      staffId: assignedToId,
+      role: assignedRole as ServerStaffTask['role'],
+      title: cleanText(input.title, 160),
+      description: cleanText(input.description, 5000),
+      dueAt,
+      status: 'PENDING',
+      createdAt,
+      updatedAt: createdAt,
+
+      createdById: actor.id,
+      createdByName: actor.fullName,
+      createdByRole: actor.role,
+
+      assignedToId,
+      assignedToName:
+        resolvedAssigneeName ||
+        (assignedToId === actor.id ? actor.fullName : 'Assigned user'),
+      assignedToRole: assignedRole,
+      assignedToRegistrationNumber:
+        input.assignedToRegistrationNumber || null,
+
+      departmentId: input.departmentId || actor.departmentId || null,
+      campusId: input.campusId || actor.campusId || null,
+
+      priority: input.priority || 'NORMAL',
+      visibility: input.visibility || 'ASSIGNEE',
+
+      sourceReferralId: input.sourceReferralId || null,
+      sourceModule: input.sourceModule || null,
+      sourceRecordId: input.sourceRecordId || null,
+      parentTaskId: input.parentTaskId || null,
+
+      recurrence: input.recurrence || 'NONE',
+      watcherIds: input.watcherIds || [],
+
+      escalatedAt: null,
+      startedAt: null,
+      completedAt: null,
+      submittedAt: null,
+      reviewedAt: null,
+      reviewComment: null,
+
+      completionEvidence: [],
+      comments: [],
+      history: [],
+    };
+
+    record(task, actor, 'CREATED');
+
+    if (assigningOther) {
+      record(task, actor, 'ASSIGNED', {
+        note: `Assigned to ${task.assignedToName}.`,
+      });
+    }
+
+    db.tasks.unshift(task);
+
+    if (input.sourceReferralId) {
+      const referral = db.certificationState.academicReferrals?.find(
+        (item) => item.id === input.sourceReferralId,
+      );
+
+      if (referral) {
+        referral.linkedTaskIds = [
+          ...(referral.linkedTaskIds || []),
+          task.id,
+        ];
+        referral.updatedAt = createdAt;
+      }
+    }
+
+    saveDb(db);
+    return task;
+  },
+```
+
+### **2. Continue&#x20;**`taskCentre.service.ts`
+
+Append this code immediately after the `create()` method above, inside the same `taskCentreService` object:
+
+```
+  update(
+    actor: TaskActor,
+    taskId: string,
+    input: Partial<TaskCreateInput>,
+  ) {
+    const db = getDb();
+    const task = db.tasks.find((item) => item.id === taskId);
+
+    if (!task || !canViewTask(task, actor)) {
+      throw new TaskCentreError(
+        404,
+        'Task not found in your permitted scope.',
+      );
+    }
+
+    if (!canManageTask(task, actor)) {
+      throw new TaskCentreError(
+        403,
+        'Only the task creator or an authorised manager can edit task details.',
+      );
+    }
+
+    if (input.title !== undefined) {
+      const title = cleanText(input.title, 160);
+
+      if (title.length < 3) {
+        throw new TaskCentreError(
+          400,
+          'Task title must contain at least 3 characters.',
+        );
+      }
+
+      task.title = title;
+    }
+
+    if (input.description !== undefined) {
+      const description = cleanText(input.description, 5000);
+
+      if (description.length < 3) {
+        throw new TaskCentreError(
+          400,
+          'Task description must contain at least 3 characters.',
+        );
+      }
+
+      task.description = description;
+    }
+
+    if (input.dueAt !== undefined) {
+      if (input.dueAt && Number.isNaN(Date.parse(input.dueAt))) {
+        throw new TaskCentreError(400, 'Task due date is invalid.');
+      }
+
+      task.dueAt = input.dueAt
+        ? new Date(input.dueAt).toISOString()
+        : undefined;
+    }
+
+    if (input.priority) task.priority = input.priority;
+    if (input.visibility) task.visibility = input.visibility;
+
+    task.updatedAt = now();
+    record(task, actor, 'UPDATED');
+
+    saveDb(db);
+    return task;
+  },
+
+  changeStatus(
+    actor: TaskActor,
+    taskId: string,
+    nextStatus: StaffTaskStatus,
+    note = '',
+  ) {
+    const db = getDb();
+    const task = db.tasks.find((item) => item.id === taskId);
+
+    if (!task || !canViewTask(task, actor)) {
+      throw new TaskCentreError(
+        404,
+        'Task not found in your permitted scope.',
+      );
+    }
+
+    const isAssignee =
+      task.assignedToId === actor.id ||
+      task.staffId === actor.id ||
+      (actor.role === 'STUDENT' &&
+        Boolean(
+          task.assignedToRegistrationNumber &&
+            actor.registrationNumber &&
+            task.assignedToRegistrationNumber.toUpperCase() ===
+              actor.registrationNumber.toUpperCase(),
+        ));
+
+    const isCreator = task.createdById === actor.id;
+
+    const reviewAction =
+      nextStatus === 'COMPLETED' || nextStatus === 'REJECTED';
+
+    if (
+      reviewAction &&
+      task.status === 'UNDER_REVIEW' &&
+      (!isManager(actor) || !has(actor, 'staff.tasks.update'))
+    ) {
+      throw new TaskCentreError(
+        403,
+        'Only an authorised reviewer can approve or reject submitted work.',
+      );
+    }
+
+    if (
+      reviewAction &&
+      task.status === 'UNDER_REVIEW' &&
+      task.createdById === actor.id
+    ) {
+      throw new TaskCentreError(
+        403,
+        'The task creator cannot independently approve their own task.',
+      );
+    }
+
+    if (
+      !isAssignee &&
+      !isCreator &&
+      !canManageTask(task, actor)
+    ) {
+      throw new TaskCentreError(
+        403,
+        'You cannot change this task status.',
+      );
+    }
+
+    if (nextStatus === 'UNDER_REVIEW' && !isManager(actor)) {
+      throw new TaskCentreError(
+        403,
+        'Only a supervisor can place a task under review.',
+      );
+    }
+
+    if (
+      nextStatus === 'REJECTED' &&
+      cleanText(note, 2000).length < 5
+    ) {
+      throw new TaskCentreError(
+        400,
+        'A rejection reason of at least 5 characters is required.',
+      );
+    }
+
+    if (!canTransitionTask(task.status, nextStatus)) {
+      throw new TaskCentreError(
+        409,
+        `Invalid task transition: ${task.status} to ${nextStatus}.`,
+      );
+    }
+
+    const previous = task.status;
+
+    task.status = nextStatus;
+    task.updatedAt = now();
+
+    if (nextStatus === 'IN_PROGRESS') {
+      task.startedAt ||= task.updatedAt;
+    }
+
+    if (nextStatus === 'SUBMITTED') {
+      task.submittedAt = task.updatedAt;
+    }
+
+    if (nextStatus === 'COMPLETED') {
+      task.completedAt = task.updatedAt;
+
+      if (task.recurrence && task.recurrence !== 'NONE') {
+        const nextDueAt = calculateNextRecurringDueAt(
+          task.dueAt,
+          task.recurrence,
+          new Date(task.updatedAt),
+        );
+
+        const nextTask: ServerStaffTask = {
+          ...task,
+          id: id('tsk'),
+          status: 'PENDING',
+          dueAt: nextDueAt,
+          createdAt: task.updatedAt,
+          updatedAt: task.updatedAt,
+          startedAt: null,
+          completedAt: null,
+          submittedAt: null,
+          reviewedAt: null,
+          reviewComment: null,
+          completionEvidence: [],
+          comments: [],
+          history: [],
+          escalatedAt: null,
+        };
+
+        record(nextTask, actor, 'RECURRING_INSTANCE_CREATED', {
+          note: `Generated from ${task.id}.`,
+        });
+
+        db.tasks.unshift(nextTask);
+      }
+    }
+
+    if (
+      nextStatus === 'COMPLETED' ||
+      nextStatus === 'REJECTED'
+    ) {
+      task.reviewedAt = task.updatedAt;
+      task.reviewComment = cleanText(note, 2000) || null;
+    }
+
+    record(task, actor, 'STATUS_CHANGED', {
+      fromStatus: previous,
+      toStatus: nextStatus,
+      note: cleanText(note, 2000) || undefined,
+    });
+
+    saveDb(db);
+    return task;
+  },
+
+  addComment(actor: TaskActor, taskId: string, body: string) {
+    const db = getDb();
+    const task = db.tasks.find((item) => item.id === taskId);
+
+    if (!task || !canViewTask(task, actor)) {
+      throw new TaskCentreError(
+        404,
+        'Task not found in your permitted scope.',
+      );
+    }
+
+    const text = cleanText(body, 2000);
+
+    if (text.length < 2) {
+      throw new TaskCentreError(
+        400,
+        'Comment must contain at least 2 characters.',
+      );
+    }
+
+    const comment = {
+      id: id('tcm'),
+      authorId: actor.id,
+      authorName: actor.fullName,
+      body: text,
+      createdAt: now(),
+    };
+
+    ensureTaskArrays(task).comments!.unshift(comment);
+
+    task.updatedAt = comment.createdAt;
+
+    record(task, actor, 'COMMENT_ADDED');
+
+    saveDb(db);
+    return comment;
+  },
+
+  addEvidence(
+    actor: TaskActor,
+    taskId: string,
+    documentId: string,
+  ) {
+    const db = getDb();
+    const task = db.tasks.find((item) => item.id === taskId);
+
+    if (!task || !canViewTask(task, actor)) {
+      throw new TaskCentreError(
+        404,
+        'Task not found in your permitted scope.',
+      );
+    }
+
+    const participant =
+      task.assignedToId === actor.id ||
+      task.staffId === actor.id ||
+      task.createdById === actor.id;
+
+    if (!participant) {
+      throw new TaskCentreError(
+        403,
+        'Only the task assignee or creator may attach evidence.',
+      );
+    }
+
+    const document = db.documents.find(
+      (item) => item.id === documentId,
+    );
+
+    if (!document) {
+      throw new TaskCentreError(
+        404,
+        'Document not found in the Document Management System.',
+      );
+    }
+
+    const ownsDocument =
+      document.ownerId === actor.id ||
+      document.createdById === actor.id ||
+      (actor.registrationNumber &&
+        document.relatedStudentOrStaffId?.toUpperCase() ===
+          actor.registrationNumber.toUpperCase());
+
+    if (!ownsDocument && !has(actor, 'documents.review')) {
+      throw new TaskCentreError(
+        403,
+        'You do not have permission to attach this document.',
+      );
+    }
+
+    ensureTaskArrays(task);
+
+    if (!task.completionEvidence!.includes(documentId)) {
+      task.completionEvidence!.push(documentId);
+    }
+
+    task.updatedAt = now();
+
+    record(task, actor, 'EVIDENCE_ATTACHED', {
+      note: `DMS document ${documentId}`,
+    });
+
+    saveDb(db);
+    return task;
+  },
+
+  delete(actor: TaskActor, taskId: string) {
+    const db = getDb();
+
+    const index = db.tasks.findIndex(
+      (item) => item.id === taskId,
+    );
+
+    if (index < 0) {
+      throw new TaskCentreError(404, 'Task not found.');
+    }
+
+    const task = db.tasks[index];
+
+    if (
+      task.createdById !== actor.id &&
+      !(isManager(actor) && has(actor, 'staff.tasks.update'))
+    ) {
+      throw new TaskCentreError(
+        403,
+        'Only the creator or an authorised manager can delete this task.',
+      );
+    }
+
+    if (
+      task.status !== 'PENDING' &&
+      task.status !== 'CANCELLED'
+    ) {
+      throw new TaskCentreError(
+        409,
+        'Only pending or cancelled tasks can be deleted.',
+      );
+    }
+
+    db.tasks.splice(index, 1);
+
+    saveDb(db);
+
+    return {
+      deleted: true,
+      id: taskId,
+    };
+  },
+
+  createSubtask(
+    actor: TaskActor,
+    parentTaskId: string,
+    input: TaskCreateInput,
+  ) {
+    const parent = this.get(actor, parentTaskId);
+
+    return this.create(actor, {
+      ...input,
+      parentTaskId: parent.id,
+      sourceReferralId:
+        input.sourceReferralId ||
+        parent.sourceReferralId ||
+        undefined,
+    });
+  },
+
+  escalateOverdue(actor: TaskActor) {
+    if (
+      !isManager(actor) ||
+      !has(actor, 'staff.tasks.update')
+    ) {
+      throw new TaskCentreError(
+        403,
+        'Task escalation permission required.',
+      );
+    }
+
+    const db = getDb();
+    const threshold = Date.now();
+    const escalated: string[] = [];
+
+    for (const task of db.tasks) {
+      if (
+        !canViewTask(task, actor) ||
+        !task.dueAt ||
+        new Date(task.dueAt).getTime() >= threshold
+      ) {
+        continue;
+      }
+
+      if (
+        TERMINAL.has(task.status) ||
+        task.status === 'UNDER_REVIEW' ||
+        task.status === 'SUBMITTED' ||
+        task.status === 'URGENT'
+      ) {
+        continue;
+      }
+
+      const previous = task.status;
+
+      task.status = 'URGENT';
+      task.priority = 'CRITICAL';
+      task.escalatedAt = now();
+      task.updatedAt = task.escalatedAt;
+
+      record(task, actor, 'OVERDUE_ESCALATED', {
+        fromStatus: previous,
+        toStatus: 'URGENT',
+        note: 'Deadline passed without completion.',
+      });
+
+      escalated.push(task.id);
+    }
+
+    if (escalated.length) {
+      saveDb(db);
+    }
+
+    return {
+      escalatedCount: escalated.length,
+      taskIds: escalated,
+    };
+  },
+
+  dashboard(actor: TaskActor) {
+    const tasks = this.list(actor);
+    const today = new Date();
+
+    const overdue = tasks.filter(
+      (task) =>
+        task.dueAt &&
+        new Date(task.dueAt) < today &&
+        !TERMINAL.has(task.status),
+    );
+
+    return {
+      total: tasks.length,
+
+      pending: tasks.filter(
+        (task) =>
+          task.status === 'PENDING' ||
+          task.status === 'URGENT',
+      ).length,
+
+      inProgress: tasks.filter(
+        (task) => task.status === 'IN_PROGRESS',
+      ).length,
+
+      submitted: tasks.filter(
+        (task) =>
+          task.status === 'SUBMITTED' ||
+          task.status === 'UNDER_REVIEW',
+      ).length,
+
+      completed: tasks.filter(
+        (task) => task.status === 'COMPLETED',
+      ).length,
+
+      overdue: overdue.length,
+
+      critical: tasks.filter(
+        (task) =>
+          task.priority === 'CRITICAL' &&
+          !TERMINAL.has(task.status),
+      ).length,
+    };
+  },
+};
+
+export function isTaskStatus(
+  value: unknown,
+): value is StaffTaskStatus {
+  return (
+    typeof value === 'string' &&
+    [
+      'PENDING',
+      'IN_PROGRESS',
+      'COMPLETED',
+      'URGENT',
+      'SUBMITTED',
+      'UNDER_REVIEW',
+      'REJECTED',
+      'CANCELLED',
+    ].includes(value)
+  );
+}
+```
+
+### **3.&#x20;**`server/modules/tasks/taskCentre.routes.ts`
+
+This file exposes the Task Centre API. It uses the existing portal authentication middleware and checks task access again in the service layer.
+
+```
+// server/modules/tasks/taskCentre.routes.ts
+import {
+  Router,
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
+
+import { requirePortalAuth } from '../../middleware/auth.ts';
+import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
+
+import {
+  TaskCentreError,
+  isTaskStatus,
+  taskCentreService,
+  type TaskActor,
+  type TaskCreateInput,
+} from './taskCentre.service.ts';
+
+export const taskCentreRoutes = Router();
+
+function actorFrom(req: Request): TaskActor {
+  if (req.staffUser) {
+    return {
+      id: req.staffUser.id,
+      fullName: req.staffUser.fullName,
+      role: req.staffUser.role,
+      permissions: req.staffUser.permissions,
+      departmentId: req.staffUser.departmentId,
+      campusId: req.staffUser.campusId,
+    };
+  }
+
+  if (req.portalUser) {
+    return {
+      id: req.portalUser.uid,
+      fullName: req.portalUser.fullName,
+      role:
+        req.portalUser.primaryRole === 'PARENT'
+          ? 'PARENT'
+          : 'STUDENT',
+      permissions: [],
+      registrationNumber: req.portalUser.registrationNumber,
+      departmentId: req.portalUser.departmentId,
+      campusId: req.portalUser.campusId,
+    };
+  }
+
+  throw new TaskCentreError(401, 'Authentication required.');
+}
+
+function taskAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  return requirePortalAuth(req, res, next);
+}
+
+function handle(res: Response, error: unknown) {
+  if (error instanceof TaskCentreError) {
+    res.status(error.statusCode).json({
+      success: false,
+      error: error.message,
+    });
+    return;
+  }
+
+  res.status(500).json({
+    success: false,
+    error:
+      error instanceof Error
+        ? error.message
+        : 'Task operation failed.',
+  });
+}
+
+function bodyObject(value: unknown): Record<string, unknown> {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value)
+  ) {
+    throw new TaskCentreError(
+      400,
+      'A valid request body is required.',
+    );
+  }
+
+  return value as Record<string, unknown>;
+}
+
+function createInput(value: unknown): TaskCreateInput {
+  const body = bodyObject(value);
+
+  const priority = String(
+    body.priority || 'NORMAL',
+  ).toUpperCase() as TaskCreateInput['priority'];
+
+  const visibility = String(
+    body.visibility || 'ASSIGNEE',
+  ).toUpperCase() as TaskCreateInput['visibility'];
+
+  return {
+    title: String(body.title || ''),
+    description: String(body.description || ''),
+
+    assignedToId: body.assignedToId
+      ? String(body.assignedToId)
+      : undefined,
+
+    assignedToName: body.assignedToName
+      ? String(body.assignedToName)
+      : undefined,
+
+    assignedToRole: body.assignedToRole
+      ? String(body.assignedToRole)
+      : undefined,
+
+    assignedToRegistrationNumber:
+      body.assignedToRegistrationNumber
+        ? String(body.assignedToRegistrationNumber)
+        : undefined,
+
+    departmentId: body.departmentId
+      ? String(body.departmentId)
+      : undefined,
+
+    campusId: body.campusId
+      ? String(body.campusId)
+      : undefined,
+
+    dueAt: body.dueAt
+      ? String(body.dueAt)
+      : undefined,
+
+    priority,
+    visibility,
+
+    sourceReferralId: body.sourceReferralId
+      ? String(body.sourceReferralId)
+      : undefined,
+
+    sourceModule: body.sourceModule
+      ? String(body.sourceModule)
+      : undefined,
+
+    sourceRecordId: body.sourceRecordId
+      ? String(body.sourceRecordId)
+      : undefined,
+
+    parentTaskId: body.parentTaskId
+      ? String(body.parentTaskId)
+      : undefined,
+
+    recurrence: body.recurrence
+      ? (String(body.recurrence).toUpperCase() as TaskCreateInput['recurrence'])
+      : 'NONE',
+
+    watcherIds: Array.isArray(body.watcherIds)
+      ? body.watcherIds.map(String)
+      : undefined,
+  };
+}
+
+// All endpoints require an authenticated portal identity.
+// The service independently checks record ownership and scope.
+taskCentreRoutes.use(taskAuth);
+
+// GET /api/tasks/dashboard
+taskCentreRoutes.get('/dashboard', (req, res) => {
+  try {
+    const data = taskCentreService.dashboard(
+      actorFrom(req),
+    );
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// GET /api/tasks
+taskCentreRoutes.get('/', (req, res) => {
+  try {
+    const actor = actorFrom(req);
+
+    if (
+      actor.role !== 'STUDENT' &&
+      actor.role !== 'PARENT' &&
+      !actor.permissions.includes(STAFF_PERMISSIONS.TASK_VIEW)
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Task viewing permission required.',
+      });
+      return;
+    }
+
+    const data = taskCentreService.list(actor, {
+      status: req.query.status
+        ? String(req.query.status)
+        : undefined,
+
+      priority: req.query.priority
+        ? String(req.query.priority)
+        : undefined,
+
+      search: req.query.search
+        ? String(req.query.search)
+        : undefined,
+
+      assignedToMe: req.query.assignedToMe === 'true',
+      createdByMe: req.query.createdByMe === 'true',
+    });
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// POST /api/tasks/escalate-overdue
+taskCentreRoutes.post('/escalate-overdue', (req, res) => {
+  try {
+    const data = taskCentreService.escalateOverdue(
+      actorFrom(req),
+    );
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// POST /api/tasks/:taskId/subtasks
+taskCentreRoutes.post('/:taskId/subtasks', (req, res) => {
+  try {
+    const data = taskCentreService.createSubtask(
+      actorFrom(req),
+      req.params.taskId,
+      createInput(req.body),
+    );
+
+    res.status(201).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// GET /api/tasks/:taskId
+taskCentreRoutes.get('/:taskId', (req, res) => {
+  try {
+    const data = taskCentreService.get(
+      actorFrom(req),
+      req.params.taskId,
+    );
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// POST /api/tasks
+taskCentreRoutes.post('/', (req, res) => {
+  try {
+    const actor = actorFrom(req);
+
+    if (
+      actor.role !== 'STUDENT' &&
+      !actor.permissions.includes(STAFF_PERMISSIONS.TASK_UPDATE)
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Task creation permission required.',
+      });
+      return;
+    }
+
+    const data = taskCentreService.create(
+      actor,
+      createInput(req.body),
+    );
+
+    res.status(201).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// PATCH /api/tasks/:taskId
+taskCentreRoutes.patch('/:taskId', (req, res) => {
+  try {
+    const actor = actorFrom(req);
+    const body = bodyObject(req.body);
+
+    const data = taskCentreService.update(
+      actor,
+      req.params.taskId,
+      {
+        title:
+          body.title === undefined
+            ? undefined
+            : String(body.title),
+
+        description:
+          body.description === undefined
+            ? undefined
+            : String(body.description),
+
+        dueAt:
+          body.dueAt === undefined
+            ? undefined
+            : String(body.dueAt),
+
+        priority:
+          body.priority === undefined
+            ? undefined
+            : (String(body.priority).toUpperCase() as TaskCreateInput['priority']),
+
+        visibility:
+          body.visibility === undefined
+            ? undefined
+            : (String(body.visibility).toUpperCase() as TaskCreateInput['visibility']),
+      },
+    );
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// POST /api/tasks/:taskId/status
+taskCentreRoutes.post('/:taskId/status', (req, res) => {
+  try {
+    const body = bodyObject(req.body);
+
+    if (!isTaskStatus(body.status)) {
+      throw new TaskCentreError(
+        400,
+        'Unsupported task status.',
+      );
+    }
+
+    const data = taskCentreService.changeStatus(
+      actorFrom(req),
+      req.params.taskId,
+      body.status,
+      String(body.note || ''),
+    );
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// POST /api/tasks/:taskId/comments
+taskCentreRoutes.post('/:taskId/comments', (req, res) => {
+  try {
+    const body = bodyObject(req.body);
+
+    const data = taskCentreService.addComment(
+      actorFrom(req),
+      req.params.taskId,
+      String(body.body || ''),
+    );
+
+    res.status(201).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// POST /api/tasks/:taskId/evidence
+taskCentreRoutes.post('/:taskId/evidence', (req, res) => {
+  try {
+    const body = bodyObject(req.body);
+
+    if (!body.documentId) {
+      throw new TaskCentreError(
+        400,
+        'DMS documentId is required.',
+      );
+    }
+
+    const data = taskCentreService.addEvidence(
+      actorFrom(req),
+      req.params.taskId,
+      String(body.documentId),
+    );
+
+    res.status(201).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+
+// DELETE /api/tasks/:taskId
+taskCentreRoutes.delete('/:taskId', (req, res) => {
+  try {
+    const data = taskCentreService.delete(
+      actorFrom(req),
+      req.params.taskId,
+    );
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+```
+
+### **4. Update&#x20;**`server.ts`
+
+Add these imports alongside the other route imports:
+
+```
+import { interventionsRoutes } from './server/modules/interventions/academicInterventions.routes.ts';
+import { taskCentreRoutes } from './server/modules/tasks/taskCentre.routes.ts';
+```
+
+Then add these route mounts inside the existing `registerRoutes` / application setup function, alongside the other `/api` routes:
+
+```
+app.use('/api/interventions', interventionsRoutes);
+app.use('/api/task-centre', taskCentreRoutes);
+```
+
+The resulting API paths are:
+
+| Method | Endpoint                            | Purpose                |
+| ------ | ----------------------------------- | ---------------------- |
+| GET    | `/api/task-centre`                  | List permitted tasks   |
+| GET    | `/api/task-centre/dashboard`        | Task statistics        |
+| POST   | `/api/task-centre`                  | Create task            |
+| GET    | `/api/task-centre/:taskId`          | Task details           |
+| PATCH  | `/api/task-centre/:taskId`          | Edit task              |
+| POST   | `/api/task-centre/:taskId/status`   | Change status          |
+| POST   | `/api/task-centre/:taskId/comments` | Add comment            |
+| POST   | `/api/task-centre/:taskId/evidence` | Attach DMS document    |
+| POST   | `/api/task-centre/:taskId/subtasks` | Create subtask         |
+| POST   | `/api/task-centre/escalate-overdue` | Escalate overdue tasks |
+| DELETE | `/api/task-centre/:taskId`          | Delete eligible task   |
+
+### **5. Update&#x20;**`server/data/store.ts`
+
+The archive already contains these additions. Make sure the task status type and task record interface have the following fields. Merge them into the existing definitions; do not create a second `ServerStaffTask` interface.
+
+```
+export type StaffTaskStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'URGENT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export interface ServerStaffTask {
+  id: string;
+  staffId: string;
+  role: StaffRoleCode | 'STUDENT' | 'PARENT';
+
+  title: string;
+  description: string;
+  dueAt?: string;
+  status: StaffTaskStatus;
+
+  createdAt: string;
+  updatedAt: string;
+
+  createdById?: string;
+  createdByName?: string;
+  createdByRole?: string;
+
+  assignedToId?: string | null;
+  assignedToName?: string | null;
+  assignedToRole?: string | null;
+  assignedToRegistrationNumber?: string | null;
+
+  departmentId?: string | null;
+  campusId?: string | null;
+
+  priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+
+  visibility?: 'PRIVATE' | 'ASSIGNEE' | 'DEPARTMENT' | 'CAMPUS';
+
+  sourceReferralId?: string | null;
+  sourceModule?: string | null;
+  sourceRecordId?: string | null;
+  parentTaskId?: string | null;
+
+  recurrence?: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'TERMLY';
+
+  watcherIds?: string[];
+
+  escalatedAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  reviewComment?: string | null;
+
+  completionEvidence?: string[];
+
+  comments?: Array<{
+    id: string;
+    authorId: string;
+    authorName: string;
+    body: string;
+    createdAt: string;
+  }>;
+
+  history?: Array<{
+    id: string;
+    actorId: string;
+    actorName: string;
+    action: string;
+    fromStatus?: string;
+    toStatus?: string;
+    note?: string;
+    createdAt: string;
+  }>;
+}
+```
+
+**Important:** this task service reads and writes the project's `PortalDatabase` store. The existing PostgreSQL snapshot synchronisation must be running for those changes to persist across restarts. This code does not create relational task tables or a new Drizzle migration.
+
+## **Part 2 — Academic referrals**
+
+Referrals must have their own lifecycle and audit trail. The workflow supports HOD review, advisor assignment, student follow-up, escalation, completion and closure.
+
+### **6. Update&#x20;**`server/modules/certification/certification.types.ts`
+
+Replace the existing academic referral status and record definitions with:
+
+```
+export type AcademicReferralStatus =
+  | 'SUBMITTED'
+  | 'UNDER_HOD_REVIEW'
+  | 'ACCEPTED'
+  | 'ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'AWAITING_STUDENT'
+  | 'ESCALATED'
+  | 'COMPLETED'
+  | 'CLOSED'
+  | 'REJECTED';
+
+export interface AcademicReferralRecord {
+  id: string;
+  referralRef: string;
+
+  studentRegNo: string;
+  studentName: string;
+
+  departmentId: string;
+  unitCode: string;
+
+  reasonCategory:
+    | 'ATTENDANCE'
+    | 'ASSESSMENT_FAILURE'
+    | 'COURSEWORK_BACKLOG'
+    | 'PROGRESSION_RISK';
+
+  summary: string;
+
+  referredById: string;
+  referredByName: string;
+
+  assignedHodId?: string | null;
+  assignedAdvisorId?: string | null;
+  assignedAdvisorName?: string | null;
+
+  status: AcademicReferralStatus;
+  decisionNote?: string | null;
+
+  priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+  targetResolutionDate?: string | null;
+
+  linkedTaskIds?: string[];
+
+  lastReviewedById?: string | null;
+  lastReviewedAt?: string | null;
+
+  reviewHistory?: Array<{
+    reviewerId: string;
+    reviewerName: string;
+    fromStatus: AcademicReferralStatus;
+    toStatus: AcademicReferralStatus;
+    note: string;
+    createdAt: string;
+  }>;
+
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### **7. Referral workflow and validation**
+
+Add these definitions near the top of `server/modules/interventions/academicInterventions.service.ts`, after the `InterventionActor` interface:
+
+```
+const REFERRAL_TRANSITIONS: Record<
+  AcademicReferralStatus,
+  AcademicReferralStatus[]
+> = {
+  SUBMITTED: [
+    'UNDER_HOD_REVIEW',
+    'ASSIGNED',
+    'REJECTED',
+  ],
+
+  UNDER_HOD_REVIEW: [
+    'ACCEPTED',
+    'ASSIGNED',
+    'REJECTED',
+  ],
+
+  ACCEPTED: [
+    'ASSIGNED',
+    'IN_PROGRESS',
+    'ESCALATED',
+  ],
+
+  ASSIGNED: [
+    'IN_PROGRESS',
+    'ESCALATED',
+  ],
+
+  IN_PROGRESS: [
+    'AWAITING_STUDENT',
+    'COMPLETED',
+    'ESCALATED',
+  ],
+
+  AWAITING_STUDENT: [
+    'IN_PROGRESS',
+    'ESCALATED',
+  ],
+
+  ESCALATED: [
+    'IN_PROGRESS',
+    'COMPLETED',
+  ],
+
+  COMPLETED: [
+    'CLOSED',
+  ],
+
+  CLOSED: [],
+  REJECTED: [],
+};
+
+export function isReferralTransitionAllowed(
+  current: AcademicReferralStatus,
+  next: AcademicReferralStatus,
+): boolean {
+  return (
+    REFERRAL_TRANSITIONS[current] || []
+  ).includes(next);
+}
+
+function assertReferralTransition(
+  current: AcademicReferralStatus,
+  next: AcademicReferralStatus,
+) {
+  if (!isReferralTransitionAllowed(current, next)) {
+    throw new InterventionError(
+      409,
+      `Referral cannot move from ${current} to ${next}.`,
+    );
+  }
+}
+```
+
+### **8. Referral actor identity**
+
+Make sure the actor interface contains institutional scope:
+
+```
+export interface InterventionActor {
+  id: string;
+  fullName: string;
+  role: string;
+
+  departmentId?: string | null;
+  campusId?: string | null;
+
+  email?: string;
+  registrationNumber?: string;
+
+  permissions?: string[];
+
+  guardianStudentRegNos?: string[];
+  guardianConsentVerified?: boolean;
+}
+```
+
+The staff actor must receive department and campus IDs from the authenticated staff account, not from request-body values.
+
+### **9. Replace&#x20;**`createReferral()`**&#x20;and&#x20;**`reviewReferral()`
+
+In `academicInterventions.service.ts`, replace those two methods in `academicInterventionsService` with the following. Keep the other existing methods, including early-warning evaluation, intervention plans, activity completion and guardian summaries.
+
+```
+createReferral(
+  actor: InterventionActor,
+  input: {
+    studentRegNo: string;
+    unitCode: string;
+    reasonCategory: AcademicReferralRecord['reasonCategory'];
+    summary: string;
+    alertId?: string;
+    priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+    targetResolutionDate?: string;
+    [key: string]: unknown;
+  },
+): AcademicReferralRecord {
+  assertNoConfidentialCounsellingPayload(input);
+
+  const db = getDb();
+  const cs = ensureInterventionsState(db);
+
+  if (
+    actor.role === 'STUDENT' ||
+    actor.role === 'PARENT'
+  ) {
+    throw new InterventionError(
+      403,
+      'Only authorised staff can create academic referrals.',
+    );
+  }
+
+  const student = resolveStudent(
+    db,
+    input.studentRegNo || '',
+  );
+
+  const summary = String(input.summary || '').trim();
+  const unitCode = String(input.unitCode || '')
+    .trim()
+    .toUpperCase();
+
+  const knownStudent =
+    db.studentAccounts.some(
+      (item) =>
+        item.admissionNumber.toUpperCase() ===
+        student.studentRegNo,
+    ) ||
+    cs.progressions.some(
+      (item) =>
+        item.studentRegNo.toUpperCase() ===
+        student.studentRegNo,
+    );
+
+  if (!knownStudent) {
+    throw new InterventionError(
+      404,
+      'Student registration number was not found.',
+    );
+  }
+
+  const allowedReasons = [
+    'ATTENDANCE',
+    'ASSESSMENT_FAILURE',
+    'COURSEWORK_BACKLOG',
+    'PROGRESSION_RISK',
+  ];
+
+  if (!allowedReasons.includes(input.reasonCategory)) {
+    throw new InterventionError(
+      400,
+      'Unsupported academic referral category.',
+    );
+  }
+
+  if (
+    !student.studentRegNo ||
+    !unitCode ||
+    summary.length < 10
+  ) {
+    throw new InterventionError(
+      400,
+      'Student registration number, unit code and a summary of at least 10 characters are required.',
+    );
+  }
+
+  // Department-level actors may only refer students in their department.
+  const institutionWide = [
+    'ADMIN',
+    'PRINCIPAL',
+    'DEPUTY_PRINCIPAL',
+    'ACADEMIC_DEAN',
+  ].includes(actor.role);
+
+  if (
+    !institutionWide &&
+    actor.departmentId &&
+    actor.departmentId !== student.departmentId
+  ) {
+    throw new InterventionError(
+      403,
+      'You cannot create a referral outside your department.',
+    );
+  }
+
+  if (
+    input.targetResolutionDate &&
+    Number.isNaN(Date.parse(input.targetResolutionDate))
+  ) {
+    throw new InterventionError(
+      400,
+      'The target resolution date is invalid.',
+    );
+  }
+
+  const priority = [
+    'LOW',
+    'NORMAL',
+    'HIGH',
+    'CRITICAL',
+  ].includes(String(input.priority).toUpperCase())
+    ? String(input.priority).toUpperCase() as AcademicReferralRecord['priority']
+    : 'NORMAL';
+
+  const timestamp = new Date().toISOString();
+
+  // Sequence is derived from the highest existing reference,
+  // rather than the current array length.
+  const year = new Date().getFullYear();
+
+  const existingSequences = cs.academicReferrals!
+    .map((referral) => {
+      const match = referral.referralRef.match(
+        new RegExp(`^REF-${year}-(\\d+)$`),
+      );
+
+      return match ? Number(match[1]) : 0;
+    });
+
+  const nextSequence =
+    Math.max(0, ...existingSequences) + 1;
+
+  const referral: AcademicReferralRecord = {
+    id: `aref-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}`,
+
+    referralRef: `REF-${year}-${String(nextSequence).padStart(4, '0')}`,
+
+    studentRegNo: student.studentRegNo,
+    studentName: student.studentName,
+
+    departmentId: student.departmentId,
+    unitCode,
+
+    reasonCategory: input.reasonCategory,
+    summary,
+
+    referredById: actor.id,
+    referredByName: actor.fullName,
+
+    assignedHodId: null,
+    assignedAdvisorId: null,
+    assignedAdvisorName: null,
+
+    status: 'SUBMITTED',
+    decisionNote: null,
+
+    priority,
+    targetResolutionDate:
+      input.targetResolutionDate || null,
+
+    linkedTaskIds: [],
+
+    lastReviewedById: null,
+    lastReviewedAt: null,
+    reviewHistory: [],
+
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+
+  cs.academicReferrals!.unshift(referral);
+
+  if (input.alertId) {
+    const alert = cs.academicWarningAlerts!.find(
+      (item) => item.id === input.alertId,
+    );
+
+    if (alert) {
+      alert.status = 'REFERRED';
+      alert.referralId = referral.id;
+      alert.updatedAt = timestamp;
+    }
+  }
+
+  saveDb(db);
+
+  return referral;
+},
+
+reviewReferral(
+  actor: InterventionActor,
+  referralId: string,
+  input: {
+    status: AcademicReferralStatus;
+    assignedAdvisorId?: string;
+    decisionNote?: string;
+    [key: string]: unknown;
+  },
+): AcademicReferralRecord {
+  assertNoConfidentialCounsellingPayload(input);
+
+  const db = getDb();
+  const cs = ensureInterventionsState(db);
+
+  const referral = cs.academicReferrals!.find(
+    (item) => item.id === referralId,
+  );
+
+  if (!referral) {
+    throw new InterventionError(
+      404,
+      'Academic referral not found.',
+    );
+  }
+
+  const institutionWideReviewer = [
+    'ADMIN',
+    'PRINCIPAL',
+    'DEPUTY_PRINCIPAL',
+    'ACADEMIC_DEAN',
+  ].includes(actor.role);
+
+  const isReferralParticipant =
+    referral.referredById === actor.id ||
+    referral.assignedHodId === actor.id ||
+    referral.assignedAdvisorId === actor.id;
+
+  const sameDepartment =
+    Boolean(
+      actor.departmentId &&
+      referral.departmentId === actor.departmentId,
+    );
+
+  const hasReviewPermission =
+    actor.permissions?.includes(
+      'interventions.referral.review',
+    ) === true;
+
+  if (
+    !institutionWideReviewer &&
+    !isReferralParticipant &&
+    !(sameDepartment && hasReviewPermission)
+  ) {
+    throw new InterventionError(
+      403,
+      'You can only review referrals within your authorised department or assigned caseload.',
+    );
+  }
+
+  // A creator cannot independently approve their own referral.
+  if (
+    referral.referredById === actor.id &&
+    [
+      'ACCEPTED',
+      'ASSIGNED',
+      'REJECTED',
+      'CLOSED',
+    ].includes(input.status)
+  ) {
+    throw new InterventionError(
+      403,
+      'A referral creator cannot make the independent approval decision on their own referral.',
+    );
+  }
+
+  if (
+    !input.status ||
+    !Object.prototype.hasOwnProperty.call(
+      REFERRAL_TRANSITIONS,
+      input.status,
+    )
+  ) {
+    throw new InterventionError(
+      400,
+      'A valid referral status is required.',
+    );
+  }
+
+  assertReferralTransition(
+    referral.status,
+    input.status,
+  );
+
+  const decisionNote = String(
+    input.decisionNote || '',
+  ).trim();
+
+  if (
+    ['REJECTED', 'CLOSED'].includes(input.status) &&
+    decisionNote.length < 5
+  ) {
+    throw new InterventionError(
+      400,
+      'A decision note of at least 5 characters is required to reject or close a referral.',
+    );
+  }
+
+  let verifiedAdvisor:
+    | (typeof db.staffAccounts)[number]
+    | undefined;
+
+  if (input.assignedAdvisorId) {
+    verifiedAdvisor = db.staffAccounts.find(
+      (staff) =>
+        staff.id === input.assignedAdvisorId &&
+        staff.status === 'ACTIVE',
+    );
+
+    if (!verifiedAdvisor) {
+      throw new InterventionError(
+        404,
+        'The selected advisor is not an active staff account.',
+      );
+    }
+
+    if (
+      verifiedAdvisor.departmentId !==
+      referral.departmentId
+    ) {
+      throw new InterventionError(
+        403,
+        'The selected advisor must belong to the referral department.',
+      );
+    }
+
+    if (
+      verifiedAdvisor.campusId !== actor.campusId &&
+      actor.campusId &&
+      !institutionWideReviewer
+    ) {
+      throw new InterventionError(
+        403,
+        'The selected advisor must belong to your authorised campus.',
+      );
+    }
+  }
+
+  if (
+    input.status === 'ASSIGNED' &&
+    !input.assignedAdvisorId &&
+    !referral.assignedAdvisorId
+  ) {
+    throw new InterventionError(
+      400,
+      'Select an active advisor before assigning the referral.',
+    );
+  }
+
+  const previousStatus = referral.status;
+  const timestamp = new Date().toISOString();
+
+  referral.status = input.status;
+
+  referral.assignedHodId =
+    referral.assignedHodId || actor.id;
+
+  referral.lastReviewedById = actor.id;
+  referral.lastReviewedAt = timestamp;
+
+  referral.reviewHistory ??= [];
+
+  referral.reviewHistory.unshift({
+    reviewerId: actor.id,
+    reviewerName: actor.fullName,
+    fromStatus: previousStatus,
+    toStatus: input.status,
+    note: decisionNote,
+    createdAt: timestamp,
+  });
+
+  if (verifiedAdvisor) {
+    referral.assignedAdvisorId = verifiedAdvisor.id;
+    referral.assignedAdvisorName = verifiedAdvisor.fullName;
+  }
+
+  if (decisionNote) {
+    referral.decisionNote = decisionNote;
+  }
+
+  referral.updatedAt = timestamp;
+
+  saveDb(db);
+
+  return referral;
+},
+```
+
+This code retains the existing academic referral categories. Confidential counselling and welfare cases must use their own restricted module, not this academic referral workflow.
+
+### **10. Referral API routes**
+
+Keep the existing `interventionsRoutes` and add the following routes to `server/modules/interventions/academicInterventions.routes.ts`. The archive already includes the referral lookup and review endpoints; these are the additional task-linking, history, escalation and closure endpoints.
+
+```
+// Create a follow-up task from a referral.
+interventionsRoutes.post(
+  '/referrals/:referralId/tasks',
+  requireAuth,
+  requireStaffPerm(STAFF_PERMISSIONS.INTERVENTIONS_PLAN_MANAGE),
+  (req, res) => {
+    try {
+      const actor = getActor(req);
+      const body = req.body || {};
+
+      const created = taskCentreService.create(
+        {
+          id: actor.id,
+          fullName: actor.fullName,
+          role: actor.role,
+          permissions: actor.permissions || [],
+          departmentId: actor.departmentId,
+          campusId: actor.campusId,
+        },
+        {
+          title: String(body.title || ''),
+          description: String(body.description || ''),
+
+          assignedToId: body.assignedToId
+            ? String(body.assignedToId)
+            : undefined,
+
+          assignedToName: body.assignedToName
+            ? String(body.assignedToName)
+            : undefined,
+
+          assignedToRole: body.assignedToRole
+            ? String(body.assignedToRole)
+            : undefined,
+
+          assignedToRegistrationNumber:
+            body.assignedToRegistrationNumber
+              ? String(body.assignedToRegistrationNumber)
+              : undefined,
+
+          dueAt: body.dueAt
+            ? String(body.dueAt)
+            : undefined,
+
+          priority: body.priority || 'NORMAL',
+          visibility: 'ASSIGNEE',
+
+          sourceModule: 'ACADEMIC_INTERVENTIONS',
+          sourceReferralId: req.params.referralId,
+        },
+      );
+
+      res.status(201).json({
+        success: true,
+        data: created,
+      });
+    } catch (error) {
+      handleError(res, error);
+    }
+  },
+);
+
+// Read referral history.
+interventionsRoutes.get(
+  '/referrals/:referralId/history',
+  requireAuth,
+  (req, res) => {
+    try {
+      const dashboard =
+        academicInterventionsService.listDashboard(
+          getActor(req),
+        );
+
+      const referral = dashboard.referrals.find(
+        (item) => item.id === req.params.referralId,
+      );
+
+      if (!referral) {
+        res.status(404).json({
+          success: false,
+          error: 'Referral not found in your permitted scope.',
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        data: referral.reviewHistory || [],
+      });
+    } catch (error) {
+      handleError(res, error);
+    }
+  },
+);
+
+// Escalate a referral.
+interventionsRoutes.post(
+  '/referrals/:referralId/escalate',
+  requireAuth,
+  requireStaffPerm(
+    STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_REVIEW,
+  ),
+  (req, res) => {
+    try {
+      const updated =
+        academicInterventionsService.reviewReferral(
+          getActor(req),
+          req.params.referralId,
+          {
+            status: 'ESCALATED',
+            decisionNote: String(
+              req.body?.decisionNote ||
+              'Escalated for senior academic review.',
+            ),
+          },
+        );
+
+      res.json({
+        success: true,
+        data: updated,
+      });
+    } catch (error) {
+      handleError(res, error);
+    }
+  },
+);
+
+// Close a completed referral.
+interventionsRoutes.post(
+  '/referrals/:referralId/close',
+  requireAuth,
+  requireStaffPerm(
+    STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_REVIEW,
+  ),
+  (req, res) => {
+    try {
+      const updated =
+        academicInterventionsService.reviewReferral(
+          getActor(req),
+          req.params.referralId,
+          {
+            status: 'CLOSED',
+            decisionNote: String(
+              req.body?.decisionNote || '',
+            ),
+          },
+        );
+
+      res.json({
+        success: true,
+        data: updated,
+      });
+    } catch (error) {
+      handleError(res, error);
+    }
+  },
+);
+```
+
+The referral API now includes:
+
+| Method | Endpoint                                             | Purpose                                |
+| ------ | ---------------------------------------------------- | -------------------------------------- |
+| GET    | `/api/interventions/dashboard`                       | Scoped academic intervention dashboard |
+| GET    | `/api/interventions/me`                              | Student's own support information      |
+| POST   | `/api/interventions/referrals`                       | Create referral                        |
+| GET    | `/api/interventions/referrals/:referralId`           | Referral details                       |
+| POST   | `/api/interventions/referrals/:referralId/review`    | Review and assign                      |
+| POST   | `/api/interventions/referrals/:referralId/tasks`     | Create linked task                     |
+| GET    | `/api/interventions/referrals/:referralId/history`   | Review history                         |
+| POST   | `/api/interventions/referrals/:referralId/escalate`  | Escalate                               |
+| POST   | `/api/interventions/referrals/:referralId/close`     | Close completed referral               |
+| POST   | `/api/interventions/plans`                           | Create support plan                    |
+| POST   | `/api/interventions/plans/:planId/reviews`           | Review support plan                    |
+| POST   | `/api/interventions/activities/:activityId/complete` | Submit activity completion             |
+
+## **Part 3 — Remaining Task Centre components**
+
+The next files complete the areas not covered by the core service:
+
+1. Notification preferences and task reminder delivery.
+2. Scheduled overdue escalation.
+3. Staff/student directory lookup for assignment.
+4. Parent visibility with verified guardian relationship and consent.
+5. Task reports, CSV export and workload summaries.
+6. Staff and student Task Centre interface integration.
+7. Automated tests for the new endpoints and permissions.
+
+These are additional implementation components; they are not already provided by the core task service above. I’ll keep them separate so the notification scheduler does not accidentally run inside an ordinary API request, and so parent access cannot bypass the guardian-consent checks.
+
+## **Part 4 — Staff and student portal interfaces**
+
+The staff Task Centre is implemented in `src/modules/staff/StaffSharedPages.tsx` as `StaffTasksPage`. Add the following type and component there, replacing the old basic task page if one exists. This interface uses the API from Part 1.
+
+### **11.&#x20;**`src/modules/staff/StaffSharedPages.tsx`
+
+Ensure the existing imports include:
+
+```
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from 'react';
+
+import { Plus } from 'lucide-react';
+```
+
+Add the task types:
+
+```
+interface ApiTaskItem {
+  id: string;
+  title: string;
+  description: string;
+  dueAt?: string;
+
+  status:
+    | 'PENDING'
+    | 'IN_PROGRESS'
+    | 'COMPLETED'
+    | 'URGENT'
+    | 'SUBMITTED'
+    | 'UNDER_REVIEW'
+    | 'REJECTED'
+    | 'CANCELLED';
+
+  priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+
+  assignedToId?: string | null;
+  assignedToName?: string | null;
+  createdByName?: string;
+
+  sourceReferralId?: string | null;
+
+  comments?: Array<{
+    id: string;
+    authorName: string;
+    body: string;
+    createdAt: string;
+  }>;
+
+  completionEvidence?: string[];
+
+  history?: Array<{
+    id: string;
+    action: string;
+    actorName: string;
+    note?: string;
+    createdAt: string;
+  }>;
+}
+```
+
+Add this component:
+
+```
+export function StaffTasksPage({
+  user,
+}: {
+  user: StaffUserAccount;
+}) {
+  const [tasks, setTasks] = useState<ApiTaskItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('ALL');
+
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [due, setDue] = useState('');
+  const [priority, setPriority] = useState('NORMAL');
+  const [recurrence, setRecurrence] = useState('NONE');
+
+  const [assigneeId, setAssigneeId] = useState('');
+  const [assigneeName, setAssigneeName] = useState('');
+  const [assigneeRole, setAssigneeRole] = useState('LECTURER');
+  const [studentRegNo, setStudentRegNo] = useState('');
+
+  const [commentDrafts, setCommentDrafts] =
+    useState<Record<string, string>>({});
+
+  const [notice, setNotice] = useState<{
+    kind: 'ok' | 'error';
+    text: string;
+  } | null>(null);
+
+  const request = useCallback(
+    async (url: string, init?: RequestInit) => {
+      const response = await fetch(url, {
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(init?.headers || {}),
+        },
+        ...init,
+      });
+
+      const json = await response.json().catch(() => ({
+        success: false,
+        error: 'Invalid server response.',
+      }));
+
+      if (!response.ok || !json.success) {
+        throw new Error(json.error || 'Task request failed.');
+      }
+
+      return json.data;
+    },
+    [],
+  );
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const params = new URLSearchParams();
+
+      if (filter !== 'ALL') {
+        params.set('status', filter);
+      }
+
+      if (search.trim()) {
+        params.set('search', search.trim());
+      }
+
+      const data = await request(
+        `/api/task-centre?${params.toString()}`,
+      );
+
+      setTasks(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setNotice({
+        kind: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Unable to load tasks.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, search, request]);
+
+  useEffect(() => {
+    void loadTasks();
+  }, [loadTasks]);
+
+  const createTask = async (event: FormEvent) => {
+    event.preventDefault();
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      await request('/api/task-centre', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          description,
+          dueAt: due || undefined,
+          priority,
+          recurrence,
+
+          assignedToId:
+            assigneeId.trim() || undefined,
+
+          assignedToName:
+            assigneeName.trim() || undefined,
+
+          assignedToRole:
+            assigneeId.trim()
+              ? assigneeRole
+              : undefined,
+
+          assignedToRegistrationNumber:
+            studentRegNo.trim() || undefined,
+
+          visibility: 'ASSIGNEE',
+        }),
+      });
+
+      setTitle('');
+      setDescription('');
+      setDue('');
+      setAssigneeId('');
+      setAssigneeName('');
+      setStudentRegNo('');
+
+      setNotice({
+        kind: 'ok',
+        text: 'Task created and saved.',
+      });
+
+      await loadTasks();
+    } catch (error) {
+      setNotice({
+        kind: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Could not create task.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeStatus = async (
+    task: ApiTaskItem,
+    status: ApiTaskItem['status'],
+  ) => {
+    let note = '';
+
+    if (status === 'REJECTED') {
+      const value = window.prompt(
+        'Enter the reason for returning this task to the assignee:',
+      );
+
+      if (value === null) return;
+
+      note = value.trim();
+
+      if (note.length < 5) {
+        setNotice({
+          kind: 'error',
+          text: 'A rejection reason of at least 5 characters is required.',
+        });
+        return;
+      }
+    }
+
+    try {
+      await request(
+        `/api/task-centre/${task.id}/status`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ status, note }),
+        },
+      );
+
+      await loadTasks();
+    } catch (error) {
+      setNotice({
+        kind: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Status update failed.',
+      });
+    }
+  };
+
+  const addComment = async (taskId: string) => {
+    const body = (commentDrafts[taskId] || '').trim();
+
+    if (!body) return;
+
+    try {
+      await request(
+        `/api/task-centre/${taskId}/comments`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ body }),
+        },
+      );
+
+      setCommentDrafts((old) => ({
+        ...old,
+        [taskId]: '',
+      }));
+
+      await loadTasks();
+    } catch (error) {
+      setNotice({
+        kind: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Comment failed.',
+      });
+    }
+  };
+
+  const escalateOverdue = async () => {
+    try {
+      const result = await request(
+        '/api/task-centre/escalate-overdue',
+        {
+          method: 'POST',
+          body: JSON.stringify({}),
+        },
+      );
+
+      setNotice({
+        kind: 'ok',
+        text: `${result.escalatedCount} overdue task(s) escalated.`,
+      });
+
+      await loadTasks();
+    } catch (error) {
+      setNotice({
+        kind: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Escalation failed.',
+      });
+    }
+  };
+
+  const addSubtask = async (task: ApiTaskItem) => {
+    const subTitle = window.prompt('Subtask title:');
+
+    if (!subTitle?.trim()) return;
+
+    const subDescription =
+      window.prompt('Subtask instructions:') ||
+      subTitle;
+
+    try {
+      await request(
+        `/api/task-centre/${task.id}/subtasks`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            title: subTitle,
+            description: subDescription,
+            priority: task.priority || 'NORMAL',
+          }),
+        },
+      );
+
+      setNotice({
+        kind: 'ok',
+        text: 'Subtask created.',
+      });
+
+      await loadTasks();
+    } catch (error) {
+      setNotice({
+        kind: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Subtask creation failed.',
+      });
+    }
+  };
+
+  const attachEvidence = async (task: ApiTaskItem) => {
+    const documentId = window.prompt(
+      'Enter an existing Document Management System document ID:',
+    );
+
+    if (!documentId?.trim()) return;
+
+    try {
+      await request(
+        `/api/task-centre/${task.id}/evidence`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            documentId: documentId.trim(),
+          }),
+        },
+      );
+
+      setNotice({
+        kind: 'ok',
+        text: 'DMS evidence linked to task.',
+      });
+
+      await loadTasks();
+    } catch (error) {
+      setNotice({
+        kind: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Evidence attachment failed.',
+      });
+    }
+  };
+
+  const statusOptions: ApiTaskItem['status'][] = [
+    'PENDING',
+    'IN_PROGRESS',
+    'SUBMITTED',
+    'UNDER_REVIEW',
+    'COMPLETED',
+    'REJECTED',
+    'URGENT',
+    'CANCELLED',
+  ];
+
+  const statusTone = (status: string) => {
+    if (status === 'COMPLETED') {
+      return 'bg-emerald-100 text-emerald-800';
+    }
+
+    if (status === 'URGENT') {
+      return 'bg-red-100 text-red-800';
+    }
+
+    if (status === 'REJECTED') {
+      return 'bg-rose-100 text-rose-800';
+    }
+
+    return 'bg-slate-100 text-slate-700';
+  };
+
+  return (
+    <div className="space-y-6">
+      <StaffPageHeader
+        title="Task Centre"
+        description={`Assignments, follow-ups and work reviews for ${user.roleTitle}.`}
+        breadcrumb="Task Centre"
+      />
+
+      {notice && (
+        <div
+          role="status"
+          className={`rounded-xl border px-4 py-3 text-sm ${
+            notice.kind === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-red-200 bg-red-50 text-red-900'
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="ml-3 underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+        <section className="space-y-4 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold">Work queue</h2>
+              <p className="text-xs text-slate-500">
+                Only tasks visible to your account and institutional scope are returned.
+              </p>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void escalateOverdue()}
+                className="rounded-lg border px-3 py-2 text-xs font-semibold"
+              >
+                Escalate overdue
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void loadTasks()}
+                className="rounded-lg border px-3 py-2 text-xs font-semibold"
+              >
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-[1fr_180px]">
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search tasks"
+              className="rounded-lg border px-3 py-2 text-sm dark:bg-slate-800"
+            />
+
+            <select
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              className="rounded-lg border px-3 py-2 text-sm dark:bg-slate-800"
+            >
+              <option value="ALL">All statuses</option>
+              {statusOptions.map((status) => (
+                <option key={status} value={status}>
+                  {status.replaceAll('_', ' ')}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {loading ? (
+            <p className="py-8 text-center text-sm text-slate-500">
+              Loading tasks…
+            </p>
+          ) : tasks.length === 0 ? (
+            <div className="rounded-xl border border-dashed p-8 text-center text-sm text-slate-500">
+              No tasks match these filters.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {tasks.map((task) => (
+                <article
+                  key={task.id}
+                  className="space-y-3 rounded-xl border p-4 dark:border-slate-800"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold">
+                        {task.title}
+                      </h3>
+
+                      <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600 dark:text-slate-300">
+                        {task.description}
+                      </p>
+
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        Assigned: {task.assignedToName || 'Self'}
+                        {' · '}
+                        Created by: {task.createdByName || '—'}
+                        {task.dueAt
+                          ? ` · Due ${new Date(task.dueAt).toLocaleDateString()}`
+                          : ''}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusTone(task.status)}`}
+                    >
+                      {task.status.replaceAll('_', ' ')}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-700">
+                      {task.priority || 'NORMAL'} PRIORITY
+                    </span>
+
+                    {task.sourceReferralId && (
+                      <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">
+                        Referral linked
+                      </span>
+                    )}
+
+                    {(task.completionEvidence || []).length > 0 && (
+                      <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700">
+                        {task.completionEvidence?.length} evidence file(s)
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <select
+                      aria-label={`Change status for ${task.title}`}
+                      value={task.status}
+                      onChange={(event) =>
+                        void changeStatus(
+                          task,
+                          event.target.value as ApiTaskItem['status'],
+                        )
+                      }
+                      className="rounded-lg border px-2 py-1.5 text-xs dark:bg-slate-800"
+                    >
+                      {statusOptions.map((status) => (
+                        <option key={status} value={status}>
+                          {status.replaceAll('_', ' ')}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => void addSubtask(task)}
+                      className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                    >
+                      Add subtask
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void attachEvidence(task)}
+                      className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                    >
+                      Attach DMS evidence
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      value={commentDrafts[task.id] || ''}
+                      onChange={(event) =>
+                        setCommentDrafts((old) => ({
+                          ...old,
+                          [task.id]: event.target.value,
+                        }))
+                      }
+                      placeholder="Add a task comment"
+                      className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-xs dark:bg-slate-800"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => void addComment(task.id)}
+                      className="rounded-lg bg-[#1769AA] px-3 py-2 text-xs font-bold text-white"
+                    >
+                      Add comment
+                    </button>
+                  </div>
+
+                  {(task.comments || []).slice(0, 3).map((comment) => (
+                    <p
+                      key={comment.id}
+                      className="text-[11px] text-slate-500"
+                    >
+                      <strong>{comment.authorName}:</strong>{' '}
+                      {comment.body}
+                    </p>
+                  ))}
+
+                  {(task.history || []).length > 0 && (
+                    <details className="text-[11px] text-slate-500">
+                      <summary className="cursor-pointer font-semibold">
+                        Task audit history
+                      </summary>
+
+                      <div className="mt-2 space-y-1">
+                        {(task.history || []).slice(0, 3).map((event) => (
+                          <p key={event.id}>
+                            {new Date(event.createdAt).toLocaleString()}
+                            {' · '}
+                            {event.actorName}
+                            {' · '}
+                            {event.action.replaceAll('_', ' ')}
+                            {event.note ? ` — ${event.note}` : ''}
+                          </p>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <form
+          onSubmit={createTask}
+          className="h-fit space-y-3 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+        >
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <Plus size={17} />
+            Create or assign task
+          </h2>
+
+          <label className="block text-xs font-semibold">
+            Task title
+            <input
+              required
+              minLength={3}
+              maxLength={160}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              className="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800"
+              placeholder="e.g. Review student coursework"
+            />
+          </label>
+
+          <label className="block text-xs font-semibold">
+            Description
+            <textarea
+              required
+              minLength={3}
+              maxLength={5000}
+              rows={4}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              className="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-slate-800"
+            />
+          </label>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-xs font-semibold">
+              Due date
+              <input
+                type="date"
+                value={due}
+                onChange={(event) => setDue(event.target.value)}
+                className="mt-1 w-full rounded-lg border px-2 py-2 text-xs dark:bg-slate-800"
+              />
+            </label>
+
+            <label className="text-xs font-semibold">
+              Priority
+              <select
+                value={priority}
+                onChange={(event) => setPriority(event.target.value)}
+                className="mt-1 w-full rounded-lg border px-2 py-2 text-xs dark:bg-slate-800"
+              >
+                {['LOW', 'NORMAL', 'HIGH', 'CRITICAL'].map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <label className="block text-xs font-semibold">
+            Recurring schedule
+            <select
+              value={recurrence}
+              onChange={(event) => setRecurrence(event.target.value)}
+              className="mt-1 w-full rounded-lg border px-3 py-2 text-xs dark:bg-slate-800"
+            >
+              <option value="NONE">Does not repeat</option>
+              <option value="DAILY">Daily</option>
+              <option value="WEEKLY">Weekly</option>
+              <option value="MONTHLY">Monthly</option>
+              <option value="TERMLY">Every term (4 months)</option>
+            </select>
+          </label>
+
+          <div className="space-y-2 border-t pt-3">
+            <p className="text-xs font-bold">Assignment (optional)</p>
+
+            <label className="block text-xs">
+              Assignee account ID
+              <input
+                value={assigneeId}
+                onChange={(event) => setAssigneeId(event.target.value)}
+                placeholder="Leave blank to assign to yourself"
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-xs dark:bg-slate-800"
+              />
+            </label>
+
+            <label className="block text-xs">
+              Assignee display name
+              <input
+                value={assigneeName}
+                onChange={(event) => setAssigneeName(event.target.value)}
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-xs dark:bg-slate-800"
+              />
+            </label>
+
+            <label className="block text-xs">
+              Assignee role
+              <select
+                value={assigneeRole}
+                onChange={(event) => setAssigneeRole(event.target.value)}
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-xs dark:bg-slate-800"
+              >
+                {[
+                  'LECTURER',
+                  'HOD',
+                  'REGISTRAR',
+                  'STUDENT',
+                  'FINANCE_OFFICER',
+                  'HR',
+                  'ICT_SUPPORT',
+                ].map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-xs">
+              Student registration number
+              <input
+                value={studentRegNo}
+                onChange={(event) => setStudentRegNo(event.target.value)}
+                placeholder="HCA/STU/2026/001"
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-xs dark:bg-slate-800"
+              />
+            </label>
+          </div>
+
+          <button
+            disabled={busy}
+            type="submit"
+            className="w-full rounded-xl bg-[#1769AA] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+          >
+            {busy ? 'Saving…' : 'Create task'}
+          </button>
+
+          <p className="text-[10px] leading-relaxed text-slate-500">
+            Assignments to other users require backend assignment permission
+            and matching campus/department scope. Student access is restricted
+            to their own assigned work.
+          </p>
+        </form>
+      </div>
+    </div>
+  );
+}
+```
+
+### **12. Staff dashboard routing**
+
+In `src/modules/staff/StaffDashboardRouter.tsx`, add or preserve the import:
+
+```
+import { StaffTasksPage } from './StaffSharedPages';
+```
+
+Add this route in the page selection logic:
+
+```
+if (activePath === '/staff/tasks') {
+  return <StaffTasksPage user={user} />;
+}
+```
+
+In `src/config/staff-navigation.ts`, preserve the task navigation item:
+
+```
+{
+  label: 'My Tasks',
+  path: '/staff/tasks',
+  icon: 'ClipboardList',
+}
+```
+
+### **13. Student task summary**
+
+Add this component to `src/modules/student/StudentDashboard.tsx`. It displays tasks assigned to the signed-in student and allows them to start or submit work.
+
+```
+function StudentTaskSummary() {
+  const [tasks, setTasks] = useState<
+    Array<{
+      id: string;
+      title: string;
+      description: string;
+      dueAt?: string;
+      status: string;
+      priority?: string;
+    }>
+  >([]);
+
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState('');
+
+  const load = async () => {
+    try {
+      const response = await fetch(
+        '/api/task-centre?assignedToMe=true',
+        { credentials: 'include' },
+      );
+
+      const json = await response.json();
+
+      if (!response.ok || !json.success) {
+        throw new Error(
+          json.error || 'Unable to load assigned tasks.',
+        );
+      }
+
+      setTasks(
+        Array.isArray(json.data) ? json.data : [],
+      );
+
+      setError('');
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load tasks.',
+      );
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const update = async (
+    taskId: string,
+    status: string,
+  ) => {
+    setBusyId(taskId);
+
+    try {
+      const response = await fetch(
+        `/api/task-centre/${taskId}/status`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ status }),
+        },
+      );
+
+      const json = await response.json();
+
+      if (!response.ok || !json.success) {
+        throw new Error(
+          json.error || 'Task update failed.',
+        );
+      }
+
+      await load();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Task update failed.',
+      );
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const openTasks = tasks.filter(
+    (task) =>
+      !['COMPLETED', 'CANCELLED'].includes(task.status),
+  );
+
+  return (
+    <section
+      className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+      aria-labelledby="student-task-title"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2
+            id="student-task-title"
+            className="font-bold text-[#102D50] dark:text-white"
+          >
+            My Tasks &amp; Academic Actions
+          </h2>
+
+          <p className="text-xs text-slate-500">
+            Activities assigned by your lecturers and authorised staff.
+          </p>
+        </div>
+
+        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">
+          {openTasks.length} open
+        </span>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-xs text-red-600">
+          {error}
+        </p>
+      )}
+
+      {openTasks.length === 0 ? (
+        <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500 dark:bg-slate-800">
+          You have no pending assigned tasks.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {openTasks.slice(0, 4).map((task) => (
+            <div
+              key={task.id}
+              className="flex flex-col gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  {task.title}
+                </p>
+
+                <p className="mt-1 text-xs text-slate-500">
+                  {task.description}
+                </p>
+
+                <p className="mt-1 text-[10px] text-slate-400">
+                  {task.priority || 'NORMAL'} priority
+                  {task.dueAt
+                    ? ` · Due ${new Date(task.dueAt).toLocaleDateString()}`
+                    : ''}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  disabled={
+                    busyId === task.id ||
+                    task.status === 'IN_PROGRESS'
+                  }
+                  onClick={() =>
+                    void update(task.id, 'IN_PROGRESS')
+                  }
+                  className="rounded-lg border px-3 py-2 text-[11px] font-bold disabled:opacity-50"
+                >
+                  Start
+                </button>
+
+                <button
+                  type="button"
+                  disabled={
+                    busyId === task.id ||
+                    task.status !== 'IN_PROGRESS'
+                  }
+                  onClick={() =>
+                    void update(task.id, 'SUBMITTED')
+                  }
+                  className="rounded-lg bg-[#1769AA] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50"
+                >
+                  Submit
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+```
+
+Place it inside the student dashboard home content:
+
+```
+<StudentTaskSummary />
+```
+
+In the uploaded project, the home dashboard already renders it in the main dashboard content.
+
+## **Part 5 — Automated tests**
+
+Create `tests/taskCentreAndReferralWorkflow.test.ts`.
+
+```
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  calculateNextRecurringDueAt,
+  canManageTask,
+  canTransitionTask,
+  canViewTask,
+  isTaskStatus,
+  validateTaskCreateInput,
+  TaskCentreError,
+  type TaskActor,
+} from '../server/modules/tasks/taskCentre.service.ts';
+
+import {
+  isReferralTransitionAllowed,
+} from '../server/modules/interventions/academicInterventions.service.ts';
+
+import type {
+  ServerStaffTask,
+} from '../server/data/store.ts';
+
+const makeActor = (
+  overrides: Partial<TaskActor> = {},
+): TaskActor => ({
+  id: 'staff-lecturer-1',
+  fullName: 'Lecturer One',
+  role: 'LECTURER',
+  permissions: [
+    'staff.tasks.view',
+    'staff.tasks.update',
+  ],
+  departmentId: 'dept-ict',
+  campusId: 'campus-kitengela',
+  ...overrides,
+});
+
+const makeTask = (
+  overrides: Partial<ServerStaffTask> = {},
+): ServerStaffTask => ({
+  id: 'task-1',
+  staffId: 'student-uid-1',
+  role: 'STUDENT',
+
+  title: 'Complete remedial worksheet',
+  description: 'Complete the spreadsheet practice worksheet.',
+
+  status: 'PENDING',
+
+  createdAt: '2026-11-01T08:00:00.000Z',
+  updatedAt: '2026-11-01T08:00:00.000Z',
+
+  createdById: 'staff-lecturer-1',
+  createdByName: 'Lecturer One',
+
+  assignedToId: 'student-uid-1',
+  assignedToRole: 'STUDENT',
+  assignedToRegistrationNumber: 'HCA/STU/2026/001',
+
+  departmentId: 'dept-ict',
+  campusId: 'campus-kitengela',
+
+  priority: 'NORMAL',
+  visibility: 'ASSIGNEE',
+
+  ...overrides,
+});
+
+test('task centre accepts only supported task states', () => {
+  const validStatuses = [
+    'PENDING',
+    'IN_PROGRESS',
+    'COMPLETED',
+    'URGENT',
+    'SUBMITTED',
+    'UNDER_REVIEW',
+    'REJECTED',
+    'CANCELLED',
+  ];
+
+  for (const status of validStatuses) {
+    assert.equal(isTaskStatus(status), true);
+  }
+
+  const invalidStatuses = [
+    'OPEN',
+    'APPROVED',
+    'DELETED',
+    '',
+    null,
+    42,
+  ];
+
+  for (const status of invalidStatuses) {
+    assert.equal(isTaskStatus(status), false);
+  }
+});
+
+test('student can see only their own explicitly assigned task', () => {
+  const student = makeActor({
+    id: 'student-uid-1',
+    role: 'STUDENT',
+    permissions: [],
+    registrationNumber: 'HCA/STU/2026/001',
+  });
+
+  assert.equal(
+    canViewTask(makeTask(), student),
+    true,
+  );
+
+  assert.equal(
+    canViewTask(
+      makeTask({
+        staffId: 'student-uid-2',
+        assignedToId: 'student-uid-2',
+        assignedToRegistrationNumber: 'HCA/STU/2026/002',
+      }),
+      student,
+    ),
+    false,
+  );
+});
+
+test('department manager can view scoped non-private tasks', () => {
+  const hod = makeActor({
+    id: 'hod-1',
+    role: 'HOD',
+  });
+
+  assert.equal(
+    canViewTask(makeTask(), hod),
+    true,
+  );
+
+  assert.equal(
+    canViewTask(
+      makeTask({ visibility: 'PRIVATE' }),
+      hod,
+    ),
+    false,
+  );
+
+  assert.equal(
+    canViewTask(
+      makeTask({ departmentId: 'dept-business' }),
+      hod,
+    ),
+    false,
+  );
+});
+
+test('only creator or scoped manager can edit task details', () => {
+  const task = makeTask();
+
+  const creator = makeActor();
+
+  const assignee = makeActor({
+    id: 'student-uid-1',
+    role: 'STUDENT',
+    permissions: [],
+  });
+
+  const otherManager = makeActor({
+    id: 'hod-2',
+    role: 'HOD',
+  });
+
+  assert.equal(
+    canManageTask(task, creator),
+    true,
+  );
+
+  assert.equal(
+    canManageTask(task, assignee),
+    false,
+  );
+
+  assert.equal(
+    canManageTask(task, otherManager),
+    true,
+  );
+
+  assert.equal(
+    canManageTask(
+      makeTask({ departmentId: 'dept-business' }),
+      otherManager,
+    ),
+    false,
+  );
+});
+
+test('task transitions enforce submission and independent review', () => {
+  assert.equal(
+    canTransitionTask('PENDING', 'IN_PROGRESS'),
+    true,
+  );
+
+  assert.equal(
+    canTransitionTask('IN_PROGRESS', 'SUBMITTED'),
+    true,
+  );
+
+  assert.equal(
+    canTransitionTask('IN_PROGRESS', 'COMPLETED'),
+    false,
+  );
+
+  assert.equal(
+    canTransitionTask('SUBMITTED', 'UNDER_REVIEW'),
+    true,
+  );
+
+  assert.equal(
+    canTransitionTask('UNDER_REVIEW', 'COMPLETED'),
+    true,
+  );
+
+  assert.equal(
+    canTransitionTask('COMPLETED', 'IN_PROGRESS'),
+    false,
+  );
+});
+
+test('recurring task dates advance by the configured interval', () => {
+  assert.equal(
+    calculateNextRecurringDueAt(
+      '2026-11-30T09:00:00.000Z',
+      'DAILY',
+    ),
+    '2026-12-01T09:00:00.000Z',
+  );
+
+  assert.equal(
+    calculateNextRecurringDueAt(
+      '2026-11-30T09:00:00.000Z',
+      'WEEKLY',
+    ),
+    '2026-12-07T09:00:00.000Z',
+  );
+
+  assert.equal(
+    calculateNextRecurringDueAt(
+      '2026-11-30T09:00:00.000Z',
+      'MONTHLY',
+    ),
+    '2026-12-30T09:00:00.000Z',
+  );
+
+  assert.equal(
+    calculateNextRecurringDueAt(
+      '2026-11-30T09:00:00.000Z',
+      'TERMLY',
+    ),
+    '2027-03-30T09:00:00.000Z',
+  );
+
+  assert.equal(
+    calculateNextRecurringDueAt(undefined, 'NONE'),
+    undefined,
+  );
+});
+
+test('task creation rejects invalid fields', () => {
+  assert.throws(
+    () =>
+      validateTaskCreateInput({
+        title: 'x',
+        description: 'valid description',
+      }),
+    TaskCentreError,
+  );
+
+  assert.throws(
+    () =>
+      validateTaskCreateInput({
+        title: 'Valid title',
+        description: 'ok',
+      }),
+    TaskCentreError,
+  );
+
+  assert.throws(
+    () =>
+      validateTaskCreateInput({
+        title: 'Valid title',
+        description: 'A long enough description',
+        dueAt: 'not-a-date',
+      }),
+    TaskCentreError,
+  );
+
+  assert.doesNotThrow(() =>
+    validateTaskCreateInput({
+      title: 'Valid title',
+      description: 'A sufficiently detailed description.',
+    }),
+  );
+});
+
+test('referral workflow blocks invalid status transitions', () => {
+  assert.equal(
+    isReferralTransitionAllowed(
+      'SUBMITTED',
+      'UNDER_HOD_REVIEW',
+    ),
+    true,
+  );
+
+  assert.equal(
+    isReferralTransitionAllowed(
+      'SUBMITTED',
+      'ASSIGNED',
+    ),
+    true,
+  );
+
+  assert.equal(
+    isReferralTransitionAllowed(
+      'SUBMITTED',
+      'COMPLETED',
+    ),
+    false,
+  );
+
+  assert.equal(
+    isReferralTransitionAllowed(
+      'ASSIGNED',
+      'IN_PROGRESS',
+    ),
+    true,
+  );
+
+  assert.equal(
+    isReferralTransitionAllowed(
+      'COMPLETED',
+      'CLOSED',
+    ),
+    true,
+  );
+
+  assert.equal(
+    isReferralTransitionAllowed(
+      'CLOSED',
+      'IN_PROGRESS',
+    ),
+    false,
+  );
+
+  assert.equal(
+    isReferralTransitionAllowed(
+      'REJECTED',
+      'ASSIGNED',
+    ),
+    false,
+  );
+});
+```
+
+Run the focused tests:
+
+```
+npm test -- --test-name-pattern="task centre|student can see|department manager|referral workflow"
+```
+
+The repository's configured test command is:
+
+```
+npm test
+```
+
+Run the TypeScript check and frontend build:
+
+```
+npm run lint
+npm run build
+```
+
+These are commands to run locally; I have not verified a full dependency-backed build in this chat.
+
+## **File installation checklist**
+
+| File                                                            | Action                                                           |
+| --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `server/modules/tasks/taskCentre.service.ts`                    | Create/replace                                                   |
+| `server/modules/tasks/taskCentre.routes.ts`                     | Create                                                           |
+| `server/modules/interventions/academicInterventions.service.ts` | Update the referral methods and retain the existing plan methods |
+| `server/modules/interventions/academicInterventions.routes.ts`  | Add the referral endpoints                                       |
+| `server/modules/certification/certification.types.ts`           | Update referral types                                            |
+| `server/data/store.ts`                                          | Extend the existing task type                                    |
+| `server.ts`                                                     | Register both routes                                             |
+| `src/modules/staff/StaffSharedPages.tsx`                        | Add the Task Centre component                                    |
+| `src/modules/staff/StaffDashboardRouter.tsx`                    | Connect staff navigation                                         |
+| `src/modules/student/StudentDashboard.tsx`                      | Add student task summary                                         |
+| `tests/taskCentreAndReferralWorkflow.test.ts`                   | Add tests                                                        |
+
+**One scope clarification:** the code above implements the core Task Centre and academic referral workflows. It does not yet implement the separate scheduled email/SMS/push reminder worker, directory autocomplete, task CSV reporting, or parent task-sharing interface. Those require additional code and integration with the existing notification, user-directory and guardian-consent modules. I have not represented those as completed.
+
+The complete updated source archive is also available here: HI-TECH College Task & Referral source ZIP.
+
+Before deployment, merge the files, resolve any import conflicts with the existing source, then run:
+
+```
+npm ci
+npm test
+npm run lint
+npm run build
+```
+
+Do not deploy until the full checks pass.

@@ -348,7 +348,9 @@ export default function StaffDashboardRouter({
       </div>
     );
   }
-  if (activePath === '/staff/tasks') return <StaffTasksPage user={user} />;
+  if (activePath === '/staff/tasks' || activePath === '/staff/tasks/performance') {
+    return <StaffTasksPage user={user} initialShowPerformance={true} />;
+  }
   if (activePath === '/staff/messages') return <StaffMessagesPage user={user} />;
   if (activePath === '/staff/notifications') {
     return <NotificationCenterPage onNavigatePath={onNavigate} />;

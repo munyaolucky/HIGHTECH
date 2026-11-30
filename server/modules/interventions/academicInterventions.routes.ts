@@ -6,26 +6,31 @@ import {
   academicInterventionsService,
   type InterventionActor,
 } from './academicInterventions.service.ts';
+import { taskCentreService, TaskCentreError } from '../tasks/taskCentre.service.ts';
 
 export const interventionsRoutes = Router();
 
 function getActor(req: Request): InterventionActor {
-  if (req.portalUser) {
-    return {
-      id: req.portalUser.uid,
-      fullName: req.portalUser.fullName,
-      role: 'STUDENT',
-      email: req.portalUser.email,
-      registrationNumber: req.portalUser.registrationNumber || undefined,
-    };
-  }
   if (req.staffUser) {
     return {
       id: req.staffUser.id,
       fullName: req.staffUser.fullName,
       role: req.staffUser.role,
       email: req.staffUser.email,
+      departmentId: req.staffUser.departmentId,
+      campusId: req.staffUser.campusId,
       permissions: req.staffUser.permissions,
+    };
+  }
+  if (req.portalUser) {
+    return {
+      id: req.portalUser.uid,
+      fullName: req.portalUser.fullName,
+      role: req.portalUser.primaryRole === 'PARENT' ? 'PARENT' : 'STUDENT',
+      email: req.portalUser.email,
+      registrationNumber: req.portalUser.registrationNumber || undefined,
+      departmentId: req.portalUser.departmentId,
+      campusId: req.portalUser.campusId,
     };
   }
   throw new InterventionError(401, 'Authentication required.');
@@ -54,7 +59,7 @@ function requireStaffPerm(permission: string) {
 }
 
 function handleError(res: Response, err: unknown) {
-  if (err instanceof InterventionError) {
+  if (err instanceof InterventionError || err instanceof TaskCentreError) {
     res.status(err.statusCode).json({ success: false, error: err.message });
     return;
   }
@@ -143,6 +148,33 @@ interventionsRoutes.post(
   }
 );
 
+interventionsRoutes.get('/referrals/:referralId', requireAnyAuthenticated, (req, res) => {
+  try {
+    if (
+      req.staffUser &&
+      !req.staffUser.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_CREATE) &&
+      !req.staffUser.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_REVIEW) &&
+      !req.staffUser.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_PLAN_MANAGE)
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Access denied. Requires academic intervention permission.',
+      });
+      return;
+    }
+    const actor = getActor(req);
+    const dashboard = academicInterventionsService.listDashboard(actor);
+    const referral = dashboard.referrals.find((item) => item.id === req.params.referralId);
+    if (!referral) {
+      res.status(404).json({ success: false, error: 'Referral not found in your permitted scope.' });
+      return;
+    }
+    res.json({ success: true, data: referral });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
 interventionsRoutes.post(
   '/referrals/:referralId/review',
   requireAuth,
@@ -153,6 +185,116 @@ interventionsRoutes.post(
         getActor(req),
         req.params.referralId,
         req.body || {}
+      );
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      handleError(res, err);
+    }
+  }
+);
+
+interventionsRoutes.post(
+  '/referrals/:referralId/tasks',
+  requireAuth,
+  requireStaffPerm(STAFF_PERMISSIONS.INTERVENTIONS_PLAN_MANAGE),
+  (req, res) => {
+    try {
+      const actor = getActor(req);
+      const body = (req.body || {}) as Record<string, unknown>;
+      const created = taskCentreService.create(
+        {
+          id: actor.id,
+          fullName: actor.fullName,
+          role: actor.role,
+          permissions: actor.permissions || [],
+          departmentId: actor.departmentId,
+          campusId: actor.campusId,
+        },
+        {
+          title: String(body.title || ''),
+          description: String(body.description || ''),
+          assignedToId: body.assignedToId ? String(body.assignedToId) : undefined,
+          assignedToName: body.assignedToName ? String(body.assignedToName) : undefined,
+          assignedToRole: body.assignedToRole ? String(body.assignedToRole) : undefined,
+          assignedToRegistrationNumber: body.assignedToRegistrationNumber
+            ? String(body.assignedToRegistrationNumber)
+            : undefined,
+          dueAt: body.dueAt ? String(body.dueAt) : undefined,
+          priority: (body.priority as 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL') || 'NORMAL',
+          visibility: 'ASSIGNEE',
+          sourceModule: 'ACADEMIC_INTERVENTIONS',
+          sourceReferralId: req.params.referralId,
+        }
+      );
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleError(res, err);
+    }
+  }
+);
+
+interventionsRoutes.get('/referrals/:referralId/history', requireAuth, (req, res) => {
+  try {
+    if (
+      req.staffUser &&
+      !req.staffUser.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_CREATE) &&
+      !req.staffUser.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_REVIEW) &&
+      !req.staffUser.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_PLAN_MANAGE)
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Access denied. Requires academic intervention permission.',
+      });
+      return;
+    }
+    const dashboard = academicInterventionsService.listDashboard(getActor(req));
+    const referral = dashboard.referrals.find((item) => item.id === req.params.referralId);
+    if (!referral) {
+      res.status(404).json({ success: false, error: 'Referral not found in your permitted scope.' });
+      return;
+    }
+    res.json({ success: true, data: referral.reviewHistory || [] });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+interventionsRoutes.post(
+  '/referrals/:referralId/escalate',
+  requireAuth,
+  requireStaffPerm(STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_REVIEW),
+  (req, res) => {
+    try {
+      const updated = academicInterventionsService.reviewReferral(
+        getActor(req),
+        req.params.referralId,
+        {
+          status: 'ESCALATED',
+          decisionNote: String(
+            req.body?.decisionNote || 'Escalated for senior academic review.'
+          ),
+        }
+      );
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      handleError(res, err);
+    }
+  }
+);
+
+interventionsRoutes.post(
+  '/referrals/:referralId/close',
+  requireAuth,
+  requireStaffPerm(STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_REVIEW),
+  (req, res) => {
+    try {
+      const updated = academicInterventionsService.reviewReferral(
+        getActor(req),
+        req.params.referralId,
+        {
+          status: 'CLOSED',
+          decisionNote: String(req.body?.decisionNote || ''),
+        }
       );
       res.json({ success: true, data: updated });
     } catch (err) {

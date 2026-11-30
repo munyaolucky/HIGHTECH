@@ -73,6 +73,231 @@ import SecureExamPage from './exams/secure/SecureExamPage';
 import { startServerSecureExamSession } from './exams/secure/secureExamData';
 import type { ExamSession } from './exams/secure/examTypes';
 
+interface StudentTaskSummaryItem {
+  id: string;
+  title: string;
+  description: string;
+  status: string;
+  priority?: string;
+  dueAt?: string;
+  sourceReferralId?: string | null;
+  reviewComment?: string | null;
+  completionEvidence?: string[];
+}
+
+function StudentTaskSummary() {
+  const [tasks, setTasks] = useState<StudentTaskSummaryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [activeDocTaskId, setActiveDocTaskId] = useState<string | null>(null);
+  const [docIdInput, setDocIdInput] = useState('');
+  const [noteInput, setNoteInput] = useState('');
+
+  const loadTasks = () => {
+    fetch('/api/task-centre?assignedToMe=true', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          setTasks(json.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadTasks();
+  }, []);
+
+  const updateStatus = async (taskId: string, status: 'IN_PROGRESS' | 'SUBMITTED') => {
+    setNotice(null);
+    const res = await fetch(`/api/task-centre/${taskId}/status`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      setNotice(json.error || 'Could not update task status.');
+      return;
+    }
+    setNotice(`Task marked ${status.replaceAll('_', ' ')}.`);
+    loadTasks();
+  };
+
+  const attachEvidenceOrNote = async (taskId: string) => {
+    setNotice(null);
+    if (docIdInput.trim()) {
+      const evRes = await fetch(`/api/task-centre/${taskId}/evidence`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ documentId: docIdInput.trim() }),
+      });
+      const evJson = await evRes.json().catch(() => ({}));
+      if (!evRes.ok || !evJson.success) {
+        setNotice(evJson.error || 'Unable to attach DMS document.');
+        return;
+      }
+    }
+    if (noteInput.trim()) {
+      const cRes = await fetch(`/api/task-centre/${taskId}/comments`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: noteInput.trim() }),
+      });
+      const cJson = await cRes.json().catch(() => ({}));
+      if (!cRes.ok || !cJson.success) {
+        setNotice(cJson.error || 'Unable to save comment.');
+        return;
+      }
+    }
+    setDocIdInput('');
+    setNoteInput('');
+    setActiveDocTaskId(null);
+    setNotice('Task update saved.');
+    loadTasks();
+  };
+
+  const openTasks = tasks.filter(
+    (task) => task.status !== 'COMPLETED' && task.status !== 'CANCELLED',
+  );
+
+  return (
+    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+          <ClipboardList size={18} className="text-[#1769AA] dark:text-blue-400" />
+          <h3 className="text-sm font-semibold">My Assigned Academic Tasks</h3>
+        </div>
+        <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-mono font-semibold tabular-nums text-[#102D50] dark:text-slate-200">
+          {openTasks.length} open
+        </span>
+      </div>
+
+      {notice && (
+        <p className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 px-3 py-2 text-xs text-[#102D50] dark:text-blue-200">
+          {notice}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="text-xs text-slate-500 dark:text-slate-400">Loading assigned tasks...</p>
+      ) : openTasks.length === 0 ? (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          No pending follow-up tasks assigned right now.
+        </p>
+      ) : (
+        <div className="divide-y divide-slate-200/70 dark:divide-slate-800">
+          {openTasks.slice(0, 5).map((task) => (
+            <div key={task.id} className="py-3 first:pt-0 last:pb-0 space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                      {task.title}
+                    </p>
+                    {task.sourceReferralId && (
+                      <span className="rounded-md border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-indigo-700 dark:text-indigo-300">
+                        Academic Follow-Up
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    {task.description}
+                  </p>
+                  <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    Status: {task.status.replaceAll('_', ' ')}
+                    {task.dueAt ? ` · Due ${task.dueAt.slice(0, 10)}` : ''}
+                    {task.completionEvidence && task.completionEvidence.length > 0
+                      ? ` · ${task.completionEvidence.length} DMS doc(s)`
+                      : ''}
+                  </p>
+                  {task.reviewComment && (
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                      Feedback: {task.reviewComment}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {(task.status === 'PENDING' || task.status === 'URGENT') && (
+                    <button
+                      type="button"
+                      onClick={() => void updateStatus(task.id, 'IN_PROGRESS')}
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                    >
+                      Start
+                    </button>
+                  )}
+                  {(task.status === 'IN_PROGRESS' || task.status === 'REJECTED') && (
+                    <button
+                      type="button"
+                      onClick={() => void updateStatus(task.id, 'SUBMITTED')}
+                      className="rounded-lg bg-[#1769AA] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#12568E] whitespace-nowrap shrink-0"
+                    >
+                      Submit
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDocTaskId(activeDocTaskId === task.id ? null : task.id);
+                      setDocIdInput('');
+                      setNoteInput('');
+                    }}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                  >
+                    Evidence / Note
+                  </button>
+                </div>
+              </div>
+
+              {activeDocTaskId === task.id && (
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-2.5 space-y-2 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={docIdInput}
+                      onChange={(e) => setDocIdInput(e.target.value)}
+                      placeholder="DMS Document ID (optional)"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono"
+                    />
+                    <input
+                      type="text"
+                      value={noteInput}
+                      onChange={(e) => setNoteInput(e.target.value)}
+                      placeholder="Progress comment (optional)"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void attachEvidenceOrNote(task.id)}
+                      className="rounded-lg bg-[#102D50] px-3 py-1 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                    >
+                      Save Update
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveDocTaskId(null)}
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 type StudentDashboardProps = {
   studentName?: string;
   registrationNumber?: string;
@@ -1234,6 +1459,9 @@ export default function StudentDashboard({
                       onNavigateResults={() => navigate('results')}
                       onNavigateAttendance={() => navigate('attendance')}
                     />
+
+                    {/* STUDENT ASSIGNED TASK CENTRE SUMMARY */}
+                    <StudentTaskSummary />
 
                     {/* TODAY'S TIMETABLE & RECENT EXAM RESULTS */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

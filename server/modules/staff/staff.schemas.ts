@@ -16,6 +16,10 @@ const VALID_TASK_STATUSES = new Set<StaffTaskStatus>([
   'IN_PROGRESS',
   'COMPLETED',
   'URGENT',
+  'SUBMITTED',
+  'UNDER_REVIEW',
+  'REJECTED',
+  'CANCELLED',
 ]);
 
 export function validateSessionSwitch(body: unknown): ValidationResult<{

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
   authSecurityAuditLogs,
@@ -73,6 +73,21 @@ export interface UsersDashboardResult {
     disabled: number;
   };
   permissions: string[];
+}
+
+export interface AssignableUserDto {
+  kind: 'STAFF' | 'STUDENT';
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  roleTitle: string;
+  employeeNumber: string | null;
+  registrationNumber: string | null;
+  departmentId: string | null;
+  departmentName: string;
+  campusId: string | null;
+  campusName: string;
 }
 
 export class UsersHttpError extends Error {
@@ -866,6 +881,214 @@ export const usersService = {
     );
 
     return { message: `Account for ${matchedName} has been reactivated.` };
+  },
+
+  async searchAssignableUsers(
+    actor: AuthenticatedSessionUser,
+    opts: { search?: string; kind?: 'ALL' | 'STAFF' | 'STUDENT'; limit?: number } = {}
+  ): Promise<AssignableUserDto[]> {
+    const canLookup =
+      actor.permissions.includes(STAFF_PERMISSIONS.TASK_UPDATE) ||
+      actor.permissions.includes(STAFF_PERMISSIONS.TASK_VIEW) ||
+      actor.permissions.includes(STAFF_PERMISSIONS.USERS_VIEW) ||
+      actor.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_PLAN_MANAGE) ||
+      actor.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_CREATE) ||
+      actor.permissions.includes(STAFF_PERMISSIONS.INTERVENTIONS_REFERRAL_REVIEW);
+
+    if (!canLookup) {
+      throw new UsersHttpError(
+        403,
+        'Access denied: requires staff task or directory lookup authorization.'
+      );
+    }
+
+    const store = getDb();
+    const query = (opts.search ?? '').trim().toLowerCase();
+    const kind = opts.kind ?? 'ALL';
+    const limit = Math.min(40, Math.max(1, Number(opts.limit ?? 20) || 20));
+
+    const computingAliases = new Set(['dept-computing', 'cdept-ict']);
+    const sameDept = (a?: string | null, b?: string | null) => {
+      if (!a || !b) return false;
+      if (a === b) return true;
+      return computingAliases.has(a) && computingAliases.has(b);
+    };
+
+    const institutionWide =
+      ['ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'ACADEMIC_DEAN'].includes(actor.role) ||
+      actor.permissions.includes('tasks.assign.cross_department');
+    const crossCampus =
+      institutionWide || actor.permissions.includes('tasks.assign.cross_campus');
+
+    const suspendedEmails = new Set<string>();
+    for (const s of store.staffAccounts) {
+      if (s.status !== 'ACTIVE' && s.email) suspendedEmails.add(s.email.toLowerCase());
+    }
+    for (const st of store.studentAccounts) {
+      if (st.status !== 'ACTIVE' && st.email) suspendedEmails.add(st.email.toLowerCase());
+    }
+    for (const reg of store.registrations) {
+      if (reg.portalAccessStatus === 'SUSPENDED' && reg.email) {
+        suspendedEmails.add(reg.email.toLowerCase());
+      }
+    }
+
+    const results: AssignableUserDto[] = [];
+    const seenKeys = new Set<string>();
+
+    if (kind !== 'STUDENT') {
+      for (const s of store.staffAccounts) {
+        if (s.status !== 'ACTIVE') continue;
+        if (s.email && suspendedEmails.has(s.email.toLowerCase())) continue;
+        if (!crossCampus && actor.campusId && s.campusId !== actor.campusId) continue;
+        if (!institutionWide && actor.departmentId && !sameDept(s.departmentId, actor.departmentId)) {
+          continue;
+        }
+        if (query) {
+          const hay = `${s.fullName} ${s.email} ${s.employeeNumber} ${s.roleTitle} ${s.department}`.toLowerCase();
+          if (!hay.includes(query)) continue;
+        }
+        const key = `STAFF:${s.email.toLowerCase()}`;
+        seenKeys.add(key);
+        results.push({
+          kind: 'STAFF',
+          id: s.id,
+          fullName: s.fullName,
+          email: s.email,
+          role: s.role,
+          roleTitle: s.roleTitle,
+          employeeNumber: s.employeeNumber,
+          registrationNumber: null,
+          departmentId: s.departmentId,
+          departmentName: s.department,
+          campusId: s.campusId,
+          campusName: s.campus,
+        });
+      }
+    }
+
+    if (kind !== 'STAFF') {
+      for (const st of store.studentAccounts) {
+        if (st.status !== 'ACTIVE') continue;
+        if (st.email && suspendedEmails.has(st.email.toLowerCase())) continue;
+        if (!crossCampus && actor.campusId && st.campusId !== actor.campusId) continue;
+        const progQuery = st.programme.trim().toLowerCase();
+        const prog =
+          store.programmes.find(
+            (p) => p.name.toLowerCase() === progQuery || p.code.toLowerCase() === progQuery
+          ) ??
+          store.programmes.find(
+            (p) =>
+              p.name.toLowerCase().includes(progQuery) ||
+              progQuery.includes(p.name.toLowerCase())
+          );
+        if (
+          !institutionWide &&
+          actor.departmentId &&
+          prog &&
+          !sameDept(prog.departmentId, actor.departmentId)
+        ) {
+          continue;
+        }
+        if (query) {
+          const hay = `${st.fullName} ${st.email} ${st.admissionNumber} ${st.programme}`.toLowerCase();
+          if (!hay.includes(query)) continue;
+        }
+        const key = `STUDENT:${st.email.toLowerCase()}`;
+        seenKeys.add(key);
+        results.push({
+          kind: 'STUDENT',
+          id: st.id,
+          fullName: st.fullName,
+          email: st.email,
+          role: 'STUDENT',
+          roleTitle: st.programme,
+          employeeNumber: null,
+          registrationNumber: st.admissionNumber,
+          departmentId: prog?.departmentId || null,
+          departmentName: st.programme,
+          campusId: st.campusId,
+          campusName: st.campusName,
+        });
+      }
+    }
+
+    if (isPostgresConfigured()) {
+      const [pgUsers, pgCampuses, pgDepartments] = await Promise.all([
+        db
+          .select({
+            uid: users.uid,
+            email: users.email,
+            registrationNumber: users.registrationNumber,
+            fullName: users.fullName,
+            primaryRole: users.primaryRole,
+            accountStatus: users.accountStatus,
+            campusId: users.campusId,
+            departmentId: users.departmentId,
+          })
+          .from(users)
+          .where(eq(users.accountStatus, 'ACTIVE')),
+        db.select({ id: campuses.id, name: campuses.name }).from(campuses),
+        db.select({ id: departments.id, name: departments.name }).from(departments),
+      ]);
+
+      const campusMap = new Map(pgCampuses.map((c) => [c.id, c.name]));
+      const deptMap = new Map(pgDepartments.map((d) => [d.id, d.name]));
+
+      for (const row of pgUsers) {
+        const emailLower = row.email.toLowerCase();
+        if (suspendedEmails.has(emailLower)) continue;
+        const rowKind: 'STAFF' | 'STUDENT' | null =
+          row.primaryRole === 'STUDENT'
+            ? 'STUDENT'
+            : ['PARENT', 'ALUMNI', 'CONTRACTOR', 'PARTNER', 'GUEST'].includes(row.primaryRole)
+              ? null
+              : 'STAFF';
+        if (!rowKind) continue;
+        if (kind !== 'ALL' && kind !== rowKind) continue;
+
+        const key = `${rowKind}:${emailLower}`;
+        if (seenKeys.has(key)) continue;
+
+        if (!crossCampus && actor.campusId && row.campusId && row.campusId !== actor.campusId) {
+          continue;
+        }
+        if (
+          !institutionWide &&
+          actor.departmentId &&
+          row.departmentId &&
+          !sameDept(row.departmentId, actor.departmentId)
+        ) {
+          continue;
+        }
+
+        const deptName = row.departmentId ? deptMap.get(row.departmentId) ?? row.departmentId : 'General';
+        const campusName = row.campusId ? campusMap.get(row.campusId) ?? row.campusId : 'Main Campus';
+        const roleTitle = formatRoleLabel(row.primaryRole);
+        if (query) {
+          const hay = `${row.fullName} ${row.email} ${row.registrationNumber ?? ''} ${roleTitle} ${deptName}`.toLowerCase();
+          if (!hay.includes(query)) continue;
+        }
+
+        seenKeys.add(key);
+        results.push({
+          kind: rowKind,
+          id: row.uid,
+          fullName: row.fullName,
+          email: row.email,
+          role: row.primaryRole,
+          roleTitle,
+          employeeNumber: rowKind === 'STAFF' ? row.registrationNumber : null,
+          registrationNumber: rowKind === 'STUDENT' ? row.registrationNumber : null,
+          departmentId: row.departmentId ?? null,
+          departmentName: deptName,
+          campusId: row.campusId ?? null,
+          campusName,
+        });
+      }
+    }
+
+    return results.slice(0, limit);
   },
 };
 

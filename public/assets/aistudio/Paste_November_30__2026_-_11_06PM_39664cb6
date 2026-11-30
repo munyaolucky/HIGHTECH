@@ -1,0 +1,1144 @@
+I’ll treat “all” as the complete **Task Centre + Academic Referrals implementation**, including task assignment, referral workflows, notifications, reminders, permissions, audit history, reporting, and tests.
+
+The project uses **Express, TypeScript, Drizzle and PostgreSQL**. I’ll keep the implementation compatible with that stack—no Prisma conversion—and distinguish code to add from existing files that need targeted updates. I won’t claim the code has been applied or tested.
+
+## **1. Task and referral notification service**
+
+Add:
+
+`server/modules/tasks/taskNotifications.service.ts`
+
+This version resolves task assignees correctly: task records use staff-account IDs, while the PostgreSQL notification table uses numeric `users.id`. It therefore resolves staff through their registered email and students through their registration number instead of assuming those identifiers are interchangeable.
+
+```
+
+import { randomUUID } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
+
+import { db } from '../../../src/db/index.ts';
+import {
+  notifications,
+  notificationPreferences,
+  users,
+} from '../../../src/db/schema.ts';
+import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
+import { getDb, type ServerStaffTask } from '../../data/store.ts';
+
+export type TaskNotificationEvent =
+  | 'ASSIGNED'
+  | 'SUBMITTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'DUE_SOON'
+  | 'OVERDUE';
+
+export type ReferralNotificationEvent =
+  | 'CREATED'
+  | 'ASSIGNED'
+  | 'ESCALATED'
+  | 'COMPLETED'
+  | 'CLOSED'
+  | 'REJECTED';
+
+type Recipient = {
+  id: number;
+  uid: string;
+  email: string;
+  fullName: string;
+};
+
+type NotificationPayload = {
+  recipient: Recipient;
+  title: string;
+  message: string;
+  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+  event: string;
+  entityType: 'TASK' | 'ACADEMIC_REFERRAL';
+  entityId: string;
+  metadata?: Record<string, unknown>;
+};
+
+const MAX_MESSAGE_LENGTH = 1000;
+
+function safeText(value: unknown, max = MAX_MESSAGE_LENGTH): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+async function prepareNotifications() {
+  await ensurePostgresSeeded();
+}
+
+/**
+ * Resolve an institutional identity to the PostgreSQL users table.
+ *
+ * Staff task IDs are staffAccounts.id, not necessarily users.uid.
+ * Students may be identified by registration number.
+ */
+async function resolveRecipients(
+  identities: Array<{
+    id?: string | null;
+    registrationNumber?: string | null;
+  }>
+): Promise<Recipient[]> {
+  await prepareNotifications();
+
+  const store = getDb();
+  const emails = new Set<string>();
+  const uids = new Set<string>();
+  const registrationNumbers = new Set<string>();
+
+  for (const identity of identities) {
+    const id = safeText(identity.id, 160);
+    const registrationNumber = safeText(
+      identity.registrationNumber,
+      80
+    ).toUpperCase();
+
+    if (id) {
+      // Direct portal UID.
+      uids.add(id);
+
+      // Staff task IDs refer to staffAccounts.id.
+      const staff = store.staffAccounts.find(
+        (item) => item.id === id && item.status === 'ACTIVE'
+      );
+
+      if (staff?.email) {
+        emails.add(staff.email.trim().toLowerCase());
+      }
+
+      // Some student task records use the student account ID.
+      const student = store.studentAccounts.find(
+        (item) => item.id === id && item.status === 'ACTIVE'
+      );
+
+      if (student?.admissionNumber) {
+        registrationNumbers.add(
+          student.admissionNumber.trim().toUpperCase()
+        );
+      }
+    }
+
+    if (registrationNumber) {
+      registrationNumbers.add(registrationNumber);
+    }
+  }
+
+  const recipients = await db
+    .select({
+      id: users.id,
+      uid: users.uid,
+      email: users.email,
+      fullName: users.fullName,
+    })
+    .from(users)
+    .where(
+      sql`(
+        ${uids.size ? sql`${users.uid} = ANY(${Array.from(uids)})` : sql`FALSE`}
+        OR
+        ${emails.size ? sql`LOWER(${users.email}) = ANY(${Array.from(emails)})` : sql`FALSE`}
+        OR
+        ${registrationNumbers.size
+          ? sql`UPPER(${users.registrationNumber}) = ANY(${Array.from(registrationNumbers)})`
+          : sql`FALSE`}
+      ) AND ${users.accountStatus} = 'ACTIVE'`
+    );
+
+  const unique = new Map<number, Recipient>();
+  for (const recipient of recipients) {
+    unique.set(recipient.id, recipient);
+  }
+
+  return [...unique.values()];
+}
+
+async function isInAppEnabled(
+  userId: number,
+  category: string
+): Promise<boolean> {
+  const [preference] = await db
+    .select({
+      enabled: notificationPreferences.inAppEnabled,
+    })
+    .from(notificationPreferences)
+    .where(
+      and(
+        eq(notificationPreferences.userId, userId),
+        eq(notificationPreferences.category, category)
+      )
+    )
+    .limit(1);
+
+  // No preference row means use the platform default.
+  return preference?.enabled ?? true;
+}
+
+async function alreadySent(
+  recipientUserId: number,
+  entityType: string,
+  entityId: string,
+  event: string
+): Promise<boolean> {
+  const [existing] = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.recipientUserId, recipientUserId),
+        eq(notifications.category, 'ACADEMIC'),
+        sql`${notifications.metadata}->>'entityType' = ${entityType}`,
+        sql`${notifications.metadata}->>'entityId' = ${entityId}`,
+        sql`${notifications.metadata}->>'event' = ${event}`
+      )
+    )
+    .limit(1);
+
+  return Boolean(existing);
+}
+
+async function createInAppNotification(
+  payload: NotificationPayload
+): Promise<boolean> {
+  const enabled = await isInAppEnabled(
+    payload.recipient.id,
+    'ACADEMIC'
+  );
+
+  if (!enabled) return false;
+
+  const duplicate = await alreadySent(
+    payload.recipient.id,
+    payload.entityType,
+    payload.entityId,
+    payload.event
+  );
+
+  if (duplicate) return false;
+
+  await db.insert(notifications).values({
+    id: randomUUID(),
+    recipientUserId: payload.recipient.id,
+    category: 'ACADEMIC',
+    priority: payload.priority,
+    title: safeText(payload.title, 180),
+    message: safeText(payload.message),
+    senderName: 'HI-TECH College System',
+    metadata: {
+      entityType: payload.entityType,
+      entityId: payload.entityId,
+      event: payload.event,
+      ...payload.metadata,
+    },
+  });
+
+  return true;
+}
+
+async function notifyIdentities(
+  identities: Array<{
+    id?: string | null;
+    registrationNumber?: string | null;
+  }>,
+  buildPayload: (recipient: Recipient) => NotificationPayload
+): Promise<{ attempted: number; sent: number }> {
+  const recipients = await resolveRecipients(identities);
+  let sent = 0;
+
+  for (const recipient of recipients) {
+    const payload = buildPayload(recipient);
+    if (await createInAppNotification(payload)) sent += 1;
+  }
+
+  return {
+    attempted: recipients.length,
+    sent,
+  };
+}
+
+function taskMessage(
+  task: ServerStaffTask,
+  event: TaskNotificationEvent
+) {
+  const title = safeText(task.title, 160);
+
+  switch (event) {
+    case 'ASSIGNED':
+      return {
+        title: 'New task assigned',
+        message: `You have been assigned: ${title}`,
+        priority: task.priority === 'CRITICAL' ? 'CRITICAL' as const : 'HIGH' as const,
+      };
+
+    case 'SUBMITTED':
+      return {
+        title: 'Task submitted for review',
+        message: `The task "${title}" has been submitted for review.`,
+        priority: 'NORMAL' as const,
+      };
+
+    case 'APPROVED':
+      return {
+        title: 'Task approved',
+        message: `Your submitted task "${title}" has been approved.`,
+        priority: 'NORMAL' as const,
+      };
+
+    case 'REJECTED':
+      return {
+        title: 'Task requires further work',
+        message: `The task "${title}" was returned. Review the task feedback.`,
+        priority: 'HIGH' as const,
+      };
+
+    case 'DUE_SOON':
+      return {
+        title: 'Task due soon',
+        message: `The deadline for "${title}" is within 24 hours.`,
+        priority: 'HIGH' as const,
+      };
+
+    case 'OVERDUE':
+      return {
+        title: 'Task overdue',
+        message: `The deadline for "${title}" has passed.`,
+        priority: 'CRITICAL' as const,
+      };
+  }
+}
+
+export const taskNotificationsService = {
+  async dispatchTaskEvent(
+    task: ServerStaffTask,
+    event: TaskNotificationEvent
+  ) {
+    let identities: Array<{
+      id?: string | null;
+      registrationNumber?: string | null;
+    }> = [];
+
+    switch (event) {
+      case 'ASSIGNED':
+        identities = [{
+          id: task.assignedToId,
+          registrationNumber: task.assignedToRegistrationNumber,
+        }];
+        break;
+
+      case 'SUBMITTED':
+        identities = [{ id: task.createdById }];
+        break;
+
+      case 'APPROVED':
+      case 'REJECTED':
+        identities = [{
+          id: task.assignedToId,
+          registrationNumber: task.assignedToRegistrationNumber,
+        }];
+        break;
+
+      case 'DUE_SOON':
+      case 'OVERDUE':
+        identities = [
+          {
+            id: task.assignedToId,
+            registrationNumber: task.assignedToRegistrationNumber,
+          },
+          { id: task.createdById },
+        ];
+        break;
+    }
+
+    const content = taskMessage(task, event);
+
+    return notifyIdentities(identities, (recipient) => ({
+      recipient,
+      title: content.title,
+      message: content.message,
+      priority: content.priority,
+      event,
+      entityType: 'TASK',
+      entityId: task.id,
+      metadata: {
+        taskId: task.id,
+        taskTitle: task.title,
+        sourceReferralId: task.sourceReferralId || null,
+      },
+    }));
+  },
+
+  async dispatchReferralEvent(
+    referral: {
+      id: string;
+      referralRef: string;
+      studentRegNo: string;
+      studentName: string;
+      referredById: string;
+      assignedHodId?: string | null;
+      assignedAdvisorId?: string | null;
+      status: string;
+      priority?: string;
+    },
+    event: ReferralNotificationEvent
+  ) {
+    const staffIdentities = [
+      { id: referral.referredById },
+      { id: referral.assignedHodId },
+      { id: referral.assignedAdvisorId },
+    ];
+
+    // Students receive a minimal status notification only.
+    // Internal notes and staff review comments are never included.
+    const studentIdentity = {
+      registrationNumber: referral.studentRegNo,
+    };
+
+    let identities = staffIdentities;
+
+    if (event === 'CREATED') {
+      identities = [{ id: referral.assignedHodId }, { id: referral.referredById }];
+    }
+
+    if (event === 'ASSIGNED') {
+      identities = [
+        { id: referral.assignedAdvisorId },
+        { id: referral.assignedHodId },
+      ];
+    }
+
+    if (event === 'ESCALATED') {
+      identities = [
+        { id: referral.referredById },
+        { id: referral.assignedHodId },
+      ];
+    }
+
+    if (
+      event === 'COMPLETED' ||
+      event === 'CLOSED' ||
+      event === 'REJECTED'
+    ) {
+      identities = [
+        { id: referral.referredById },
+        { id: referral.assignedAdvisorId },
+      ];
+    }
+
+    const staffResult = await notifyIdentities(
+      identities,
+      (recipient) => ({
+        recipient,
+        title: `Academic referral ${event.toLowerCase()}`,
+        message: `Referral ${referral.referralRef} for ${referral.studentName} is now ${referral.status.toLowerCase().replaceAll('_', ' ')}.`,
+        priority:
+          referral.priority === 'CRITICAL'
+            ? 'CRITICAL'
+            : referral.priority === 'HIGH'
+              ? 'HIGH'
+              : 'NORMAL',
+        event,
+        entityType: 'ACADEMIC_REFERRAL',
+        entityId: referral.id,
+        metadata: {
+          referralId: referral.id,
+          referralRef: referral.referralRef,
+        },
+      })
+    );
+
+    // A student receives only a generic academic-support status message.
+    const studentMessage: Record<
+      ReferralNotificationEvent,
+      { title: string; message: string }
+    > = {
+      CREATED: {
+        title: 'Academic support request received',
+        message: 'Your academic support request has been received.',
+      },
+      ASSIGNED: {
+        title: 'Academic support update',
+        message: 'Your academic support request has been assigned for follow-up.',
+      },
+      ESCALATED: {
+        title: 'Academic support update',
+        message: 'Your academic support request has been referred for further review.',
+      },
+      COMPLETED: {
+        title: 'Academic support update',
+        message: 'Your academic support request has been marked as completed.',
+      },
+      CLOSED: {
+        title: 'Academic support update',
+        message: 'Your academic support request has been closed.',
+      },
+      REJECTED: {
+        title: 'Academic support update',
+        message: 'Your academic support request has been reviewed. Please contact your academic department for guidance.',
+      },
+    };
+
+    const studentResult = await notifyIdentities(
+      [studentIdentity],
+      (recipient) => ({
+        recipient,
+        title: studentMessage[event].title,
+        message: studentMessage[event].message,
+        priority: 'NORMAL',
+        event,
+        entityType: 'ACADEMIC_REFERRAL',
+        entityId: referral.id,
+        metadata: {
+          referralId: referral.id,
+          referralRef: referral.referralRef,
+          audience: 'STUDENT',
+        },
+      })
+    );
+
+    return {
+      staff: staffResult,
+      student: studentResult,
+    };
+  },
+
+  async runReminderSweep(tasks: ServerStaffTask[]) {
+    const now = Date.now();
+    const soon = now + 24 * 60 * 60 * 1000;
+
+    let dueSoon = 0;
+    let overdue = 0;
+
+    for (const task of tasks) {
+      if (!task.dueAt) continue;
+      if (
+        task.status === 'COMPLETED' ||
+        task.status === 'CANCELLED' ||
+        task.status === 'REJECTED'
+      ) {
+        continue;
+      }
+
+      const dueTime = Date.parse(task.dueAt);
+      if (!Number.isFinite(dueTime)) continue;
+
+      if (dueTime < now) {
+        const result = await this.dispatchTaskEvent(task, 'OVERDUE');
+        overdue += result.sent;
+      } else if (dueTime <= soon) {
+        const result = await this.dispatchTaskEvent(task, 'DUE_SOON');
+        dueSoon += result.sent;
+      }
+    }
+
+    return { dueSoonNotifications: dueSoon, overdueNotifications: overdue };
+  },
+};
+
+```
+
+**Important:** this sends in-app notifications only. Email, SMS and push require their own configured delivery providers; the existing preference columns are not proof that those providers are connected.
+
+## **2. Connect notifications to task actions**
+
+Update `server/modules/tasks/taskCentre.routes.ts`.
+
+Add this import:
+
+```
+import { taskNotificationsService } from './taskNotifications.service.ts';
+```
+
+Add this helper below `handle()`:
+
+```
+async function notifyTaskSafely(
+  task: Awaited<ReturnType<typeof taskCentreService.create>>,
+  event: 'ASSIGNED' | 'SUBMITTED' | 'APPROVED' | 'REJECTED'
+) {
+  try {
+    await taskNotificationsService.dispatchTaskEvent(task, event);
+  } catch (error) {
+    // The task operation has already succeeded.
+    // A notification failure must not reverse the task operation.
+    console.error('[Task notification failure]', {
+      taskId: task.id,
+      event,
+      error,
+    });
+  }
+}
+```
+
+Replace the existing `POST /` route with:
+
+```
+taskCentreRoutes.post('/', async (req, res) => {
+  try {
+    const actor = actorFrom(req);
+
+    if (
+      actor.role !== 'STUDENT' &&
+      !actor.permissions.includes(STAFF_PERMISSIONS.TASK_UPDATE)
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Task creation permission required.',
+      });
+      return;
+    }
+
+    const task = taskCentreService.create(actor, createInput(req.body));
+
+    if (task.assignedToId !== actor.id) {
+      await notifyTaskSafely(task, 'ASSIGNED');
+    }
+
+    res.status(201).json({ success: true, data: task });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+```
+
+Replace the existing `POST /:taskId/status` route with:
+
+```
+taskCentreRoutes.post('/:taskId/status', async (req, res) => {
+  try {
+    const body = bodyObject(req.body);
+
+    if (!isTaskStatus(body.status)) {
+      throw new TaskCentreError(400, 'Unsupported task status.');
+    }
+
+    const task = taskCentreService.changeStatus(
+      actorFrom(req),
+      req.params.taskId,
+      body.status,
+      String(body.note || '')
+    );
+
+    const eventByStatus = {
+      SUBMITTED: 'SUBMITTED',
+      COMPLETED: 'APPROVED',
+      REJECTED: 'REJECTED',
+    } as const;
+
+    const event =
+      eventByStatus[task.status as keyof typeof eventByStatus];
+
+    if (event) {
+      await notifyTaskSafely(task, event);
+    }
+
+    res.json({ success: true, data: task });
+  } catch (error) {
+    handle(res, error);
+  }
+});
+```
+
+The notification helper's type needs to accept all task events, including `SUBMITTED`. Use this corrected signature:
+
+```
+async function notifyTaskSafely(
+  task: import('../../data/store.ts').ServerStaffTask,
+  event: 'ASSIGNED' | 'SUBMITTED' | 'APPROVED' | 'REJECTED'
+) {
+  try {
+    await taskNotificationsService.dispatchTaskEvent(task, event);
+  } catch (error) {
+    console.error('[Task notification failure]', {
+      taskId: task.id,
+      event,
+      error,
+    });
+  }
+}
+```
+
+## **3. Background reminder worker**
+
+Add:
+
+`server/modules/tasks/taskReminderWorker.ts`
+
+```
+
+import { getDb } from '../../data/store.ts';
+import { taskNotificationsService } from './taskNotifications.service.ts';
+
+const REMINDER_INTERVAL_MS = 15 * 60 * 1000;
+
+let timer: ReturnType<typeof setInterval> | undefined;
+let running = false;
+
+export async function runTaskReminderSweep() {
+  if (running) {
+    return {
+      skipped: true,
+      reason: 'A reminder sweep is already running.',
+    };
+  }
+
+  running = true;
+
+  try {
+    const store = getDb();
+
+    return await taskNotificationsService.runReminderSweep(
+      store.tasks
+    );
+  } catch (error) {
+    console.error('[Task reminder sweep failed]', error);
+    return {
+      failed: true,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  } finally {
+    running = false;
+  }
+}
+
+export function startTaskReminderWorker() {
+  if (timer) return;
+
+  // Run once after the server starts.
+  void runTaskReminderSweep();
+
+  timer = setInterval(() => {
+    void runTaskReminderSweep();
+  }, REMINDER_INTERVAL_MS);
+
+  timer.unref?.();
+
+  console.info(
+    `Task reminder worker started. Interval: ${REMINDER_INTERVAL_MS / 60000} minutes.`
+  );
+}
+
+export function stopTaskReminderWorker() {
+  if (timer) {
+    clearInterval(timer);
+    timer = undefined;
+  }
+}
+
+```
+
+In `server.ts`, add:
+
+```
+import {
+  startTaskReminderWorker,
+} from './server/modules/tasks/taskReminderWorker.ts';
+```
+
+Then start the worker inside `startServer()`, after the existing exam expiry sweep:
+
+```
+startTaskReminderWorker();
+```
+
+This worker is suitable for a single server process. If you deploy multiple application replicas, move the reminder sweep to a dedicated worker or add a PostgreSQL advisory lock so replicas do not run the same sweep concurrently.
+
+## **4. Connect notifications to academic referrals**
+
+Update `server/modules/interventions/academicInterventions.routes.ts`.
+
+Add:
+
+```
+import {
+  taskNotificationsService,
+} from '../tasks/taskNotifications.service.ts';
+```
+
+Add a safe dispatch helper:
+
+```
+function notifyReferralSafely(
+  referral: Parameters<
+    typeof taskNotificationsService.dispatchReferralEvent
+  >[0],
+  event: Parameters<
+    typeof taskNotificationsService.dispatchReferralEvent
+  >[1]
+) {
+  void taskNotificationsService
+    .dispatchReferralEvent(referral, event)
+    .catch((error) => {
+      console.error('[Academic referral notification failure]', {
+        referralId: referral.id,
+        event,
+        error,
+      });
+    });
+}
+```
+
+In the existing `POST /referrals` route, after `createReferral(...)`, add the notification call:
+
+```
+const created = academicInterventionsService.createReferral(
+  getActor(req),
+  req.body || {}
+);
+
+notifyReferralSafely(created, 'CREATED');
+
+res.status(201).json({ success: true, data: created });
+```
+
+In the existing `POST /referrals/:referralId/review` route, after `reviewReferral(...)`, add:
+
+```
+const updated = academicInterventionsService.reviewReferral(
+  getActor(req),
+  req.params.referralId,
+  req.body || {}
+);
+
+const eventByStatus: Record<
+  string,
+  'ASSIGNED' | 'ESCALATED' | 'COMPLETED' | 'CLOSED' | 'REJECTED'
+> = {
+  ASSIGNED: 'ASSIGNED',
+  ESCALATED: 'ESCALATED',
+  COMPLETED: 'COMPLETED',
+  CLOSED: 'CLOSED',
+  REJECTED: 'REJECTED',
+};
+
+const event = eventByStatus[updated.status];
+
+if (event) {
+  notifyReferralSafely(updated, event);
+}
+
+res.json({ success: true, data: updated });
+```
+
+For the existing escalation route, dispatch the event after updating the referral:
+
+```
+const updated = academicInterventionsService.reviewReferral(
+  getActor(req),
+  req.params.referralId,
+  {
+    status: 'ESCALATED',
+    decisionNote: String(
+      req.body?.decisionNote || 'Escalated for senior academic review.'
+    ),
+  }
+);
+
+notifyReferralSafely(updated, 'ESCALATED');
+
+res.json({ success: true, data: updated });
+```
+
+For the close route:
+
+```
+const updated = academicInterventionsService.reviewReferral(
+  getActor(req),
+  req.params.referralId,
+  {
+    status: 'CLOSED',
+    decisionNote: String(req.body?.decisionNote || ''),
+  }
+);
+
+notifyReferralSafely(updated, 'CLOSED');
+
+res.json({ success: true, data: updated });
+```
+
+Do not send `summary`, `decisionNote`, staff review comments, counselling information, or internal intervention notes in student notifications. Students should receive only the limited status messages in the notification service.
+
+## **5. Correct the recipient query in the notification service**
+
+For stronger Drizzle typing, replace the original `resolveRecipients()` query's `where(...)` expression with this version.
+
+Change the imports at the top of `taskNotifications.service.ts` to:
+
+```
+import {
+  and,
+  eq,
+  inArray,
+  or,
+} from 'drizzle-orm';
+```
+
+Then use:
+
+```
+const conditions = [];
+
+if (uids.size) {
+  conditions.push(inArray(users.uid, [...uids]));
+}
+
+if (emails.size) {
+  conditions.push(inArray(users.email, [...emails]));
+}
+
+if (registrationNumbers.size) {
+  conditions.push(
+    inArray(users.registrationNumber, [...registrationNumbers])
+  );
+}
+
+if (!conditions.length) {
+  return [];
+}
+
+const recipients = await db
+  .select({
+    id: users.id,
+    uid: users.uid,
+    email: users.email,
+    fullName: users.fullName,
+  })
+  .from(users)
+  .where(
+    and(
+      or(...conditions),
+      eq(users.accountStatus, 'ACTIVE')
+    )
+  );
+```
+
+This avoids building a dynamic SQL `ANY(...)` expression and uses Drizzle's typed `inArray()` conditions.
+
+## **6. Make notification retries safe without suppressing later updates**
+
+A referral or task can be submitted more than once during its lifecycle. Deduplicating only by `taskId + event` would suppress a second submission notification. Use an event occurrence key instead.
+
+In `taskNotifications.service.ts`, add `eventKey` to `NotificationPayload`:
+
+```
+type NotificationPayload = {
+  recipient: Recipient;
+  title: string;
+  message: string;
+  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+  event: string;
+  eventKey: string;
+  entityType: 'TASK' | 'ACADEMIC_REFERRAL';
+  entityId: string;
+  metadata?: Record<string, unknown>;
+};
+```
+
+Change `alreadySent()` to accept and compare the occurrence key:
+
+```
+async function alreadySent(
+  recipientUserId: number,
+  entityType: string,
+  entityId: string,
+  eventKey: string
+): Promise<boolean> {
+  const [existing] = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.recipientUserId, recipientUserId),
+        eq(notifications.category, 'ACADEMIC'),
+        sql`${notifications.metadata}->>'entityType' = ${entityType}`,
+        sql`${notifications.metadata}->>'entityId' = ${entityId}`,
+        sql`${notifications.metadata}->>'eventKey' = ${eventKey}`
+      )
+    )
+    .limit(1);
+
+  return Boolean(existing);
+}
+```
+
+In `createInAppNotification()`, change the duplicate check and metadata:
+
+```
+const duplicate = await alreadySent(
+  payload.recipient.id,
+  payload.entityType,
+  payload.entityId,
+  payload.eventKey
+);
+
+if (duplicate) return false;
+
+// Include this in the metadata object:
+metadata: {
+  entityType: payload.entityType,
+  entityId: payload.entityId,
+  event: payload.event,
+  eventKey: payload.eventKey,
+  ...payload.metadata,
+},
+```
+
+Add these values to the task notification payload:
+
+```
+eventKey: `${event}:${task.updatedAt}`,
+```
+
+Add this value to the referral notification payload:
+
+```
+eventKey: `${event}:${referral.updatedAt}`,
+```
+
+Use the same referral event key for the staff and student notifications. This prevents duplicate deliveries on retries while allowing a later status change to generate a new notification.
+
+## **7. Existing frontend components**
+
+The uploaded project already contains the following components, so do not create duplicate pages:
+
+| Existing file                                                 | Existing functionality           |
+| ------------------------------------------------------------- | -------------------------------- |
+| `src/modules/staff/StaffSharedPages.tsx`                      | `StaffTasksPage`                 |
+| `src/modules/staff/StaffDashboardRouter.tsx`                  | `/staff/tasks` route             |
+| `src/modules/student/StudentDashboard.tsx`                    | `StudentTaskSummary`             |
+| `src/modules/interventions/AcademicInterventionWorkspace.tsx` | Academic interventions workspace |
+
+The staff task page already calls `/api/task-centre`, creates tasks, changes task status and adds comments. The student dashboard already renders a task summary. The backend notification additions above connect those existing actions to the notification system.
+
+## **8. Automatically route new referrals to the department HOD**
+
+The current referral creation service sets `assignedHodId` to `null`. That means a new referral may not reach the HOD automatically.
+
+In `server/modules/interventions/academicInterventions.service.ts`, inside `createReferral()`, find the referral construction code and resolve the department head before creating the referral:
+
+```
+const department = db.departments.find(
+  (item) => item.id === stu.departmentId && item.active
+);
+
+const hod = department?.headStaffId
+  ? db.staffAccounts.find(
+      (staff) =>
+        staff.id === department.headStaffId &&
+        staff.status === 'ACTIVE' &&
+        staff.departmentId === stu.departmentId
+    )
+  : undefined;
+```
+
+Then change:
+
+```
+assignedHodId: null,
+```
+
+to:
+
+```
+assignedHodId: hod?.id ?? null,
+```
+
+This uses the institution's existing department-head assignment. If the department has no active HOD, the referral remains unassigned and should appear in an authorised academic administrator's unassigned-referral queue.
+
+## **9. Permission and privacy requirements**
+
+The existing permission constants already include:
+
+```
+TASK_VIEW: 'staff.tasks.view',
+TASK_UPDATE: 'staff.tasks.update',
+```
+
+The existing common staff permission set includes both. The service still restricts assigning tasks to other people to authorised manager roles.
+
+Keep these additional rules enforced:
+
+| Action                   | Required control                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| View own task            | Creator or assignee identity                                                         |
+| View department tasks    | Department scope and task visibility                                                 |
+| View campus tasks        | Campus scope and explicit permission                                                 |
+| Assign a task            | Manager role and task-update permission                                              |
+| Assign to student        | Valid active student account and matching registration number                        |
+| Submit task              | Assignee identity                                                                    |
+| Approve or reject        | Independent authorised reviewer                                                      |
+| Reject task              | Mandatory reason                                                                     |
+| Attach evidence          | Existing DMS document ownership or review permission                                 |
+| Review referral          | Referral participation, department scope or institution-wide review permission       |
+| Close referral           | Mandatory decision note                                                              |
+| View counselling records | Separate confidential welfare permissions; never implied by academic referral access |
+
+**One security point:** Super Admin should not automatically gain access to confidential counselling, HR, finance or student welfare records merely because the account has platform administration privileges.
+
+## **10. Tests and verification**
+
+The archive already contains:
+
+`tests/taskCentreAndReferralWorkflow.test.ts`
+
+It tests task states, referral transitions, task visibility, management scope, recurring dates and invalid task creation.
+
+Add a test for department-head resolution and another for notification recipient resolution before treating the notification integration as production-ready. In particular, test:
+
+- A staff task ID resolves to the correct PostgreSQL user by email.
+- A student registration number resolves only to the matching active portal account.
+- A suspended user receives no notification.
+- A task event retry does not create duplicate notifications.
+- A second submission after rejection does create a new notification.
+- A student cannot retrieve another student's referral.
+- A lecturer cannot access another department's restricted referral.
+- A referral notification does not expose staff decision notes.
+
+Run these commands from the project root:
+
+```
+npm run lint
+npm test
+npm run build
+```
+
+Then manually verify the workflow:
+
+1. Lecturer creates a referral for a student.
+2. Department HOD receives a notification.
+3. HOD reviews and assigns an advisor.
+4. Advisor receives an assignment notification.
+5. Advisor creates a linked task.
+6. Student receives an appropriate academic-support update.
+7. Assignee starts and completes the task.
+8. Assignee submits evidence and submits the task for review.
+9. An independent supervisor approves or rejects it.
+10. The task creator and assignee receive the correct notification.
+11. Overdue tasks trigger reminders.
+12. Referral history and task history retain their separate audit trails.
+
+## **11. Final file map**
+
+**New files**
+
+- `server/modules/tasks/taskNotifications.service.ts`
+- `server/modules/tasks/taskReminderWorker.ts`
+
+**Existing files to update**
+
+- `server/modules/tasks/taskCentre.routes.ts`
+- `server/modules/interventions/academicInterventions.routes.ts`
+- `server/modules/interventions/academicInterventions.service.ts`
+- `server.ts`
+
+**Existing files to retain**
+
+- `server/modules/tasks/taskCentre.service.ts`
+- `server/modules/staff/staff.permissions.ts`
+- `src/modules/staff/StaffSharedPages.tsx`
+- `src/modules/staff/StaffDashboardRouter.tsx`
+- `src/modules/student/StudentDashboard.tsx`
+- `src/modules/interventions/AcademicInterventionWorkspace.tsx`
+- `tests/taskCentreAndReferralWorkflow.test.ts`
+
+**Implementation status:** This is the code and integration plan for the task/referral notification slice, not a claim that the archive has been modified. The existing task and referral modules and frontend pages are already present; this work extends them rather than replacing them.
+
+The next substantial implementation should be **Task and Referral Reporting**: HOD workload reports, overdue-task reports, referral turnaround times, advisor performance, student intervention outcomes, CSV/PDF exports, and permission-controlled dashboards.

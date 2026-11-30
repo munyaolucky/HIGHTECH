@@ -8,6 +8,7 @@ import type {
   InterventionReviewRecord,
   WarningRuleCode,
 } from '../certification/certification.types.ts';
+import { taskNotificationService } from '../tasks/taskNotification.service.ts';
 
 export class InterventionError extends Error {
   statusCode: number;
@@ -21,11 +22,78 @@ export interface InterventionActor {
   id: string;
   fullName: string;
   role: string;
+  departmentId?: string | null;
+  campusId?: string | null;
   email?: string;
   registrationNumber?: string;
   permissions?: string[];
   guardianStudentRegNos?: string[];
   guardianConsentVerified?: boolean;
+}
+
+const REFERRAL_TRANSITIONS: Record<
+  AcademicReferralStatus,
+  AcademicReferralStatus[]
+> = {
+  SUBMITTED: ['UNDER_HOD_REVIEW', 'ASSIGNED', 'REJECTED'],
+  UNDER_HOD_REVIEW: ['ACCEPTED', 'ASSIGNED', 'REJECTED'],
+  ACCEPTED: ['ASSIGNED', 'IN_PROGRESS', 'ESCALATED'],
+  ASSIGNED: ['IN_PROGRESS', 'ESCALATED'],
+  IN_PROGRESS: ['AWAITING_STUDENT', 'COMPLETED', 'ESCALATED'],
+  AWAITING_STUDENT: ['IN_PROGRESS', 'ESCALATED'],
+  ESCALATED: ['IN_PROGRESS', 'COMPLETED'],
+  COMPLETED: ['CLOSED'],
+  CLOSED: [],
+  REJECTED: [],
+};
+
+export function isReferralTransitionAllowed(
+  current: AcademicReferralStatus,
+  next: AcademicReferralStatus,
+): boolean {
+  return (REFERRAL_TRANSITIONS[current] || []).includes(next);
+}
+
+function assertReferralTransition(
+  current: AcademicReferralStatus,
+  next: AcademicReferralStatus,
+) {
+  if (!isReferralTransitionAllowed(current, next)) {
+    throw new InterventionError(
+      409,
+      `Referral cannot move from ${current} to ${next}.`,
+    );
+  }
+}
+
+const COMPUTING_DEPT_ALIASES = new Set(['dept-computing', 'cdept-ict']);
+function sameDepartmentScope(a?: string | null, b?: string | null): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return COMPUTING_DEPT_ALIASES.has(a) && COMPUTING_DEPT_ALIASES.has(b);
+}
+
+function enrichStaffActorScope(
+  db: PortalDatabase,
+  actor: InterventionActor,
+): InterventionActor {
+  if (
+    actor.departmentId !== undefined &&
+    actor.campusId !== undefined &&
+    actor.permissions !== undefined
+  ) {
+    return actor;
+  }
+  const staff = db.staffAccounts.find((s) => s.id === actor.id);
+  if (!staff) return actor;
+  return {
+    ...actor,
+    departmentId:
+      actor.departmentId !== undefined ? actor.departmentId : staff.departmentId,
+    campusId: actor.campusId !== undefined ? actor.campusId : staff.campusId,
+    permissions:
+      actor.permissions !== undefined ? actor.permissions : [...staff.permissions],
+  };
 }
 
 const SEED_ALERTS: AcademicWarningAlertRecord[] = [
@@ -163,10 +231,13 @@ function resolveStudent(db: PortalDatabase, regNo: string) {
   const prog = db.certificationState.progressions.find(
     (p) => p.studentRegNo.toUpperCase() === norm
   );
+  const matchedProg = stu
+    ? db.programmes.find((p) => p.name.toLowerCase() === stu.programme.toLowerCase())
+    : undefined;
   return {
     studentRegNo: norm,
     studentName: stu?.fullName || prog?.studentName || norm,
-    departmentId: 'cdept-ict',
+    departmentId: matchedProg?.departmentId || 'cdept-ict',
   };
 }
 
@@ -356,49 +427,134 @@ export const academicInterventionsService = {
   },
 
   createReferral(
-    actor: InterventionActor,
+    rawActor: InterventionActor,
     input: {
       studentRegNo: string;
       unitCode: string;
       reasonCategory: AcademicReferralRecord['reasonCategory'];
       summary: string;
       alertId?: string;
+      priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+      targetResolutionDate?: string;
       [key: string]: unknown;
     }
   ): AcademicReferralRecord {
     assertNoConfidentialCounsellingPayload(input);
     const db = getDb();
     const cs = ensureInterventionsState(db);
+    const actor = enrichStaffActorScope(db, rawActor);
+
+    if (actor.role === 'STUDENT' || actor.role === 'PARENT') {
+      throw new InterventionError(403, 'Only authorised staff can create academic referrals.');
+    }
+
     const stu = resolveStudent(db, input.studentRegNo || '');
-    const summary = (input.summary || '').trim();
-    const unitCode = (input.unitCode || '').trim().toUpperCase();
+    const summary = String(input.summary || '').trim();
+    const unitCode = String(input.unitCode || '').trim().toUpperCase();
+
+    const knownStudent =
+      db.studentAccounts.some(
+        (item) => item.admissionNumber.toUpperCase() === stu.studentRegNo
+      ) ||
+      cs.progressions.some(
+        (item) => item.studentRegNo.toUpperCase() === stu.studentRegNo
+      );
+
+    if (!knownStudent) {
+      throw new InterventionError(404, 'Student registration number was not found.');
+    }
+
+    const allowedReasons = [
+      'ATTENDANCE',
+      'ASSESSMENT_FAILURE',
+      'COURSEWORK_BACKLOG',
+      'PROGRESSION_RISK',
+    ];
+    if (!allowedReasons.includes(input.reasonCategory)) {
+      throw new InterventionError(400, 'Unsupported academic referral category.');
+    }
+
     if (!stu.studentRegNo || !unitCode || summary.length < 10) {
       throw new InterventionError(
         400,
-        'studentRegNo, unitCode, and a summary of at least 10 characters are required.'
+        'Student registration number, unit code and a summary of at least 10 characters are required.'
       );
     }
 
-    const now = new Date().toISOString();
-    const seq = cs.academicReferrals!.length + 1;
+    const institutionWide = [
+      'ADMIN',
+      'PRINCIPAL',
+      'DEPUTY_PRINCIPAL',
+      'ACADEMIC_DEAN',
+    ].includes(actor.role);
+
+    if (
+      !institutionWide &&
+      actor.departmentId &&
+      !sameDepartmentScope(actor.departmentId, stu.departmentId)
+    ) {
+      throw new InterventionError(403, 'You cannot create a referral outside your department.');
+    }
+
+    if (input.targetResolutionDate && Number.isNaN(Date.parse(input.targetResolutionDate))) {
+      throw new InterventionError(400, 'The target resolution date is invalid.');
+    }
+
+    const priority = ['LOW', 'NORMAL', 'HIGH', 'CRITICAL'].includes(
+      String(input.priority || '').toUpperCase()
+    )
+      ? (String(input.priority).toUpperCase() as AcademicReferralRecord['priority'])
+      : 'NORMAL';
+
+    const timestamp = new Date().toISOString();
+    const year = new Date().getFullYear();
+    const existingSequences = cs.academicReferrals!.map((referral) => {
+      const match = referral.referralRef.match(new RegExp(`^REF-${year}-(\\d+)$`));
+      return match ? Number(match[1]) : 0;
+    });
+    const nextSequence = Math.max(0, ...existingSequences) + 1;
+
+    const departmentRecord = db.departments.find((d) =>
+      sameDepartmentScope(d.id, stu.departmentId),
+    );
+    const explicitHead = departmentRecord?.headStaffId
+      ? db.staffAccounts.find(
+          (s) => s.id === departmentRecord.headStaffId && s.status === 'ACTIVE',
+        )
+      : undefined;
+    const activeDepartmentHod =
+      explicitHead ??
+      db.staffAccounts.find(
+        (s) =>
+          s.status === 'ACTIVE' &&
+          s.role === 'HOD' &&
+          sameDepartmentScope(s.departmentId, stu.departmentId),
+      );
+
     const referral: AcademicReferralRecord = {
-      id: `aref-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      referralRef: `REF-2026-${String(seq).padStart(4, '0')}`,
+      id: `aref-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      referralRef: `REF-${year}-${String(nextSequence).padStart(4, '0')}`,
       studentRegNo: stu.studentRegNo,
       studentName: stu.studentName,
       departmentId: stu.departmentId,
       unitCode,
-      reasonCategory: input.reasonCategory || 'ASSESSMENT_FAILURE',
+      reasonCategory: input.reasonCategory,
       summary,
       referredById: actor.id,
       referredByName: actor.fullName,
-      assignedHodId: null,
+      assignedHodId: activeDepartmentHod?.id ?? null,
       assignedAdvisorId: null,
       assignedAdvisorName: null,
       status: 'SUBMITTED',
       decisionNote: null,
-      createdAt: now,
-      updatedAt: now,
+      priority,
+      targetResolutionDate: input.targetResolutionDate || null,
+      linkedTaskIds: [],
+      lastReviewedById: null,
+      lastReviewedAt: null,
+      reviewHistory: [],
+      createdAt: timestamp,
+      updatedAt: timestamp,
     };
     cs.academicReferrals!.unshift(referral);
 
@@ -407,16 +563,23 @@ export const academicInterventionsService = {
       if (alert) {
         alert.status = 'REFERRED';
         alert.referralId = referral.id;
-        alert.updatedAt = now;
+        alert.updatedAt = timestamp;
       }
     }
+
+    taskNotificationService.notifyReferralEvent(db, {
+      referral,
+      event: 'CREATED',
+      actorId: actor.id,
+      actorName: actor.fullName,
+    });
 
     saveDb(db);
     return referral;
   },
 
   reviewReferral(
-    actor: InterventionActor,
+    rawActor: InterventionActor,
     referralId: string,
     input: {
       status: AcademicReferralStatus;
@@ -429,20 +592,134 @@ export const academicInterventionsService = {
     assertNoConfidentialCounsellingPayload(input);
     const db = getDb();
     const cs = ensureInterventionsState(db);
-    const ref = cs.academicReferrals!.find((r) => r.id === referralId);
-    if (!ref) {
+    const actor = enrichStaffActorScope(db, rawActor);
+
+    const referral = cs.academicReferrals!.find((r) => r.id === referralId);
+    if (!referral) {
       throw new InterventionError(404, 'Academic referral not found.');
     }
 
-    const now = new Date().toISOString();
-    ref.status = input.status;
-    ref.assignedHodId = actor.id;
-    if (input.assignedAdvisorId) ref.assignedAdvisorId = input.assignedAdvisorId;
-    if (input.assignedAdvisorName) ref.assignedAdvisorName = input.assignedAdvisorName;
-    if (input.decisionNote) ref.decisionNote = input.decisionNote.trim();
-    ref.updatedAt = now;
+    const institutionWideReviewer = [
+      'ADMIN',
+      'PRINCIPAL',
+      'DEPUTY_PRINCIPAL',
+      'ACADEMIC_DEAN',
+    ].includes(actor.role);
+
+    const isReferralParticipant =
+      referral.referredById === actor.id ||
+      referral.assignedHodId === actor.id ||
+      referral.assignedAdvisorId === actor.id;
+
+    const sameDepartment = sameDepartmentScope(actor.departmentId, referral.departmentId);
+    const hasReviewPermission =
+      actor.permissions?.includes('interventions.referral.review') === true;
+
+    if (
+      !institutionWideReviewer &&
+      !isReferralParticipant &&
+      !(sameDepartment && hasReviewPermission)
+    ) {
+      throw new InterventionError(
+        403,
+        'You can only review referrals within your authorised department or assigned caseload.'
+      );
+    }
+
+    if (
+      referral.referredById === actor.id &&
+      ['ACCEPTED', 'ASSIGNED', 'REJECTED', 'CLOSED'].includes(input.status)
+    ) {
+      throw new InterventionError(
+        403,
+        'A referral creator cannot make the independent approval decision on their own referral.'
+      );
+    }
+
+    if (!input.status || !Object.prototype.hasOwnProperty.call(REFERRAL_TRANSITIONS, input.status)) {
+      throw new InterventionError(400, 'A valid referral status is required.');
+    }
+
+    assertReferralTransition(referral.status, input.status);
+
+    const decisionNote = String(input.decisionNote || '').trim();
+    if (['REJECTED', 'CLOSED'].includes(input.status) && decisionNote.length < 5) {
+      throw new InterventionError(
+        400,
+        'A decision note of at least 5 characters is required to reject or close a referral.'
+      );
+    }
+
+    let verifiedAdvisor: (typeof db.staffAccounts)[number] | undefined;
+    if (input.assignedAdvisorId) {
+      verifiedAdvisor = db.staffAccounts.find(
+        (staff) => staff.id === input.assignedAdvisorId && staff.status === 'ACTIVE'
+      );
+      if (!verifiedAdvisor) {
+        throw new InterventionError(404, 'The selected advisor is not an active staff account.');
+      }
+      if (!sameDepartmentScope(verifiedAdvisor.departmentId, referral.departmentId)) {
+        throw new InterventionError(403, 'The selected advisor must belong to the referral department.');
+      }
+      if (
+        verifiedAdvisor.campusId !== actor.campusId &&
+        actor.campusId &&
+        !institutionWideReviewer
+      ) {
+        throw new InterventionError(403, 'The selected advisor must belong to your authorised campus.');
+      }
+    }
+
+    if (input.status === 'ASSIGNED' && !input.assignedAdvisorId && !referral.assignedAdvisorId) {
+      throw new InterventionError(400, 'Select an active advisor before assigning the referral.');
+    }
+
+    const previousStatus = referral.status;
+    const timestamp = new Date().toISOString();
+
+    referral.status = input.status;
+    referral.assignedHodId = referral.assignedHodId || actor.id;
+    referral.lastReviewedById = actor.id;
+    referral.lastReviewedAt = timestamp;
+    referral.reviewHistory ??= [];
+    referral.reviewHistory.unshift({
+      reviewerId: actor.id,
+      reviewerName: actor.fullName,
+      fromStatus: previousStatus,
+      toStatus: input.status,
+      note: decisionNote,
+      createdAt: timestamp,
+    });
+
+    if (verifiedAdvisor) {
+      referral.assignedAdvisorId = verifiedAdvisor.id;
+      referral.assignedAdvisorName = verifiedAdvisor.fullName;
+    } else if (input.assignedAdvisorName && !referral.assignedAdvisorName) {
+      referral.assignedAdvisorName = input.assignedAdvisorName;
+    }
+
+    if (decisionNote) {
+      referral.decisionNote = decisionNote;
+    }
+    referral.updatedAt = timestamp;
+
+    if (
+      input.status === 'ASSIGNED' ||
+      input.status === 'ESCALATED' ||
+      input.status === 'COMPLETED' ||
+      input.status === 'CLOSED' ||
+      input.status === 'REJECTED'
+    ) {
+      taskNotificationService.notifyReferralEvent(db, {
+        referral,
+        event: input.status,
+        actorId: actor.id,
+        actorName: actor.fullName,
+      });
+    }
+
     saveDb(db);
-    return ref;
+    return referral;
   },
 
   createInterventionPlan(

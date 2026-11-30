@@ -68,6 +68,8 @@ import { examEngineExtensionsRoutes } from './server/modules/certification/examE
 import { aiAssessmentRoutes } from './server/modules/certification/aiAssessment.routes.ts';
 import { analyticsRoutes } from './server/modules/analytics/academicAnalytics.routes.ts';
 import { interventionsRoutes } from './server/modules/interventions/academicInterventions.routes.ts';
+import { taskCentreRoutes } from './server/modules/tasks/taskCentre.routes.ts';
+import { taskBackgroundJobsService } from './server/modules/tasks/taskBackgroundJobs.service.ts';
 
 async function startServer() {
   const app = express();
@@ -146,6 +148,7 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/ai-assessment', aiAssessmentRoutes);
   app.use('/api/analytics', analyticsRoutes);
   app.use('/api/interventions', interventionsRoutes);
+  app.use('/api/task-centre', taskCentreRoutes);
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes
   app.use('/api', (_req, res) => {
@@ -175,7 +178,7 @@ app.use('/api/executive', executiveRoutes);
     });
   }
 
-  // Server-authoritative expiry sweep for active exam sessions (single coordinated interval)
+  // Server-authoritative expiry sweep for active exam sessions & overdue task escalations
   setInterval(() => {
     try {
       secureExamService.expireActiveSessions();
@@ -183,6 +186,8 @@ app.use('/api/executive', executiveRoutes);
       // Ignore transient sweep errors
     }
   }, 60_000).unref();
+
+  taskBackgroundJobsService.startTaskBackgroundJobs();
 
   attachExamMessagingWebSocket(server);
 

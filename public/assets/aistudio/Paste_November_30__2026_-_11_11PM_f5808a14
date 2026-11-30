@@ -1,0 +1,1077 @@
+# **HI-TECH College Integrated Portal — Complete Task Management and Referral Features**
+
+The Task Management and Referral System should be integrated into every relevant portal. It must allow management, lecturers, HODs, students and other authorised staff to create, assign, monitor, complete, review and report tasks and referrals.
+
+The system should not be a simple to-do list. It should operate as a complete institutional workflow and accountability platform.
+
+# **1. Task Management Centre**
+
+[Task Management Dashboard UI Template with Kanban Board and Team Workload](https://images.openai.com/static-rsc-4/2WyzN4TWNBwG9EKeHNcNzExKTNZW1qeeSci3HNMPEsCMIvlkwLPKIzxiAQV_aC3l_Ip4u3yhyn7eBn-PCzquIp_ca9rc57CQdK1B_k_lN57S73gfbM3YWSpVqBBucZ8yseYvGFATq7hj1KqnRKr2LgvJA494NTsQZoHyS999f33j3Nx6-0nQquKVfJXbnqJl?purpose=inline)
+
+[10 Best Project Management Tools & Software In 2026 \[Reviewed\]](https://images.openai.com/static-rsc-4/-Zntkdh7UsFWfs9QSkUpkKH_XtazGYOV8WlQhveV9d7ELs8Jl4spGwOunWumHGlxTBpcyHqcCjelwVkpjOIxAvEDaEgD9RWRaWeq9QRz6JlTdJOxwQoAxRt6vowSMil4xKzrh2OOMgyrDLLVWfyTUJX4rhAyfBvQC2i7WkgL8qQ?purpose=inline)
+
+[Timeline Project Management Interface by Happy Milliarta for Odama on Dribbble](https://images.openai.com/static-rsc-4/L3FjT1PWBlg28g126ulcWNLH6NGVepp-rmzdDN7vVvCuEYgROB3_TLqYJ604IyCc0UwRnd_7LXTUSXinWkE2E7d2GpJOzTpamyrB_cytjG3YK_C1g_W6SZoVrXUwVr_rY4zfQhhXhk_aAcWqM2m5te3ZEkw3Oa7oHpQs4nETn4Q?purpose=inline)
+
+16
+
+### **1.1 Task creation**
+
+Authorised users should be able to:
+
+1. Create a new task.
+2. Enter task title.
+3. Enter detailed description.
+4. Select task category.
+5. Select task type.
+6. Assign a task to an individual.
+7. Assign tasks to multiple staff members where permitted.
+8. Assign tasks to a department.
+9. Assign tasks to a campus.
+10. Assign tasks to a team.
+11. Set start date.
+12. Set deadline.
+13. Set expected completion date.
+14. Set priority.
+15. Set visibility.
+16. Attach supporting documents.
+17. Add instructions.
+18. Add completion requirements.
+19. Add a checklist.
+20. Set recurrence.
+21. Link a task to a student, course, unit, examination, document, event or referral.
+22. Create subtasks.
+23. Add task watchers.
+24. Add an approval requirement.
+25. Save as draft.
+26. Publish and assign the task.
+
+### **1.2 Task categories**
+
+| Category        | Examples                             |
+| --------------- | ------------------------------------ |
+| Academic        | Prepare examination, update marks    |
+| Teaching        | Upload lesson plans, schemes of work |
+| Student affairs | Follow up absent students            |
+| Finance         | Verify fee payments                  |
+| Admissions      | Process student applications         |
+| Registration    | Verify academic registration         |
+| Examination     | Prepare examination materials        |
+| Certification   | Verify certification candidates      |
+| Human resources | Staff documentation                  |
+| IT support      | Resolve technical issues             |
+| Library         | Update learning resources            |
+| Administration  | Institutional assignments            |
+| Maintenance     | Repair classrooms and equipment      |
+| Compliance      | TVETA and institutional compliance   |
+| Events          | Organise college activities          |
+| Research        | Conduct academic research            |
+| General         | Other institutional tasks            |
+
+### **1.3 Task priorities**
+
+- Low
+- Normal
+- High
+- Critical
+
+Critical tasks should be highlighted in the dashboard and escalated according to institutional policy.
+
+### **1.4 Task statuses**
+
+## **Task lifecycle**
+
+1. **Draft** — Task is being prepared.
+2. **Pending** — Task has been created but not started.
+3. **Assigned** — Task has an assigned owner.
+4. **Accepted** — Assignee acknowledges the task.
+5. **In Progress** — Work has started.
+6. **On Hold** — Work is temporarily suspended.
+7. **Submitted** — Assignee submits work for review.
+8. **Under Review** — Supervisor checks the submission.
+9. **Rejected** — Work requires correction.
+10. **Completed** — Work has passed the required review.
+11. **Cancelled** — Task has been cancelled with a reason.
+12. **Overdue** — Deadline has passed without completion.
+13. **Escalated** — Task requires higher-level intervention.
+
+Overdue and escalated can be calculated flags alongside the underlying workflow status, rather than replacing the original status.
+
+### **1.5 Task assignment**
+
+The system should support:
+
+- Individual assignment.
+- Multiple assignees.
+- Department assignment.
+- Campus assignment.
+- Team assignment.
+- Reassignment.
+- Delegation.
+- Temporary task ownership.
+- Assignment acceptance or rejection.
+- Assignment rejection reasons.
+- Assignment history.
+- Workload balancing.
+- Assignee availability.
+- Department workload monitoring.
+- Supervisor assignment approval.
+- Task ownership transfer.
+
+### **1.6 Task execution**
+
+An assignee should be able to:
+
+- View assigned tasks.
+- Accept or reject an assignment.
+- Start a task.
+- Pause a task.
+- Resume a task.
+- Update progress.
+- Add comments.
+- Add internal notes where authorised.
+- Upload supporting documents.
+- Upload photographs.
+- Upload completed work.
+- Add completion evidence.
+- Record time spent.
+- Record challenges.
+- Request an extension.
+- Request assistance.
+- Request reassignment.
+- Submit the task for review.
+- View supervisor feedback.
+- Correct rejected work.
+- Resubmit completed work.
+
+### **1.7 Task checklists and subtasks**
+
+Every task can contain multiple subtasks.
+
+Example:
+
+**Prepare semester examination**
+
+- Confirm examination timetable.
+- Confirm examination rooms.
+- Prepare examination papers.
+- Verify candidate registration.
+- Print examination materials.
+- Assign examination supervisors.
+- Prepare attendance registers.
+- Upload examination report.
+
+Each subtask should have its own assignee, deadline, status, evidence and history.
+
+### **1.8 Task recurrence**
+
+Support:
+
+- Daily tasks.
+- Weekly tasks.
+- Monthly tasks.
+- Termly tasks.
+- Annual tasks.
+- Custom recurrence.
+- Recurrence end date.
+- Recurrence exceptions.
+- Automatic generation of the next task.
+- Recurring task reports.
+
+Examples include monthly departmental reports, weekly attendance reviews and termly academic reports.
+
+# **2. Task Dashboard**
+
+[Task Management Dashboard UI Template with Kanban Board and Team Workload](https://images.openai.com/static-rsc-4/2WyzN4TWNBwG9EKeHNcNzExKTNZW1qeeSci3HNMPEsCMIvlkwLPKIzxiAQV_aC3l_Ip4u3yhyn7eBn-PCzquIp_ca9rc57CQdK1B_k_lN57S73gfbM3YWSpVqBBucZ8yseYvGFATq7hj1KqnRKr2LgvJA494NTsQZoHyS999f33j3Nx6-0nQquKVfJXbnqJl?purpose=inline)
+
+### **2.1 Dashboard statistics**
+
+Display:
+
+- Total tasks.
+- My assigned tasks.
+- Tasks created by me.
+- Pending tasks.
+- Accepted tasks.
+- In-progress tasks.
+- Submitted tasks.
+- Tasks awaiting review.
+- Completed tasks.
+- Rejected tasks.
+- Overdue tasks.
+- Critical tasks.
+- Escalated tasks.
+- Tasks due today.
+- Tasks due this week.
+- Tasks due this month.
+
+### **2.2 Dashboard visualisations**
+
+- Task completion rate.
+- Tasks by department.
+- Tasks by campus.
+- Tasks by priority.
+- Tasks by category.
+- Tasks by staff member.
+- Overdue task trends.
+- Average completion time.
+- Staff workload.
+- Task rejection rate.
+- Task submission trends.
+- Monthly performance.
+
+### **2.3 Task views**
+
+Provide:
+
+1. List view.
+2. Kanban board.
+3. Calendar view.
+4. Timeline view.
+5. Gantt-style view.
+6. Department view.
+7. Personal task view.
+8. Team task view.
+9. Overdue task view.
+10. Escalation view.
+11. Approval queue.
+
+### **2.4 Task search and filters**
+
+Users with appropriate permissions should filter by:
+
+- Task ID.
+- Task title.
+- Assignee.
+- Creator.
+- Department.
+- Campus.
+- Category.
+- Priority.
+- Status.
+- Deadline.
+- Creation date.
+- Completion date.
+- Referral reference.
+- Academic term.
+- Course or unit.
+
+# **3. Task Review and Approval**
+
+The system must implement controlled review rather than allowing an assignee to approve their own work.
+
+### **3.1 Supervisor review**
+
+Supervisors should be able to:
+
+- View submitted tasks.
+- Open attached evidence.
+- Compare work against completion requirements.
+- Add feedback.
+- Request corrections.
+- Reject submissions.
+- Approve submissions.
+- Return tasks for revision.
+- Add review notes.
+- Record review dates.
+- Forward tasks to another authorised reviewer.
+
+### **3.2 Approval controls**
+
+- Maker-checker approval.
+- No self-approval.
+- Multi-level approval.
+- Department-level approval.
+- Principal-level approval.
+- Approval delegation.
+- Approval deadlines.
+- Approval history.
+- Rejection reasons.
+- Mandatory evidence for selected task types.
+- Audit trail for every approval.
+
+### **3.3 Task escalation**
+
+Escalate tasks when:
+
+- The deadline passes.
+- The assignee does not accept the task.
+- The task remains inactive.
+- A critical task is not started.
+- A submission is repeatedly rejected.
+- A task remains awaiting review.
+- A department fails to act.
+- A task is blocked by another department.
+
+Escalation levels can include:
+
+1. Assignee.
+2. Immediate supervisor.
+3. HOD.
+4. Principal or authorised management.
+5. Administrator, where institutional policy permits.
+
+# **4. Academic Referral Management System**
+
+[Building a Purpose Network to Increase Student Engagement and Retention | EDUCAUSE Review](https://images.openai.com/static-rsc-4/fVUdmMYSBGA0dIZ7PU00p4zQXqr1w7LpOwsMB-H8aX3hPA9oXllejB3OpSP58VgLZe4yvAuVIyYgSsSVPa7108BzPNYPjBJ398ynNyqXPhF9qgpBBUTd0qpmpS2tNxguXtHb_xBAZZzzj7bilUKoMDH3h08tyReBCt3FuLWHXz0?purpose=inline)
+
+[StudentSignals AI — Identify At-Risk Students Early](https://images.openai.com/static-rsc-4/pJdbw-Q7QU0x5S-MrCnFQcCu1RSVd_UQsEEoWuCBKF6O1znbYgPL2bGXh2X-8mS8nAGUtdCIc7elznLijNAD3L1xwBCTHHqzmWlhSrmksj9oiDuoWt17XKTgOXQxUFQy7o51vx4hTE9Z0HrAwKdCg4sUlxt17l_fw-bQWIiTt-I?purpose=inline)
+
+[Tallahassee State College App Helps Students Succeed. | Workday US](https://images.openai.com/static-rsc-4/cujYvB64j18wpJbsb8vyQFHbPszZr23PE2bx_KL1nWmOczDHrdarcGTfsHkbc01cCgoke9FKgK98JuADLecsk8YIgALRk39VwN7BkByikAuvDX0xM9EvyZqdxnqZcf4YA_28Ku_-KXfhfOPwCbKL16x3v2jYGqC1Ap0jE1lEK3E?purpose=inline)
+
+15
+
+The referral system should identify students who require academic follow-up and assign the correct staff member to support them.
+
+It must remain separate from confidential counselling and welfare records.
+
+### **4.1 Referral creation**
+
+Authorised staff should be able to:
+
+- Create a referral.
+- Select a student.
+- Select registration number.
+- Select department.
+- Select course.
+- Select academic unit.
+- Select academic term.
+- Select referral category.
+- Describe the concern.
+- Attach supporting evidence.
+- Select referral urgency.
+- Recommend an intervention.
+- Assign the referral to the HOD.
+- Submit the referral.
+- Track the referral reference number.
+
+### **4.2 Referral categories**
+
+| Category               | Description                           |
+| ---------------------- | ------------------------------------- |
+| Attendance             | Poor attendance or repeated absence   |
+| Assessment failure     | Poor examination or CAT performance   |
+| Coursework backlog     | Missing assignments or coursework     |
+| Progression risk       | Student may fail to progress          |
+| Academic engagement    | Lack of participation                 |
+| Registration concern   | Academic registration problem         |
+| Examination concern    | Examination-related academic issue    |
+| Certification concern  | Certification eligibility or progress |
+| Other academic concern | Other documented academic issues      |
+
+### **4.3 Automatic early-warning referrals**
+
+The platform should evaluate configurable rules such as:
+
+- Attendance below an institutional threshold.
+- Repeated absence.
+- Missing assessments.
+- Repeated failed assessments.
+- Incomplete coursework.
+- Failure to register for required units.
+- Poor academic progression.
+- Outstanding academic requirements.
+
+The system should generate a warning or proposed referral for authorised review. Automatic alerts must not automatically label a student as guilty or academically unsuccessful.
+
+### **4.4 Referral workflow**
+
+## **Referral lifecycle**
+
+1. **Submitted** — Lecturer or authorised staff submits a referral.
+2. **Under HOD Review** — HOD checks the concern and supporting evidence.
+3. **Accepted** — Referral is accepted for intervention.
+4. **Assigned** — An authorised academic advisor is assigned.
+5. **Awaiting Student** — Student response or supporting information is required.
+6. **In Progress** — Academic intervention begins.
+7. **Escalated** — Referral requires additional management attention.
+8. **Completed** — Required intervention activities have been completed.
+9. **Closed** — Authorised reviewer closes the referral.
+10. **Rejected** — Referral is rejected with a documented reason.
+
+### **4.5 HOD referral dashboard**
+
+The HOD should see:
+
+- New referrals.
+- Referrals awaiting review.
+- Accepted referrals.
+- Assigned referrals.
+- Unassigned referrals.
+- Referrals awaiting student response.
+- Referrals in progress.
+- Escalated referrals.
+- Completed referrals.
+- Rejected referrals.
+- Closed referrals.
+- Referrals by lecturer.
+- Referrals by course.
+- Referrals by unit.
+- Referrals by academic term.
+
+### **4.6 Referral assessment**
+
+The HOD should be able to:
+
+- Review the referral.
+- Verify supporting evidence.
+- Accept the referral.
+- Reject the referral.
+- Request additional information.
+- Assign an academic advisor.
+- Set intervention deadlines.
+- Create intervention plans.
+- Link tasks.
+- Escalate unresolved concerns.
+- Add authorised internal notes.
+- Monitor progress.
+- Close the referral.
+
+### **4.7 Student referral portal**
+
+Students should be able to:
+
+- View their own academic referrals.
+- View the reason for referral when authorised for disclosure.
+- Read instructions.
+- Submit an explanation.
+- Upload supporting documents.
+- Respond to academic follow-up requests.
+- View assigned academic support activities.
+- View intervention deadlines.
+- Track progress.
+- Receive reminders.
+- Request clarification.
+- View closure outcomes that are approved for student disclosure.
+
+Students must not see confidential staff-only notes or other students' records.
+
+# **5. Academic Intervention Plans**
+
+A referral should be capable of generating an intervention plan.
+
+### **5.1 Intervention plan creation**
+
+An intervention plan should include:
+
+- Student.
+- Referral reference.
+- Academic department.
+- Academic advisor.
+- Intervention objective.
+- Identified academic challenge.
+- Recommended action.
+- Start date.
+- Target completion date.
+- Success indicators.
+- Required resources.
+- Review date.
+- Supporting documents.
+- Assigned activities.
+
+### **5.2 Intervention activities**
+
+Examples:
+
+- Attend academic consultation.
+- Complete missing coursework.
+- Attend additional classes.
+- Complete remedial exercises.
+- Meet the academic advisor.
+- Submit an academic improvement plan.
+- Complete a supplementary assessment where institutionally permitted.
+- Improve attendance.
+- Complete a practical assignment.
+- Attend a revision session.
+
+### **5.3 Intervention tracking**
+
+Track:
+
+- Planned activities.
+- Completed activities.
+- Pending activities.
+- Missed activities.
+- Activity evidence.
+- Advisor comments.
+- Student feedback.
+- Review outcomes.
+- Overall progress.
+
+### **5.4 Intervention review**
+
+The HOD or authorised academic reviewer should be able to:
+
+- Review the intervention plan.
+- Evaluate student progress.
+- Request further action.
+- Extend deadlines.
+- Assign additional activities.
+- Escalate unresolved concerns.
+- Mark the intervention successful.
+- Recommend further academic support.
+- Close the intervention.
+
+# **6. Referral and Task Integration**
+
+This is a critical feature: tasks and referrals should work together.
+
+Example:
+
+A lecturer identifies a student who has missed several lessons.
+
+1. Lecturer records attendance.
+2. The system detects the attendance threshold.
+3. An early-warning alert is generated.
+4. Lecturer reviews the alert.
+5. Lecturer submits an academic referral.
+6. HOD receives a notification.
+7. HOD reviews the referral.
+8. HOD assigns an academic advisor.
+9. The system creates intervention tasks.
+10. Advisor contacts the student through the authorised portal communication channel.
+11. Student submits an explanation.
+12. Advisor records the intervention.
+13. Student completes the required academic activities.
+14. Advisor submits the intervention outcome.
+15. HOD reviews the outcome.
+16. HOD closes the referral.
+
+### **Example linked task**
+
+| Field       | Example                                |
+| ----------- | -------------------------------------- |
+| Task        | Follow up student attendance           |
+| Source      | Academic referral                      |
+| Student     | Student's authorised record            |
+| Assigned to | Academic advisor                       |
+| Priority    | High                                   |
+| Deadline    | Configured by HOD                      |
+| Evidence    | Attendance report and follow-up record |
+| Approval    | HOD                                    |
+| Outcome     | Intervention completed                 |
+
+# **7. Role-Based Features and Responsibilities**
+
+Every portal should expose only the tasks and referrals that the logged-in user is authorised to access.
+
+| User role           | Task responsibilities                           | Referral responsibilities                                                 |
+| ------------------- | ----------------------------------------------- | ------------------------------------------------------------------------- |
+| Super Admin         | Platform configuration and technical monitoring | No automatic access to confidential academic records                      |
+| Administrator       | Institutional tasks and permitted oversight     | Permitted institutional referral oversight                                |
+| Principal           | Assign and monitor management tasks             | View authorised escalations and outcomes                                  |
+| Deputy Principal    | Monitor delegated tasks                         | Handle delegated academic escalations                                     |
+| Academic Dean       | Assign academic tasks                           | Monitor academic referrals                                                |
+| HOD                 | Assign departmental tasks                       | Review, assign and close departmental referrals                           |
+| Lecturer            | Manage teaching tasks                           | Submit and monitor permitted student referrals                            |
+| Registrar           | Registration and academic records tasks         | Verify academic registration-related concerns                             |
+| Examination Officer | Examination operations                          | Refer examination-related academic issues                                 |
+| Finance Officer     | Finance tasks                                   | Refer finance issues through a separate finance workflow                  |
+| HR Officer          | Staff-related tasks                             | No unrestricted access to student academic referrals                      |
+| Librarian           | Library-related tasks                           | Submit authorised academic resource-related concerns                      |
+| IT Support          | Technical support tasks                         | Handle technical issues, not confidential academic interventions          |
+| Student             | View and complete assigned personal tasks       | View and respond to own disclosed referrals                               |
+| Parent              | View authorised student-related tasks           | View only referral information authorised by student/institutional policy |
+
+# **8. Staff Task Centre**
+
+The staff dashboard should have a dedicated menu.
+
+## **Staff portal navigation**
+
+&#x20;Dashboard
+
+&#x20;My Tasks
+
+&#x20;Assigned to Me
+
+&#x20;Tasks I Created
+
+&#x20;Department Tasks
+
+&#x20;Task Calendar
+
+&#x20;Pending Reviews
+
+&#x20;Overdue Tasks
+
+&#x20;Escalations
+
+&#x20;Task Reports
+
+&#x20;Task Notifications
+
+# **9. HOD Management Centre**
+
+The HOD should have a separate management workspace.
+
+Features:
+
+- Department task dashboard.
+- Create departmental tasks.
+- Assign tasks to lecturers.
+- Assign tasks to academic advisors.
+- View staff workload.
+- Monitor departmental deadlines.
+- Review completed tasks.
+- Approve submissions.
+- Reject incomplete submissions.
+- Monitor overdue work.
+- Escalate unresolved tasks.
+- Create departmental reports.
+- Monitor academic referrals.
+- Assign academic referrals.
+- Create intervention plans.
+- Monitor student progress.
+- Review intervention evidence.
+- Close academic referrals.
+- View referral history.
+- Export authorised reports.
+
+# **10. Principal and Management Centre**
+
+Features:
+
+- Institutional task dashboard.
+- Campus-wide task monitoring.
+- Department task comparison.
+- Management task assignment.
+- Critical task monitoring.
+- Escalation management.
+- Pending approval queue.
+- Department performance reports.
+- Task completion statistics.
+- Academic referral statistics.
+- Referral escalation monitoring.
+- Intervention performance.
+- Staff accountability reports.
+- Institutional audit reports.
+- Export PDF and Excel reports.
+
+# **11. Student Portal Task Features**
+
+The student dashboard should include:
+
+- My Tasks.
+- Assigned Academic Activities.
+- Pending Assignments.
+- Academic Follow-ups.
+- Referral Status.
+- Intervention Plan.
+- Required Documents.
+- Submission History.
+- Task Deadlines.
+- Notifications.
+- Academic Progress.
+
+Students should be able to upload work, submit explanations, complete assigned activities and track their own progress.
+
+# **12. Notifications and Reminders**
+
+Notifications should be generated for:
+
+| Event                       | Recipient                               |
+| --------------------------- | --------------------------------------- |
+| Task created                | Creator                                 |
+| Task assigned               | Assignee                                |
+| Task accepted               | Creator or supervisor                   |
+| Task rejected by assignee   | Creator                                 |
+| Task started                | Creator or supervisor, where configured |
+| Task submitted              | Reviewer                                |
+| Task approved               | Assignee                                |
+| Task rejected during review | Assignee                                |
+| Task due soon               | Assignee                                |
+| Task overdue                | Assignee and authorised supervisor      |
+| Task escalated              | Escalation recipient                    |
+| New referral                | Assigned HOD                            |
+| Referral accepted           | Referrer and relevant participants      |
+| Referral assigned           | Academic advisor                        |
+| Student response received   | Academic advisor                        |
+| Intervention activity due   | Assigned participant                    |
+| Referral escalated          | Authorised management                   |
+| Referral closed             | Relevant authorised participants        |
+
+Notification channels:
+
+- In-app notifications.
+- Email.
+- SMS.
+- Push notifications.
+- Optional institutional messaging integrations.
+
+Each channel must respect user preferences, consent, institutional policy and notification delivery status.
+
+# **13. Document Management Integration**
+
+Tasks and referrals must connect to the central Document Management System.
+
+### **Task attachments**
+
+- Assignment documents.
+- Instructions.
+- Reports.
+- Photographs.
+- Completed work.
+- Approval evidence.
+- Meeting minutes.
+- Completion certificates.
+
+### **Referral attachments**
+
+- Attendance reports.
+- Assessment records.
+- Coursework evidence.
+- Academic progress reports.
+- Student explanations.
+- Intervention records.
+- Supporting documents.
+
+### **Document controls**
+
+- Upload.
+- Download.
+- Preview.
+- Version history.
+- File type validation.
+- File size limits.
+- Malware scanning.
+- Access permissions.
+- Document expiry.
+- Audit logs.
+- Secure deletion according to retention policy.
+
+# **14. Reports and Analytics**
+
+### **Task reports**
+
+1. All tasks report.
+2. Staff task performance.
+3. Department task performance.
+4. Campus task performance.
+5. Overdue tasks.
+6. Completed tasks.
+7. Rejected tasks.
+8. Escalated tasks.
+9. Task assignment report.
+10. Task approval report.
+11. Task turnaround time.
+12. Task workload report.
+13. Recurring task compliance.
+14. Task evidence report.
+
+### **Referral reports**
+
+1. All academic referrals.
+2. Referrals by department.
+3. Referrals by lecturer.
+4. Referrals by academic unit.
+5. Referrals by academic term.
+6. Referrals by category.
+7. Referrals by status.
+8. Referrals by risk level.
+9. Referrals awaiting HOD review.
+10. Unassigned referrals.
+11. Overdue interventions.
+12. Completed interventions.
+13. Escalated referrals.
+14. Referral resolution time.
+15. Student intervention outcomes.
+16. Early-warning trends.
+
+### **Export formats**
+
+- PDF.
+- Excel.
+- CSV.
+- Print-friendly reports.
+
+All exports must enforce the same permissions as the underlying records and record sensitive export actions in the audit log.
+
+# **15. Search, Communication and Collaboration**
+
+Include:
+
+- Global task search.
+- Global referral search for authorised users.
+- Task comments.
+- Referral discussion.
+- @mentions.
+- Internal notes.
+- Assignment notifications.
+- Document sharing.
+- Activity timeline.
+- Task watchers.
+- Referral participants.
+- Meeting scheduling integration.
+- Email notifications.
+- Communication history.
+- Read receipts where supported.
+
+Internal staff discussions must remain separate from messages disclosed to students or parents.
+
+# **16. Security, Permissions and Audit**
+
+The system must use permission-based access rather than relying on role names alone.
+
+### **Suggested task permissions**
+
+```
+export const TASK_PERMISSIONS = {
+  VIEW_OWN: "tasks.view.own",
+  VIEW_ASSIGNED: "tasks.view.assigned",
+  VIEW_DEPARTMENT: "tasks.view.department",
+  VIEW_CAMPUS: "tasks.view.campus",
+  VIEW_ALL: "tasks.view.all",
+
+  CREATE: "tasks.create",
+  ASSIGN: "tasks.assign",
+  REASSIGN: "tasks.reassign",
+  ACCEPT: "tasks.accept",
+  UPDATE: "tasks.update",
+  COMMENT: "tasks.comment",
+  UPLOAD_EVIDENCE: "tasks.evidence.upload",
+  SUBMIT: "tasks.submit",
+  REVIEW: "tasks.review",
+  APPROVE: "tasks.approve",
+  REJECT: "tasks.reject",
+  CANCEL: "tasks.cancel",
+  DELETE_OWN: "tasks.delete.own",
+  DELETE_ANY: "tasks.delete.any",
+  ESCALATE: "tasks.escalate",
+  REPORTS_VIEW: "tasks.reports.view",
+  REPORTS_EXPORT: "tasks.reports.export",
+} as const;
+```
+
+### **Suggested referral permissions**
+
+```
+export const REFERRAL_PERMISSIONS = {
+  CREATE: "referrals.create",
+  VIEW_OWN: "referrals.view.own",
+  VIEW_ASSIGNED: "referrals.view.assigned",
+  VIEW_DEPARTMENT: "referrals.view.department",
+  VIEW_CAMPUS: "referrals.view.campus",
+  REVIEW: "referrals.review",
+  ACCEPT: "referrals.accept",
+  REJECT: "referrals.reject",
+  ASSIGN: "referrals.assign",
+  REASSIGN: "referrals.reassign",
+  REQUEST_INFORMATION: "referrals.request_information",
+  RESPOND: "referrals.respond",
+  CREATE_PLAN: "referrals.plans.create",
+  REVIEW_PLAN: "referrals.plans.review",
+  COMPLETE_ACTIVITY: "referrals.activities.complete",
+  ESCALATE: "referrals.escalate",
+  CLOSE: "referrals.close",
+  REPORTS_VIEW: "referrals.reports.view",
+  REPORTS_EXPORT: "referrals.reports.export",
+} as const;
+```
+
+### **Mandatory security controls**
+
+- Role-based access control.
+- Department-level data isolation.
+- Campus-level data isolation.
+- Student ownership checks.
+- Parent consent and relationship verification.
+- Secure file access.
+- Authentication on every protected endpoint.
+- Server-side permission checks.
+- Input validation.
+- Audit logging.
+- Session expiry.
+- Rate limiting.
+- Duplicate submission protection.
+- Prevention of self-approval.
+- Record retention policies.
+- Confidential academic notes.
+- Separation of academic referrals from counselling records.
+
+# **17. Complete Database Requirements**
+
+The existing project uses Drizzle ORM and PostgreSQL. The following is the target data model; it should be reconciled with existing tables before creating migrations.
+
+| Table                     | Purpose                            |
+| ------------------------- | ---------------------------------- |
+| `tasks`                   | Main task records                  |
+| `task_assignees`          | Individual task assignees          |
+| `task_watchers`           | Users following tasks              |
+| `task_subtasks`           | Child tasks                        |
+| `task_checklists`         | Task checklist items               |
+| `task_comments`           | Task discussions                   |
+| `task_evidence`           | Task attachments and evidence      |
+| `task_history`            | Task status and action history     |
+| `task_reviews`            | Review and approval records        |
+| `task_recurrences`        | Recurring task configuration       |
+| `task_reminders`          | Scheduled reminders                |
+| `task_escalations`        | Escalation records                 |
+| `task_time_logs`          | Time spent on tasks                |
+| `academic_referrals`      | Main referral records              |
+| `referral_assignments`    | HOD and advisor assignments        |
+| `referral_history`        | Referral activity history          |
+| `referral_comments`       | Referral discussions               |
+| `referral_evidence`       | Referral supporting documents      |
+| `intervention_plans`      | Student intervention plans         |
+| `intervention_activities` | Individual intervention activities |
+| `intervention_reviews`    | Intervention assessment records    |
+| `early_warning_rules`     | Configurable warning conditions    |
+| `early_warning_events`    | Generated warning records          |
+| `referral_notifications`  | Referral notification tracking     |
+| `task_referral_links`     | Task-to-referral relationships     |
+
+Important database constraints:
+
+- Unique task and referral references.
+- Foreign keys to users, students and departments.
+- Indexes for assignee, status, department and deadline.
+- Transactional updates for assignment and status changes.
+- Unique event keys for notification deduplication.
+- Explicit retention rules.
+- No destructive deletion of records that must be retained for audit.
+
+# **18. API Endpoints**
+
+The existing project already mounts task routes at `/api/task-centre` and intervention routes at `/api/interventions`. The following is the consolidated target API contract, not a claim that every endpoint currently exists.
+
+### **Task APIs**
+
+| Method | Endpoint                            | Function                |
+| ------ | ----------------------------------- | ----------------------- |
+| GET    | `/api/task-centre`                  | List permitted tasks    |
+| GET    | `/api/task-centre/dashboard`        | Dashboard statistics    |
+| POST   | `/api/task-centre`                  | Create task             |
+| GET    | `/api/task-centre/:taskId`          | Task details            |
+| PATCH  | `/api/task-centre/:taskId`          | Update task             |
+| DELETE | `/api/task-centre/:taskId`          | Delete permitted task   |
+| POST   | `/api/task-centre/:taskId/status`   | Change status           |
+| POST   | `/api/task-centre/:taskId/comments` | Add comment             |
+| POST   | `/api/task-centre/:taskId/evidence` | Upload evidence         |
+| POST   | `/api/task-centre/:taskId/subtasks` | Create subtask          |
+| POST   | `/api/task-centre/:taskId/submit`   | Submit for review       |
+| POST   | `/api/task-centre/:taskId/review`   | Review submission       |
+| POST   | `/api/task-centre/:taskId/assign`   | Assign task             |
+| POST   | `/api/task-centre/:taskId/reassign` | Reassign task           |
+| POST   | `/api/task-centre/:taskId/escalate` | Escalate task           |
+| GET    | `/api/task-centre/reports`          | Task reports            |
+| GET    | `/api/task-centre/calendar`         | Task calendar           |
+| GET    | `/api/task-centre/export`           | Export permitted report |
+
+### **Referral APIs**
+
+| Method | Endpoint                                             | Function                               |
+| ------ | ---------------------------------------------------- | -------------------------------------- |
+| GET    | `/api/interventions/dashboard`                       | Referral dashboard                     |
+| GET    | `/api/interventions/me`                              | Student's own intervention information |
+| GET    | `/api/interventions/referrals`                       | List permitted referrals               |
+| POST   | `/api/interventions/referrals`                       | Create referral                        |
+| GET    | `/api/interventions/referrals/:id`                   | Referral details                       |
+| POST   | `/api/interventions/referrals/:id/review`            | Review referral                        |
+| POST   | `/api/interventions/referrals/:id/assign`            | Assign advisor                         |
+| POST   | `/api/interventions/referrals/:id/respond`           | Student response                       |
+| POST   | `/api/interventions/referrals/:id/escalate`          | Escalate referral                      |
+| POST   | `/api/interventions/referrals/:id/close`             | Close referral                         |
+| GET    | `/api/interventions/referrals/:id/history`           | Referral history                       |
+| POST   | `/api/interventions/plans`                           | Create intervention plan               |
+| GET    | `/api/interventions/plans/:id`                       | View intervention plan                 |
+| POST   | `/api/interventions/plans/:id/reviews`               | Review intervention plan               |
+| POST   | `/api/interventions/activities/:activityId/complete` | Complete intervention activity         |
+| POST   | `/api/interventions/warnings/evaluate`               | Evaluate early warnings                |
+| GET    | `/api/interventions/reports`                         | Referral reports                       |
+
+# **19. Advanced Features**
+
+Add these after the core workflow is stable:
+
+- AI-assisted task descriptions.
+- AI task categorisation.
+- AI deadline recommendations.
+- AI-generated task checklists.
+- AI summarisation of task history.
+- AI identification of overdue task patterns.
+- AI-assisted academic risk detection.
+- Early-warning trend analysis.
+- Automated workload balancing suggestions.
+- Similar-task detection.
+- Duplicate referral detection.
+- Suggested intervention activities.
+- Automatic report generation.
+- QR-code links for task references.
+- Mobile push notifications.
+- Offline task drafts with safe synchronisation.
+- Calendar integration.
+- Bulk task assignment.
+- Bulk referral assignment.
+- Configurable workflow rules.
+- Configurable institutional approval levels.
+
+AI must recommend and assist; it must not independently approve academic decisions, change student results or close sensitive referrals.
+
+# **20. Recommended Implementation Phases**
+
+The following is the complete development sequence for the feature set.
+
+| Phase | Development scope                                 | Priority |
+| ----- | ------------------------------------------------- | -------- |
+| 1     | Task Centre foundation and database integrity     | Critical |
+| 2     | Task creation and assignment                      | Critical |
+| 3     | Task lifecycle and status transitions             | Critical |
+| 4     | Task comments, subtasks and evidence              | High     |
+| 5     | Task review and approval                          | Critical |
+| 6     | Task notifications and reminders                  | High     |
+| 7     | Overdue management and escalation                 | High     |
+| 8     | Staff Task Centre UI                              | Critical |
+| 9     | HOD task management dashboard                     | High     |
+| 10    | Principal management dashboard                    | High     |
+| 11    | Academic referral database and workflow           | Critical |
+| 12    | HOD referral management                           | Critical |
+| 13    | Student referral portal                           | High     |
+| 14    | Academic intervention plans                       | High     |
+| 15    | Automatic early-warning rules                     | High     |
+| 16    | Task and referral integration                     | Critical |
+| 17    | Reports, analytics and exports                    | High     |
+| 18    | Document Management integration                   | High     |
+| 19    | Mobile responsiveness and push notifications      | Medium   |
+| 20    | AI assistance and advanced automation             | Medium   |
+| 21    | Security, audit and permission testing            | Critical |
+| 22    | Performance, concurrency and production readiness | Critical |
+
+# **21. Completion and Acceptance Requirements**
+
+The system should not be considered complete until these scenarios pass:
+
+- Lecturer creates and assigns a task.
+- Assigned staff member receives a notification.
+- Staff member accepts the task.
+- Staff member uploads evidence.
+- Staff member submits work for review.
+- HOD approves or rejects the submission.
+- Rejected work can be corrected and resubmitted.
+- Overdue tasks are detected.
+- Escalation reaches the correct supervisor.
+- Recurring tasks generate correctly.
+- Students cannot view other students' tasks.
+- Lecturers cannot access unauthorised departmental referrals.
+- HOD can review referrals within their authorised scope.
+- Student can submit a referral response.
+- Advisor can create an intervention plan.
+- Intervention activities can be tracked.
+- Referral can be escalated and closed.
+- All important actions are audited.
+- Notification failures do not undo successful task transactions.
+- Reports respect permissions.
+- Attachments cannot be accessed by unauthorised users.
+- Self-approval is prevented.
+- Concurrent updates do not corrupt task or referral records.
+
+## **Final institutional requirement**
+
+The Task Management and Academic Referral System should become a shared workflow service across the HI-TECH College platform.
+
+It should connect:
+
+**Administration → Principal → Deputy Principal → Academic Dean → HOD → Lecturer → Student**
+
+It should also integrate with Admissions, Registration, Attendance, Examination, Finance, Certification, HR, Document Management, Notifications and Reporting, while preserving each department's access boundaries.
+
+The next development step should be to implement this specification against the existing source code, starting with the actual Drizzle schema, task/referral services, permission checks and tests. Existing routes and features should be extended rather than duplicated.

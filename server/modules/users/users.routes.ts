@@ -47,6 +47,21 @@ router.get('/role-catalogue', (req: Request, res: Response) => {
   });
 });
 
+router.get('/assignable', async (req: Request, res: Response) => {
+  try {
+    const kindRaw = String(req.query.kind ?? 'ALL').toUpperCase();
+    const kind = kindRaw === 'STAFF' || kindRaw === 'STUDENT' ? kindRaw : 'ALL';
+    const items = await usersService.searchAssignableUsers(req.staffUser!, {
+      search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      kind,
+      limit: req.query.limit ? Number(req.query.limit) : undefined,
+    });
+    res.json({ success: true, data: items });
+  } catch (err) {
+    handleUsersError(res, err, 'Unable to search assignable staff and student directory.');
+  }
+});
+
 router.get('/', async (req: Request, res: Response) => {
   try {
     const result = await usersService.listAccounts(req.staffUser!, {

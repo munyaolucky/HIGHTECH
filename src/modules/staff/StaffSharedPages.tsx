@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BarChart3,
   Bell,
   CheckCircle2,
   Download,
@@ -38,6 +39,12 @@ import {
   StaffSearchToolbar,
   StaffStatusTag,
 } from './components/StaffDashboardUI';
+import TaskAssigneeAutocomplete, {
+  type AssignableUserOption,
+} from './components/TaskAssigneeAutocomplete';
+import TaskPerformanceDashboard, {
+  type TaskPerformanceReport,
+} from './components/TaskPerformanceDashboard';
 
 function mapStaffRoleToSupportRole(role: StaffRole): SupportAssistantRole {
   if (role === 'LECTURER' || role === 'HOD') return 'LECTURER';
@@ -212,132 +219,810 @@ export function StaffProfilePage({ user }: { user: StaffUserAccount }) {
   );
 }
 
+type TaskPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+type TaskVisibility = 'PRIVATE' | 'ASSIGNEE' | 'DEPARTMENT' | 'CAMPUS';
+type TaskRecurrence = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'TERMLY';
+
+interface TaskCommentItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+interface TaskHistoryItem {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  fromStatus?: string;
+  toStatus?: string;
+  note?: string;
+  createdAt: string;
+}
+
 interface ApiTaskItem {
   id: string;
   title: string;
   description: string;
   dueAt?: string;
   status: StaffTaskStatus;
+  priority?: TaskPriority;
+  visibility?: TaskVisibility;
+  recurrence?: TaskRecurrence;
+  assignedToId?: string;
+  assignedToName?: string;
+  assignedToRole?: string;
+  assignedToRegistrationNumber?: string;
+  createdById?: string;
+  createdByName?: string;
+  sourceReferralId?: string | null;
+  sourceModule?: string | null;
+  parentTaskId?: string | null;
+  escalatedAt?: string | null;
+  reviewComment?: string | null;
+  completionEvidence?: string[];
+  comments?: TaskCommentItem[];
+  history?: TaskHistoryItem[];
 }
 
-export function StaffTasksPage({ user }: { user: StaffUserAccount }) {
+interface TaskDashboardSummary {
+  totalVisible: number;
+  assignedToMe: number;
+  createdByMe: number;
+  open: number;
+  submitted: number;
+  underReview: number;
+  completed: number;
+  overdue: number;
+  critical: number;
+}
+
+interface TaskNotificationPreferences {
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  pushEnabled: boolean;
+  dueReminderHours: number;
+  overdueAlertEnabled: boolean;
+}
+
+interface TaskAlertItem {
+  id: string;
+  taskId: string;
+  eventType: string;
+  channels: string[];
+  emailStatus?: string | null;
+  title: string;
+  message: string;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+function priorityTextTone(priority?: string): string {
+  switch (priority) {
+    case 'CRITICAL':
+      return 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300';
+    case 'HIGH':
+      return 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300';
+    case 'LOW':
+      return 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+    default:
+      return 'border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-[#1769AA] dark:text-blue-300';
+  }
+}
+
+export function StaffTasksPage({
+  user,
+  initialShowPerformance = true,
+}: {
+  user: StaffUserAccount;
+  initialShowPerformance?: boolean;
+}) {
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const [tasks, setTasks] = useState<ApiTaskItem[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState<TaskDashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [scopeFilter, setScopeFilter] = useState<'ALL' | 'MINE' | 'CREATED'>('ALL');
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Create & assign form
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [due, setDue] = useState('');
-  const [status, setStatus] = useState<StaffTaskStatus>('PENDING');
-  const [notice, setNotice] = useState<string | null>(null);
+  const [priority, setPriority] = useState<TaskPriority>('NORMAL');
+  const [visibility, setVisibility] = useState<TaskVisibility>('ASSIGNEE');
+  const [recurrence, setRecurrence] = useState<TaskRecurrence>('NONE');
+  const [selectedAssignee, setSelectedAssignee] = useState<AssignableUserOption | null>(null);
+  const [studentRegNo, setStudentRegNo] = useState('');
+
+  // Inline card panels (using inline React state instead of browser dialogs)
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState('');
+  const [activeRejectId, setActiveRejectId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [activeEvidenceId, setActiveEvidenceId] = useState<string | null>(null);
+  const [evidenceDocId, setEvidenceDocId] = useState('');
+  const [activeSubtaskId, setActiveSubtaskId] = useState<string | null>(null);
+  const [subtaskTitle, setSubtaskTitle] = useState('');
+  const [subtaskDue, setSubtaskDue] = useState('');
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+
+  // Task Performance dashboard + notification preferences
+  const [showPerformancePanel, setShowPerformancePanel] = useState(initialShowPerformance);
+  const [showOpsPanel, setShowOpsPanel] = useState(false);
+  const [prefs, setPrefs] = useState<TaskNotificationPreferences | null>(null);
+  const [workload, setWorkload] = useState<TaskPerformanceReport | null>(null);
+  const [workloadLoading, setWorkloadLoading] = useState(false);
+  const [workloadError, setWorkloadError] = useState<string | null>(null);
+  const [taskAlerts, setTaskAlerts] = useState<TaskAlertItem[]>([]);
+
+  const loadPerformanceReport = useCallback(async () => {
+    setWorkloadLoading(true);
+    setWorkloadError(null);
+    try {
+      const workRes = await fetch('/api/task-centre/reports/summary', {
+        credentials: 'include',
+      });
+      const workJson = await workRes.json().catch(() => ({}));
+      if (workRes.ok && workJson.success) {
+        setWorkload(workJson.data as TaskPerformanceReport);
+      } else {
+        setWorkloadError(workJson.error || 'Unable to load task performance summary.');
+      }
+    } catch {
+      setWorkloadError('Network error loading task performance summary.');
+    } finally {
+      setWorkloadLoading(false);
+    }
+  }, []);
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
     try {
-      const qs = new URLSearchParams({
-        page: String(page),
-        pageSize: '6',
-        search,
-        status: filter,
-      });
-      const res = await fetch(`/api/staff/tasks?${qs.toString()}`, {
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        setTasks(json.data.items);
-        setTotalPages(json.data.totalPages);
-        setTotal(json.data.total);
+      const qs = new URLSearchParams();
+      if (search.trim()) qs.set('search', search.trim());
+      if (filter !== 'ALL') qs.set('status', filter);
+      if (priorityFilter !== 'ALL') qs.set('priority', priorityFilter);
+      if (scopeFilter === 'MINE') qs.set('assignedToMe', 'true');
+      if (scopeFilter === 'CREATED') qs.set('createdByMe', 'true');
+
+      const [listRes, dashRes] = await Promise.all([
+        fetch(`/api/task-centre?${qs.toString()}`, { credentials: 'include' }),
+        fetch('/api/task-centre/dashboard', { credentials: 'include' }),
+      ]);
+      const [listJson, dashJson] = await Promise.all([listRes.json(), dashRes.json()]);
+
+      if (listRes.ok && listJson.success) {
+        setTasks(Array.isArray(listJson.data) ? listJson.data : []);
+      } else if (!listRes.ok) {
+        setNotice({ type: 'err', text: listJson.error || 'Unable to load task queue.' });
       }
+      if (dashRes.ok && dashJson.success) {
+        setSummary(dashJson.data);
+      }
+    } catch {
+      setNotice({ type: 'err', text: 'Network error loading tasks.' });
     } finally {
       setLoading(false);
     }
-  }, [page, search, filter]);
+  }, [search, filter, priorityFilter, scopeFilter]);
+
+  const loadOpsDetails = useCallback(async () => {
+    try {
+      const [prefRes, notifRes] = await Promise.all([
+        fetch('/api/task-centre/preferences', { credentials: 'include' }),
+        fetch('/api/task-centre/notifications', { credentials: 'include' }),
+      ]);
+      const [prefJson, notifJson] = await Promise.all([
+        prefRes.json(),
+        notifRes.json(),
+      ]);
+      if (prefRes.ok && prefJson.success) setPrefs(prefJson.data);
+      if (notifRes.ok && notifJson.success && Array.isArray(notifJson.data)) {
+        setTaskAlerts(notifJson.data);
+      }
+    } catch {
+      // Ignore silent background load errors
+    }
+    await loadPerformanceReport();
+  }, [loadPerformanceReport]);
 
   useEffect(() => {
-    loadTasks();
+    void loadTasks();
   }, [loadTasks]);
+
+  useEffect(() => {
+    if (showPerformancePanel || showOpsPanel) {
+      void loadPerformanceReport();
+    }
+  }, [showPerformancePanel, showOpsPanel, loadPerformanceReport]);
+
+  useEffect(() => {
+    if (showOpsPanel) {
+      void loadOpsDetails();
+    }
+  }, [showOpsPanel, loadOpsDetails]);
 
   const handleCreateTask = async () => {
     setNotice(null);
-    const res = await fetch('/api/staff/tasks', {
+    const payload: Record<string, unknown> = {
+      title,
+      description,
+      dueAt: due || undefined,
+      priority,
+      visibility,
+      recurrence,
+    };
+
+    if (selectedAssignee) {
+      payload.assignedToId = selectedAssignee.id;
+      payload.assignedToName = selectedAssignee.fullName;
+      payload.assignedToRole = selectedAssignee.role;
+      if (selectedAssignee.registrationNumber) {
+        payload.assignedToRegistrationNumber = selectedAssignee.registrationNumber;
+      }
+      if (selectedAssignee.departmentId) {
+        payload.departmentId = selectedAssignee.departmentId;
+      }
+      if (selectedAssignee.campusId) {
+        payload.campusId = selectedAssignee.campusId;
+      }
+    } else if (studentRegNo.trim()) {
+      payload.assignedToRegistrationNumber = studentRegNo.trim().toUpperCase();
+      payload.assignedToRole = 'STUDENT';
+    }
+
+    const res = await fetch('/api/task-centre', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setNotice({ type: 'err', text: json.error || 'Could not create task.' });
+      return;
+    }
+
+    setTitle('');
+    setDescription('');
+    setDue('');
+    setPriority('NORMAL');
+    setVisibility('ASSIGNEE');
+    setRecurrence('NONE');
+    setSelectedAssignee(null);
+    setStudentRegNo('');
+    setNotice({ type: 'ok', text: 'Task created and logged in Task Centre.' });
+    await Promise.all([loadTasks(), loadPerformanceReport()]);
+  };
+
+  const handleStatusChange = async (
+    taskId: string,
+    nextStatus: StaffTaskStatus,
+    note = '',
+  ) => {
+    setNotice(null);
+    const res = await fetch(`/api/task-centre/${taskId}/status`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus, note }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setNotice({ type: 'err', text: json.error || 'Unable to transition task status.' });
+      return;
+    }
+    setActiveRejectId(null);
+    setRejectReason('');
+    setNotice({ type: 'ok', text: `Task moved to ${nextStatus.replaceAll('_', ' ')}.` });
+    await Promise.all([loadTasks(), loadPerformanceReport()]);
+  };
+
+  const handleAddComment = async (taskId: string) => {
+    if (!commentText.trim()) return;
+    setNotice(null);
+    const res = await fetch(`/api/task-centre/${taskId}/comments`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: commentText }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setNotice({ type: 'err', text: json.error || 'Unable to post comment.' });
+      return;
+    }
+    setCommentText('');
+    setActiveCommentId(null);
+    await loadTasks();
+  };
+
+  const handleAttachEvidence = async (taskId: string) => {
+    if (!evidenceDocId.trim()) return;
+    setNotice(null);
+    const res = await fetch(`/api/task-centre/${taskId}/evidence`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ documentId: evidenceDocId.trim() }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setNotice({ type: 'err', text: json.error || 'Unable to attach DMS evidence.' });
+      return;
+    }
+    setEvidenceDocId('');
+    setActiveEvidenceId(null);
+    setNotice({ type: 'ok', text: 'DMS document evidence attached.' });
+    await loadTasks();
+  };
+
+  const handleCreateSubtask = async (taskId: string) => {
+    if (!subtaskTitle.trim()) return;
+    setNotice(null);
+    const res = await fetch(`/api/task-centre/${taskId}/subtasks`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        title,
-        description,
-        dueAt: due || undefined,
-        status,
+        title: subtaskTitle.trim(),
+        description: `Follow-up subtask under ${taskId}`,
+        dueAt: subtaskDue || undefined,
+        priority: 'NORMAL',
       }),
     });
     const json = await res.json();
     if (!res.ok || !json.success) {
-      setNotice(json.error || 'Could not create task.');
+      setNotice({ type: 'err', text: json.error || 'Unable to create subtask.' });
       return;
     }
-    setTitle('');
-    setDescription('');
-    setDue('');
-    setNotice('Task saved to your role queue.');
-    setPage(1);
-    await loadTasks();
-  };
-
-  const handleStatusChange = async (taskId: string, nextStatus: StaffTaskStatus) => {
-    await fetch(`/api/staff/tasks/${taskId}`, {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: nextStatus }),
-    });
+    setSubtaskTitle('');
+    setSubtaskDue('');
+    setActiveSubtaskId(null);
+    setNotice({ type: 'ok', text: 'Subtask added.' });
     await loadTasks();
   };
 
   const handleDeleteTask = async (taskId: string) => {
-    await fetch(`/api/staff/tasks/${taskId}`, {
+    setNotice(null);
+    const res = await fetch(`/api/task-centre/${taskId}`, {
       method: 'DELETE',
       credentials: 'include',
     });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setNotice({ type: 'err', text: json.error || 'Only pending or cancelled tasks can be deleted.' });
+      return;
+    }
     await loadTasks();
   };
+
+  const handleEscalateOverdue = async () => {
+    setNotice(null);
+    const res = await fetch('/api/task-centre/escalate-overdue', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    const json = await res.json();
+    if (res.ok && json.success) {
+      const hodCount = Number(json.data.hodNotificationsSent ?? 0);
+      setNotice({
+        type: 'ok',
+        text: `Escalated ${json.data.escalatedCount} overdue task(s) and sent ${hodCount} department head alert(s).`,
+      });
+      await Promise.all([loadTasks(), loadOpsDetails()]);
+    } else {
+      setNotice({ type: 'err', text: json.error || 'Escalation failed.' });
+    }
+  };
+
+  const handleRunReminders = async () => {
+    setNotice(null);
+    const res = await fetch('/api/task-centre/reminders/run', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        windowHours: prefs?.dueReminderHours ?? 24,
+        includeOverdue: true,
+      }),
+    });
+    const json = await res.json();
+    if (res.ok && json.success) {
+      setNotice({
+        type: 'ok',
+        text: `Dispatched ${json.data.dispatchedCount} reminder(s) (${json.data.upcomingCount ?? 0} upcoming, ${json.data.overdueCount ?? 0} overdue).`,
+      });
+      await loadOpsDetails();
+    } else {
+      setNotice({ type: 'err', text: json.error || 'Reminder dispatch unavailable for this role.' });
+    }
+  };
+
+  const handleMarkAlertRead = async (notificationId: string) => {
+    const res = await fetch(`/api/task-centre/notifications/${notificationId}/read`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (res.ok) {
+      setTaskAlerts((prev) =>
+        prev.map((item) =>
+          item.id === notificationId
+            ? { ...item, readAt: new Date().toISOString() }
+            : item,
+        ),
+      );
+    }
+  };
+
+  const handleExportCsv = async () => {
+    setNotice(null);
+    try {
+      const qs = new URLSearchParams();
+      if (search.trim()) qs.set('search', search.trim());
+      if (filter !== 'ALL') qs.set('status', filter);
+      if (priorityFilter !== 'ALL') qs.set('priority', priorityFilter);
+      const res = await fetch(`/api/task-centre/reports/export.csv?${qs.toString()}`, {
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setNotice({ type: 'err', text: json.error || 'Failed to export tasks CSV.' });
+        return;
+      }
+      const csvText = await res.text();
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `hitech-task-centre-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setNotice({ type: 'err', text: 'Failed to download CSV export.' });
+    }
+  };
+
+  const handleSavePreferences = async () => {
+    if (!prefs) return;
+    const res = await fetch('/api/task-centre/preferences', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(prefs),
+    });
+    const json = await res.json();
+    if (res.ok && json.success) {
+      setPrefs(json.data);
+      setNotice({ type: 'ok', text: 'Task notification preferences saved.' });
+    }
+  };
+
+  const subtasksByParent = tasks.reduce<Record<string, ApiTaskItem[]>>((acc, item) => {
+    if (item.parentTaskId) {
+      if (!acc[item.parentTaskId]) acc[item.parentTaskId] = [];
+      acc[item.parentTaskId].push(item);
+    }
+    return acc;
+  }, {});
 
   return (
     <div className="space-y-6">
       <StaffPageHeader
-        title="My Tasks"
-        description={`Authenticated role-scoped task queue for ${user.roleTitle} (${total} total).`}
-        breadcrumb="My Tasks"
+        title="Task Centre & Workflow Queue"
+        description={`Permission-scoped operational and academic follow-up tasks for ${user.roleTitle} (${tasks.length} shown).`}
+        breadcrumb="Task Centre"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StaffButton
+              variant="secondary"
+              onClick={() => setShowPerformancePanel((prev) => !prev)}
+            >
+              <BarChart3 size={14} />{' '}
+              {showPerformancePanel ? 'Hide Task Performance' : 'Task Performance'}
+            </StaffButton>
+            <StaffButton variant="secondary" onClick={handleEscalateOverdue}>
+              Escalate Overdue
+            </StaffButton>
+            <StaffButton variant="secondary" onClick={handleRunReminders}>
+              <Bell size={14} /> Run Due Reminders
+            </StaffButton>
+            <StaffButton variant="secondary" onClick={handleExportCsv}>
+              <Download size={14} /> Export CSV
+            </StaffButton>
+            <StaffButton variant="secondary" onClick={() => setShowOpsPanel((prev) => !prev)}>
+              <Settings size={14} /> {showOpsPanel ? 'Hide Alerts & Settings' : 'Alerts & Settings'}
+            </StaffButton>
+          </div>
+        }
       />
 
       {notice && (
-        <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-4 py-2.5 text-xs font-semibold text-blue-900 dark:text-blue-200 flex items-center justify-between">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} className="underline">
+        <div
+          className={`rounded-xl border px-4 py-2.5 text-xs font-semibold flex items-center justify-between ${
+            notice.type === 'err'
+              ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-800 dark:text-red-200'
+              : 'border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200'
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} className="underline ml-3">
             Dismiss
           </button>
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+      {summary && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Assigned to Me</p>
+            <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#102D50] dark:text-white">
+              {summary.assignedToMe}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Open Queue</p>
+            <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#1769AA] dark:text-blue-400">
+              {summary.open}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Awaiting Review</p>
+            <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
+              {summary.submitted + summary.underReview}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Overdue</p>
+            <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-red-700 dark:text-red-400">
+              {summary.overdue}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {showPerformancePanel && (
+        <TaskPerformanceDashboard
+          data={workload}
+          loading={workloadLoading}
+          error={workloadError}
+          onRetry={loadPerformanceReport}
+          onCreateFirstTask={() => titleInputRef.current?.focus()}
+        />
+      )}
+
+      {showOpsPanel && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+              <Bell size={16} className="text-[#1769AA]" /> Task Notification Preferences
+            </h2>
+            {prefs ? (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2.5 text-slate-700 dark:text-slate-200">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={prefs.inAppEnabled}
+                      onChange={(e) => setPrefs({ ...prefs, inAppEnabled: e.target.checked })}
+                    />
+                    In-App Alerts
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={prefs.emailEnabled}
+                      onChange={(e) => setPrefs({ ...prefs, emailEnabled: e.target.checked })}
+                    />
+                    Email Digest
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={prefs.smsEnabled}
+                      onChange={(e) => setPrefs({ ...prefs, smsEnabled: e.target.checked })}
+                    />
+                    SMS Alerts
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={prefs.overdueAlertEnabled}
+                      onChange={(e) =>
+                        setPrefs({ ...prefs, overdueAlertEnabled: e.target.checked })
+                      }
+                    />
+                    Overdue Escalations
+                  </label>
+                </div>
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <label className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                    <span>Due Reminder Window (hours)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={168}
+                      value={prefs.dueReminderHours}
+                      onChange={(e) =>
+                        setPrefs({
+                          ...prefs,
+                          dueReminderHours: Math.max(1, Number(e.target.value) || 24),
+                        })
+                      }
+                      className="w-20 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-xs font-mono tabular-nums"
+                    />
+                  </label>
+                  <StaffButton onClick={handleSavePreferences}>Save Preferences</StaffButton>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Loading notification settings...
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+              <FileText size={16} className="text-[#1769AA]" /> Workload &amp; SLA Summary
+            </h2>
+            {workload ? (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-2.5">
+                    <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 block">
+                      Avg Turnaround
+                    </span>
+                    <strong className="text-sm text-[#102D50] dark:text-white">
+                      {workload.averageCompletionHours} hrs
+                    </strong>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-2.5">
+                    <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 block">
+                      Referral-Linked
+                    </span>
+                    <strong className="text-sm text-[#1769AA] dark:text-blue-400">
+                      {workload.referralLinkedCount}
+                    </strong>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-2.5">
+                    <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 block">
+                      Overdue Total
+                    </span>
+                    <strong className="text-sm text-red-700 dark:text-red-400">
+                      {workload.overdueCount}
+                    </strong>
+                  </div>
+                </div>
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-36 overflow-y-auto">
+                  {workload.byAssignee.slice(0, 5).map((row) => (
+                    <div
+                      key={row.assigneeId}
+                      className="py-1.5 flex items-center justify-between gap-2"
+                    >
+                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                        {row.assigneeName}
+                      </span>
+                      <span className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 shrink-0">
+                        {row.open} open · {row.completed} done · {row.overdue} overdue
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Loading workload metrics...
+              </p>
+            )}
+          </section>
+
+          <section className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+                <Bell size={16} className="text-[#1769AA]" /> Task Reminders &amp; Escalation Alerts
+              </h2>
+              <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                {taskAlerts.filter((a) => !a.readAt).length} unread
+              </span>
+            </div>
+            {taskAlerts.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No recent task reminders or department escalation alerts.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
+                {taskAlerts.slice(0, 12).map((alert) => (
+                  <div
+                    key={alert.id}
+                    className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900 dark:text-white">
+                          {alert.title}
+                        </span>
+                        <span className="rounded-md border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[10px] font-mono text-slate-600 dark:text-slate-300">
+                          {alert.channels.join(' · ')}
+                        </span>
+                        {alert.eventType === 'TASK_CRITICAL_ESCALATED' && (
+                          <span className="rounded-md border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-red-700 dark:text-red-300">
+                            CRITICAL HOD ALERT
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-slate-600 dark:text-slate-300">{alert.message}</p>
+                    </div>
+                    {!alert.readAt && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkAlertRead(alert.id)}
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                      >
+                        Mark Read
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1.55fr_1fr]">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <StaffSearchToolbar
             search={search}
-            onSearch={(val) => {
-              setPage(1);
-              setSearch(val);
-            }}
-            placeholder="Search tasks..."
-            filterOptions={['ALL', 'PENDING', 'IN_PROGRESS', 'URGENT', 'COMPLETED']}
+            onSearch={setSearch}
+            placeholder="Search tasks, student reg no, assignee..."
+            filterOptions={[
+              'ALL',
+              'PENDING',
+              'IN_PROGRESS',
+              'SUBMITTED',
+              'UNDER_REVIEW',
+              'URGENT',
+              'COMPLETED',
+              'REJECTED',
+            ]}
             activeFilter={filter}
-            onFilterChange={(val) => {
-              setPage(1);
-              setFilter(val);
-            }}
+            onFilterChange={setFilter}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Filter by priority"
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value)}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  <option value="ALL">All Priorities</option>
+                  <option value="CRITICAL">Critical</option>
+                  <option value="HIGH">High</option>
+                  <option value="NORMAL">Normal</option>
+                  <option value="LOW">Low</option>
+                </select>
+                <select
+                  aria-label="Filter by task ownership"
+                  value={scopeFilter}
+                  onChange={(e) => setScopeFilter(e.target.value as 'ALL' | 'MINE' | 'CREATED')}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  <option value="ALL">All Scoped Tasks</option>
+                  <option value="MINE">Assigned to Me</option>
+                  <option value="CREATED">Created by Me</option>
+                </select>
+              </div>
+            }
           />
 
           {loading && tasks.length === 0 ? (
@@ -346,91 +1031,331 @@ export function StaffTasksPage({ user }: { user: StaffUserAccount }) {
             </div>
           ) : tasks.length === 0 ? (
             <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              No matching tasks found for this role queue.
+              No matching tasks found for this scope.
             </div>
           ) : (
-            <>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {tasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {task.title}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {task.description}
-                      </p>
-                      {task.dueAt && (
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                          Due: {task.dueAt}
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {tasks.map((task) => {
+                const evidenceCount = task.completionEvidence?.length ?? 0;
+                const commentCount = task.comments?.length ?? 0;
+                const childSubtasks = subtasksByParent[task.id] || [];
+                const canDelete = task.status === 'PENDING' || task.status === 'CANCELLED';
+
+                return (
+                  <div key={task.id} className="py-4 space-y-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {task.title}
+                          </p>
+                          <span
+                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-mono font-bold whitespace-nowrap ${priorityTextTone(
+                              task.priority,
+                            )}`}
+                          >
+                            {task.priority || 'NORMAL'}
+                          </span>
+                          {task.sourceReferralId && (
+                            <span className="inline-flex items-center rounded-md border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 text-[10px] font-mono font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+                              Referral Linked
+                            </span>
+                          )}
+                          {task.parentTaskId && (
+                            <span className="inline-flex items-center rounded-md border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[10px] font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              Subtask
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                          {task.description}
                         </p>
-                      )}
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                          {task.assignedToName && <span>Assignee: {task.assignedToName}</span>}
+                          {task.assignedToRegistrationNumber && (
+                            <span>Reg: {task.assignedToRegistrationNumber}</span>
+                          )}
+                          {task.dueAt && <span>Due: {task.dueAt.slice(0, 10)}</span>}
+                          {task.recurrence && task.recurrence !== 'NONE' && (
+                            <span>Repeats: {task.recurrence}</span>
+                          )}
+                          {evidenceCount > 0 && <span>{evidenceCount} evidence file(s)</span>}
+                          {childSubtasks.length > 0 && (
+                            <span>{childSubtasks.length} subtask(s)</span>
+                          )}
+                        </div>
+                        {task.reviewComment && (
+                          <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5">
+                            Reviewer note: {task.reviewComment}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <StaffStatusTag status={task.status} />
+
+                        {(task.status === 'PENDING' || task.status === 'URGENT') && (
+                          <button
+                            type="button"
+                            onClick={() => void handleStatusChange(task.id, 'IN_PROGRESS')}
+                            className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                          >
+                            Start
+                          </button>
+                        )}
+
+                        {(task.status === 'IN_PROGRESS' || task.status === 'REJECTED') && (
+                          <button
+                            type="button"
+                            onClick={() => void handleStatusChange(task.id, 'SUBMITTED')}
+                            className="rounded-lg bg-[#1769AA] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#12568E] whitespace-nowrap shrink-0"
+                          >
+                            Submit
+                          </button>
+                        )}
+
+                        {task.status === 'SUBMITTED' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleStatusChange(task.id, 'UNDER_REVIEW')}
+                            className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                          >
+                            Start Review
+                          </button>
+                        )}
+
+                        {task.status === 'UNDER_REVIEW' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleStatusChange(
+                                  task.id,
+                                  'COMPLETED',
+                                  'Approved after review.',
+                                )
+                              }
+                              className="rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap shrink-0"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveRejectId(activeRejectId === task.id ? null : task.id);
+                                setRejectReason('');
+                              }}
+                              className="rounded-lg border border-red-200 dark:border-red-800 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 whitespace-nowrap shrink-0"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+
+                        {canDelete && (
+                          <button
+                            type="button"
+                            aria-label={`Delete task ${task.title}`}
+                            onClick={() => void handleDeleteTask(task.id)}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-600"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <StaffStatusTag status={task.status} />
-                      <select
-                        aria-label={`Update status for ${task.title}`}
-                        value={task.status}
-                        onChange={(e) =>
-                          handleStatusChange(task.id, e.target.value as StaffTaskStatus)
-                        }
-                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-200"
-                      >
-                        <option value="PENDING">Pending</option>
-                        <option value="IN_PROGRESS">In Progress</option>
-                        <option value="URGENT">Urgent</option>
-                        <option value="COMPLETED">Completed</option>
-                      </select>
+
+                    {activeRejectId === task.id && (
+                      <div className="flex flex-col sm:flex-row gap-2 rounded-xl border border-red-200 dark:border-red-800 bg-red-50/70 dark:bg-red-950/30 p-3">
+                        <input
+                          type="text"
+                          value={rejectReason}
+                          onChange={(e) => setRejectReason(e.target.value)}
+                          placeholder="Enter rejection reason (min 5 characters)..."
+                          className="flex-1 rounded-lg border border-red-200 dark:border-red-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                        />
+                        <div className="flex gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleStatusChange(task.id, 'REJECTED', rejectReason)
+                            }
+                            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 whitespace-nowrap shrink-0"
+                          >
+                            Confirm Return
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveRejectId(null);
+                              setRejectReason('');
+                            }}
+                            className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                       <button
                         type="button"
-                        aria-label={`Delete task ${task.title}`}
-                        onClick={() => handleDeleteTask(task.id)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-600"
+                        onClick={() => {
+                          setActiveEvidenceId(activeEvidenceId === task.id ? null : task.id);
+                          setEvidenceDocId('');
+                        }}
+                        className="hover:text-[#1769AA] dark:hover:text-blue-400 whitespace-nowrap"
                       >
-                        <Trash2 size={15} />
+                        Evidence ({evidenceCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveSubtaskId(activeSubtaskId === task.id ? null : task.id);
+                          setSubtaskTitle('');
+                        }}
+                        className="hover:text-[#1769AA] dark:hover:text-blue-400 whitespace-nowrap"
+                      >
+                        + Subtask ({childSubtasks.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCommentId(activeCommentId === task.id ? null : task.id);
+                          setCommentText('');
+                        }}
+                        className="hover:text-[#1769AA] dark:hover:text-blue-400 whitespace-nowrap"
+                      >
+                        Comments ({commentCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedHistoryId(expandedHistoryId === task.id ? null : task.id)
+                        }
+                        className="hover:text-[#1769AA] dark:hover:text-blue-400 whitespace-nowrap"
+                      >
+                        Audit Trail ({task.history?.length ?? 0})
                       </button>
                     </div>
-                  </div>
-                ))}
-              </div>
 
-              {totalPages > 1 && (
-                <div className="mt-4 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-3 text-xs">
-                  <span className="text-slate-500 dark:text-slate-400 font-mono">
-                    Page {page} of {totalPages}
-                  </span>
-                  <div className="flex gap-2">
-                    <StaffButton
-                      variant="secondary"
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      Previous
-                    </StaffButton>
-                    <StaffButton
-                      variant="secondary"
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    >
-                      Next
-                    </StaffButton>
+                    {activeEvidenceId === task.id && (
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
+                        {evidenceCount > 0 && (
+                          <div className="space-y-1 text-xs">
+                            {task.completionEvidence!.map((docId) => (
+                              <div
+                                key={docId}
+                                className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200"
+                              >
+                                <span className="font-mono text-[11px] font-medium">
+                                  DMS Document: {docId}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={evidenceDocId}
+                            onChange={(e) => setEvidenceDocId(e.target.value)}
+                            placeholder="Enter DMS document ID (e.g. doc-seed-001)"
+                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-mono"
+                          />
+                          <StaffButton onClick={() => void handleAttachEvidence(task.id)}>
+                            Attach DMS Evidence
+                          </StaffButton>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeSubtaskId === task.id && (
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={subtaskTitle}
+                            onChange={(e) => setSubtaskTitle(e.target.value)}
+                            placeholder="Subtask title..."
+                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs"
+                          />
+                          <input
+                            type="date"
+                            value={subtaskDue}
+                            onChange={(e) => setSubtaskDue(e.target.value)}
+                            className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono"
+                          />
+                          <StaffButton onClick={() => void handleCreateSubtask(task.id)}>
+                            Add Subtask
+                          </StaffButton>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeCommentId === task.id && (
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
+                        {(task.comments ?? []).map((c) => (
+                          <div key={c.id} className="text-xs text-slate-700 dark:text-slate-200">
+                            <span className="font-semibold">{c.authorName}</span>: {c.body}
+                          </div>
+                        ))}
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={commentText}
+                            onChange={(e) => setCommentText(e.target.value)}
+                            placeholder="Add progress comment..."
+                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs"
+                          />
+                          <StaffButton onClick={() => void handleAddComment(task.id)}>
+                            Post
+                          </StaffButton>
+                        </div>
+                      </div>
+                    )}
+
+                    {expandedHistoryId === task.id && (
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-1.5 text-[11px]">
+                        {(task.history ?? []).map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-300"
+                          >
+                            <span>
+                              <strong className="text-slate-800 dark:text-slate-100">
+                                {entry.action}
+                              </strong>{' '}
+                              by {entry.actorName}
+                              {entry.fromStatus && entry.toStatus
+                                ? ` (${entry.fromStatus} → ${entry.toStatus})`
+                                : ''}
+                              {entry.note ? ` · ${entry.note}` : ''}
+                            </span>
+                            <span className="font-mono tabular-nums text-slate-400">
+                              {new Date(entry.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
-            </>
+                );
+              })}
+            </div>
           )}
         </section>
 
         <section className="h-fit rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-            <Plus size={17} /> Log New Action Item
+            <Plus size={17} /> Create &amp; Assign Task
           </h2>
+
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
             Task Title
             <input
+              ref={titleInputRef}
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -438,6 +1363,7 @@ export function StaffTasksPage({ user }: { user: StaffUserAccount }) {
               className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[#1769AA]"
             />
           </label>
+
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
             Description
             <textarea
@@ -448,6 +1374,30 @@ export function StaffTasksPage({ user }: { user: StaffUserAccount }) {
               className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[#1769AA]"
             />
           </label>
+
+          <TaskAssigneeAutocomplete
+            selectedAssignee={selectedAssignee}
+            onSelect={(item) => {
+              setSelectedAssignee(item);
+              if (item?.registrationNumber) {
+                setStudentRegNo(item.registrationNumber);
+              } else {
+                setStudentRegNo('');
+              }
+            }}
+          />
+
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Student Registration No (optional direct assignment)
+            <input
+              type="text"
+              value={studentRegNo}
+              onChange={(e) => setStudentRegNo(e.target.value)}
+              placeholder="e.g. HCA/STU/2026/001"
+              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100"
+            />
+          </label>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
               Due Date
@@ -459,19 +1409,48 @@ export function StaffTasksPage({ user }: { user: StaffUserAccount }) {
               />
             </label>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
-              Priority / Status
+              Priority
               <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as StaffTaskStatus)}
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as TaskPriority)}
                 className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
               >
-                <option value="PENDING">PENDING</option>
-                <option value="IN_PROGRESS">IN PROGRESS</option>
-                <option value="URGENT">URGENT</option>
+                <option value="LOW">Low</option>
+                <option value="NORMAL">Normal</option>
+                <option value="HIGH">High</option>
+                <option value="CRITICAL">Critical</option>
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Visibility Scope
+              <select
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as TaskVisibility)}
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+              >
+                <option value="ASSIGNEE">Assignee &amp; Creator</option>
+                <option value="DEPARTMENT">Department Scope</option>
+                <option value="CAMPUS">Campus Scope</option>
+                <option value="PRIVATE">Private</option>
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Recurrence
+              <select
+                value={recurrence}
+                onChange={(e) => setRecurrence(e.target.value as TaskRecurrence)}
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+              >
+                <option value="NONE">One-Time</option>
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="MONTHLY">Monthly</option>
+                <option value="TERMLY">Termly</option>
               </select>
             </label>
           </div>
-          <StaffButton onClick={handleCreateTask}>Add Task</StaffButton>
+
+          <StaffButton onClick={handleCreateTask}>Create Task</StaffButton>
         </section>
       </div>
     </div>

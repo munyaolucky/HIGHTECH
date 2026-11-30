@@ -98,7 +98,15 @@ import { createFinanceModuleSeed } from '../modules/finance/finance.seed.ts';
 import type { CertificationModuleState } from '../modules/certification/certification.types.ts';
 import { createCertificationSeed } from '../modules/certification/certification.seed.ts';
 
-export type StaffTaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'URGENT';
+export type StaffTaskStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'URGENT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'REJECTED'
+  | 'CANCELLED';
 
 export interface StaffAccountRecord {
   id: string;
@@ -207,13 +215,130 @@ export interface ApprovalWorkflowRecord {
 export interface ServerStaffTask {
   id: string;
   staffId: string;
-  role: StaffRoleCode;
+  role: StaffRoleCode | 'STUDENT' | 'PARENT';
   title: string;
   description: string;
   dueAt?: string;
   status: StaffTaskStatus;
   createdAt: string;
   updatedAt: string;
+  createdById?: string;
+  createdByName?: string;
+  createdByRole?: string;
+  assignedToId?: string | null;
+  assignedToName?: string | null;
+  assignedToRole?: string | null;
+  assignedToRegistrationNumber?: string | null;
+  departmentId?: string | null;
+  campusId?: string | null;
+  priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+  visibility?: 'PRIVATE' | 'ASSIGNEE' | 'DEPARTMENT' | 'CAMPUS';
+  sourceReferralId?: string | null;
+  sourceModule?: string | null;
+  sourceRecordId?: string | null;
+  parentTaskId?: string | null;
+  recurrence?: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'TERMLY';
+  watcherIds?: string[];
+  escalatedAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  reviewComment?: string | null;
+  completionEvidence?: string[];
+  comments?: Array<{
+    id: string;
+    authorId: string;
+    authorName: string;
+    body: string;
+    createdAt: string;
+  }>;
+  history?: Array<{
+    id: string;
+    actorId: string;
+    actorName: string;
+    action: string;
+    fromStatus?: string;
+    toStatus?: string;
+    note?: string;
+    createdAt: string;
+  }>;
+}
+
+export interface TaskNotificationPreferenceRecord {
+  actorId: string;
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  pushEnabled: boolean;
+  dueReminderHours: number;
+  overdueAlertEnabled: boolean;
+  updatedAt: string;
+}
+
+export interface TaskNotificationLogRecord {
+  id: string;
+  taskId: string;
+  recipientId: string;
+  recipientName: string;
+  recipientEmail?: string | null;
+  departmentId?: string | null;
+  eventType:
+    | 'TASK_ASSIGNED'
+    | 'TASK_STATUS_CHANGED'
+    | 'TASK_SUBMITTED'
+    | 'TASK_APPROVED'
+    | 'TASK_REJECTED'
+    | 'TASK_DUE_REMINDER'
+    | 'TASK_OVERDUE_REMINDER'
+    | 'TASK_OVERDUE_ESCALATED'
+    | 'TASK_CRITICAL_ESCALATED';
+  channels: Array<'IN_APP' | 'EMAIL' | 'SMS' | 'PUSH'>;
+  inAppDelivered?: boolean;
+  emailStatus?: 'SENT' | 'QUEUED' | 'SKIPPED' | 'FAILED' | null;
+  portalNotificationId?: string | null;
+  title: string;
+  message: string;
+  eventKey?: string;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface TaskEmailOutboxRecord {
+  id: string;
+  notificationLogId: string;
+  taskId: string;
+  recipientId: string;
+  recipientName: string;
+  recipientEmail: string;
+  eventType: TaskNotificationLogRecord['eventType'];
+  subject: string;
+  textBody: string;
+  htmlBody: string;
+  provider: 'SMTP' | 'PORTAL_QUEUE';
+  status: 'SENT' | 'QUEUED' | 'FAILED';
+  providerMessageId?: string | null;
+  errorMessage?: string | null;
+  sentAt?: string | null;
+  createdAt: string;
+}
+
+export interface TaskBackgroundJobRunRecord {
+  id: string;
+  jobName: 'REMINDER_SWEEP' | 'CRITICAL_OVERDUE_ESCALATION' | 'FULL_SWEEP';
+  trigger: 'SCHEDULED' | 'MANUAL';
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  status: 'SUCCESS' | 'SKIPPED_LOCKED' | 'FAILED';
+  upcomingRemindersSent: number;
+  overdueRemindersSent: number;
+  emailDispatches: number;
+  inAppDispatches: number;
+  escalatedTaskCount: number;
+  criticalOverdueCount: number;
+  hodNotificationsSent: number;
+  errorMessage?: string | null;
 }
 
 export interface StaffAuditLogRecord {
@@ -698,6 +823,10 @@ export interface PortalDatabase {
   staffInvitations: StaffInvitationRecord[];
   approvalWorkflows: ApprovalWorkflowRecord[];
   tasks: ServerStaffTask[];
+  taskNotificationPreferences?: TaskNotificationPreferenceRecord[];
+  taskNotificationLogs?: TaskNotificationLogRecord[];
+  taskEmailDeliveries?: TaskEmailOutboxRecord[];
+  taskJobRuns?: TaskBackgroundJobRunRecord[];
   staffAuditLogs: StaffAuditLogRecord[];
   documentCategories: DocumentCategoryConfig[];
   documents: DocumentRecord[];
@@ -1579,6 +1708,16 @@ function createSeedDatabase(): PortalDatabase {
         description: 'Verify campus lab schedule extension and academic calendar addendum.',
         dueAt: '2026-11-20',
         status: 'PENDING',
+        createdById: 'usr-admin-001',
+        createdByName: 'Grace Nyambura',
+        createdByRole: 'ADMIN',
+        assignedToId: 'usr-admin-001',
+        assignedToName: 'Grace Nyambura',
+        assignedToRole: 'ADMIN',
+        departmentId: 'dept-governance',
+        campusId: 'cmp-nairobi',
+        priority: 'NORMAL',
+        visibility: 'ASSIGNEE',
         createdAt: now,
         updatedAt: now,
       },
@@ -1590,6 +1729,16 @@ function createSeedDatabase(): PortalDatabase {
         description: 'Inspect ICT 2101 / AI 3102 draft submitted by Eng. Peter Kamau Njoroge.',
         dueAt: '2026-11-18',
         status: 'URGENT',
+        createdById: 'usr-hod-001',
+        createdByName: 'Dr. Margaret Wambui',
+        createdByRole: 'HOD',
+        assignedToId: 'usr-hod-001',
+        assignedToName: 'Dr. Margaret Wambui',
+        assignedToRole: 'HOD',
+        departmentId: 'dept-computing',
+        campusId: 'cmp-nairobi',
+        priority: 'HIGH',
+        visibility: 'DEPARTMENT',
         createdAt: now,
         updatedAt: now,
       },
@@ -1601,10 +1750,22 @@ function createSeedDatabase(): PortalDatabase {
         description: 'Verify CAT 1 & CAT 2 moderation entries for Nairobi Main Cohort.',
         dueAt: '2026-11-19',
         status: 'IN_PROGRESS',
+        createdById: 'usr-hod-001',
+        createdByName: 'Dr. Margaret Wambui',
+        createdByRole: 'HOD',
+        assignedToId: 'usr-lecturer-kamau',
+        assignedToName: 'Eng. Peter Kamau Njoroge',
+        assignedToRole: 'LECTURER',
+        departmentId: 'dept-computing',
+        campusId: 'cmp-nairobi',
+        priority: 'NORMAL',
+        visibility: 'ASSIGNEE',
         createdAt: now,
         updatedAt: now,
       },
     ],
+    taskNotificationPreferences: [],
+    taskNotificationLogs: [],
     staffAuditLogs: [
       {
         id: 'sal-1',
@@ -2556,6 +2717,18 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
       : seed.certificationState,
     qrCodes: Array.isArray(loaded.qrCodes) ? loaded.qrCodes : seed.qrCodes,
     qrScanLogs: Array.isArray(loaded.qrScanLogs) ? loaded.qrScanLogs : seed.qrScanLogs,
+    taskNotificationPreferences: Array.isArray(loaded.taskNotificationPreferences)
+      ? loaded.taskNotificationPreferences
+      : [],
+    taskNotificationLogs: Array.isArray(loaded.taskNotificationLogs)
+      ? loaded.taskNotificationLogs
+      : [],
+    taskEmailDeliveries: Array.isArray(loaded.taskEmailDeliveries)
+      ? loaded.taskEmailDeliveries
+      : [],
+    taskJobRuns: Array.isArray(loaded.taskJobRuns)
+      ? loaded.taskJobRuns
+      : [],
   };
 }
 
