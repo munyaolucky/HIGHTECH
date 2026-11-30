@@ -75,6 +75,11 @@ import StaffEventsWorkspace, { type StaffEventsSection } from './events/StaffEve
 import HODAttendanceMonitor from './teaching/HODAttendanceMonitor';
 import PrincipalAttendanceOversight from './teaching/PrincipalAttendanceOversight';
 import AdminAttendancePolicyView from './teaching/AdminAttendancePolicyView';
+import AdminCertificationWorkspace, { type AdminCertTab } from '../certification/AdminCertificationWorkspace';
+import InvigilatorPortalWorkspace from '../examination/InvigilatorPortalWorkspace';
+import QrManagementWorkspace from '../qr/QrManagementWorkspace';
+import AcademicAnalyticsWorkspace from '../analytics/AcademicAnalyticsWorkspace';
+import AcademicInterventionWorkspace from '../interventions/AcademicInterventionWorkspace';
 import {
   DashboardEmpty,
   DashboardError,
@@ -95,6 +100,7 @@ import {
   StaffExecutiveApprovalsView,
   StaffOperationalModuleView,
 } from './StaffOperationalViews';
+import AccountRoleWorkspace from '../../components/portal/AccountRoleWorkspace';
 import {
   StaffMessagesPage,
   StaffProfilePage,
@@ -321,6 +327,27 @@ export default function StaffDashboardRouter({
 
   // Shared staff pages
   if (activePath === '/staff/profile') return <StaffProfilePage user={user} />;
+  if (activePath === '/staff/duties') {
+    return (
+      <div className="space-y-6">
+        <StaffPageHeader
+          title="My Duties, Events, Properties & Permissions"
+          description={`Complete operational duties, live event feeds, account properties, and categorized RBAC grants for ${user.roleTitle}.`}
+          breadcrumb="My Duties & Permissions"
+          actions={
+            <StaffButton variant="secondary" onClick={() => onNavigate('/staff/dashboard')}>
+              Back to Role Dashboard
+            </StaffButton>
+          }
+        />
+        <AccountRoleWorkspace
+          roleOverride={user.role}
+          onNavigatePath={onNavigate}
+          onSwitchPortal={handleInternalPortalSwitch}
+        />
+      </div>
+    );
+  }
   if (activePath === '/staff/tasks') return <StaffTasksPage user={user} />;
   if (activePath === '/staff/messages') return <StaffMessagesPage user={user} />;
   if (activePath === '/staff/notifications') {
@@ -450,6 +477,20 @@ export default function StaffDashboardRouter({
     }
     return <DocumentManagementPortal user={user} />;
   }
+  if (activePath === '/staff/admin/document-config') {
+    if (
+      !hasStaffPermission(user.permissions, 'teaching.policy.configure') &&
+      !hasStaffPermission(user.permissions, 'qa.frameworks.manage')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Document System Configuration requires Administrator, Principal, or Quality Assurance privileges."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <DocumentManagementPortal user={user} initialTab="config" />;
+  }
   if (activePath === '/staff/registration') {
     if (!hasStaffPermission(user.permissions, 'staff.registration.view')) {
       return (
@@ -515,6 +556,85 @@ export default function StaffDashboardRouter({
         ? 'audit'
         : 'users';
     return <StaffAdminDashboard user={user} initialTab={adminTab} onChanged={refetch} />;
+  }
+  if (
+    activePath === '/staff/admin/candidates' ||
+    activePath === '/staff/admin/classes' ||
+    activePath === '/staff/admin/modules' ||
+    activePath === '/staff/admin/credits' ||
+    activePath === '/staff/admin/progression' ||
+    activePath === '/staff/admin/question-bank' ||
+    activePath === '/staff/admin/results-certificates' ||
+    activePath === '/staff/admin/awarding-bodies' ||
+    activePath === '/staff/admin/skills-studio'
+  ) {
+    if (!hasStaffPermission(user.permissions, 'admin.certification.manage')) {
+      return (
+        <StaffAccessDeniedView
+          message="Certification, Credit Ledger, and Question Bank management requires authorized Administration or Examinations privileges."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    const certTabMap: Record<string, AdminCertTab> = {
+      '/staff/admin/candidates': 'candidates',
+      '/staff/admin/classes': 'academic',
+      '/staff/admin/modules': 'academic',
+      '/staff/admin/credits': 'credits',
+      '/staff/admin/progression': 'progression',
+      '/staff/admin/question-bank': 'question-bank',
+      '/staff/admin/results-certificates': 'results-certificates',
+      '/staff/admin/awarding-bodies': 'awarding-bodies',
+      '/staff/admin/skills-studio': 'skills-studio',
+    };
+    return (
+      <AdminCertificationWorkspace
+        initialTab={certTabMap[activePath] || 'overview'}
+        userRole={user.role}
+        userName={user.fullName}
+        onBack={() => onNavigate('/staff/dashboard')}
+      />
+    );
+  }
+  if (activePath === '/staff/analytics') {
+    if (!hasStaffPermission(user.permissions, 'analytics.exams.view')) {
+      return (
+        <StaffAccessDeniedView
+          message="Official Examination Analytics requires authorized academic, examinations, or quality assurance permissions."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <AcademicAnalyticsWorkspace onBack={() => onNavigate('/staff/dashboard')} />;
+  }
+  if (activePath === '/staff/interventions') {
+    if (
+      !hasStaffPermission(user.permissions, 'interventions.plan.manage') &&
+      !hasStaffPermission(user.permissions, 'interventions.referral.create') &&
+      !hasStaffPermission(user.permissions, 'interventions.referral.review')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Academic Interventions require Lecturer, HOD, Registrar, Principal, or Administrator authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <AcademicInterventionWorkspace onBack={() => onNavigate('/staff/dashboard')} />;
+  }
+  if (activePath === '/staff/invigilator') {
+    if (!hasStaffPermission(user.permissions, 'exams.invigilate.sessions')) {
+      return (
+        <StaffAccessDeniedView
+          message="Invigilator Examination Operations require explicit exams.invigilate.sessions permission."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <InvigilatorPortalWorkspace onBack={() => onNavigate('/staff/dashboard')} />;
+  }
+  if (activePath === '/staff/qr-codes') {
+    return <QrManagementWorkspace user={user} onBack={() => onNavigate('/staff/dashboard')} />;
   }
   if (activePath === '/staff/admin/baseline') {
     if (!hasStaffPermission(user.permissions, 'platform.baseline.read')) {
@@ -862,11 +982,19 @@ export default function StaffDashboardRouter({
         </section>
       )}
 
-      <StaffPermissionNotice
-        roleTitle={user.roleTitle}
-        dataScopeSummary={user.dataScopeSummary}
-        restrictedFrom={user.restrictedFrom}
-      />
+      <div className="space-y-3">
+        <StaffPermissionNotice
+          roleTitle={user.roleTitle}
+          dataScopeSummary={user.dataScopeSummary}
+          restrictedFrom={user.restrictedFrom}
+        />
+        <div className="flex justify-end">
+          <StaffButton variant="secondary" onClick={() => onNavigate('/staff/duties')}>
+            <span>Inspect All Duties, Events, Properties &amp; Permissions</span>
+            <ArrowRight size={14} />
+          </StaffButton>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,8 +1,10 @@
+import 'dotenv/config';
 import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import staffRoutes from './server/modules/staff/staff.routes.ts';
+import usersRoutes from './server/modules/users/users.routes.ts';
 import documentsRoutes from './server/modules/documents/documents.routes.ts';
 import registrationRoutes from './server/modules/registration/registration.routes.ts';
 import authRoutes from './server/modules/auth/auth.routes.ts';
@@ -11,7 +13,9 @@ import accountRoutes from './server/modules/account/account.routes.ts';
 import notificationsRoutes from './server/modules/notifications/notifications.routes.ts';
 import signaturesRoutes from './server/modules/signatures/signatures.routes.ts';
 import sisRoutes from './server/modules/sis/sis.routes.ts';
-import platformRoutes from './server/modules/platform/platform.routes.ts';
+import platformRoutes, {
+  studentAcademicRoutes as platformStudentAcademicRoutes,
+} from './server/modules/platform/platform.routes.ts';
 import publicWebsiteRoutes from './server/modules/website/public.routes.ts';
 import websiteCmsRoutes from './server/modules/website/website.routes.ts';
 import admissionsRoutes from './server/modules/admissions/admissions.routes.ts';
@@ -23,6 +27,7 @@ import {
   absenceRoutes,
   managementRoutes,
   teachingRoutes,
+  studentAcademicRoutes as teachingStudentAcademicRoutes,
 } from './server/modules/teaching/teaching.routes.ts';
 import {
   studentSecureExamRoutes,
@@ -35,8 +40,33 @@ import {
   staffFinanceRoutes,
   studentFeesRoutes,
 } from './server/modules/finance/finance.routes.ts';
+import { studentAcademicRoutes } from './server/modules/student/studentAcademic.routes.ts';
+import portalCapabilitiesRoutes from './server/modules/portal/capabilities.routes.ts';
+import {
+  academicCertificationRoutes,
+  adminCertificationRoutes,
+  candidateCertificationRoutes,
+  examAdminRoutes,
+  examCreditRoutes,
+  invigilatorRoutes,
+  publicCertVerifyRoutes,
+} from './server/modules/certification/certification.routes.ts';
 import { isPostgresConfigured } from './src/db/index.ts';
 import { ensurePostgresSeeded } from './server/lib/pg-sync.ts';
+import { enforceAccountSecurityGate } from './server/middleware/auth.ts';
+import qrCodesRouter from './server/modules/qr/qr.routes.ts';
+import {
+  awardingBodiesRoutes,
+  certificationFrameworkRoutes,
+  learningRoutes,
+  qualificationsRoutes,
+  studentQualificationsRoutes,
+} from './server/modules/certification/multiBodyCertification.routes.ts';
+import { skillsRoutes } from './server/modules/certification/skillsMastery.routes.ts';
+import { examEngineExtensionsRoutes } from './server/modules/certification/examEngineExtensions.routes.ts';
+import { aiAssessmentRoutes } from './server/modules/certification/aiAssessment.routes.ts';
+import { analyticsRoutes } from './server/modules/analytics/academicAnalytics.routes.ts';
+import { interventionsRoutes } from './server/modules/interventions/academicInterventions.routes.ts';
 
 async function startServer() {
   const app = express();
@@ -44,7 +74,7 @@ async function startServer() {
   const PORT = Number(process.env.PORT ?? 3000);
   const isProd = process.env.NODE_ENV === 'production';
 
-  app.use(express.json({ limit: '5mb' }));
+  app.use(express.json({ limit: '35mb' }));
 
   // Healthcheck
   app.get('/api/health', (_req, res) => {
@@ -63,6 +93,9 @@ async function startServer() {
     next();
   });
 
+  // Enforce mandatory first-login password change & email verification on all protected APIs
+  app.use('/api', enforceAccountSecurityGate);
+
   // Backend API Modules
   app.use('/api/public/events', publicEventsRoutes);
   app.use('/api/public', publicWebsiteRoutes);
@@ -74,6 +107,8 @@ async function startServer() {
   app.use('/api/account', accountRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/staff', staffRoutes);
+  app.use('/api/users', usersRoutes);
+  app.use('/api/portal', portalCapabilitiesRoutes);
   app.use('/api/documents', documentsRoutes);
   app.use('/api/signatures', signaturesRoutes);
   app.use('/api/registrations', registrationRoutes);
@@ -81,12 +116,34 @@ async function startServer() {
   app.use('/api/platform', platformRoutes);
   app.use('/api/teaching', teachingRoutes);
   app.use('/api/absence', absenceRoutes);
+  app.use('/api/student/academic', teachingStudentAcademicRoutes);
+  app.use('/api/student/academic', platformStudentAcademicRoutes);
   app.use('/api/management', managementRoutes);
   app.use('/api/student/exam-sessions', studentSecureExamRoutes);
   app.use('/api/exams/supervisor', supervisorSecureExamRoutes);
+  app.use('/api/exam-supervisor', supervisorSecureExamRoutes);
+  app.use('/api/public/verify-certificate', publicCertVerifyRoutes);
+  app.use('/api/admin', adminCertificationRoutes);
+  app.use('/api/academic', academicCertificationRoutes);
+  app.use('/api/exam-credits', examCreditRoutes);
+  app.use('/api/exam-admin', examAdminRoutes);
+  app.use('/api/invigilator', invigilatorRoutes);
+  app.use('/api/candidate', candidateCertificationRoutes);
   app.use('/api/student/fees', studentFeesRoutes);
+  app.use('/api/student/academic', studentAcademicRoutes);
   app.use('/api/payments', mpesaWebhookRoutes);
   app.use('/api/finance', staffFinanceRoutes);
+  app.use('/api/qr-codes', qrCodesRouter);
+  app.use('/api/awarding-bodies', awardingBodiesRoutes);
+  app.use('/api/qualifications', qualificationsRoutes);
+  app.use('/api/student-qualifications', studentQualificationsRoutes);
+  app.use('/api/learning', learningRoutes);
+  app.use('/api/certification', certificationFrameworkRoutes);
+  app.use('/api/skills', skillsRoutes);
+  app.use('/api/exam-engine', examEngineExtensionsRoutes);
+  app.use('/api/ai-assessment', aiAssessmentRoutes);
+  app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/interventions', interventionsRoutes);
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes
   app.use('/api', (_req, res) => {

@@ -380,6 +380,8 @@ router.post(
               accountStatus: 'ACTIVE',
               passwordHash: createConfiguredSeedPasswordHash(),
               mustChangePassword: true,
+              emailVerifiedAt: null,
+              emailVerificationRequired: true,
               requiresProfileCompletion: true,
               campusId: 'cmp-nairobi',
               departmentId: 'dept-computing',

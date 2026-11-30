@@ -24,6 +24,9 @@ export const users = pgTable('users', {
   accountStatus: text('account_status').notNull().default('ACTIVE'), // ACTIVE | INVITED | SUSPENDED | DISABLED
   passwordHash: text('password_hash'),
   mustChangePassword: boolean('must_change_password').notNull().default(false),
+  passwordChangedAt: timestamp('password_changed_at'),
+  emailVerifiedAt: timestamp('email_verified_at'),
+  emailVerificationRequired: boolean('email_verification_required').notNull().default(true),
   requiresProfileCompletion: boolean('requires_profile_completion').notNull().default(false),
   mfaEnabled: boolean('mfa_enabled').notNull().default(false),
   campusId: text('campus_id'),
@@ -58,6 +61,33 @@ export const passwordRecoveryTokens = pgTable('password_recovery_tokens', {
   expiresAt: timestamp('expires_at').notNull(),
   usedAt: timestamp('used_at'),
   requestedIp: text('requested_ip').notNull().default('127.0.0.1'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const emailVerificationTokens = pgTable('email_verification_tokens', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull(),
+  email: text('email').notNull(),
+  codeHash: text('code_hash').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  usedAt: timestamp('used_at'),
+  attempts: integer('attempts').notNull().default(0),
+  resendCount: integer('resend_count').notNull().default(0),
+  requestedIp: text('requested_ip').notNull().default('127.0.0.1'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const authSecurityAuditLogs = pgTable('auth_security_audit_logs', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  actorUid: text('actor_uid'),
+  email: text('email').notNull(),
+  eventType: text('event_type').notNull(),
+  detail: text('detail').notNull(),
+  ipAddress: text('ip_address').notNull().default('127.0.0.1'),
+  userAgent: text('user_agent').notNull().default(''),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
@@ -470,6 +500,8 @@ export const programmes = pgTable('programmes', {
     .notNull(),
   durationSemesters: integer('duration_semesters').notNull().default(6),
   tuitionPerSemesterKes: integer('tuition_per_semester_kes').notNull().default(28500),
+  minimumPassMark: integer('minimum_pass_mark').notNull().default(50),
+  requiredCredits: integer('required_credits').notNull().default(0),
   tvetaApproved: boolean('tveta_approved').notNull().default(true),
   active: boolean('active').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -1657,5 +1689,937 @@ export const documentSignatureEvents = pgTable('document_signature_events', {
   source: text('source').notNull().default('PORTAL_STORE'),
 });
 
+// ============================================================================
+// 12. CENTRALISED DOCUMENT MANAGEMENT SYSTEM (DMS) — 12 TABLES
+// ============================================================================
+// (remote additions below)
+export const documentCategories = pgTable('document_categories', {
+  code: text('code').primaryKey(),
+  name: text('name').notNull(),
+  moduleKey: text('module_key').notNull(), // STUDENT | LECTURER | EXAMINATION | ADMISSIONS_REGISTRAR | FINANCE | HR | ADMIN_GOVERNANCE | LIBRARY | EVENTS
+  description: text('description').notNull(),
+  allowedMimeTypes: jsonb('allowed_mime_types').$type<string[]>().notNull().default([]),
+  maxSizeMb: integer('max_size_mb').notNull().default(10),
+  defaultConfidentiality: text('default_confidentiality').notNull().default('INTERNAL'),
+  approvalRequired: boolean('approval_required').notNull().default(true),
+  isUnpublishedExamProtected: boolean('is_unpublished_exam_protected').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+  createdAt: text('created_at').notNull(),
+});
+
+export const documents = pgTable('documents', {
+  id: text('id').primaryKey(),
+  documentNumber: text('document_number'),
+  referenceNumber: text('reference_number'),
+  title: text('title').notNull(),
+  categoryCode: text('category_code').notNull(),
+  moduleKey: text('module_key').notNull().default('ADMIN_GOVERNANCE'),
+  originalFileName: text('original_file_name'),
+  storagePath: text('storage_path'),
+  mimeType: text('mime_type'),
+  fileSizeBytes: integer('file_size_bytes').notNull().default(0),
+  checksumSha256: text('checksum_sha256'),
+  scanStatus: text('scan_status').notNull().default('VERIFIED_CLEAN'),
+  description: text('description'),
+  subjectLine: text('subject_line').notNull(),
+  bodyContent: text('body_content').notNull(),
+  metadataFields: jsonb('metadata_fields').$type<Record<string, string>>().notNull().default({}),
+  design: jsonb('design').$type<Record<string, unknown>>().notNull().default({}),
+  templateId: text('template_id'),
+  uploadedById: text('uploaded_by_id').notNull(),
+  uploadedByName: text('uploaded_by_name').notNull(),
+  uploadedByRole: text('uploaded_by_role').notNull(),
+  relatedEntityType: text('related_entity_type'), // STUDENT | STAFF | LESSON_DELIVERY | TIMETABLE | ATTENDANCE | EXAM | ADMISSION | FEE | EVENT
+  relatedEntityId: text('related_entity_id'),
+  relatedStudentOrStaffId: text('related_student_or_staff_id'),
+  departmentId: text('department_id'),
+  departmentName: text('department_name'),
+  campusId: text('campus_id'),
+  campusName: text('campus_name'),
+  courseOrClass: text('course_or_class'),
+  academicYear: text('academic_year').notNull().default('2026'),
+  termLabel: text('term_label').notNull().default('Term 1'),
+  recipientLabel: text('recipient_label').notNull(),
+  recipientEmail: text('recipient_email'),
+  uploadedAt: text('uploaded_at').notNull(),
+  verificationStatus: text('verification_status').notNull().default('DRAFT'),
+  approvalOfficerId: text('approval_officer_id'),
+  approvalOfficerName: text('approval_officer_name'),
+  approvalDate: text('approval_date'),
+  confidentialityLevel: text('confidentiality_level').notNull().default('INTERNAL'),
+  currentVersion: integer('current_version').notNull().default(1),
+  verificationHash: text('verification_hash'),
+  retentionDate: text('retention_date'),
+  issuedAt: text('issued_at'),
+  issuedById: text('issued_by_id'),
+  issuedByName: text('issued_by_name'),
+  archivedAt: text('archived_at'),
+  revokedReason: text('revoked_reason'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const documentVersions = pgTable('document_versions', {
+  id: text('id').primaryKey(),
+  documentId: text('document_id')
+    .references(() => documents.id, { onDelete: 'cascade' })
+    .notNull(),
+  versionNumber: integer('version_number').notNull(),
+  title: text('title').notNull(),
+  fileName: text('file_name'),
+  storagePath: text('storage_path'),
+  mimeType: text('mime_type'),
+  fileSizeBytes: integer('file_size_bytes').notNull().default(0),
+  checksumSha256: text('checksum_sha256'),
+  subjectLine: text('subject_line').notNull(),
+  bodyContent: text('body_content').notNull(),
+  metadataFields: jsonb('metadata_fields').$type<Record<string, string>>().notNull().default({}),
+  editedById: text('edited_by_id').notNull(),
+  editedByName: text('edited_by_name').notNull(),
+  changeNote: text('change_note').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+export const documentAttachments = pgTable('document_attachments', {
+  id: text('id').primaryKey(),
+  documentId: text('document_id')
+    .references(() => documents.id, { onDelete: 'cascade' })
+    .notNull(),
+  versionNumber: integer('version_number').notNull().default(1),
+  fileName: text('file_name').notNull(),
+  storagePath: text('storage_path').notNull(),
+  mimeType: text('mime_type').notNull(),
+  fileSizeBytes: integer('file_size_bytes').notNull(),
+  checksumSha256: text('checksum_sha256').notNull(),
+  scanStatus: text('scan_status').notNull().default('VERIFIED_CLEAN'),
+  uploadedById: text('uploaded_by_id').notNull(),
+  uploadedByName: text('uploaded_by_name').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+export const documentPermissions = pgTable('document_permissions', {
+  id: text('id').primaryKey(),
+  documentId: text('document_id')
+    .references(() => documents.id, { onDelete: 'cascade' })
+    .notNull(),
+  roleCode: text('role_code'),
+  userId: text('user_id'),
+  departmentId: text('department_id'),
+  scopeLevel: text('scope_level').notNull().default('DEPARTMENT'),
+  canView: boolean('can_view').notNull().default(true),
+  canDownload: boolean('can_download').notNull().default(false),
+  canApprove: boolean('can_approve').notNull().default(false),
+  canEdit: boolean('can_edit').notNull().default(false),
+  grantedById: text('granted_by_id').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+export const documentApprovals = pgTable('document_approvals', {
+  id: text('id').primaryKey(),
+  documentId: text('document_id')
+    .references(() => documents.id, { onDelete: 'cascade' })
+    .notNull(),
+  stepOrder: integer('step_order').notNull().default(1),
+  reviewerId: text('reviewer_id').notNull(),
+  reviewerName: text('reviewer_name').notNull(),
+  reviewerRole: text('reviewer_role').notNull(),
+  status: text('status').notNull().default('PENDING'),
+  comment: text('comment'),
+  decidedAt: text('decided_at'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const documentComments = pgTable('document_comments', {
+  id: text('id').primaryKey(),
+  documentId: text('document_id')
+    .references(() => documents.id, { onDelete: 'cascade' })
+    .notNull(),
+  authorId: text('author_id').notNull(),
+  authorName: text('author_name').notNull(),
+  authorRole: text('author_role').notNull(),
+  body: text('body').notNull(),
+  isInternal: boolean('is_internal').notNull().default(false),
+  createdAt: text('created_at').notNull(),
+});
+
+export const documentShares = pgTable('document_shares', {
+  id: text('id').primaryKey(),
+  documentId: text('document_id')
+    .references(() => documents.id, { onDelete: 'cascade' })
+    .notNull(),
+  userId: text('user_id').notNull(),
+  userName: text('user_name').notNull(),
+  userRole: text('user_role').notNull(),
+  canView: boolean('can_view').notNull().default(true),
+  canDownload: boolean('can_download').notNull().default(true),
+  canPrint: boolean('can_print').notNull().default(true),
+  grantedById: text('granted_by_id').notNull(),
+  grantedByName: text('granted_by_name').notNull(),
+  expiresAt: text('expires_at'),
+  revokedAt: text('revoked_at'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const documentAccessLogs = pgTable('document_access_logs', {
+  id: text('id').primaryKey(),
+  documentId: text('document_id').notNull(),
+  actorId: text('actor_id').notNull(),
+  actorName: text('actor_name').notNull(),
+  actorRole: text('actor_role').notNull(),
+  action: text('action').notNull(),
+  detail: text('detail').notNull(),
+  ipAddress: text('ip_address').notNull().default('127.0.0.1'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const documentRetentionPolicies = pgTable('document_retention_policies', {
+  id: text('id').primaryKey(),
+  categoryCode: text('category_code').notNull().unique(),
+  moduleKey: text('module_key').notNull(),
+  retentionDays: integer('retention_days').notNull().default(2555), // 7 years default
+  actionAfterExpiry: text('action_after_expiry').notNull().default('ARCHIVE'), // ARCHIVE | REVIEW | SECURE_PURGE
+  odpcBasis: text('odpc_basis').notNull(),
+  active: boolean('active').notNull().default(true),
+  updatedById: text('updated_by_id'),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const documentRequests = pgTable('document_requests', {
+  id: text('id').primaryKey(),
+  requestNumber: text('request_number').notNull().unique(),
+  targetUserId: text('target_user_id').notNull(),
+  targetUserName: text('target_user_name').notNull(),
+  targetRegNo: text('target_reg_no'),
+  targetRole: text('target_role').notNull().default('STUDENT'),
+  requestedById: text('requested_by_id').notNull(),
+  requestedByName: text('requested_by_name').notNull(),
+  requestedByRole: text('requested_by_role').notNull(),
+  categoryCode: text('category_code').notNull(),
+  moduleKey: text('module_key').notNull(),
+  title: text('title').notNull(),
+  instructions: text('instructions').notNull(),
+  dueDate: text('due_date'),
+  status: text('status').notNull().default('OPEN'), // OPEN | SUBMITTED | FULFILLED | OVERDUE | CANCELLED
+  fulfilledDocumentId: text('fulfilled_document_id'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const documentTemplates = pgTable('document_templates', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  categoryCode: text('category_code').notNull(),
+  moduleKey: text('module_key').notNull().default('ADMIN_GOVERNANCE'),
+  defaultConfidentiality: text('default_confidentiality').notNull().default('INTERNAL'),
+  description: text('description').notNull(),
+  subjectTemplate: text('subject_template').notNull(),
+  bodyTemplate: text('body_template').notNull(),
+  defaultFields: jsonb('default_fields').$type<Record<string, string>>().notNull().default({}),
+  design: jsonb('design').$type<Record<string, unknown>>().notNull().default({}),
+  createdById: text('created_by_id').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+// ============================================================================
+// 11. THREE-INTERFACE DIGITAL CERTIFICATION, CREDIT LEDGER & QUESTION BANK
+// ============================================================================
+
+export const examinationWallets = pgTable('examination_wallets', {
+  id: text('id').primaryKey(),
+  studentRegNo: text('student_reg_no').notNull().unique(),
+  studentName: text('student_name').notNull(),
+  programmeName: text('programme_name').notNull(),
+  availableCredits: integer('available_credits').notNull().default(0),
+  reservedCredits: integer('reserved_credits').notNull().default(0),
+  consumedCredits: integer('consumed_credits').notNull().default(0),
+  refundedCredits: integer('refunded_credits').notNull().default(0),
+  lowCreditThreshold: integer('low_credit_threshold').notNull().default(5),
+  status: text('status').notNull().default('ACTIVE'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const creditTransactions = pgTable('credit_transactions', {
+  id: text('id').primaryKey(),
+  txRef: text('tx_ref').notNull().unique(),
+  walletId: text('wallet_id')
+    .references(() => examinationWallets.id, { onDelete: 'restrict' })
+    .notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  type: text('type').notNull(), // ALLOCATION | RESERVATION | COMMIT | REFUND | ADJUSTMENT
+  creditsDelta: integer('credits_delta').notNull(),
+  balanceBefore: integer('balance_before').notNull(),
+  balanceAfter: integer('balance_after').notNull(),
+  referenceSessionId: text('reference_session_id'),
+  reason: text('reason').notNull(),
+  actorId: text('actor_id').notNull(),
+  actorName: text('actor_name').notNull(),
+  approvalStatus: text('approval_status').notNull().default('COMPLETED'),
+  approvedByName: text('approved_by_name'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const creditReservations = pgTable('credit_reservations', {
+  id: text('id').primaryKey(),
+  walletId: text('wallet_id')
+    .references(() => examinationWallets.id, { onDelete: 'restrict' })
+    .notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  examId: text('exam_id').notNull(),
+  examSessionId: text('exam_session_id').notNull(),
+  idempotencyKey: text('idempotency_key').notNull().unique(),
+  creditsReserved: integer('credits_reserved').notNull(),
+  status: text('status').notNull().default('RESERVED'), // RESERVED | COMMITTED | REFUNDED | RELEASED
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const centralQuestionBank = pgTable('central_question_bank', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  examBody: text('exam_body').notNull(),
+  programmeId: text('programme_id').notNull(),
+  moduleCode: text('module_code').notNull(),
+  topic: text('topic').notNull(),
+  questionType: text('question_type').notNull(),
+  difficulty: text('difficulty').notNull(),
+  marks: integer('marks').notNull(),
+  prompt: text('prompt').notNull(),
+  optionsJson: jsonb('options_json').$type<string[]>(),
+  correctAnswerKey: text('correct_answer_key').notNull(),
+  status: text('status').notNull().default('DRAFT'),
+  version: integer('version').notNull().default(1),
+  aiAssistedDraft: boolean('ai_assisted_draft').notNull().default(false),
+  authorId: text('author_id').notNull(),
+  authorName: text('author_name').notNull(),
+  approvedByName: text('approved_by_name'),
+  versionsJson: jsonb('versions_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const digitalCertificates = pgTable('digital_certificates', {
+  id: text('id').primaryKey(),
+  serialNumber: text('serial_number').notNull().unique(),
+  verificationCode: text('verification_code').notNull().unique(),
+  studentRegNo: text('student_reg_no').notNull(),
+  studentName: text('student_name').notNull(),
+  programmeId: text('programme_id').notNull(),
+  programmeName: text('programme_name').notNull(),
+  examBody: text('exam_body').notNull(),
+  qualificationTitle: text('qualification_title').notNull(),
+  issuedByName: text('issued_by_name').notNull(),
+  status: text('status').notNull().default('ISSUED'),
+  qrPayload: text('qr_payload').notNull(),
+  issuedAt: timestamp('issued_at').defaultNow().notNull(),
+});
+
+export const qrCodes = pgTable('qr_codes', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  type: text('type').notNull(), // STUDENT_ID | STAFF_ID | CLASS_ATTENDANCE | EXAMINATION | EVENT | LIBRARY | DOCUMENT_VERIFICATION | ASSET
+  status: text('status').notNull().default('ACTIVE'), // ACTIVE | REVOKED | EXPIRED
+  tokenHash: text('token_hash').notNull().unique(),
+  ownerUserId: text('owner_user_id'),
+  ownerLabel: text('owner_label'),
+  referenceId: text('reference_id'),
+  referenceType: text('reference_type'),
+  label: text('label').notNull(),
+  metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
+  expiresAt: timestamp('expires_at'),
+  revokedAt: timestamp('revoked_at'),
+  revokedById: text('revoked_by_id'),
+  createdById: text('created_by_id').notNull(),
+  createdByName: text('created_by_name').notNull(),
+  lastScannedAt: timestamp('last_scanned_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const qrScanLogs = pgTable('qr_scan_logs', {
+  id: text('id').primaryKey(),
+  qrCodeId: text('qr_code_id').references(() => qrCodes.id, { onDelete: 'set null' }),
+  code: text('code'),
+  type: text('type').notNull(),
+  scannedById: text('scanned_by_id').notNull(),
+  scannedByName: text('scanned_by_name').notNull(),
+  scannedByRole: text('scanned_by_role').notNull(),
+  purpose: text('purpose').notNull(),
+  status: text('status').notNull(), // SUCCESS | DUPLICATE | INVALID | EXPIRED | REVOKED | UNAUTHORIZED
+  ipAddress: text('ip_address'),
+  deviceInfo: text('device_info'),
+  detail: text('detail').notNull(),
+  metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
+  scannedAt: timestamp('scanned_at').defaultNow().notNull(),
+});
+
+// ============================================================================
+// 12. MULTI-AWARDING-BODY CERTIFICATION FRAMEWORK & INTERACTIVE LEARNING ENGINE
+// ============================================================================
+
+export const awardingBodies = pgTable('awarding_bodies', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  shortName: text('short_name').notNull(),
+  category: text('category').notNull(), // INTERNAL | PROFESSIONAL | REGULATORY | INTERNATIONAL | INDUSTRY | OTHER
+  country: text('country').notNull().default('Kenya'),
+  website: text('website').notNull().default(''),
+  accreditationRef: text('accreditation_ref').notNull().default(''),
+  description: text('description').notNull(),
+  isInternal: boolean('is_internal').notNull().default(false),
+  status: text('status').notNull().default('ACTIVE'), // ACTIVE | SUSPENDED | ARCHIVED
+  verificationUrlTemplate: text('verification_url_template').notNull().default(''),
+  metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const qualifications = pgTable('qualifications', {
+  id: text('id').primaryKey(),
+  awardingBodyId: text('awarding_body_id')
+    .references(() => awardingBodies.id, { onDelete: 'restrict' })
+    .notNull(),
+  code: text('code').notNull().unique(),
+  title: text('title').notNull(),
+  level: text('level').notNull(),
+  category: text('category').notNull(),
+  version: integer('version').notNull().default(1),
+  programId: text('program_id'),
+  totalCredits: integer('total_credits').notNull().default(0),
+  minimumPassMark: integer('minimum_pass_mark').notNull().default(60),
+  validityMonths: integer('validity_months'),
+  description: text('description').notNull(),
+  status: text('status').notNull().default('DRAFT'), // DRAFT | ACTIVE | SUSPENDED | ARCHIVED
+  certificateTitle: text('certificate_title').notNull(),
+  requiresHumanApproval: boolean('requires_human_approval').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const qualificationRequirements = pgTable('qualification_requirements', {
+  id: text('id').primaryKey(),
+  qualificationId: text('qualification_id')
+    .references(() => qualifications.id, { onDelete: 'cascade' })
+    .notNull(),
+  code: text('code').notNull(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  requirementType: text('requirement_type').notNull(), // COURSE_UNIT | CREDIT_TOTAL | EXTERNAL_EXAM | PRACTICAL_ASSESSMENT | PROJECT | ATTENDANCE | WORK_EXPERIENCE | DOCUMENT | COMPETENCY | APPROVAL
+  isMandatory: boolean('is_mandatory').notNull().default(true),
+  weight: integer('weight').notNull().default(1),
+  minimumScore: integer('minimum_score'),
+  requiredValue: text('required_value'),
+  credits: integer('credits').notNull().default(0),
+  sequence: integer('sequence').notNull().default(1),
+  configurationJson: jsonb('configuration_json').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const studentQualifications = pgTable('student_qualifications', {
+  id: text('id').primaryKey(),
+  studentRegNo: text('student_reg_no').notNull(),
+  studentName: text('student_name').notNull(),
+  qualificationId: text('qualification_id')
+    .references(() => qualifications.id, { onDelete: 'restrict' })
+    .notNull(),
+  status: text('status').notNull().default('REGISTERED'), // REGISTERED | IN_PROGRESS | REQUIREMENTS_PENDING | ELIGIBLE | APPROVED | CERTIFIED | SUSPENDED | WITHDRAWN
+  enrolledAt: timestamp('enrolled_at').defaultNow().notNull(),
+  targetCompletionDate: text('target_completion_date'),
+  completedAt: timestamp('completed_at'),
+  approvedById: text('approved_by_id'),
+  approvedByName: text('approved_by_name'),
+  approvedAt: timestamp('approved_at'),
+  digitalCertificateId: text('digital_certificate_id'),
+  eligibilitySnapshotJson: jsonb('eligibility_snapshot_json').$type<Record<string, unknown>>(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const studentQualificationEvidence = pgTable('student_qualification_evidence', {
+  id: text('id').primaryKey(),
+  studentQualificationId: text('student_qualification_id')
+    .references(() => studentQualifications.id, { onDelete: 'cascade' })
+    .notNull(),
+  requirementId: text('requirement_id')
+    .references(() => qualificationRequirements.id, { onDelete: 'cascade' })
+    .notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  status: text('status').notNull().default('NOT_SUBMITTED'), // NOT_SUBMITTED | SUBMITTED | UNDER_REVIEW | ACCEPTED | REJECTED | WAIVED
+  score: integer('score'),
+  numericValue: integer('numeric_value'),
+  textValue: text('text_value'),
+  fileUrl: text('file_url'),
+  externalExamRef: text('external_exam_ref'),
+  submittedById: text('submitted_by_id'),
+  submittedByName: text('submitted_by_name'),
+  submittedAt: timestamp('submitted_at'),
+  reviewedById: text('reviewed_by_id'),
+  reviewedByName: text('reviewed_by_name'),
+  reviewedAt: timestamp('reviewed_at'),
+  reviewNotes: text('review_notes'),
+  waiverReason: text('waiver_reason'),
+  auditTrailJson: jsonb('audit_trail_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const qualificationEligibilityAudit = pgTable('qualification_eligibility_audit', {
+  id: text('id').primaryKey(),
+  studentQualificationId: text('student_qualification_id').notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  qualificationId: text('qualification_id').notNull(),
+  status: text('status').notNull(), // ELIGIBLE | NOT_ELIGIBLE | PENDING_REVIEW
+  eligible: boolean('eligible').notNull().default(false),
+  blockersJson: jsonb('blockers_json').$type<string[]>().notNull().default([]),
+  resultsJson: jsonb('results_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
+  checkedById: text('checked_by_id').notNull(),
+  checkedByName: text('checked_by_name').notNull(),
+  checkedAt: timestamp('checked_at').defaultNow().notNull(),
+});
+
+export const learningPathways = pgTable('learning_pathways', {
+  id: text('id').primaryKey(),
+  awardingBodyId: text('awarding_body_id')
+    .references(() => awardingBodies.id, { onDelete: 'restrict' })
+    .notNull(),
+  qualificationId: text('qualification_id'),
+  code: text('code').notNull().unique(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  level: text('level').notNull().default('Beginner'),
+  status: text('status').notNull().default('DRAFT'), // DRAFT | PUBLISHED | ARCHIVED
+  isSequential: boolean('is_sequential').notNull().default(true),
+  estimatedHours: integer('estimated_hours').notNull().default(12),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const learningModules = pgTable('learning_modules', {
+  id: text('id').primaryKey(),
+  pathwayId: text('pathway_id')
+    .references(() => learningPathways.id, { onDelete: 'cascade' })
+    .notNull(),
+  code: text('code').notNull(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  sequence: integer('sequence').notNull().default(1),
+  unlockXpRequired: integer('unlock_xp_required').notNull().default(0),
+  estimatedMinutes: integer('estimated_minutes').notNull().default(45),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const learningLessons = pgTable('learning_lessons', {
+  id: text('id').primaryKey(),
+  moduleId: text('module_id')
+    .references(() => learningModules.id, { onDelete: 'cascade' })
+    .notNull(),
+  code: text('code').notNull(),
+  title: text('title').notNull(),
+  lessonType: text('lesson_type').notNull().default('INTERACTIVE'), // CONCEPT | INTERACTIVE | PRACTICE | CHALLENGE | QUIZ
+  contentJson: jsonb('content_json').$type<Record<string, unknown>>().notNull().default({}),
+  sequence: integer('sequence').notNull().default(1),
+  xpReward: integer('xp_reward').notNull().default(25),
+  estimatedMinutes: integer('estimated_minutes').notNull().default(15),
+  isPublished: boolean('is_published').notNull().default(false),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const learningExercises = pgTable('learning_exercises', {
+  id: text('id').primaryKey(),
+  lessonId: text('lesson_id')
+    .references(() => learningLessons.id, { onDelete: 'cascade' })
+    .notNull(),
+  exerciseType: text('exercise_type').notNull(), // MULTIPLE_CHOICE | TRUE_FALSE | MULTIPLE_SELECT | MATCHING | ORDERING | FILL_BLANK | SHORT_ANSWER | PRACTICAL_TASK
+  prompt: text('prompt').notNull(),
+  optionsJson: jsonb('options_json').$type<unknown[]>().notNull().default([]),
+  answerKeyJson: jsonb('answer_key_json').$type<unknown>().notNull(),
+  explanation: text('explanation').notNull().default(''),
+  xpValue: integer('xp_value').notNull().default(10),
+  sequence: integer('sequence').notNull().default(1),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const learningEnrollments = pgTable('learning_enrollments', {
+  id: text('id').primaryKey(),
+  studentRegNo: text('student_reg_no').notNull(),
+  studentName: text('student_name').notNull(),
+  pathwayId: text('pathway_id')
+    .references(() => learningPathways.id, { onDelete: 'restrict' })
+    .notNull(),
+  status: text('status').notNull().default('ACTIVE'), // ACTIVE | PAUSED | COMPLETED
+  totalXp: integer('total_xp').notNull().default(0),
+  currentLevel: integer('current_level').notNull().default(1),
+  currentStreakDays: integer('current_streak_days').notNull().default(0),
+  longestStreakDays: integer('longest_streak_days').notNull().default(0),
+  lastActivityDate: text('last_activity_date'),
+  completedLessonsCount: integer('completed_lessons_count').notNull().default(0),
+  badgesJson: jsonb('badges_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
+  enrolledAt: timestamp('enrolled_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const learningLessonProgress = pgTable('learning_lesson_progress', {
+  id: text('id').primaryKey(),
+  enrollmentId: text('enrollment_id')
+    .references(() => learningEnrollments.id, { onDelete: 'cascade' })
+    .notNull(),
+  lessonId: text('lesson_id')
+    .references(() => learningLessons.id, { onDelete: 'cascade' })
+    .notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  status: text('status').notNull().default('NOT_STARTED'), // NOT_STARTED | IN_PROGRESS | COMPLETED
+  bestScorePct: integer('best_score_pct').notNull().default(0),
+  xpAwarded: integer('xp_awarded').notNull().default(0),
+  attemptsCount: integer('attempts_count').notNull().default(0),
+  completedAt: timestamp('completed_at'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const learningExerciseAttempts = pgTable('learning_exercise_attempts', {
+  id: text('id').primaryKey(),
+  exerciseId: text('exercise_id')
+    .references(() => learningExercises.id, { onDelete: 'cascade' })
+    .notNull(),
+  lessonId: text('lesson_id').notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  submittedAnswerJson: jsonb('submitted_answer_json').$type<unknown>().notNull(),
+  isCorrect: boolean('is_correct').notNull().default(false),
+  scorePct: integer('score_pct').notNull().default(0),
+  feedback: text('feedback').notNull(),
+  xpEarned: integer('xp_earned').notNull().default(0),
+  idempotencyKey: text('idempotency_key').notNull(),
+  attemptedAt: timestamp('attempted_at').defaultNow().notNull(),
+});
+
+export const learningXpTransactions = pgTable('learning_xp_transactions', {
+  id: text('id').primaryKey(),
+  enrollmentId: text('enrollment_id')
+    .references(() => learningEnrollments.id, { onDelete: 'cascade' })
+    .notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  pathwayId: text('pathway_id').notNull(),
+  sourceType: text('source_type').notNull(), // EXERCISE | LESSON_COMPLETION | STREAK_BONUS | ADJUSTMENT
+  sourceId: text('source_id').notNull(),
+  idempotencyKey: text('idempotency_key').notNull().unique(),
+  xpDelta: integer('xp_delta').notNull(),
+  balanceAfter: integer('balance_after').notNull(),
+  description: text('description').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// ============================================================================
+// 13. SKILLS & COMPETENCY MASTERY ENGINE
+// ============================================================================
+
+export const skillCategories = pgTable('skill_categories', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  sortOrder: integer('sort_order').notNull().default(0),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const skills = pgTable('skills', {
+  id: text('id').primaryKey(),
+  categoryId: text('category_id')
+    .references(() => skillCategories.id, { onDelete: 'restrict' })
+    .notNull(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  moduleCode: text('module_code'),
+  targetLevel: text('target_level').notNull().default('COMPETENT'),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const studentSkills = pgTable('student_skills', {
+  id: text('id').primaryKey(),
+  studentRegNo: text('student_reg_no').notNull(),
+  studentName: text('student_name').notNull(),
+  skillId: text('skill_id')
+    .references(() => skills.id, { onDelete: 'restrict' })
+    .notNull(),
+  masteryScore: integer('mastery_score').notNull().default(0), // stored 0..10000 basis points or rounded %
+  level: text('level').notNull().default('NOT_ASSESSED'), // NOT_ASSESSED | BEGINNER | DEVELOPING | COMPETENT | PROFICIENT | EXPERT
+  acceptedEvidenceCount: integer('accepted_evidence_count').notNull().default(0),
+  lastAssessedAt: timestamp('last_assessed_at'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const skillEvidence = pgTable('skill_evidence', {
+  id: text('id').primaryKey(),
+  studentRegNo: text('student_reg_no').notNull(),
+  skillId: text('skill_id')
+    .references(() => skills.id, { onDelete: 'restrict' })
+    .notNull(),
+  evidenceType: text('evidence_type').notNull(), // LESSON_EXERCISE | PRACTICAL_ASSESSMENT | PROJECT | EXAM | PORTFOLIO | LECTURER_REVIEW | EXTERNAL_CREDENTIAL | OTHER
+  sourceType: text('source_type').notNull(),
+  sourceId: text('source_id').notNull(),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''),
+  score: integer('score').notNull(),
+  maxScore: integer('max_score').notNull(),
+  weight: integer('weight').notNull().default(1), // 1..10
+  status: text('status').notNull().default('SUBMITTED'), // DRAFT | SUBMITTED | UNDER_REVIEW | ACCEPTED | REJECTED
+  documentId: text('document_id'),
+  submittedById: text('submitted_by_id').notNull(),
+  submittedAt: timestamp('submitted_at').defaultNow().notNull(),
+  assessorId: text('assessor_id'),
+  assessorName: text('assessor_name'),
+  reviewedAt: timestamp('reviewed_at'),
+  reviewNote: text('review_note'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const skillEvidenceAuditLogs = pgTable('skill_evidence_audit_logs', {
+  id: text('id').primaryKey(),
+  evidenceId: text('evidence_id')
+    .references(() => skillEvidence.id, { onDelete: 'cascade' })
+    .notNull(),
+  action: text('action').notNull(),
+  actorId: text('actor_id').notNull(),
+  actorName: text('actor_name').notNull(),
+  actorRole: text('actor_role').notNull(),
+  previousStatus: text('previous_status'),
+  newStatus: text('new_status').notNull(),
+  note: text('note').notNull().default(''),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// ============================================================================
+// 14. EXAM PRACTICALS, RUBRICS, MODERATION & RESULT DECISIONS
+// ============================================================================
+
+export const practicalTaskSubmissions = pgTable('practical_task_submissions', {
+  id: text('id').primaryKey(),
+  examSessionId: text('exam_session_id').notNull(),
+  questionId: text('question_id').notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  documentId: text('document_id').notNull(),
+  fileName: text('file_name').notNull(),
+  fileExtension: text('file_extension').notNull(),
+  fileSizeBytes: integer('file_size_bytes').notNull(),
+  scanStatus: text('scan_status').notNull(),
+  attemptNumber: integer('attempt_number').notNull().default(1),
+  status: text('status').notNull().default('SUBMITTED'), // STARTED | SUBMITTED | UNDER_REVIEW | GRADED | REJECTED
+  score: integer('score'),
+  maxScore: integer('max_score').notNull(),
+  reviewerId: text('reviewer_id'),
+  reviewerName: text('reviewer_name'),
+  reviewNotes: text('review_notes'),
+  startedAt: timestamp('started_at').defaultNow().notNull(),
+  submittedAt: timestamp('submitted_at').defaultNow().notNull(),
+  reviewedAt: timestamp('reviewed_at'),
+});
+
+export const examMarkingRubrics = pgTable('exam_marking_rubrics', {
+  id: text('id').primaryKey(),
+  examId: text('exam_id').notNull(),
+  questionId: text('question_id'),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''),
+  maxMarks: integer('max_marks').notNull(),
+  createdById: text('created_by_id').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const examMarkingCriteria = pgTable('exam_marking_criteria', {
+  id: text('id').primaryKey(),
+  rubricId: text('rubric_id')
+    .references(() => examMarkingRubrics.id, { onDelete: 'cascade' })
+    .notNull(),
+  label: text('label').notNull(),
+  description: text('description').notNull().default(''),
+  maxMarks: integer('max_marks').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
+export const examMarkingRecords = pgTable('exam_marking_records', {
+  id: text('id').primaryKey(),
+  markingSubmissionId: text('marking_submission_id').notNull(),
+  examId: text('exam_id').notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  round: text('round').notNull().default('FIRST'), // FIRST | SECOND | FINAL
+  markerId: text('marker_id').notNull(),
+  markerName: text('marker_name').notNull(),
+  objectiveScore: integer('objective_score').notNull().default(0),
+  manualScore: integer('manual_score').notNull().default(0),
+  totalScore: integer('total_score').notNull().default(0),
+  maxScore: integer('max_score').notNull(),
+  criterionScoresJson: jsonb('criterion_scores_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
+  feedback: text('feedback').notNull().default(''),
+  status: text('status').notNull().default('DRAFT'), // DRAFT | SUBMITTED | MODERATED | APPROVED
+  approverId: text('approver_id'),
+  approverName: text('approver_name'),
+  approvedAt: timestamp('approved_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const examModerationRecords = pgTable('exam_moderation_records', {
+  id: text('id').primaryKey(),
+  markingSubmissionId: text('marking_submission_id').notNull(),
+  markingRecordId: text('marking_record_id').notNull(),
+  moderatorId: text('moderator_id').notNull(),
+  moderatorName: text('moderator_name').notNull(),
+  previousTotalScore: integer('previous_total_score').notNull(),
+  adjustedTotalScore: integer('adjusted_total_score').notNull(),
+  reason: text('reason').notNull(),
+  outcome: text('outcome').notNull(), // CONFIRMED | ADJUSTED | REFERRED_BACK
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const examResultDecisions = pgTable('exam_result_decisions', {
+  id: text('id').primaryKey(),
+  markingSubmissionId: text('marking_submission_id').notNull().unique(),
+  examId: text('exam_id').notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  finalScore: integer('final_score').notNull(),
+  maxScore: integer('max_score').notNull(),
+  passed: boolean('passed').notNull().default(false),
+  status: text('status').notNull().default('PENDING'), // PENDING | APPROVED | RELEASED | WITHHELD
+  approvedById: text('approved_by_id'),
+  approvedByName: text('approved_by_name'),
+  approvedAt: timestamp('approved_at'),
+  releasedById: text('released_by_id'),
+  releasedByName: text('released_by_name'),
+  releasedAt: timestamp('released_at'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// ============================================================================
+// 15. AI-ASSISTED EXAMINATION CREATION & MARKING STUDIO
+// ============================================================================
+
+export const aiAssessmentJobs = pgTable('ai_assessment_jobs', {
+  id: text('id').primaryKey(),
+  jobType: text('job_type').notNull(), // GENERATE_QUESTIONS | SUGGEST_MARKING
+  status: text('status').notNull().default('QUEUED'), // QUEUED | PROCESSING | COMPLETED | FAILED | CANCELLED
+  providerName: text('provider_name').notNull(),
+  modelName: text('model_name').notNull(),
+  requestedById: text('requested_by_id').notNull(),
+  requestedByName: text('requested_by_name').notNull(),
+  targetEntityId: text('target_entity_id'),
+  inputSummaryJson: jsonb('input_summary_json').$type<Record<string, unknown>>().notNull().default({}),
+  outputSummaryJson: jsonb('output_summary_json').$type<Record<string, unknown>>().notNull().default({}),
+  errorMessage: text('error_message'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  completedAt: timestamp('completed_at'),
+});
+
+export const aiAssessmentReviews = pgTable('ai_assessment_reviews', {
+  id: text('id').primaryKey(),
+  jobId: text('job_id')
+    .references(() => aiAssessmentJobs.id, { onDelete: 'cascade' })
+    .notNull(),
+  targetType: text('target_type').notNull(), // QUESTION_DRAFT | MARKING_SUGGESTION
+  targetId: text('target_id').notNull(),
+  markingSubmissionId: text('marking_submission_id'),
+  suggestedScore: integer('suggested_score'),
+  suggestedFeedback: text('suggested_feedback'),
+  confidenceScore: integer('confidence_score'),
+  humanDecision: text('human_decision').notNull().default('PENDING'), // PENDING | ACCEPTED | EDITED | REJECTED | REFERRED_TO_HUMAN
+  lecturerOverrideScore: integer('lecturer_override_score'),
+  lecturerOverrideFeedback: text('lecturer_override_feedback'),
+  reviewerId: text('reviewer_id'),
+  reviewerName: text('reviewer_name'),
+  reviewNote: text('review_note'),
+  reviewedAt: timestamp('reviewed_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// ============================================================================
+// 16. ACADEMIC INTERVENTION & STUDENT SUCCESS (CONTAINS ZERO COUNSELLING DATA)
+// ============================================================================
+
+export const academicWarningAlerts = pgTable('academic_warning_alerts', {
+  id: text('id').primaryKey(),
+  studentRegNo: text('student_reg_no').notNull(),
+  studentName: text('student_name').notNull(),
+  departmentId: text('department_id').notNull(),
+  ruleCode: text('rule_code').notNull(), // LOW_ATTENDANCE | REPEATED_UNIT_FAILURE | MISSING_ASSIGNMENTS
+  periodKey: text('period_key').notNull(),
+  severity: text('severity').notNull().default('WARNING'), // WATCH | WARNING | CRITICAL
+  metricSummary: text('metric_summary').notNull(),
+  status: text('status').notNull().default('OPEN'), // OPEN | REFERRED | RESOLVED | DISMISSED
+  referralId: text('referral_id'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const academicReferrals = pgTable('academic_referrals', {
+  id: text('id').primaryKey(),
+  referralRef: text('referral_ref').notNull().unique(),
+  studentRegNo: text('student_reg_no').notNull(),
+  studentName: text('student_name').notNull(),
+  departmentId: text('department_id').notNull(),
+  unitCode: text('unit_code').notNull(),
+  reasonCategory: text('reason_category').notNull(),
+  summary: text('summary').notNull(),
+  referredById: text('referred_by_id').notNull(),
+  referredByName: text('referred_by_name').notNull(),
+  assignedHodId: text('assigned_hod_id'),
+  assignedAdvisorId: text('assigned_advisor_id'),
+  assignedAdvisorName: text('assigned_advisor_name'),
+  status: text('status').notNull().default('SUBMITTED'), // SUBMITTED | UNDER_HOD_REVIEW | ASSIGNED | IN_PROGRESS | COMPLETED | CLOSED
+  decisionNote: text('decision_note'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const interventionPlans = pgTable('intervention_plans', {
+  id: text('id').primaryKey(),
+  referralId: text('referral_id')
+    .references(() => academicReferrals.id, { onDelete: 'cascade' })
+    .notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  title: text('title').notNull(),
+  academicGoal: text('academic_goal').notNull(),
+  targetDate: text('target_date').notNull(),
+  ownerAdvisorId: text('owner_advisor_id').notNull(),
+  ownerAdvisorName: text('owner_advisor_name').notNull(),
+  status: text('status').notNull().default('ACTIVE'), // ACTIVE | COMPLETED | ESCALATED | CANCELLED
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const interventionActivities = pgTable('intervention_activities', {
+  id: text('id').primaryKey(),
+  planId: text('plan_id')
+    .references(() => interventionPlans.id, { onDelete: 'cascade' })
+    .notNull(),
+  studentRegNo: text('student_reg_no').notNull(),
+  title: text('title').notNull(),
+  instructions: text('instructions').notNull(),
+  dueDate: text('due_date').notNull(),
+  status: text('status').notNull().default('PENDING'), // PENDING | COMPLETED | VERIFIED | OVERDUE
+  documentId: text('document_id'),
+  studentCompletionNote: text('student_completion_note'),
+  completedAt: timestamp('completed_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const interventionReviews = pgTable('intervention_reviews', {
+  id: text('id').primaryKey(),
+  planId: text('plan_id')
+    .references(() => interventionPlans.id, { onDelete: 'cascade' })
+    .notNull(),
+  reviewerId: text('reviewer_id').notNull(),
+  reviewerName: text('reviewer_name').notNull(),
+  outcome: text('outcome').notNull(), // ON_TRACK | NEEDS_SUPPORT | COMPLETED | ESCALATED_TO_DEAN
+  progressNote: text('progress_note').notNull(),
+  nextReviewDate: text('next_review_date'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
 
 

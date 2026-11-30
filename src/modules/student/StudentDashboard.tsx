@@ -64,6 +64,7 @@ import {
 import ScrollView from '../../components/ScrollView';
 import { PortalConfirmDialog } from '../../components/ui/PortalUI';
 import { MobileCompanionTab } from './components/MobileStudentCompanion';
+import { useStudentMasterProfile } from './hooks/useStudentMasterProfile';
 import StudentAnalyticsRow from './components/StudentAnalyticsRow';
 import StudentAssistantWidget from './components/StudentAssistantWidget';
 import StudentSidebar from './components/StudentSidebar';
@@ -150,6 +151,7 @@ const SEARCH_DIRECTORY: { label: string; keywords: string; section: StudentPorta
   { label: 'Assessment History Archive', keywords: 'assessment history past exams supplementary mock', section: 'exams-history' },
   { label: 'Appeals & Remarking Requests', keywords: 'appeal remarking grade correction attendance missed exam fee waiver', section: 'exams-appeals' },
   { label: 'Certificates & Academic Progress', keywords: 'certificates progress credits gpa standing cdacc knec', section: 'exams-progress' },
+  { label: 'Certification Hub, Exam Credits & QR Certificates', keywords: 'certification hub icdl modules exam credits wallet ledger qr certificates', section: 'certification-hub' },
   { label: 'Fees & Payments Overview', keywords: 'fees overview balance progress instalment', section: 'fees-overview' },
   { label: 'Fee Statement & Ledger Export', keywords: 'fee statement charges credits balance csv', section: 'fees-statement' },
   { label: 'Pay Fees (M-Pesa STK & Bank Deposit)', keywords: 'pay fees mpesa stk push paybill bank deposit', section: 'fees-pay' },
@@ -167,6 +169,7 @@ const SEARCH_DIRECTORY: { label: string; keywords: string; section: StudentPorta
   { label: 'Official Documents & Uploaded Verification', keywords: 'documents admission letter handbook statement upload kcse', section: 'documents' },
   { label: 'Helpdesk, Lecturers, Hostels & Welfare', keywords: 'support ticket lecturer message hostel counselling', section: 'support' },
   { label: 'Security, MFA, Dark Mode & Guardian Consent', keywords: 'settings password mfa guardian parent audit theme dark light', section: 'settings' },
+  { label: 'My Duties, Events, Properties & Permissions', keywords: 'duties events properties permissions capabilities access scope', section: 'role-capabilities' },
   { label: 'Mobile Student Companion Hub', keywords: 'mobile companion app phone schedule assignments library documents cbt mpesa', section: 'mobile-companion' },
 ];
 
@@ -180,6 +183,15 @@ export default function StudentDashboard({
   const ctx = usePortalShellContext();
   const { theme, toggleTheme } = useTheme();
   const authCtx = useContext(AuthContext);
+  const {
+    profile: liveStudentProfile,
+    loading: studentProfileLoading,
+    error: studentProfileError,
+  } = useStudentMasterProfile(
+    authCtx?.user ?? null,
+    authCtx?.isAuthenticated ?? false,
+    authCtx?.isLoading ?? true
+  );
   const isDark = theme === 'dark';
   const [activePage, setActivePage] = useState<StudentPortalSection>(initialSection ?? 'dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -221,7 +233,60 @@ export default function StudentDashboard({
   }, [activeModal, mobileSheetOpen]);
 
   const state = studentPortalService.getState();
-  const profile = state.profile;
+
+  if (studentProfileLoading) {
+    return (
+      <div className="min-h-screen bg-[#F6F8FB] dark:bg-[#0B1322] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-3">
+          <GraduationCap size={34} className="mx-auto text-[#1769AA]" />
+          <h2 className="text-lg font-bold text-[#102D50] dark:text-white">
+            Loading Student Portal
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Verifying your institutional student record...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!liveStudentProfile || studentProfileError) {
+    return (
+      <div className="min-h-screen bg-[#F6F8FB] dark:bg-[#0B1322] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900 rounded-2xl p-6 space-y-4">
+          <ShieldCheck size={34} className="text-red-600" />
+          <h2 className="text-lg font-bold text-[#102D50] dark:text-white">
+            Student Record Verification Required
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            {studentProfileError ?? 'Your student record could not be verified.'}
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Your student dashboard will remain unavailable until your institutional account is correctly linked.
+          </p>
+          <button
+            type="button"
+            onClick={() => void authCtx?.refreshSession()}
+            className="w-full rounded-xl bg-[#102D50] hover:bg-[#1769AA] text-white p-3 font-bold text-sm transition-colors"
+          >
+            Verify Session Again
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await authCtx?.signOut().catch(() => {});
+              onLogout?.();
+            }}
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 p-3 font-bold text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const profile = liveStudentProfile;
   const fin = studentPortalService.getFinancialSummary();
   const engState = engagementService.getState();
 
@@ -1297,9 +1362,18 @@ export default function StudentDashboard({
 
                     {/* STUDENT SERVICES SHORTCUTS (FLAT HAIRLINE GRID) */}
                     <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
-                      <div className="px-5 py-4 border-b border-slate-200/75 dark:border-slate-800 flex items-center gap-2 text-[#102D50] dark:text-white">
-                        <Wallet size={18} className="text-[#1769AA] dark:text-blue-400" />
-                        <h3 className="text-sm font-semibold">Student Services</h3>
+                      <div className="px-5 py-4 border-b border-slate-200/75 dark:border-slate-800 flex items-center justify-between gap-2 text-[#102D50] dark:text-white">
+                        <div className="flex items-center gap-2">
+                          <Wallet size={18} className="text-[#1769AA] dark:text-blue-400" />
+                          <h3 className="text-sm font-semibold">Student Services</h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate('role-capabilities')}
+                          className="text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+                        >
+                          <ShieldCheck size={14} /> My Duties &amp; Access
+                        </button>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y divide-slate-200/70 dark:divide-slate-800">

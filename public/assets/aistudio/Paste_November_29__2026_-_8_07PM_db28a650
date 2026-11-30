@@ -1,0 +1,887 @@
+## **Next implementation slice: Examination Question Bank and Practical Examination Engine**
+
+This module provides the examination content and question delivery layer for HI-TECH College. It supports computer-based tests, written examinations, language assessments, practical ICT examinations and competency-based assessments.
+
+It should connect to the existing examination and submission records. It should not create a duplicate exam, student result or credential system.
+
+The key design principle is to separate **question authoring**, **exam paper construction**, **candidate delivery**, **answer storage** and **marking**.
+
+## **1. Supported question types**
+
+| Type              | Candidate interaction                    | Marking                              |
+| ----------------- | ---------------------------------------- | ------------------------------------ |
+| Single choice     | Select one answer                        | Automatic                            |
+| Multiple select   | Select several answers                   | Automatic, partial or negative marks |
+| True/False        | Select True or False                     | Automatic                            |
+| Short answer      | Enter text                               | Configurable automatic/manual        |
+| Fill in the blank | Complete missing words                   | Automatic with accepted variants     |
+| Numeric           | Enter a number                           | Automatic with tolerance             |
+| Matching          | Match pairs                              | Automatic, partial marks             |
+| Ordering          | Arrange items                            | Automatic, partial marks             |
+| Essay             | Write extended response                  | Lecturer/rubric                      |
+| Practical task    | Complete a real task and submit evidence | Lecturer/rubric                      |
+| Pronunciation     | Record spoken response                   | AI-assisted, human approval          |
+| Spelling          | Enter dictated or presented words        | Automatic                            |
+| Code exercise     | Write and submit code                    | Test cases plus lecturer review      |
+
+## **2. Prisma schema additions**
+
+These are proposed new models. First compare them with the existing question, paper, submission and answer models to avoid duplication.
+
+Add the enums:
+
+```
+enum QuestionBankStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  ARCHIVED
+}
+
+enum ExamQuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_SELECT
+  TRUE_FALSE
+  SHORT_ANSWER
+  FILL_BLANK
+  NUMERIC
+  MATCHING
+  ORDERING
+  ESSAY
+  PRACTICAL
+  PRONUNCIATION
+  SPELLING
+  CODE
+}
+
+enum ExamQuestionDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum ExamPaperStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PracticalSubmissionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+}
+```
+
+Add the question bank models:
+
+```
+model ExamQuestionBank {
+  id            String             @id @default(cuid())
+  code          String             @unique
+  title         String
+  description   String?
+  departmentId  String?
+  subjectId     String?
+  unitId        String?
+  createdById   String
+  status        QuestionBankStatus @default(DRAFT)
+  questions     ExamQuestionItem[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([departmentId, status])
+  @@index([subjectId, status])
+  @@index([unitId, status])
+}
+
+model ExamQuestionItem {
+  id              String                @id @default(cuid())
+  bankId          String
+  code            String                @unique
+  type            ExamQuestionType
+  difficulty      ExamQuestionDifficulty @default(BEGINNER)
+  title           String?
+  prompt          String
+  instructions    String?
+  points          Decimal               @db.Decimal(8, 2)
+  negativeMarks   Decimal               @default(0) @db.Decimal(8, 2)
+  partialMarking  Boolean               @default(false)
+  timeLimitSecs   Int?
+  options         Json?
+  answerKey       Json?
+  acceptedAnswers Json?
+  tolerance       Decimal?              @db.Decimal(12, 4)
+  rubricId        String?
+  media           Json?
+  practicalConfig Json?
+  tags            String[]              @default([])
+  status          QuestionBankStatus    @default(DRAFT)
+  version         Int                   @default(1)
+  createdById     String
+  approvedById    String?
+  approvedAt      DateTime?
+  bank            ExamQuestionBank      @relation(fields: [bankId], references: [id])
+  paperItems      ExamPaperItem[]
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([bankId, type, difficulty])
+  @@index([status, type])
+}
+
+model ExamPaper {
+  id              String          @id @default(cuid())
+  code            String          @unique
+  title           String
+  description     String?
+  examId          String
+  instructions    String?
+  durationMinutes Int
+  totalMarks      Decimal         @db.Decimal(8, 2)
+  passMarks       Decimal         @db.Decimal(8, 2)
+  randomizeOrder  Boolean         @default(true)
+  randomizeOptions Boolean        @default(true)
+  status          ExamPaperStatus @default(DRAFT)
+  createdById     String
+  approvedById    String?
+  approvedAt      DateTime?
+  items           ExamPaperItem[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([examId, status])
+}
+
+model ExamPaperItem {
+  id             String          @id @default(cuid())
+  paperId        String
+  questionId     String
+  sectionTitle   String?
+  marksOverride Decimal?         @db.Decimal(8, 2)
+  sortOrder      Int
+  required       Boolean         @default(true)
+  paper          ExamPaper       @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  question       ExamQuestionItem @relation(fields: [questionId], references: [id])
+
+  @@unique([paperId, questionId])
+  @@index([paperId, sortOrder])
+}
+```
+
+**Important:** `answerKey` must never be returned by candidate-facing endpoints. For production, use immutable question versions or snapshot the approved question content into the candidate's paper when the examination starts. Editing a question later must not change an examination already in progress.
+
+## **3. Secure question delivery service**
+
+Create `apps/api/src/services/exam-question-delivery.ts`.
+
+This service creates a candidate-specific paper snapshot. It returns only question content and candidate-visible options, never the answer key or marking configuration.
+
+```
+import { PrismaClient } from "@prisma/client";
+import { randomInt } from "node:crypto";
+
+const prisma = new PrismaClient();
+
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+
+  return result;
+}
+
+function publicQuestion(question: {
+  id: string;
+  type: string;
+  prompt: string;
+  instructions: string | null;
+  points: unknown;
+  options: unknown;
+  media: unknown;
+}) {
+  return {
+    id: question.id,
+    type: question.type,
+    prompt: question.prompt,
+    instructions: question.instructions,
+    points: Number(question.points),
+    options: question.options,
+    media: question.media,
+  };
+}
+
+export async function buildCandidatePaper(input: {
+  paperId: string;
+  studentId: string;
+  attemptId: string;
+}) {
+  const paper = await prisma.examPaper.findUnique({
+    where: { id: input.paperId },
+    include: {
+      items: {
+        include: {
+          question: true,
+        },
+        orderBy: { sortOrder: "asc" },
+      },
+    },
+  });
+
+  if (!paper || paper.status !== "PUBLISHED") {
+    throw new Error("PUBLISHED_PAPER_NOT_FOUND");
+  }
+
+  const attempt = await prisma.assessmentAttempt.findFirst({
+    where: {
+      id: input.attemptId,
+      studentId: input.studentId,
+      status: "IN_PROGRESS",
+    },
+  });
+
+  if (!attempt) {
+    throw new Error("ACTIVE_ATTEMPT_NOT_FOUND");
+  }
+
+  const items = paper.items.filter(
+    (item) => item.question.status === "APPROVED",
+  );
+
+  if (items.length === 0) {
+    throw new Error("PAPER_HAS_NO_APPROVED_QUESTIONS");
+  }
+
+  const ordered = paper.randomizeOrder ? shuffle(items) : items;
+
+  return {
+    paper: {
+      id: paper.id,
+      code: paper.code,
+      title: paper.title,
+      instructions: paper.instructions,
+      durationMinutes: paper.durationMinutes,
+      totalMarks: Number(paper.totalMarks),
+      passMarks: Number(paper.passMarks),
+    },
+    questions: ordered.map((item, index) => {
+      const question = publicQuestion(item.question);
+
+      let options = question.options;
+
+      if (
+        paper.randomizeOptions &&
+        Array.isArray(options) &&
+        question.type !== "MATCHING" &&
+        question.type !== "ORDERING"
+      ) {
+        options = shuffle(options);
+      }
+
+      return {
+        ...question,
+        options,
+        marks: item.marksOverride
+          ? Number(item.marksOverride)
+          : question.points,
+        position: index + 1,
+      };
+    }),
+  };
+}
+```
+
+**Integration warning:** This sample uses the earlier proposed `AssessmentAttempt` model as its attempt reference. Your existing exam attempt model should replace it if the examination system already has one. A production implementation must persist a fixed paper snapshot and its random seed so reconnecting candidates receive exactly the same paper and option order.
+
+Also, candidate delivery must check the candidate's session status and exam time window before returning any questions.
+
+## **4. Objective answer marking service**
+
+Create `apps/api/src/services/exam-objective-marking.ts`.
+
+This supports exact answers, accepted variants, numeric tolerance, partial marking and negative marking.
+
+```
+type MarkingConfig = {
+  type:
+    | "SINGLE_CHOICE"
+    | "MULTIPLE_SELECT"
+    | "TRUE_FALSE"
+    | "SHORT_ANSWER"
+    | "FILL_BLANK"
+    | "NUMERIC"
+    | "MATCHING"
+    | "ORDERING"
+    | "SPELLING";
+  answerKey: unknown;
+  acceptedAnswers?: unknown;
+  tolerance?: number | null;
+  points: number;
+  negativeMarks?: number;
+  partialMarking?: boolean;
+};
+
+type MarkingResult = {
+  isCorrect: boolean;
+  pointsAwarded: number;
+  maximumMarks: number;
+  requiresHumanMarking: boolean;
+};
+
+function normalizeText(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function equalSets(a: unknown[], b: unknown[]): boolean {
+  const left = a.map(normalizeText).sort();
+  const right = b.map(normalizeText).sort();
+
+  return (
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
+}
+
+export function markObjectiveAnswer(
+  config: MarkingConfig,
+  response: unknown,
+): MarkingResult {
+  const maximumMarks = config.points;
+  const negativeMarks = config.negativeMarks ?? 0;
+
+  const result = (
+    correct: boolean,
+    marks: number,
+  ): MarkingResult => ({
+    isCorrect: correct,
+    pointsAwarded: Math.max(
+      -negativeMarks,
+      Math.min(maximumMarks, marks),
+    ),
+    maximumMarks,
+    requiresHumanMarking: false,
+  });
+
+  switch (config.type) {
+    case "SINGLE_CHOICE":
+    case "TRUE_FALSE": {
+      const correct =
+        normalizeText(response) === normalizeText(config.answerKey);
+
+      return result(correct, correct ? maximumMarks : -negativeMarks);
+    }
+
+    case "SHORT_ANSWER":
+    case "FILL_BLANK":
+    case "SPELLING": {
+      const accepted = [
+        config.answerKey,
+        ...asArray(config.acceptedAnswers),
+      ];
+
+      const correct = accepted.some(
+        (answer) => normalizeText(answer) === normalizeText(response),
+      );
+
+      return result(correct, correct ? maximumMarks : -negativeMarks);
+    }
+
+    case "NUMERIC": {
+      const actual = Number(response);
+      const expected = Number(config.answerKey);
+
+      if (!Number.isFinite(actual) || !Number.isFinite(expected)) {
+        return result(false, -negativeMarks);
+      }
+
+      const correct =
+        Math.abs(actual - expected) <= (config.tolerance ?? 0);
+
+      return result(correct, correct ? maximumMarks : -negativeMarks);
+    }
+
+    case "MULTIPLE_SELECT": {
+      const expected = asArray(config.answerKey);
+      const actual = asArray(response);
+
+      if (!config.partialMarking) {
+        const correct = equalSets(expected, actual);
+        return result(
+          correct,
+          correct ? maximumMarks : -negativeMarks,
+        );
+      }
+
+      const correctSelections = actual.filter((answer) =>
+        expected.some(
+          (expectedAnswer) =>
+            normalizeText(answer) === normalizeText(expectedAnswer),
+        ),
+      ).length;
+
+      const incorrectSelections = actual.length - correctSelections;
+
+      const marksPerCorrect = maximumMarks / Math.max(expected.length, 1);
+      const marksPerIncorrect =
+        negativeMarks / Math.max(expected.length, 1);
+
+      const marks =
+        correctSelections * marksPerCorrect -
+        incorrectSelections * marksPerIncorrect;
+
+      return result(
+        correctSelections === expected.length &&
+          incorrectSelections === 0,
+        marks,
+      );
+    }
+
+    case "MATCHING": {
+      const expected = config.answerKey as Record<string, unknown>;
+      const actual = response as Record<string, unknown>;
+
+      if (
+        !expected ||
+        !actual ||
+        typeof expected !== "object" ||
+        typeof actual !== "object"
+      ) {
+        return result(false, -negativeMarks);
+      }
+
+      const entries = Object.entries(expected);
+      const correctPairs = entries.filter(
+        ([key, value]) =>
+          normalizeText(actual[key]) === normalizeText(value),
+      ).length;
+
+      const marks = config.partialMarking
+        ? (correctPairs / Math.max(entries.length, 1)) * maximumMarks
+        : correctPairs === entries.length
+          ? maximumMarks
+          : -negativeMarks;
+
+      return result(
+        correctPairs === entries.length,
+        marks,
+      );
+    }
+
+    case "ORDERING": {
+      const expected = asArray(config.answerKey);
+      const actual = asArray(response);
+
+      if (!config.partialMarking) {
+        const correct = expected.every(
+          (value, index) =>
+            normalizeText(value) === normalizeText(actual[index]),
+        );
+
+        return result(
+          correct,
+          correct ? maximumMarks : -negativeMarks,
+        );
+      }
+
+      const correctPositions = expected.filter(
+        (value, index) =>
+          normalizeText(value) === normalizeText(actual[index]),
+      ).length;
+
+      const marks =
+        (correctPositions / Math.max(expected.length, 1)) *
+        maximumMarks;
+
+      return result(
+        correctPositions === expected.length,
+        marks,
+      );
+    }
+
+    default:
+      return {
+        isCorrect: false,
+        pointsAwarded: 0,
+        maximumMarks,
+        requiresHumanMarking: true,
+      };
+  }
+}
+```
+
+For essay, practical, code and pronunciation questions, this service must not invent an automatic score. Those answers go into the manual marking queue or an AI-assisted review queue that requires a lecturer's approval.
+
+## **5. Practical examination submission workflow**
+
+Practical examinations should assess the student's ability to complete a real task using software or equipment, not simply answer a multiple-choice question.
+
+Examples:
+
+- MS Word: format a document, create a table, insert a header and footer, save the file.
+- Excel: create formulas, apply formatting, produce a chart and submit the workbook.
+- PowerPoint: prepare a presentation with specified slides and design requirements.
+- Networking: configure a network in Packet Tracer and submit the project file.
+- Programming: write a working program, submit source code and provide test evidence.
+- Database: create tables, relationships, queries and reports.
+- Graphic design: create a design using the specified application and export the required format.
+
+### **Practical task configuration**
+
+Store this configuration in `ExamQuestionItem.practicalConfig`:
+
+```
+export type PracticalTaskConfig = {
+  application: string;
+  taskTitle: string;
+  taskInstructions: string[];
+  requiredFiles: {
+    label: string;
+    acceptedExtensions: string[];
+    required: boolean;
+  }[];
+  requiredEvidence: {
+    label: string;
+    description: string;
+    required: boolean;
+  }[];
+  rubricId?: string;
+  allowMultipleSubmissions: boolean;
+  maxSubmissions: number;
+  requireOriginalSourceFile: boolean;
+  requireScreenshots: boolean;
+  requireLecturerReview: boolean;
+};
+```
+
+For example, an Excel task might specify `.xlsx` as the required source file, a screenshot of the completed chart, and a lecturer rubric covering formulas, formatting and accuracy.
+
+### **Practical submission model**
+
+If the existing Document Management System already stores uploaded files, store document IDs rather than duplicating file storage.
+
+```
+model PracticalTaskSubmission {
+  id              String                   @id @default(cuid())
+  examQuestionId  String
+  studentId       String
+  examAttemptId   String
+  status          PracticalSubmissionStatus @default(NOT_STARTED)
+  documentIds     String[]                 @default([])
+  evidenceNotes   String?
+  submissionCount Int                      @default(0)
+  startedAt       DateTime?
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  reviewedById    String?
+  reviewFeedback  String?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@unique([examQuestionId, studentId, examAttemptId])
+  @@index([studentId, status])
+  @@index([examQuestionId, status])
+}
+```
+
+`documentIds` must reference documents the student is authorised to submit and the examiner is authorised to inspect. The upload process must validate file size, extension, MIME type, malware scanning status and document ownership.
+
+### **Practical submission service**
+
+Create `apps/api/src/services/practical-exam.ts`.
+
+```
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+type SubmitPracticalTaskInput = {
+  examQuestionId: string;
+  studentId: string;
+  examAttemptId: string;
+  documentIds: string[];
+  evidenceNotes?: string;
+};
+
+export async function startPracticalTask(input: {
+  examQuestionId: string;
+  studentId: string;
+  examAttemptId: string;
+}) {
+  const attempt = await prisma.assessmentAttempt.findFirst({
+    where: {
+      id: input.examAttemptId,
+      studentId: input.studentId,
+      status: "IN_PROGRESS",
+    },
+  });
+
+  if (!attempt) {
+    throw new Error("ACTIVE_EXAM_ATTEMPT_NOT_FOUND");
+  }
+
+  const question = await prisma.examQuestionItem.findFirst({
+    where: {
+      id: input.examQuestionId,
+      type: "PRACTICAL",
+      status: "APPROVED",
+    },
+    select: { id: true },
+  });
+
+  if (!question) {
+    throw new Error("PRACTICAL_TASK_NOT_FOUND");
+  }
+
+  return prisma.practicalTaskSubmission.upsert({
+    where: {
+      examQuestionId_studentId_examAttemptId: {
+        examQuestionId: input.examQuestionId,
+        studentId: input.studentId,
+        examAttemptId: input.examAttemptId,
+      },
+    },
+    create: {
+      examQuestionId: input.examQuestionId,
+      studentId: input.studentId,
+      examAttemptId: input.examAttemptId,
+      status: "IN_PROGRESS",
+      startedAt: new Date(),
+    },
+    update: {
+      status: "IN_PROGRESS",
+      startedAt: new Date(),
+    },
+  });
+}
+
+export async function submitPracticalTask(
+  input: SubmitPracticalTaskInput,
+) {
+  const documentIds = [...new Set(input.documentIds)];
+
+  if (documentIds.length === 0) {
+    throw new Error("PRACTICAL_EVIDENCE_REQUIRED");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const attempt = await tx.assessmentAttempt.findFirst({
+      where: {
+        id: input.examAttemptId,
+        studentId: input.studentId,
+        status: "IN_PROGRESS",
+      },
+    });
+
+    if (!attempt) {
+      throw new Error("ACTIVE_EXAM_ATTEMPT_NOT_FOUND");
+    }
+
+    const existing = await tx.practicalTaskSubmission.findUnique({
+      where: {
+        examQuestionId_studentId_examAttemptId: {
+          examQuestionId: input.examQuestionId,
+          studentId: input.studentId,
+          examAttemptId: input.examAttemptId,
+        },
+      },
+    });
+
+    if (!existing || existing.status !== "IN_PROGRESS") {
+      throw new Error("PRACTICAL_TASK_NOT_IN_PROGRESS");
+    }
+
+    // TODO: Check every document against the existing DMS:
+    // - document belongs to this student
+    // - document is uploaded and malware-scanned
+    // - document is permitted for this exam task
+    // - document is not already restricted or deleted
+
+    return tx.practicalTaskSubmission.update({
+      where: { id: existing.id },
+      data: {
+        status: "SUBMITTED",
+        documentIds,
+        evidenceNotes: input.evidenceNotes?.trim(),
+        submissionCount: { increment: 1 },
+        submittedAt: new Date(),
+      },
+    });
+  });
+}
+
+export async function reviewPracticalTask(input: {
+  submissionId: string;
+  lecturerId: string;
+  accepted: boolean;
+  feedback: string;
+}) {
+  if (input.feedback.trim().length < 5) {
+    throw new Error("REVIEW_FEEDBACK_REQUIRED");
+  }
+
+  return prisma.practicalTaskSubmission.updateMany({
+    where: {
+      id: input.submissionId,
+      status: "SUBMITTED",
+    },
+    data: {
+      status: input.accepted ? "ACCEPTED" : "REJECTED",
+      reviewedAt: new Date(),
+      reviewedById: input.lecturerId,
+      reviewFeedback: input.feedback.trim(),
+    },
+  });
+}
+```
+
+This is a starting workflow. Replace the `AssessmentAttempt` reference with the actual examination attempt model if the existing examination system uses a different model. The `TODO` document checks are mandatory integration work, not optional production enhancements.
+
+## **6. Question bank management permissions and API**
+
+Use these permissions in the existing RBAC system.
+
+| Permission               | Allowed operations           |
+| ------------------------ | ---------------------------- |
+| `exam.questions.view`    | View approved questions      |
+| `exam.questions.create`  | Create questions             |
+| `exam.questions.edit`    | Edit draft questions         |
+| `exam.questions.approve` | Approve questions            |
+| `exam.questions.archive` | Archive questions            |
+| `exam.papers.create`     | Build examination papers     |
+| `exam.papers.approve`    | Approve examination papers   |
+| `exam.papers.publish`    | Publish examination papers   |
+| `exam.practical.review`  | Review practical submissions |
+| `exam.marking.view`      | View marking queues          |
+| `exam.marking.submit`    | Submit lecturer marks        |
+| `exam.marking.moderate`  | Moderate marks               |
+
+Suggested routes to add to the existing examination router:
+
+| Method | Endpoint                            | Purpose                   |
+| ------ | ----------------------------------- | ------------------------- |
+| GET    | `/question-banks`                   | List question banks       |
+| POST   | `/question-banks`                   | Create question bank      |
+| POST   | `/question-banks/:id/questions`     | Add question              |
+| PATCH  | `/questions/:id`                    | Edit draft question       |
+| POST   | `/questions/:id/approve`            | Approve question          |
+| GET    | `/questions/:id/history`            | View question versions    |
+| POST   | `/papers`                           | Create paper              |
+| POST   | `/papers/:id/questions`             | Add questions to paper    |
+| POST   | `/papers/:id/approve`               | Approve paper             |
+| POST   | `/papers/:id/publish`               | Publish paper             |
+| GET    | `/attempts/:id/practical-tasks`     | List practical tasks      |
+| POST   | `/practical-tasks/:id/start`        | Start practical task      |
+| POST   | `/practical-tasks/:id/submit`       | Submit practical evidence |
+| POST   | `/practical-submissions/:id/review` | Lecturer review           |
+
+## **7. Staff and student interfaces**
+
+**Staff — Question Bank**
+
+# **248**
+
+Questions
+
+# **18**
+
+Awaiting approval
+
+# **12**
+
+Examination papers
+
+# **34**
+
+Practical submissions
+
+**Question bank actions**
+
+Create question
+
+Import questions
+
+Build paper
+
+Review questions
+
+Mark submissions
+
+Illustrative dashboard values, not live college records.
+
+**Student — Exam and Assessment**
+
+**Practical: Excel Assessment**
+
+In progress
+
+Complete the spreadsheet task and submit the required evidence.
+
+1. Open the examination instructions.
+2. Download the provided task file.
+3. Complete the task using Microsoft Excel.
+4. Upload your completed workbook.
+5. Submit your evidence for lecturer review.
+
+Submission status
+
+Not submitted
+
+## **8. Required corrections before production**
+
+There are several important controls to implement before using this code in live examinations:
+
+1. **Use the actual examination attempt model.** The sample currently references the proposed `AssessmentAttempt`; reconcile it with the existing examination models.
+2. **Freeze question versions.** Published papers must retain their exact question text, options, marks and order for each candidate.
+3. **Enforce submission limits.** The practical submission service must check `maxSubmissions` and `allowMultipleSubmissions` from the task configuration.
+4. **Validate document ownership.** Connect practical uploads to the central DMS and its malware scanning and access-control workflow.
+5. **Prevent duplicate grading.** Make marking operations transactional and protect against concurrent submissions.
+6. **Validate answer structures.** Matching, ordering and multiple-select answers need strict schema validation, not just type casting.
+7. **Keep answer keys private.** They must only be accessible to authorised marking services.
+8. **Preserve examination evidence.** Record question versions, candidate responses, timestamps, document hashes and all marking changes in the audit system.
+
+## **9. Verification commands**
+
+After reconciling the schema and existing model relations:
+
+```
+cd apps/api
+
+npx prisma format
+npx prisma validate
+
+npx prisma migrate dev --name add_exam_question_bank
+
+npx prisma generate
+npx tsc --noEmit
+```
+
+Test at least these cases:
+
+- A lecturer cannot publish an unapproved question.
+- A student cannot access an answer key.
+- A published paper remains unchanged after a question is edited.
+- A disconnected candidate receives the same paper after reconnecting.
+- Numeric answers respect the configured tolerance.
+- Multiple-select answers support the configured partial-marking policy.
+- Practical submissions reject unauthorised documents.
+- A lecturer cannot approve their own marks when independent approval is required.
+
+**Next implementation slice:** AI-assisted examination creation and marking, including question generation from lecturer notes, question difficulty calibration, plagiarism indicators, practical code execution in a sandbox, essay marking suggestions, rubric-based feedback, and mandatory human approval before marks become official.
+
+Implementation status: Proposed design and code only. No repository files have been modified, and no migrations or tests have been run.

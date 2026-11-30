@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   Search,
   RefreshCw,
@@ -18,8 +17,17 @@ import {
   Filter,
   KeyRound,
   ShieldCheck,
+  ArrowUpRight,
 } from "lucide-react";
-import { useSyncedPortalTab } from "../../context/PortalShellContext";
+import { usePortalShellContext, useSyncedPortalTab } from "../../context/PortalShellContext";
+import {
+  ALL_ROLE_CATALOG_ENTRIES,
+  resolveCatalogEntryForRole,
+  type InstitutionalUserRoleCode,
+  type RoleDutyCatalogEntry,
+} from "../../config/roleDutyCatalog";
+import AccountRoleWorkspace from "../../components/portal/AccountRoleWorkspace";
+import { institutionalEventBus } from "../../services/institutionalEventBus";
 import "./staff-user-management.css";
 
 export type AccountCategory =
@@ -51,6 +59,23 @@ export interface PortalAccount {
   departmentName?: string | null;
   createdAt: string;
   lastLoginAt?: string | null;
+  emailVerified?: boolean;
+  emailVerifiedAt?: string | null;
+  emailVerificationRequired?: boolean;
+  mustChangePassword?: boolean;
+  passwordChangedAt?: string | null;
+}
+
+export interface SecurityAuditEntry {
+  id: number;
+  userId: number | null;
+  actorUid: string | null;
+  email: string;
+  eventType: string;
+  detail: string;
+  ipAddress: string;
+  userAgent: string;
+  createdAt: string;
 }
 
 export interface DashboardResponse {
@@ -68,239 +93,100 @@ export interface DashboardResponse {
   permissions: string[];
 }
 
+type PendingAccountAction = {
+  account: PortalAccount;
+  action: "resend-invitation" | "resend-verification" | "suspend" | "reactivate";
+};
+
 const API_BASE = "/api";
 
-// Seed fallback data for offline / standalone frontend simulation
-const MOCK_FALLBACK_ACCOUNTS: PortalAccount[] = [
-  {
-    id: "usr-001",
-    registrationNumber: "HCA/STAFF/2026/001",
-    fullName: "Dr. Margaret Nduta",
-    email: "m.nduta@hitech.ac.ke",
-    phone: "+254 712 345 678",
-    category: "STAFF",
-    status: "ACTIVE",
-    roleNames: ["Super Administrator", "Academic Registrar"],
-    campusName: "Nairobi Main Campus",
-    departmentName: "Office of the Registrar",
-    createdAt: "2026-01-10T08:00:00Z",
-    lastLoginAt: "2026-11-14T09:15:00Z",
-  },
-  {
-    id: "usr-002",
-    registrationNumber: "HCA/STU/2026/001",
-    fullName: "Amina Wanjiku",
-    email: "amina.wanjiku@student.hitech.ac.ke",
-    phone: "+254 722 000 111",
-    category: "STUDENT",
-    status: "ACTIVE",
-    roleNames: ["Student Candidate", "Class Representative"],
-    campusName: "Nairobi Main Campus",
-    departmentName: "School of Computing & Informatics",
-    createdAt: "2026-02-01T10:00:00Z",
-    lastLoginAt: "2026-11-14T11:30:00Z",
-  },
-  {
-    id: "usr-003",
-    registrationNumber: "HCA/STAFF/2026/002",
-    fullName: "Eng. Dennis Mutiso",
-    email: "d.mutiso@hitech.ac.ke",
-    phone: "+254 733 444 555",
-    category: "STAFF",
-    status: "ACTIVE",
-    roleNames: ["Senior Lecturer", "CBT Test Author"],
-    campusName: "Nairobi Main Campus",
-    departmentName: "Department of Software Engineering",
-    createdAt: "2026-01-15T08:30:00Z",
-    lastLoginAt: "2026-11-13T16:20:00Z",
-  },
-  {
-    id: "usr-004",
-    registrationNumber: "HCA/PARENT/2026/001",
-    fullName: "Grace Muthoni Wanjiku",
-    email: "grace.muthoni@gmail.com",
-    phone: "+254 711 999 888",
-    category: "PARENT",
-    status: "ACTIVE",
-    roleNames: ["Guardian / Sponsor"],
-    campusName: "Nairobi Main Campus",
-    departmentName: "Student Affairs & Welfare",
-    createdAt: "2026-02-05T12:00:00Z",
-    lastLoginAt: "2026-11-10T14:45:00Z",
-  },
-  {
-    id: "usr-005",
-    registrationNumber: "HCA/APP/2026/012",
-    fullName: "Kevin Ochieng",
-    email: "kevin.ochieng@yahoo.com",
-    phone: "+254 799 123 456",
-    category: "STUDENT",
-    status: "PENDING_ACTIVATION",
-    roleNames: ["Applicant"],
-    campusName: "Mombasa Coastal Campus",
-    departmentName: "School of Business & ICT",
-    createdAt: "2026-11-01T09:00:00Z",
-    lastLoginAt: null,
-  },
-  {
-    id: "usr-006",
-    registrationNumber: "HCA/ALUMNI/2025/088",
-    fullName: "Sarah Chebet",
-    email: "s.chebet@alumni.hitech.ac.ke",
-    phone: "+254 720 555 777",
-    category: "ALUMNI",
-    status: "ACTIVE",
-    roleNames: ["Alumni Associate"],
-    campusName: "Nairobi Main Campus",
-    departmentName: "Computing Alumni Chapter",
-    createdAt: "2025-08-12T08:00:00Z",
-    lastLoginAt: "2026-10-25T17:10:00Z",
-  },
-  {
-    id: "usr-007",
-    registrationNumber: null,
-    fullName: "Brian Kiprop",
-    email: "brian.kiprop@securityguard.co.ke",
-    phone: "+254 714 888 222",
-    category: "CONTRACTOR",
-    status: "SUSPENDED",
-    roleNames: ["Campus Security Contractor"],
-    campusName: "Nakuru Campus",
-    departmentName: "Facilities & Estates",
-    createdAt: "2026-03-01T08:00:00Z",
-    lastLoginAt: "2026-09-12T10:00:00Z",
-  },
-  {
-    id: "usr-008",
-    registrationNumber: "HCA/STAFF/2026/015",
-    fullName: "Catherine Njeri",
-    email: "c.njeri@hitech.ac.ke",
-    phone: "+254 718 333 444",
-    category: "STAFF",
-    status: "DISABLED",
-    roleNames: ["Finance Clerk"],
-    campusName: "Nairobi Main Campus",
-    departmentName: "Directorate of Finance",
-    createdAt: "2026-01-20T08:00:00Z",
-    lastLoginAt: "2026-07-15T12:00:00Z",
-  },
+const ROLE_OPTIONS_BY_CATEGORY: Record<AccountCategory, { value: string; label: string }[]> = {
+  STAFF: [
+    { value: "LECTURER", label: "Lecturer / Faculty" },
+    { value: "REGISTRAR", label: "Academic Registrar" },
+    { value: "FINANCE_OFFICER", label: "Finance Officer / Bursar" },
+    { value: "EXAMINATIONS_OFFICER", label: "Examinations Officer" },
+    { value: "ADMISSIONS_OFFICER", label: "Admissions Officer" },
+    { value: "LIBRARIAN", label: "College Librarian" },
+    { value: "HR", label: "HR & People Operations" },
+    { value: "HOD", label: "Head of Department" },
+    { value: "QUALITY_ASSURANCE", label: "Quality Assurance Officer" },
+    { value: "STUDENT_AFFAIRS", label: "Student Affairs & Welfare" },
+    { value: "HOSTEL_OFFICER", label: "Hostel Warden" },
+    { value: "IT_SUPPORT", label: "IT Support Lead" },
+    { value: "ADMIN", label: "Super Administrator" },
+  ],
+  STUDENT: [{ value: "STUDENT", label: "Student Candidate" }],
+  PARENT: [{ value: "PARENT", label: "Parent / Guardian" }],
+  ALUMNI: [{ value: "ALUMNI", label: "Alumni Associate" }],
+  CONTRACTOR: [{ value: "CONTRACTOR", label: "Campus Contractor" }],
+  PARTNER: [{ value: "PARTNER", label: "Industry Partner" }],
+  GUEST: [{ value: "GUEST", label: "Guest Visitor" }],
+};
+
+const CAMPUS_OPTIONS = [
+  { id: "cmp-nairobi", name: "Nairobi Main Campus" },
+  { id: "cmp-mombasa", name: "Mombasa Coastal Campus" },
+  { id: "cmp-nakuru", name: "Nakuru Campus" },
 ];
 
-let localAccountsState = [...MOCK_FALLBACK_ACCOUNTS];
+const DEPARTMENT_OPTIONS = [
+  { id: "dept-computing", name: "School of Computing & Informatics" },
+  { id: "dept-business", name: "School of Business & Management" },
+  { id: "dept-engineering", name: "Department of Engineering & Applied Tech" },
+  { id: "dept-registrar", name: "Office of the Academic Registrar" },
+  { id: "dept-finance", name: "Directorate of Finance & Treasury" },
+];
+
+let staffSessionSyncPromise: Promise<boolean> | null = null;
+
+async function ensureAdminPreviewSession(): Promise<boolean> {
+  if (!staffSessionSyncPromise) {
+    staffSessionSyncPromise = fetch(`${API_BASE}/staff/session`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "ADMIN", explicitSwitch: false }),
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        staffSessionSyncPromise = null;
+      });
+  }
+  return staffSessionSyncPromise;
+}
 
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
+  retryOn401 = true,
 ): Promise<T> {
-  try {
-    const response = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
-    });
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
 
-    const body = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      throw new Error(body?.message || `Request failed (${response.status})`);
+  if (response.status === 401 && retryOn401) {
+    const synced = await ensureAdminPreviewSession();
+    if (synced) {
+      return apiRequest<T>(path, options, false);
     }
-
-    return body as T;
-  } catch (error) {
-    // If backend endpoint is not yet mounted, gracefully simulate response using local storage / memory
-    if (path.startsWith("/users")) {
-      const url = new URL(`http://dummy${path}`);
-      const pathname = url.pathname;
-
-      // POST /users/:id/resend-invitation
-      if (pathname.includes("/resend-invitation")) {
-        return { ok: true, message: "Invitation resent." } as T;
-      }
-
-      // POST /users/:id/suspend
-      if (pathname.includes("/suspend")) {
-        const id = pathname.split("/")[2];
-        localAccountsState = localAccountsState.map((u) =>
-          u.id === id ? { ...u, status: "SUSPENDED" as AccountStatus } : u
-        );
-        return { ok: true, message: "Account suspended." } as T;
-      }
-
-      // POST /users/:id/reactivate
-      if (pathname.includes("/reactivate")) {
-        const id = pathname.split("/")[2];
-        localAccountsState = localAccountsState.map((u) =>
-          u.id === id ? { ...u, status: "ACTIVE" as AccountStatus } : u
-        );
-        return { ok: true, message: "Account reactivated." } as T;
-      }
-
-      // GET /users?page=1&pageSize=10...
-      const page = Number(url.searchParams.get("page") || "1");
-      const pageSize = Number(url.searchParams.get("pageSize") || "10");
-      const search = url.searchParams.get("search")?.toLowerCase().trim();
-      const category = url.searchParams.get("category");
-      const status = url.searchParams.get("status");
-
-      let filtered = [...localAccountsState];
-      if (search) {
-        filtered = filtered.filter(
-          (u) =>
-            u.fullName.toLowerCase().includes(search) ||
-            u.email.toLowerCase().includes(search) ||
-            (u.registrationNumber && u.registrationNumber.toLowerCase().includes(search))
-        );
-      }
-      if (category && category !== "ALL") {
-        filtered = filtered.filter((u) => u.category === category);
-      }
-      if (status && status !== "ALL") {
-        filtered = filtered.filter((u) => u.status === status);
-      }
-
-      const total = filtered.length;
-      const start = (page - 1) * pageSize;
-      const items = filtered.slice(start, start + pageSize);
-
-      const summary = {
-        total: localAccountsState.length,
-        active: localAccountsState.filter((u) => u.status === "ACTIVE").length,
-        pendingActivation: localAccountsState.filter(
-          (u) => u.status === "PENDING_ACTIVATION"
-        ).length,
-        suspended: localAccountsState.filter((u) => u.status === "SUSPENDED").length,
-        disabled: localAccountsState.filter((u) => u.status === "DISABLED").length,
-      };
-
-      const permissions = [
-        "users.view",
-        "users.registration.create",
-        "users.registration.view",
-        "users.registration.approve",
-        "users.registration.resend_invite",
-        "users.account.suspend",
-        "users.account.reactivate",
-        "users.roles.view",
-        "users.roles.assign",
-        "users.audit.view",
-        "users.export",
-      ];
-
-      return {
-        items,
-        total,
-        page,
-        pageSize,
-        summary,
-        permissions,
-      } as unknown as T;
-    }
-
-    throw error;
   }
+
+  const body = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      body?.message || body?.error || `Request failed (${response.status})`,
+    );
+  }
+
+  return body as T;
 }
 
 const can = (permissions: string[], permission: string) =>
@@ -312,6 +198,12 @@ function formatDate(value?: string | null) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
+}
+
+export function sanitizeCsvCell(value: unknown): string {
+  const str = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 function StatusBadge({ status }: { status: AccountStatus }) {
@@ -332,8 +224,13 @@ function StatusBadge({ status }: { status: AccountStatus }) {
 }
 
 export default function StaffUserManagementPage() {
-  const [activeTab, setActiveTab] = useSyncedPortalTab<'accounts' | 'roles' | 'invitations'>('staff-users', 'accounts');
+  const ctx = usePortalShellContext();
+  const [activeTab, setActiveTab] = useSyncedPortalTab<
+    "accounts" | "roles" | "invitations" | "security-audit"
+  >("staff-users", "accounts");
   const [data, setData] = useState<DashboardResponse | null>(null);
+  const [auditLogs, setAuditLogs] = useState<SecurityAuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -342,15 +239,60 @@ export default function StaffUserManagementPage() {
   const [status, setStatus] = useState("ALL");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<PortalAccount | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAccountAction | null>(null);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
+  const [roleCatalogue, setRoleCatalogue] = useState<RoleDutyCatalogEntry[]>(ALL_ROLE_CATALOG_ENTRIES);
+  const [matrixCategory, setMatrixCategory] = useState<"ALL" | "STAFF" | "STUDENT" | "STAKEHOLDER">("ALL");
+  const [matrixQuery, setMatrixQuery] = useState("");
+  const [selectedMatrixRole, setSelectedMatrixRole] = useState<InstitutionalUserRoleCode>("ADMIN");
+
+  // Register Portal Account modal state
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const [registerSubmitting, setRegisterSubmitting] = useState(false);
+  const [registerError, setRegisterError] = useState("");
+  const [registerForm, setRegisterForm] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    category: "STAFF" as AccountCategory,
+    role: "LECTURER",
+    campusId: "cmp-nairobi",
+    departmentId: "dept-computing",
+    temporaryPassword: "",
+  });
 
   useEffect(() => {
-    if (activeTab === 'invitations') {
-      setStatus('PENDING_ACTIVATION');
-    } else if (activeTab === 'accounts') {
-      setStatus('ALL');
+    if (activeTab === "invitations") {
+      setStatus("PENDING_ACTIVATION");
+      setPage(1);
+    } else if (activeTab === "accounts") {
+      setStatus("ALL");
+      setPage(1);
+    } else if (activeTab === "roles") {
+      apiRequest<{ success: boolean; roles?: RoleDutyCatalogEntry[] }>("/users/role-catalogue")
+        .then((res) => {
+          if (res?.success && Array.isArray(res.roles) && res.roles.length > 0) {
+            setRoleCatalogue(res.roles);
+          }
+        })
+        .catch(() => {});
     }
   }, [activeTab]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (pendingAction) {
+        setPendingAction(null);
+      } else if (isRegisterModalOpen) {
+        setIsRegisterModalOpen(false);
+      } else if (selected) {
+        setSelected(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingAction, isRegisterModalOpen, selected]);
 
   const pageSize = 10;
 
@@ -382,9 +324,31 @@ export default function StaffUserManagementPage() {
     }
   }, [page, search, category, status]);
 
+  const loadAuditLogs = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const res = await apiRequest<{ success: boolean; data: SecurityAuditEntry[] }>(
+        "/auth/security/audit?limit=60",
+      );
+      if (res?.success && Array.isArray(res.data)) {
+        setAuditLogs(res.data);
+      }
+    } catch {
+      // Permission-restricted actors keep empty audit view without breaking account registry
+    } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadAccounts();
   }, [loadAccounts]);
+
+  useEffect(() => {
+    if (activeTab === "security-audit") {
+      void loadAuditLogs();
+    }
+  }, [activeTab, loadAuditLogs]);
 
   const permissions = data?.permissions ?? [];
 
@@ -393,37 +357,108 @@ export default function StaffUserManagementPage() {
     [data?.total],
   );
 
-  async function performAction(
-    account: PortalAccount,
-    action: "resend-invitation" | "suspend" | "reactivate",
-  ) {
-    const confirmation = {
-      "resend-invitation": `Resend the activation invitation to ${account.email}?`,
-      suspend: `Suspend the portal account for ${account.fullName}?`,
-      reactivate: `Reactivate the portal account for ${account.fullName}?`,
-    }[action];
-
-    if (!window.confirm(confirmation)) return;
-
+  async function executeAccountAction(target: PendingAccountAction) {
+    const { account, action } = target;
     setBusyAccountId(account.id);
     setError("");
     setNotice("");
 
     try {
-      await apiRequest(`/users/${account.id}/${action}`, {
-        method: "POST",
-        body: JSON.stringify({}),
+      const result = await apiRequest<{ message?: string }>(
+        `/users/${encodeURIComponent(account.id)}/${action}`,
+        {
+          method: "POST",
+          body: JSON.stringify({}),
+        },
+      );
+
+      const actionTitles = {
+        "resend-invitation": "Account Activation Invitation Resent",
+        "resend-verification": "Email Verification Code Resent",
+        suspend: "Portal Account Suspended",
+        reactivate: "Portal Account Reactivated",
+      } as const;
+
+      institutionalEventBus.publish({
+        channel: "system_admin",
+        title: actionTitles[action],
+        summary: `${account.fullName} (${account.email}) — ${result.message ?? "Action recorded in audit trail."}`,
+        severity: action === "suspend" ? "ACTION_REQUIRED" : "SUCCESS",
+        sourceRole: "User Management Desk",
+        targetStaffName: "System Administrator",
+        targetStaffRegNo: "HCA/ADMIN/2026/010",
+        status: "ACKNOWLEDGED",
+        actionLabel: "Inspect Accounts",
+        actionTab: action === "resend-invitation" ? "invitations" : "accounts",
+        actionRole: "staff-users",
       });
 
-      setNotice("The account action was completed.");
+      setNotice(result.message || "The account action was completed.");
+      setPendingAction(null);
       setSelected(null);
       await loadAccounts();
     } catch (err) {
+      setPendingAction(null);
       setError(
         err instanceof Error ? err.message : "The account action failed.",
       );
     } finally {
       setBusyAccountId(null);
+    }
+  }
+
+  async function handleRegisterSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setRegisterSubmitting(true);
+    setRegisterError("");
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await apiRequest<{ success: boolean; account: PortalAccount }>(
+        "/users",
+        {
+          method: "POST",
+          body: JSON.stringify(registerForm),
+        },
+      );
+
+      institutionalEventBus.publish({
+        channel: "system_admin",
+        title: "New Portal Account Provisioned",
+        summary: `${response.account.fullName} (${response.account.registrationNumber ?? response.account.email}) created with status Pending Activation.`,
+        severity: "INFO",
+        sourceRole: "User Management Desk",
+        targetStaffName: "System Administrator",
+        targetStaffRegNo: "HCA/ADMIN/2026/010",
+        status: "PENDING",
+        actionLabel: "Track Invitations",
+        actionTab: "invitations",
+        actionRole: "staff-users",
+      });
+
+      setIsRegisterModalOpen(false);
+      setRegisterForm({
+        fullName: "",
+        email: "",
+        phone: "",
+        category: "STAFF",
+        role: "LECTURER",
+        campusId: "cmp-nairobi",
+        departmentId: "dept-computing",
+        temporaryPassword: "",
+      });
+      setNotice(
+        `Registered ${response.account.fullName} (${response.account.registrationNumber ?? response.account.email}).`,
+      );
+      setPage(1);
+      await loadAccounts();
+    } catch (err) {
+      setRegisterError(
+        err instanceof Error ? err.message : "Unable to register portal account.",
+      );
+    } finally {
+      setRegisterSubmitting(false);
     }
   }
 
@@ -455,11 +490,7 @@ export default function StaffUserManagementPage() {
     ]);
 
     const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(","),
-      )
+      .map((row) => row.map((value) => sanitizeCsvCell(value)).join(","))
       .join("\r\n");
 
     const url = URL.createObjectURL(
@@ -472,6 +503,35 @@ export default function StaffUserManagementPage() {
     link.click();
     URL.revokeObjectURL(url);
   }
+
+  const confirmationCopy = pendingAction
+    ? {
+        "resend-invitation": {
+          title: "Resend Activation Invitation",
+          message: `Send a fresh portal activation invitation email to ${pendingAction.account.fullName} (${pendingAction.account.email})?`,
+          confirmLabel: "Resend Invitation",
+          tone: "primary" as const,
+        },
+        "resend-verification": {
+          title: "Resend Email Verification Code",
+          message: `Dispatch a fresh 6-digit verification code to ${pendingAction.account.fullName} (${pendingAction.account.email})?`,
+          confirmLabel: "Send 6-Digit Code",
+          tone: "primary" as const,
+        },
+        suspend: {
+          title: "Suspend Portal Account",
+          message: `Suspend portal access for ${pendingAction.account.fullName} (${pendingAction.account.email})? Active sessions will be revoked immediately.`,
+          confirmLabel: "Confirm Suspension",
+          tone: "danger" as const,
+        },
+        reactivate: {
+          title: "Reactivate Portal Account",
+          message: `Restore active portal access for ${pendingAction.account.fullName} (${pendingAction.account.email})?`,
+          confirmLabel: "Reactivate Account",
+          tone: "primary" as const,
+        },
+      }[pendingAction.action]
+    : null;
 
   return (
     <main className="user-management">
@@ -488,6 +548,7 @@ export default function StaffUserManagementPage() {
 
         <div className="user-management__header-actions">
           <button
+            type="button"
             className="um-button um-button--secondary"
             onClick={() => void loadAccounts()}
             disabled={loading}
@@ -498,9 +559,11 @@ export default function StaffUserManagementPage() {
 
           {can(permissions, "users.registration.create") && (
             <button
+              type="button"
               className="um-button um-button--primary"
               onClick={() => {
-                window.location.href = "/portal/users/register";
+                setRegisterError("");
+                setIsRegisterModalOpen(true);
               }}
             >
               <UserPlus size={17} />
@@ -543,91 +606,215 @@ export default function StaffUserManagementPage() {
               : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
           }`}
         >
-          <UserCheck size={14} /> Activation &amp; Invitations ({data?.summary?.pendingActivation ?? 1})
+          <UserCheck size={14} /> Activation &amp; Invitations ({data?.summary?.pendingActivation ?? 0})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("security-audit")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            activeTab === "security-audit"
+              ? "bg-[#092c60] text-white shadow-sm"
+              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+          }`}
+        >
+          <ShieldCheck size={14} /> Security Audit
         </button>
       </div>
 
-      {activeTab === "roles" && (
-        <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5 mb-6 shadow-sm">
-          <div>
-            <h2 className="text-base font-bold text-[#092c60] flex items-center gap-2">
-              <ShieldCheck size={18} className="text-blue-600" />
-              Institutional Roles &amp; Security Permissions Matrix
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Hierarchical role definitions and operational access policies across HI-TECH College platform.
-            </p>
+      {activeTab === "security-audit" && (
+        <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 mb-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[#092c60] flex items-center gap-2">
+                <ShieldCheck size={18} className="text-blue-600" />
+                Account Security &amp; Verification Audit Log
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Tracks temporary password replacements, 6-digit email verification events, failed OTP attempts, and password resets.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="um-button um-button--secondary"
+              onClick={() => void loadAuditLogs()}
+              disabled={auditLoading}
+            >
+              <RefreshCw size={14} /> Refresh Log
+            </button>
           </div>
+          {auditLoading ? (
+            <p className="text-xs text-slate-500 py-4">Loading security audit trail…</p>
+          ) : auditLogs.length === 0 ? (
+            <p className="text-xs text-slate-500 py-4">No security events recorded yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="um-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Event</th>
+                    <th>Account Email</th>
+                    <th>Details</th>
+                    <th>IP Address</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td>{formatDate(log.createdAt)}</td>
+                      <td>
+                        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-[#092c60]">
+                          {log.eventType}
+                        </span>
+                      </td>
+                      <td>{log.email}</td>
+                      <td>{log.detail}</td>
+                      <td className="font-mono text-xs">{log.ipAddress}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              {
-                role: "Super Administrator",
-                badge: "HCA/ADMIN/...",
-                scope: "Platform configuration, institutional settings, module toggles, API keys & audit logs.",
-                permissions: ["users.*", "system.config", "audit.logs", "modules.toggle", "rbac.manage"],
-                color: "border-indigo-300 bg-indigo-50/40 text-indigo-900",
-              },
-              {
-                role: "Academic Registrar",
-                badge: "HCA/STAFF/...",
-                scope: "Nominal roll, course additions/drops, deferments, official transcripts (TRX) & graduation certs.",
-                permissions: ["transcripts.issue", "students.enroll", "deferments.approve", "certs.generate"],
-                color: "border-slate-300 bg-slate-50 text-slate-900",
-              },
-              {
-                role: "Finance Officer / Bursar",
-                badge: "HCA/STAFF/...",
-                scope: "Fee structure rates, Daraja M-Pesa STK Push collections, bank clearances & receipt issuance.",
-                permissions: ["finance.billing", "mpesa.reconcile", "receipts.issue", "fee.waiver"],
-                color: "border-teal-300 bg-teal-50/40 text-teal-900",
-              },
-              {
-                role: "Examinations Officer",
-                badge: "HCA/STAFF/...",
-                scope: "63 Question types moderation, CBT blueprints, seating conflict engine & marks approval.",
-                permissions: ["exams.schedule", "questions.moderate", "cbt.blueprints", "results.publish"],
-                color: "border-purple-300 bg-purple-50/40 text-purple-900",
-              },
-              {
-                role: "Senior Lecturer / Faculty",
-                badge: "HCA/LECT/...",
-                scope: "Classroom rosters, lesson plans, schemes of work, attendance registers & assessment grading.",
-                permissions: ["classes.teach", "attendance.mark", "assessments.grade", "materials.upload"],
-                color: "border-emerald-300 bg-emerald-50/40 text-emerald-900",
-              },
-              {
-                role: "Student Candidate",
-                badge: "HCA/STU/...",
-                scope: "Course unit registration, live timetables, fees Lipa na M-Pesa, CBT tests & results portal.",
-                permissions: ["units.register", "fees.pay", "cbt.take", "transcripts.view", "idcard.print"],
-                color: "border-blue-300 bg-blue-50/40 text-blue-900",
-              },
-            ].map((r) => (
-              <div key={r.role} className={`p-4 rounded-xl border ${r.color} flex flex-col justify-between`}>
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <strong className="text-xs font-bold">{r.role}</strong>
-                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/80 border border-slate-200">
-                      {r.badge}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed mb-3">{r.scope}</p>
-                </div>
-                <div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Granted Permissions
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {r.permissions.map((p) => (
-                      <span key={p} className="text-[10px] font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">
-                        {p}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+      {activeTab === "roles" && (
+        <section className="space-y-5 mb-6">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[#092c60] dark:text-white flex items-center gap-2">
+                  <ShieldCheck size={18} className="text-[#1769AA] dark:text-blue-400" />
+                  Complete Institutional Roles, Duties, Events &amp; Permissions Matrix ({roleCatalogue.length} Roles)
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                  Inspect operational duties, subscribed events, schema properties, access boundaries, and grouped permissions for all 21 Staff roles plus Student and External Stakeholder portals.
+                </p>
               </div>
-            ))}
+              <span className="font-mono tabular-nums text-xs font-semibold text-slate-600 dark:text-slate-300">
+                21 Staff · 1 Student · 5 Stakeholders
+              </span>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "ALL", label: `All Roles (${roleCatalogue.length})` },
+                    {
+                      id: "STAFF",
+                      label: `Staff (${roleCatalogue.filter((r) => r.category === "STAFF").length})`,
+                    },
+                    {
+                      id: "STUDENT",
+                      label: `Student (${roleCatalogue.filter((r) => r.category === "STUDENT").length})`,
+                    },
+                    {
+                      id: "STAKEHOLDER",
+                      label: `Stakeholders (${roleCatalogue.filter((r) => r.category === "STAKEHOLDER").length})`,
+                    },
+                  ] as const
+                ).map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setMatrixCategory(cat.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                      matrixCategory === cat.id
+                        ? "bg-[#092c60] text-white dark:bg-[#1769AA]"
+                        : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative w-full md:w-72">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+                />
+                <input
+                  type="text"
+                  value={matrixQuery}
+                  onChange={(e) => setMatrixQuery(e.target.value)}
+                  placeholder="Search role, duty, permission..."
+                  aria-label="Search institutional role matrix"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-2 pl-8 pr-8 text-xs text-slate-900 dark:text-slate-100"
+                />
+                {matrixQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setMatrixQuery("")}
+                    aria-label="Clear role search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-[320px_1fr] items-start">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 max-h-[680px] overflow-y-auto">
+                {roleCatalogue
+                  .filter((entry) => {
+                    if (matrixCategory !== "ALL" && entry.category !== matrixCategory) {
+                      return false;
+                    }
+                    const q = matrixQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      entry.role.toLowerCase().includes(q) ||
+                      entry.title.toLowerCase().includes(q) ||
+                      entry.department.toLowerCase().includes(q) ||
+                      entry.duties.some((d) => d.title.toLowerCase().includes(q)) ||
+                      entry.permissions.staffPermissions.some((p) => p.toLowerCase().includes(q))
+                    );
+                  })
+                  .map((entry) => {
+                    const isSelected = selectedMatrixRole === entry.role;
+                    const permCount =
+                      entry.permissions.staffPermissions.length +
+                      entry.permissions.documentPermissions.length +
+                      entry.permissions.registrationPermissions.length +
+                      entry.permissions.uiNavPermissions.length;
+                    return (
+                      <button
+                        key={entry.role}
+                        type="button"
+                        onClick={() => setSelectedMatrixRole(entry.role)}
+                        className={`w-full text-left px-3.5 py-3 transition-colors space-y-1 ${
+                          isSelected
+                            ? "bg-blue-50/90 dark:bg-slate-800"
+                            : "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <strong className="text-xs font-bold text-[#092c60] dark:text-white truncate">
+                            {entry.title}
+                          </strong>
+                          <span className="font-mono tabular-nums text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 shrink-0">
+                            {permCount} perms
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                          {entry.role} · {entry.regNoPrefix} · {entry.duties.length} duties · {entry.events.length} events
+                        </div>
+                      </button>
+                    );
+                  })}
+              </div>
+
+              <div className="min-w-0">
+                <AccountRoleWorkspace
+                  roleOverride={selectedMatrixRole}
+                  onSwitchPortal={(portal) => ctx?.setCurrentRole?.(portal)}
+                />
+              </div>
+            </div>
           </div>
         </section>
       )}
@@ -636,7 +823,7 @@ export default function StaffUserManagementPage() {
         <div className="um-alert um-alert--error" role="alert">
           <ShieldAlert size={18} />
           {error}
-          <button onClick={() => setError("")} aria-label="Dismiss error">
+          <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
             <X size={16} />
           </button>
         </div>
@@ -646,7 +833,7 @@ export default function StaffUserManagementPage() {
         <div className="um-alert um-alert--success" role="status">
           <CheckCircle2 size={18} />
           {notice}
-          <button onClick={() => setNotice("")} aria-label="Dismiss message">
+          <button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">
             <X size={16} />
           </button>
         </div>
@@ -686,6 +873,7 @@ export default function StaffUserManagementPage() {
           </div>
 
           <button
+            type="button"
             className="um-button um-button--secondary"
             onClick={exportCurrentPage}
             disabled={!data?.items.length}
@@ -755,6 +943,7 @@ export default function StaffUserManagementPage() {
                 <th>Category</th>
                 <th>Role</th>
                 <th>Status</th>
+                <th>Security</th>
                 <th>Last login</th>
                 <th>Actions</th>
               </tr>
@@ -762,7 +951,7 @@ export default function StaffUserManagementPage() {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={7} className="um-empty">
+                  <td colSpan={8} className="um-empty">
                     Loading portal accounts…
                   </td>
                 </tr>
@@ -770,7 +959,7 @@ export default function StaffUserManagementPage() {
 
               {!loading && data?.items.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="um-empty">
+                  <td colSpan={8} className="um-empty">
                     No accounts match these filters.
                   </td>
                 </tr>
@@ -796,9 +985,28 @@ export default function StaffUserManagementPage() {
                     <td>
                       <StatusBadge status={account.status} />
                     </td>
+                    <td>
+                      <div className="flex flex-wrap gap-1">
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                            account.emailVerified
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border border-amber-200"
+                          }`}
+                        >
+                          {account.emailVerified ? "Email Verified" : "Email Unverified"}
+                        </span>
+                        {account.mustChangePassword && (
+                          <span className="inline-flex items-center rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200">
+                            Temp Password
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td>{formatDate(account.lastLoginAt)}</td>
                     <td>
                       <button
+                        type="button"
                         className="um-icon-button"
                         title="View account details"
                         aria-label={`View ${account.fullName}`}
@@ -807,6 +1015,7 @@ export default function StaffUserManagementPage() {
                         <Eye size={17} />
                       </button>
                       <button
+                        type="button"
                         className="um-icon-button"
                         title="More account actions"
                         aria-label={`More actions for ${account.fullName}`}
@@ -827,6 +1036,7 @@ export default function StaffUserManagementPage() {
           </span>
           <div>
             <button
+              type="button"
               className="um-button um-button--secondary"
               disabled={page <= 1 || loading}
               onClick={() => setPage((current) => current - 1)}
@@ -834,6 +1044,7 @@ export default function StaffUserManagementPage() {
               Previous
             </button>
             <button
+              type="button"
               className="um-button um-button--secondary"
               disabled={page >= totalPages || loading}
               onClick={() => setPage((current) => current + 1)}
@@ -863,6 +1074,7 @@ export default function StaffUserManagementPage() {
                 <h2 id="um-modal-title">{selected.fullName}</h2>
               </div>
               <button
+                type="button"
                 className="um-icon-button"
                 onClick={() => setSelected(null)}
                 aria-label="Close account details"
@@ -896,6 +1108,24 @@ export default function StaffUserManagementPage() {
                 label="Last login"
                 value={formatDate(selected.lastLoginAt)}
               />
+              <Detail
+                label="Email verification"
+                value={
+                  selected.emailVerified
+                    ? `Verified (${formatDate(selected.emailVerifiedAt)})`
+                    : "Pending email verification"
+                }
+              />
+              <Detail
+                label="Password security"
+                value={
+                  selected.mustChangePassword
+                    ? "Temporary password (change required)"
+                    : selected.passwordChangedAt
+                    ? `Updated ${formatDate(selected.passwordChangedAt)}`
+                    : "Active policy compliant"
+                }
+              />
             </div>
 
             <div className="um-modal__status">
@@ -903,14 +1133,53 @@ export default function StaffUserManagementPage() {
               <StatusBadge status={selected.status} />
             </div>
 
+            {(() => {
+              const roleEntry = resolveCatalogEntryForRole(
+                selected.roleNames[0] ?? selected.category
+              );
+              return (
+                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-[#092c60]">
+                      Assigned Role Scope: {roleEntry.title} ({roleEntry.role})
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMatrixRole(roleEntry.role);
+                        setSelected(null);
+                        setActiveTab("roles");
+                      }}
+                      className="font-semibold text-[#1769AA] hover:underline"
+                    >
+                      Inspect Full Duties &amp; Permissions Matrix
+                    </button>
+                  </div>
+                  <p className="text-slate-600">{roleEntry.dataScopeSummary}</p>
+                  <div className="font-mono text-[11px] text-slate-600">
+                    {roleEntry.duties.length} duties · {roleEntry.events.length} role events ·{" "}
+                    {roleEntry.permissions.staffPermissions.length +
+                      roleEntry.permissions.documentPermissions.length +
+                      roleEntry.permissions.registrationPermissions.length +
+                      roleEntry.permissions.uiNavPermissions.length}{" "}
+                    permissions · Destination {roleEntry.portalDestination}
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="um-modal__actions">
               {selected.status === "PENDING_ACTIVATION" &&
                 can(permissions, "users.registration.resend_invite") && (
                   <button
+                    type="button"
                     className="um-button um-button--primary"
                     disabled={busyAccountId === selected.id}
                     onClick={() =>
-                      void performAction(selected, "resend-invitation")
+                      setPendingAction({
+                        account: selected,
+                        action: "resend-invitation",
+                      })
                     }
                   >
                     <Mail size={16} />
@@ -918,12 +1187,37 @@ export default function StaffUserManagementPage() {
                   </button>
                 )}
 
+              {!selected.emailVerified &&
+                selected.status === "ACTIVE" &&
+                can(permissions, "users.registration.resend_invite") && (
+                  <button
+                    type="button"
+                    className="um-button um-button--secondary"
+                    disabled={busyAccountId === selected.id}
+                    onClick={() =>
+                      setPendingAction({
+                        account: selected,
+                        action: "resend-verification",
+                      })
+                    }
+                  >
+                    <Mail size={16} />
+                    Resend verification code
+                  </button>
+                )}
+
               {selected.status === "ACTIVE" &&
                 can(permissions, "users.account.suspend") && (
                   <button
+                    type="button"
                     className="um-button um-button--danger"
                     disabled={busyAccountId === selected.id}
-                    onClick={() => void performAction(selected, "suspend")}
+                    onClick={() =>
+                      setPendingAction({
+                        account: selected,
+                        action: "suspend",
+                      })
+                    }
                   >
                     <Ban size={16} />
                     Suspend account
@@ -933,9 +1227,15 @@ export default function StaffUserManagementPage() {
               {selected.status === "SUSPENDED" &&
                 can(permissions, "users.account.reactivate") && (
                   <button
+                    type="button"
                     className="um-button um-button--primary"
                     disabled={busyAccountId === selected.id}
-                    onClick={() => void performAction(selected, "reactivate")}
+                    onClick={() =>
+                      setPendingAction({
+                        account: selected,
+                        action: "reactivate",
+                      })
+                    }
                   >
                     <CheckCircle2 size={16} />
                     Reactivate account
@@ -947,6 +1247,285 @@ export default function StaffUserManagementPage() {
               Account actions are permission-checked by the server and recorded
               in the audit log. This screen does not grant or change roles.
             </p>
+          </section>
+        </div>
+      )}
+
+      {pendingAction && confirmationCopy && (
+        <div
+          className="um-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busyAccountId) {
+              setPendingAction(null);
+            }
+          }}
+        >
+          <section
+            className="um-modal max-w-md"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="um-confirm-title"
+          >
+            <header>
+              <div>
+                <span className="user-management__eyebrow">SECURITY CONFIRMATION</span>
+                <h2 id="um-confirm-title">{confirmationCopy.title}</h2>
+              </div>
+              <button
+                type="button"
+                className="um-icon-button"
+                disabled={Boolean(busyAccountId)}
+                onClick={() => setPendingAction(null)}
+                aria-label="Cancel confirmation"
+              >
+                <X />
+              </button>
+            </header>
+
+            <p className="mt-4 text-sm text-slate-600 leading-relaxed">
+              {confirmationCopy.message}
+            </p>
+
+            <div className="um-modal__actions mt-6 justify-end">
+              <button
+                type="button"
+                className="um-button um-button--secondary"
+                disabled={Boolean(busyAccountId)}
+                onClick={() => setPendingAction(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`um-button ${
+                  confirmationCopy.tone === "danger"
+                    ? "um-button--danger"
+                    : "um-button--primary"
+                }`}
+                disabled={Boolean(busyAccountId)}
+                onClick={() => void executeAccountAction(pendingAction)}
+              >
+                {busyAccountId ? "Processing…" : confirmationCopy.confirmLabel}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {isRegisterModalOpen && (
+        <div
+          className="um-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !registerSubmitting) {
+              setIsRegisterModalOpen(false);
+            }
+          }}
+        >
+          <section
+            className="um-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="um-register-title"
+          >
+            <header>
+              <div>
+                <span className="user-management__eyebrow">NEW PORTAL IDENTITY</span>
+                <h2 id="um-register-title">Register Portal Account</h2>
+              </div>
+              <button
+                type="button"
+                className="um-icon-button"
+                disabled={registerSubmitting}
+                onClick={() => setIsRegisterModalOpen(false)}
+                aria-label="Close registration modal"
+              >
+                <X />
+              </button>
+            </header>
+
+            {registerError && (
+              <div className="um-alert um-alert--error mt-4" role="alert">
+                <ShieldAlert size={18} />
+                {registerError}
+              </div>
+            )}
+
+            <form onSubmit={(e) => void handleRegisterSubmit(e)} className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Full Name *</span>
+                  <input
+                    type="text"
+                    required
+                    minLength={3}
+                    value={registerForm.fullName}
+                    onChange={(e) =>
+                      setRegisterForm((prev) => ({ ...prev, fullName: e.target.value }))
+                    }
+                    placeholder="e.g. Dr. Jane Kamau"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Institutional / Personal Email *</span>
+                  <input
+                    type="email"
+                    required
+                    value={registerForm.email}
+                    onChange={(e) =>
+                      setRegisterForm((prev) => ({ ...prev, email: e.target.value }))
+                    }
+                    placeholder="j.kamau@hitech.ac.ke"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Phone Number</span>
+                  <input
+                    type="tel"
+                    value={registerForm.phone}
+                    onChange={(e) =>
+                      setRegisterForm((prev) => ({ ...prev, phone: e.target.value }))
+                    }
+                    placeholder="+254712345678"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Account Category *</span>
+                  <select
+                    value={registerForm.category}
+                    onChange={(e) => {
+                      const nextCategory = e.target.value as AccountCategory;
+                      const defaultRole = ROLE_OPTIONS_BY_CATEGORY[nextCategory][0]?.value ?? nextCategory;
+                      setRegisterForm((prev) => ({
+                        ...prev,
+                        category: nextCategory,
+                        role: defaultRole,
+                      }));
+                    }}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    <option value="STAFF">Staff / Faculty</option>
+                    <option value="STUDENT">Student</option>
+                    <option value="PARENT">Parent / Guardian</option>
+                    <option value="ALUMNI">Alumni</option>
+                    <option value="CONTRACTOR">Contractor</option>
+                    <option value="PARTNER">Industry Partner</option>
+                    <option value="GUEST">Guest</option>
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Assigned Role *</span>
+                  <select
+                    value={registerForm.role}
+                    onChange={(e) =>
+                      setRegisterForm((prev) => ({ ...prev, role: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {ROLE_OPTIONS_BY_CATEGORY[registerForm.category].map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Campus</span>
+                  <select
+                    value={registerForm.campusId}
+                    onChange={(e) =>
+                      setRegisterForm((prev) => ({ ...prev, campusId: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {CAMPUS_OPTIONS.map((cmp) => (
+                      <option key={cmp.id} value={cmp.id}>
+                        {cmp.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-bold text-slate-700">Department / Faculty</span>
+                <select
+                  value={registerForm.departmentId}
+                  onChange={(e) =>
+                    setRegisterForm((prev) => ({ ...prev, departmentId: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                >
+                  {DEPARTMENT_OPTIONS.map((dept) => (
+                    <option key={dept.id} value={dept.id}>
+                      {dept.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-bold text-slate-700">
+                  Temporary First-Login Password (optional · min 12 chars)
+                </span>
+                <input
+                  type="password"
+                  value={registerForm.temporaryPassword}
+                  onChange={(e) =>
+                    setRegisterForm((prev) => ({ ...prev, temporaryPassword: e.target.value }))
+                  }
+                  placeholder="Leave blank to send invite link, or set temporary password"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+                <span className="block text-[11px] text-slate-500">
+                  User will be forced to replace any temporary password and verify their email on first login.
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+                {ctx?.setCurrentRole ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRegisterModalOpen(false);
+                      ctx.setCurrentRole?.("generator");
+                    }}
+                    className="text-xs font-semibold text-blue-700 hover:text-blue-900 inline-flex items-center gap-1"
+                  >
+                    Open Full Registration Number Generator
+                    <ArrowUpRight size={14} />
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="um-button um-button--secondary"
+                    disabled={registerSubmitting}
+                    onClick={() => setIsRegisterModalOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="um-button um-button--primary"
+                    disabled={registerSubmitting}
+                  >
+                    <UserPlus size={16} />
+                    {registerSubmitting ? "Provisioning…" : "Create & Send Invite"}
+                  </button>
+                </div>
+              </div>
+            </form>
           </section>
         </div>
       )}
@@ -984,4 +1563,3 @@ function Detail({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-

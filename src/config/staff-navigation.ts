@@ -4,6 +4,16 @@ import { ROLE_TO_STAFF_PERMISSIONS } from '../../server/modules/staff/staff.perm
 const roleEventPerms = (role: StaffRole): string[] =>
   (ROLE_TO_STAFF_PERMISSIONS[role] ?? []).filter((p) => p.startsWith('event.'));
 
+const roleAcademicDomainPerms = (role: StaffRole): string[] =>
+  (ROLE_TO_STAFF_PERMISSIONS[role] ?? []).filter(
+    (p) =>
+      p.startsWith('event.') ||
+      p.startsWith('analytics.') ||
+      p.startsWith('interventions.') ||
+      p.startsWith('skills.') ||
+      p.startsWith('exam.')
+  );
+
 export type StaffRole =
   | 'ADMIN'
   | 'PRINCIPAL'
@@ -47,6 +57,7 @@ export interface StaffUserAccount {
   campus: string;
   allowedCampuses: string[];
   permissions: string[];
+  documentPermissions?: string[];
   restrictedFrom: string[];
   dataScopeSummary: string;
 }
@@ -102,6 +113,8 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'erp.generator.access',
       'platform.baseline.read',
       'teaching.policy.configure',
+      'admin.certification.manage',
+      'exams.invigilate.sessions',
       'website.content.view',
       'website.staff.view',
       'website.staff.create',
@@ -114,7 +127,7 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'website.department.publish',
       'website.department.assign_staff',
       'website.content.approve',
-      ...roleEventPerms('ADMIN'),
+      ...roleAcademicDomainPerms('ADMIN'),
     ],
     restrictedFrom: ['Confidential Student Counselling Notes', 'Private HR Medical Files', 'Restricted Student Medical Absence Evidence', 'Direct Exam Script Altering'],
     dataScopeSummary: 'All campuses · Governance, users, roles & escalation policy (confidential medical/counselling records excluded)',
@@ -158,7 +171,7 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'website.department.publish',
       'website.department.assign_staff',
       'website.content.approve',
-      ...roleEventPerms('PRINCIPAL'),
+      ...roleAcademicDomainPerms('PRINCIPAL'),
     ],
     restrictedFrom: ['Raw Student Counselling Case Text', 'Individual Exam Answer Scripts'],
     dataScopeSummary: 'Institutional oversight · Teaching & attendance oversight, escalated absence resolution & executive approvals',
@@ -183,6 +196,7 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'teaching.view',
       'teaching.absence.review',
       'teaching.reports.view',
+      'admin.certification.manage',
       'erp.generator.access',
       'comms.broadcast.manage',
       'sis.students.read',
@@ -196,7 +210,7 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'website.department.edit',
       'website.department.assign_staff',
       'website.content.approve',
-      ...roleEventPerms('REGISTRAR'),
+      ...roleAcademicDomainPerms('REGISTRAR'),
     ],
     restrictedFrom: ['HR Payroll & Salaries', 'M-Pesa Daraja Settlement Keys', 'Procurement Vendor Bids'],
     dataScopeSummary: 'Academic Registry · Student records, unit registration, completion & TRX transcripts',
@@ -281,7 +295,8 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'sis.students.read',
       'staff.documents.read',
       'staff.support.access',
-      ...roleEventPerms('LECTURER'),
+      'exams.invigilate.sessions',
+      ...roleAcademicDomainPerms('LECTURER'),
     ],
     restrictedFrom: ['Student Fee Statements', 'Other Staff Salaries & Contracts', 'Institutional Admissions Decisions'],
     dataScopeSummary: 'Assigned Teaching Groups · Allocated units, timetables, student attendance & CAT/CBT authoring',
@@ -362,11 +377,12 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'staff.documents.read',
       'staff.registration.view',
       'staff.support.access',
+      'exams.invigilate.sessions',
       'website.content.view',
       'website.staff.view',
       'website.department.view',
       'website.department.edit',
-      ...roleEventPerms('HOD'),
+      ...roleAcademicDomainPerms('HOD'),
     ],
     restrictedFrom: ['Other Departments Private Files', 'Finance Treasury Controls', 'HR Payroll'],
     dataScopeSummary: 'Department Scope · School of Computing lecturers, unit allocations, scheme approvals & exam moderation',
@@ -411,9 +427,12 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'exams.cbt.manage',
       'exams.moderation.manage',
       'exams.cards.issue',
+      'exams.invigilate.sessions',
+      'admin.certification.manage',
       'sis.students.read',
       'staff.documents.read',
       'staff.support.access',
+      ...roleAcademicDomainPerms('EXAMINATIONS_OFFICER'),
     ],
     restrictedFrom: ['Finance Cashbook & M-Pesa', 'HR Contracts', 'Hostel Welfare Notes'],
     dataScopeSummary: 'Examinations Board · KNEC/CDACC/KASNEB timetables, 63-type CBT bank, moderation & results release',
@@ -438,7 +457,7 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'staff.documents.read',
       'staff.support.access',
       'platform.baseline.read',
-      ...roleEventPerms('QUALITY_ASSURANCE'),
+      ...roleAcademicDomainPerms('QUALITY_ASSURANCE'),
     ],
     restrictedFrom: ['Private Student Counselling Records', 'HR Salary Figures'],
     dataScopeSummary: 'TVETA & QMS Compliance · Accreditation frameworks, campus audit cycles, findings & safe CSV exports',
@@ -661,6 +680,7 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
 export const SHARED_STAFF_NAV: StaffNavItem[] = [
   { label: 'Dashboard', path: '/staff/dashboard', icon: 'LayoutDashboard' },
   { label: 'My Profile', path: '/staff/profile', icon: 'User' },
+  { label: 'My Duties & Permissions', path: '/staff/duties', icon: 'ShieldCheck' },
   { label: 'My Tasks', path: '/staff/tasks', icon: 'ClipboardList' },
   { label: 'Messages', path: '/staff/messages', icon: 'MessageSquare' },
   { label: 'Notifications', path: '/staff/notifications', icon: 'Bell' },
@@ -672,6 +692,7 @@ export const SHARED_STAFF_NAV: StaffNavItem[] = [
   { label: 'Manual Registration', path: '/staff/admin/users/manual-registration', icon: 'UserPlus', permission: 'staff.registration.view' },
   { label: 'Documents', path: '/staff/documents', icon: 'Folder', permission: 'staff.documents.read' },
   { label: 'Digital Signatures', path: '/staff/signatures', icon: 'FilePenLine', permission: 'staff.documents.read' },
+  { label: 'Central QR Management', path: '/staff/qr-codes', icon: 'QrCode' },
   { label: 'Account Security & MFA', path: '/staff/security', icon: 'ShieldCheck' },
   { label: 'Support Centre', path: '/staff/support', icon: 'LifeBuoy', permission: 'staff.support.access' },
   { label: 'Settings', path: '/staff/settings', icon: 'Settings' },
@@ -680,7 +701,19 @@ export const SHARED_STAFF_NAV: StaffNavItem[] = [
 export const ROLE_STAFF_NAV: Record<StaffRole, StaffNavItem[]> = {
   ADMIN: [
     { label: 'Users & Role Access', path: '/staff/admin/users', icon: 'ShieldCheck', permission: 'admin.users.manage' },
+    { label: 'Certification Candidates', path: '/staff/admin/candidates', icon: 'Users', permission: 'admin.certification.manage' },
+    { label: 'Classes & Programmes', path: '/staff/admin/classes', icon: 'Layers', permission: 'admin.certification.manage' },
+    { label: 'Modules & Assignments', path: '/staff/admin/modules', icon: 'BookOpen', permission: 'admin.certification.manage' },
+    { label: 'Exam Credit Ledger', path: '/staff/admin/credits', icon: 'Wallet', permission: 'admin.certification.manage' },
+    { label: 'Student Progression', path: '/staff/admin/progression', icon: 'GraduationCap', permission: 'admin.certification.manage' },
+    { label: 'Central Question Bank', path: '/staff/admin/question-bank', icon: 'ClipboardCheck', permission: 'admin.certification.manage' },
+    { label: 'Results & QR Certificates', path: '/staff/admin/results-certificates', icon: 'Award', permission: 'admin.certification.manage' },
+    { label: 'Skills, Rubrics & AI Studio', path: '/staff/admin/skills-studio', icon: 'Sparkles', permission: 'admin.certification.manage' },
+    { label: 'Exam Analytics', path: '/staff/analytics', icon: 'ChartNoAxesCombined', permission: 'analytics.exams.view' },
+    { label: 'Academic Interventions', path: '/staff/interventions', icon: 'HeartHandshake', permission: 'interventions.plan.manage' },
+    { label: 'Invigilator Operations', path: '/staff/invigilator', icon: 'MonitorCheck', permission: 'exams.invigilate.sessions' },
     { label: 'Campuses & Departments', path: '/staff/admin/campuses', icon: 'Building2', permission: 'admin.campuses.read' },
+    { label: 'Document System Config', path: '/staff/admin/document-config', icon: 'FolderCheck', permission: 'teaching.policy.configure' },
     { label: 'Attendance Escalation Policy', path: '/staff/admin/attendance-policy', icon: 'Gauge', permission: 'teaching.policy.configure' },
     { label: 'Central Reg Generator', path: '/staff/module/generator', icon: 'Network', permission: 'erp.generator.access' },
     { label: 'Workflows & Approvals', path: '/staff/admin/approvals', icon: 'CheckCircle', permission: 'admin.workflows.approve' },
@@ -690,7 +723,10 @@ export const ROLE_STAFF_NAV: Record<StaffRole, StaffNavItem[]> = {
   PRINCIPAL: [
     { label: 'Teaching & Attendance Oversight', path: '/staff/principal/attendance', icon: 'ClipboardCheck', permission: 'principal.performance.read' },
     { label: 'Institutional Performance', path: '/staff/principal/performance', icon: 'ChartNoAxesCombined', permission: 'principal.performance.read' },
+    { label: 'Exam Analytics', path: '/staff/analytics', icon: 'ChartNoAxesCombined', permission: 'analytics.exams.view' },
+    { label: 'Academic Interventions', path: '/staff/interventions', icon: 'HeartHandshake', permission: 'interventions.plan.manage' },
     { label: 'Executive Approvals', path: '/staff/principal/approvals', icon: 'CheckCircle', permission: 'principal.approvals.manage' },
+    { label: 'Document System Config', path: '/staff/admin/document-config', icon: 'FolderCheck', permission: 'teaching.policy.configure' },
     { label: 'Quality & TVETA Reports', path: '/staff/module/quality-reports', icon: 'TrendingUp', permission: 'principal.reports.read' },
     { label: 'Policy & Compliance', path: '/staff/module/campus-services', icon: 'ShieldCheck', permission: 'principal.reports.read' },
     { label: 'Feature Register & Baseline', path: '/staff/admin/baseline', icon: 'ClipboardCheck', permission: 'platform.baseline.read' },
@@ -698,6 +734,8 @@ export const ROLE_STAFF_NAV: Record<StaffRole, StaffNavItem[]> = {
   REGISTRAR: [
     { label: 'Registrar & Transcripts', path: '/staff/module/registrar', icon: 'FileText', permission: 'registrar.transcripts.issue' },
     { label: 'Attendance & Teaching Reports', path: '/staff/principal/attendance', icon: 'ClipboardCheck', permission: 'registrar.records.manage' },
+    { label: 'Exam Analytics', path: '/staff/analytics', icon: 'ChartNoAxesCombined', permission: 'analytics.exams.view' },
+    { label: 'Academic Interventions', path: '/staff/interventions', icon: 'HeartHandshake', permission: 'interventions.plan.manage' },
     { label: 'Admissions & Registration', path: '/staff/module/admissions', icon: 'UserPlus', permission: 'registrar.admissions.manage' },
     { label: 'Central Reg Generator', path: '/staff/module/generator', icon: 'Network', permission: 'erp.generator.access' },
     { label: 'Credentials & Appointments', path: '/staff/module/campus-services', icon: 'Award', permission: 'registrar.records.manage' },
@@ -716,6 +754,8 @@ export const ROLE_STAFF_NAV: Record<StaffRole, StaffNavItem[]> = {
   LECTURER: [
     { label: 'Teaching, Lessons & Absence', path: '/staff/module/lecturer', icon: 'Presentation', permission: 'lecturer.classes.read' },
     { label: 'CBT & Question Bank', path: '/staff/module/examination', icon: 'ClipboardCheck', permission: 'lecturer.assessments.manage' },
+    { label: 'Exam Analytics', path: '/staff/analytics', icon: 'ChartNoAxesCombined', permission: 'analytics.exams.view' },
+    { label: 'Academic Interventions', path: '/staff/interventions', icon: 'HeartHandshake', permission: 'interventions.plan.manage' },
     { label: 'Digital Library & E-Books', path: '/staff/module/library', icon: 'BookOpen', permission: 'lecturer.materials.manage' },
   ],
   LIBRARIAN: [
@@ -732,6 +772,8 @@ export const ROLE_STAFF_NAV: Record<StaffRole, StaffNavItem[]> = {
   HOD: [
     { label: 'Attendance & Teaching Monitor', path: '/staff/hod/attendance', icon: 'ClipboardCheck', permission: 'hod.department.read' },
     { label: 'Department Overview', path: '/staff/hod/overview', icon: 'Building', permission: 'hod.department.read' },
+    { label: 'Exam Analytics', path: '/staff/analytics', icon: 'ChartNoAxesCombined', permission: 'analytics.exams.view' },
+    { label: 'Academic Interventions', path: '/staff/interventions', icon: 'HeartHandshake', permission: 'interventions.plan.manage' },
     { label: 'Faculty Teaching Roster', path: '/staff/module/lecturer', icon: 'Users', permission: 'hod.workloads.approve' },
     { label: 'Exam Moderation Queue', path: '/staff/module/examination', icon: 'CheckCheck', permission: 'hod.moderation.review' },
   ],
@@ -740,11 +782,17 @@ export const ROLE_STAFF_NAV: Record<StaffRole, StaffNavItem[]> = {
     { label: 'Enquiries CRM & Verification', path: '/staff/module/campus-services', icon: 'ClipboardCheck', permission: 'admissions.crm.manage' },
   ],
   EXAMINATIONS_OFFICER: [
+    { label: 'Invigilator Operations', path: '/staff/invigilator', icon: 'MonitorCheck', permission: 'exams.invigilate.sessions' },
     { label: 'CBT & Exam Scheduling', path: '/staff/module/examination', icon: 'GraduationCap', permission: 'exams.cbt.manage' },
+    { label: 'Central Question Bank', path: '/staff/admin/question-bank', icon: 'BookOpen', permission: 'admin.certification.manage' },
+    { label: 'Results & QR Certificates', path: '/staff/admin/results-certificates', icon: 'Award', permission: 'admin.certification.manage' },
+    { label: 'Skills, Rubrics & AI Studio', path: '/staff/admin/skills-studio', icon: 'Sparkles', permission: 'admin.certification.manage' },
+    { label: 'Exam Analytics', path: '/staff/analytics', icon: 'ChartNoAxesCombined', permission: 'analytics.exams.view' },
     { label: 'Transcripts & Results Release', path: '/staff/module/registrar', icon: 'Award', permission: 'exams.moderation.manage' },
   ],
   QUALITY_ASSURANCE: [
     { label: 'TVETA Audits & Documents', path: '/staff/module/quality-reports', icon: 'FolderCheck', permission: 'qa.audits.manage' },
+    { label: 'Exam Analytics', path: '/staff/analytics', icon: 'ChartNoAxesCombined', permission: 'analytics.exams.view' },
     { label: 'Institutional Obligations', path: '/staff/module/campus-services', icon: 'ShieldCheck', permission: 'qa.frameworks.manage' },
     { label: 'Feature Register & Baseline', path: '/staff/admin/baseline', icon: 'ClipboardCheck', permission: 'platform.baseline.read' },
   ],

@@ -44,6 +44,10 @@ export interface PortalSessionContext {
   primaryRole: string;
   accountStatus: string;
   mustChangePassword: boolean;
+  passwordChangedAt: string | null;
+  emailVerified: boolean;
+  emailVerifiedAt: string | null;
+  emailVerificationRequired: boolean;
   requiresProfileCompletion: boolean;
   mfaEnabled: boolean;
   campusId: string | null;
@@ -185,7 +189,8 @@ function buildStaffSessionFromAccount(accountId: string): AuthenticatedSessionUs
 }
 
 export async function resolveSessionContextFromCookieHeader(
-  cookieHeader: string | undefined
+  cookieHeader: string | undefined,
+  requirePortalSession = false
 ): Promise<{
   portalUser?: PortalSessionContext;
   staffUser?: AuthenticatedSessionUser;
@@ -230,6 +235,10 @@ export async function resolveSessionContextFromCookieHeader(
           primaryRole: user.primaryRole,
           accountStatus: user.accountStatus,
           mustChangePassword: user.mustChangePassword,
+          passwordChangedAt: user.passwordChangedAt ? user.passwordChangedAt.toISOString() : null,
+          emailVerified: Boolean(user.emailVerifiedAt),
+          emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+          emailVerificationRequired: user.emailVerificationRequired,
           requiresProfileCompletion: user.requiresProfileCompletion,
           mfaEnabled: user.mfaEnabled,
           campusId: user.campusId,
@@ -254,6 +263,11 @@ export async function resolveSessionContextFromCookieHeader(
     } catch (err) {
       console.error('Portal session validation error:', err);
     }
+  }
+
+  // Strict callers must never fall back to legacy staff cookies.
+  if (requirePortalSession) {
+    return {};
   }
 
   // 2. Fallback to signed staff session cookie (for role-switcher / existing staff APIs)
@@ -306,6 +320,10 @@ export async function resolveSessionContextFromCookieHeader(
           primaryRole: pgUser.primaryRole,
           accountStatus: pgUser.accountStatus,
           mustChangePassword: pgUser.mustChangePassword,
+          passwordChangedAt: pgUser.passwordChangedAt ? pgUser.passwordChangedAt.toISOString() : null,
+          emailVerified: Boolean(pgUser.emailVerifiedAt),
+          emailVerifiedAt: pgUser.emailVerifiedAt ? pgUser.emailVerifiedAt.toISOString() : null,
+          emailVerificationRequired: pgUser.emailVerificationRequired,
           requiresProfileCompletion: pgUser.requiresProfileCompletion,
           mfaEnabled: pgUser.mfaEnabled,
           campusId: pgUser.campusId,
@@ -322,6 +340,67 @@ export async function resolveSessionContextFromCookieHeader(
   return { staffUser, portalUser };
 }
 
+const SECURITY_GATE_ALLOWED_PREFIXES = [
+  '/health',
+  '/public',
+  '/auth',
+  '/mfa',
+  '/registrations/activation',
+  '/payments/mpesa',
+];
+
+export function isPathExemptFromSecurityGate(apiRelativePath: string): boolean {
+  return SECURITY_GATE_ALLOWED_PREFIXES.some(
+    (prefix) => apiRelativePath === prefix || apiRelativePath.startsWith(`${prefix}/`)
+  );
+}
+
+export function getPortalSecurityBlock(
+  portalUser: PortalSessionContext | undefined
+): { code: 'PASSWORD_CHANGE_REQUIRED' | 'EMAIL_VERIFICATION_REQUIRED'; error: string } | null {
+  if (!portalUser) return null;
+  if (portalUser.mustChangePassword) {
+    return {
+      code: 'PASSWORD_CHANGE_REQUIRED',
+      error: 'You must change your temporary password before accessing portal services.',
+    };
+  }
+  if (portalUser.emailVerificationRequired && !portalUser.emailVerified) {
+    return {
+      code: 'EMAIL_VERIFICATION_REQUIRED',
+      error: 'You must verify your registered email address before accessing portal services.',
+    };
+  }
+  return null;
+}
+
+export async function enforceAccountSecurityGate(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  if (isPathExemptFromSecurityGate(req.path)) {
+    next();
+    return;
+  }
+
+  const { portalUser, staffUser } = await resolveSessionContextFromCookieHeader(req.headers.cookie);
+  if (portalUser) req.portalUser = portalUser;
+  if (staffUser) req.staffUser = staffUser;
+
+  const block = getPortalSecurityBlock(portalUser);
+  if (block) {
+    res.status(403).json({
+      success: false,
+      code: block.code,
+      error: block.error,
+    });
+    return;
+  }
+
+  next();
+}
+
 /**
  * Derives authenticated staff identity strictly from signed HttpOnly session cookie
  * or unified PostgreSQL session cookie.
@@ -329,6 +408,17 @@ export async function resolveSessionContextFromCookieHeader(
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const { staffUser, portalUser } = await resolveSessionContextFromCookieHeader(req.headers.cookie);
   if (portalUser) req.portalUser = portalUser;
+
+  const block = getPortalSecurityBlock(portalUser);
+  const apiRelPath = req.baseUrl ? `${req.baseUrl.replace(/^\/api/, '')}${req.path}` : req.path;
+  if (block && !isPathExemptFromSecurityGate(apiRelPath)) {
+    res.status(403).json({
+      success: false,
+      code: block.code,
+      error: block.error,
+    });
+    return;
+  }
 
   if (!staffUser) {
     res.status(401).json({
@@ -363,20 +453,109 @@ export async function requirePortalAuth(
     return;
   }
 
+  const block = getPortalSecurityBlock(portalUser);
+  if (block && !isPathExemptFromSecurityGate(req.baseUrl ? `${req.baseUrl.replace(/^\/api/, '')}${req.path}` : req.path)) {
+    res.status(403).json({
+      success: false,
+      code: block.code,
+      error: block.error,
+    });
+    return;
+  }
+
   next();
 }
 
-export function requirePermission(permission: StaffPermission) {
+/**
+ * Strict authentication for institutional staff portals.
+ *
+ * Requirements:
+ * 1. A valid PostgreSQL portal session must exist.
+ * 2. The portal account must be active.
+ * 3. The account must map to an actual staff record.
+ * 4. The portal role must match the staff record role.
+ * 5. Legacy staff cookies alone must never authorize this middleware.
+ */
+export async function requireStaffPortalAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { portalUser, staffUser } = await resolveSessionContextFromCookieHeader(
+      req.headers.cookie,
+      true
+    );
+
+    // Do not accept a legacy staff cookie as proof of portal authentication.
+    if (!portalUser || !staffUser) {
+      res.status(401).json({
+        success: false,
+        code: 'STAFF_PORTAL_AUTH_REQUIRED',
+        error: 'Please sign in using your institutional portal account.',
+      });
+      return;
+    }
+
+    if (portalUser.accountStatus !== 'ACTIVE') {
+      res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_NOT_ACTIVE',
+        error: 'Your institutional account is not active.',
+      });
+      return;
+    }
+
+    const portalRole = portalUser.primaryRole.trim().toUpperCase();
+    const staffRole = staffUser.role.trim().toUpperCase();
+
+    // Prevent a portal account from borrowing another staff role.
+    if (portalRole !== staffRole) {
+      res.status(403).json({
+        success: false,
+        code: 'STAFF_ROLE_MISMATCH',
+        error: 'Your portal role does not match your staff account.',
+      });
+      return;
+    }
+
+    const securityBlock = getPortalSecurityBlock(portalUser);
+
+    if (securityBlock) {
+      res.status(403).json({
+        success: false,
+        code: securityBlock.code,
+        error: securityBlock.error,
+      });
+      return;
+    }
+
+    req.portalUser = portalUser;
+    req.staffUser = staffUser;
+
+    next();
+  } catch (error) {
+    console.error('Staff portal authentication failed:', error);
+
+    res.status(500).json({
+      success: false,
+      code: 'STAFF_AUTHENTICATION_ERROR',
+      error: 'Unable to verify your staff portal session.',
+    });
+  }
+}
+
+export function requirePermission(...permissions: StaffPermission[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const user = req.staffUser;
     if (!user) {
       res.status(401).json({ success: false, error: 'Authentication required.' });
       return;
     }
-    if (!user.permissions.includes(permission)) {
+    if (!permissions.some((permission) => user.permissions.includes(permission))) {
       res.status(403).json({
         success: false,
-        error: `Access denied: requires ${permission} permission.`,
+        error: `Access denied: requires ${permissions.join(' or ')} permission.`,
       });
       return;
     }
