@@ -19,6 +19,7 @@ import platformRoutes, {
 import publicWebsiteRoutes from './server/modules/website/public.routes.ts';
 import websiteCmsRoutes from './server/modules/website/website.routes.ts';
 import admissionsRoutes from './server/modules/admissions/admissions.routes.ts';
+import executiveRoutes from './server/modules/executive/executive.routes.ts';
 import {
   publicEventsRoutes,
   staffEventsRoutes,
@@ -102,6 +103,7 @@ async function startServer() {
   app.use('/api/website', websiteCmsRoutes);
   app.use('/api/events', staffEventsRoutes);
   app.use('/api/admissions', admissionsRoutes);
+app.use('/api/executive', executiveRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/mfa', mfaRoutes);
   app.use('/api/account', accountRoutes);

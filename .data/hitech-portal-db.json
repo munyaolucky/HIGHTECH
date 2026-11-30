@@ -8863,25 +8863,57 @@
       "id": "sec-exam-net-cat",
       "code": "NET-204-CAT",
       "title": "Computer Networking CAT",
-      "endsAt": "2026-12-07T05:28:19.427Z",
       "subject": "ICT 204 · Computer Networking & Routing",
-      "startsAt": "2026-11-22T05:28:19.427Z",
       "unitCode": "ICT 204",
+      "durationMinutes": 60,
+      "totalMarks": 30,
+      "isPublished": true,
+      "startsAt": "2026-11-29T07:01:08.409Z",
+      "endsAt": "2026-12-14T07:01:08.409Z",
+      "maxAttempts": 2,
+      "instructions": [
+        "Ensure a stable internet connection before launching Secure Examination Mode.",
+        "Do not switch browser tabs, exit fullscreen, or open external resources while the session is active.",
+        "All objective and structured answers autosave automatically and submit on expiry.",
+        "Contact the examination supervisor immediately if your device experiences a hardware or power fault."
+      ],
+      "securityPolicy": {
+        "securityLevel": "LEVEL_1_WEB",
+        "requireFullscreen": true,
+        "disableCopy": true,
+        "disablePaste": true,
+        "disableCut": true,
+        "disableRightClick": true,
+        "blockProhibitedShortcuts": true,
+        "trackTabSwitching": true,
+        "trackFullscreenExit": true,
+        "autoSaveAnswers": true,
+        "autoSubmitOnExpiry": true,
+        "logSecurityIncidents": true,
+        "requireWebcamMonitoring": false,
+        "requireScreenRecording": false,
+        "restrictToManagedDevices": false,
+        "requireSafeExamBrowser": false,
+        "tabSwitchWarningAt": 1,
+        "tabSwitchIncidentAt": 2,
+        "tabSwitchSupervisorAt": 3,
+        "fullscreenExitSupervisorAt": 2
+      },
       "questions": [
         {
           "id": "net-q1",
-          "text": "Explain three core functions of a router in a computer network.",
-          "type": "LONG_ANSWER",
-          "marks": 9,
           "number": 1,
-          "instruction": "Provide concise, numbered points with technical terminology."
+          "type": "LONG_ANSWER",
+          "instruction": "Provide concise, numbered points with technical terminology.",
+          "text": "Explain three core functions of a router in a computer network.",
+          "marks": 9
         },
         {
           "id": "net-q2",
-          "text": "At which layer of the OSI reference model does a standard IP router primarily forward packets?",
-          "type": "SINGLE_CHOICE",
-          "marks": 3,
           "number": 2,
+          "type": "SINGLE_CHOICE",
+          "text": "At which layer of the OSI reference model does a standard IP router primarily forward packets?",
+          "marks": 3,
           "options": [
             {
               "id": "opt-a",
@@ -8906,10 +8938,11 @@
         },
         {
           "id": "net-q3",
-          "text": "Which of the following application-layer protocols rely on TCP for reliable transport?",
-          "type": "MULTIPLE_CHOICE",
-          "marks": 6,
           "number": 3,
+          "type": "MULTIPLE_CHOICE",
+          "instruction": "Select all protocols that operate cleanly over TCP.",
+          "text": "Which of the following application-layer protocols rely on TCP for reliable transport?",
+          "marks": 6,
           "options": [
             {
               "id": "opt-http",
@@ -8928,7 +8961,6 @@
               "text": "SMTP"
             }
           ],
-          "instruction": "Select all protocols that operate cleanly over TCP.",
           "correctOptionIds": [
             "opt-http",
             "opt-ssh",
@@ -8937,10 +8969,10 @@
         },
         {
           "id": "net-q4",
-          "text": "A /26 IPv4 subnet mask provides 62 usable host addresses per subnet.",
-          "type": "TRUE_FALSE",
-          "marks": 4,
           "number": 4,
+          "type": "TRUE_FALSE",
+          "text": "A /26 IPv4 subnet mask provides 62 usable host addresses per subnet.",
+          "marks": 4,
           "options": [
             {
               "id": "opt-true",
@@ -8957,61 +8989,60 @@
         },
         {
           "id": "net-q5",
-          "text": "State the command used on Cisco IOS routers to verify the active routing table and explain two columns shown.",
+          "number": 5,
           "type": "SHORT_ANSWER",
-          "marks": 8,
-          "number": 5
+          "text": "State the command used on Cisco IOS routers to verify the active routing table and explain two columns shown.",
+          "marks": 8
         }
       ],
-      "updatedAt": "2026-11-23T05:28:19.427Z",
-      "totalMarks": 30,
-      "isPublished": true,
-      "maxAttempts": 2,
-      "instructions": [
-        "Ensure a stable internet connection before launching Secure Examination Mode.",
-        "Do not switch browser tabs, exit fullscreen, or open external resources while the session is active.",
-        "All objective and structured answers autosave automatically and submit on expiry.",
-        "Contact the examination supervisor immediately if your device experiences a hardware or power fault."
-      ],
-      "securityPolicy": {
-        "disableCut": true,
-        "disableCopy": true,
-        "disablePaste": true,
-        "securityLevel": "LEVEL_1_WEB",
-        "autoSaveAnswers": true,
-        "disableRightClick": true,
-        "requireFullscreen": true,
-        "trackTabSwitching": true,
-        "autoSubmitOnExpiry": true,
-        "tabSwitchWarningAt": 1,
-        "tabSwitchIncidentAt": 2,
-        "trackFullscreenExit": true,
-        "logSecurityIncidents": true,
-        "tabSwitchSupervisorAt": 3,
-        "requireSafeExamBrowser": false,
-        "requireScreenRecording": false,
-        "requireWebcamMonitoring": false,
-        "blockProhibitedShortcuts": true,
-        "restrictToManagedDevices": false,
-        "fullscreenExitSupervisorAt": 2
-      },
-      "durationMinutes": 60
+      "updatedAt": "2026-11-30T07:01:08.409Z"
     },
     {
       "id": "sec-exam-csc301",
       "code": "CSC-301-MID",
       "title": "CSC 301 Data Structures & Algorithms CBT",
-      "endsAt": "2026-12-07T05:28:19.427Z",
       "subject": "CSC 301 · Advanced Data Structures & Algorithms",
-      "startsAt": "2026-11-22T05:28:19.427Z",
       "unitCode": "CSC 301",
+      "durationMinutes": 45,
+      "totalMarks": 25,
+      "isPublished": true,
+      "startsAt": "2026-11-29T07:01:08.409Z",
+      "endsAt": "2026-12-14T07:01:08.409Z",
+      "maxAttempts": 2,
+      "instructions": [
+        "Complete all questions within the 45-minute countdown.",
+        "Copy, paste, right-click, and developer tools shortcuts are blocked during the exam.",
+        "Your server-authoritative timer continues running even if the browser refreshes."
+      ],
+      "securityPolicy": {
+        "securityLevel": "LEVEL_1_WEB",
+        "requireFullscreen": true,
+        "disableCopy": true,
+        "disablePaste": true,
+        "disableCut": true,
+        "disableRightClick": true,
+        "blockProhibitedShortcuts": true,
+        "trackTabSwitching": true,
+        "trackFullscreenExit": true,
+        "autoSaveAnswers": true,
+        "autoSubmitOnExpiry": true,
+        "logSecurityIncidents": true,
+        "requireWebcamMonitoring": false,
+        "requireScreenRecording": false,
+        "restrictToManagedDevices": false,
+        "requireSafeExamBrowser": false,
+        "tabSwitchWarningAt": 1,
+        "tabSwitchIncidentAt": 2,
+        "tabSwitchSupervisorAt": 3,
+        "fullscreenExitSupervisorAt": 2
+      },
       "questions": [
         {
           "id": "csc-q1",
-          "text": "Which data structure supports O(1) amortized insertion and LIFO retrieval?",
-          "type": "SINGLE_CHOICE",
-          "marks": 5,
           "number": 1,
+          "type": "SINGLE_CHOICE",
+          "text": "Which data structure supports O(1) amortized insertion and LIFO retrieval?",
+          "marks": 5,
           "options": [
             {
               "id": "opt-1",
@@ -9036,10 +9067,10 @@
         },
         {
           "id": "csc-q2",
-          "text": "Breadth-First Search (BFS) guarantees the shortest path in an unweighted graph.",
-          "type": "TRUE_FALSE",
-          "marks": 5,
           "number": 2,
+          "type": "TRUE_FALSE",
+          "text": "Breadth-First Search (BFS) guarantees the shortest path in an unweighted graph.",
+          "marks": 5,
           "options": [
             {
               "id": "opt-t",
@@ -9056,251 +9087,168 @@
         },
         {
           "id": "csc-q3",
-          "text": "Compare the worst-case time complexity of Merge Sort and QuickSort and identify when Merge Sort is preferred.",
+          "number": 3,
           "type": "SHORT_ANSWER",
-          "marks": 15,
-          "number": 3
+          "text": "Compare the worst-case time complexity of Merge Sort and QuickSort and identify when Merge Sort is preferred.",
+          "marks": 15
         }
       ],
-      "updatedAt": "2026-11-23T05:28:19.427Z",
-      "totalMarks": 25,
-      "isPublished": true,
-      "maxAttempts": 2,
-      "instructions": [
-        "Complete all questions within the 45-minute countdown.",
-        "Copy, paste, right-click, and developer tools shortcuts are blocked during the exam.",
-        "Your server-authoritative timer continues running even if the browser refreshes."
-      ],
-      "securityPolicy": {
-        "disableCut": true,
-        "disableCopy": true,
-        "disablePaste": true,
-        "securityLevel": "LEVEL_1_WEB",
-        "autoSaveAnswers": true,
-        "disableRightClick": true,
-        "requireFullscreen": true,
-        "trackTabSwitching": true,
-        "autoSubmitOnExpiry": true,
-        "tabSwitchWarningAt": 1,
-        "tabSwitchIncidentAt": 2,
-        "trackFullscreenExit": true,
-        "logSecurityIncidents": true,
-        "tabSwitchSupervisorAt": 3,
-        "requireSafeExamBrowser": false,
-        "requireScreenRecording": false,
-        "requireWebcamMonitoring": false,
-        "blockProhibitedShortcuts": true,
-        "restrictToManagedDevices": false,
-        "fullscreenExitSupervisorAt": 2
-      },
-      "durationMinutes": 45
+      "updatedAt": "2026-11-30T07:01:08.409Z"
     }
   ],
   "secureExamSessions": [
     {
-      "id": "EXAMSESS-7012B9AC",
-      "examId": "sec-exam-net-cat",
-      "status": "EXPIRED",
-      "answers": [],
-      "createdAt": "2026-11-23T06:38:53.497Z",
-      "expiresAt": "2026-11-23T07:38:53.497Z",
-      "startedAt": "2026-11-23T06:38:53.497Z",
-      "studentId": "usr-hod-001",
-      "updatedAt": "2026-11-29T17:54:55.380Z",
-      "studentName": "Dr. Margaret Wambui",
-      "submittedAt": "2026-11-29T17:54:55.380Z",
-      "studentRegNo": "HCA/STAFF/2026/009",
-      "attemptNumber": 1,
-      "connectionLost": false,
-      "lastHeartbeatAt": "2026-11-23T06:38:53.497Z",
-      "totalMarksAwarded": 0
-    },
-    {
-      "id": "EXAMSESS-714FE3B8",
-      "examId": "sec-exam-net-cat",
-      "status": "EXPIRED",
-      "answers": [],
-      "createdAt": "2026-11-23T05:28:19.439Z",
-      "expiresAt": "2026-11-23T06:28:19.439Z",
-      "startedAt": "2026-11-23T05:28:19.439Z",
-      "studentId": "usr-admin-001",
-      "updatedAt": "2026-11-23T06:28:50.576Z",
-      "studentName": "Grace Nyambura",
-      "submittedAt": "2026-11-23T06:28:50.576Z",
-      "studentRegNo": "HCA/ADMIN/2026/001",
-      "attemptNumber": 1,
-      "connectionLost": false,
-      "lastHeartbeatAt": "2026-11-23T05:28:19.439Z",
-      "totalMarksAwarded": 0
-    },
-    {
       "id": "EXAM-SESSION-001",
       "examId": "sec-exam-net-cat",
-      "status": "EXPIRED",
+      "studentId": "stu-sample-002",
+      "studentRegNo": "HCA/STU/2026/014",
+      "studentName": "Brian Kipkorir",
+      "attemptNumber": 1,
+      "status": "ACTIVE",
+      "startedAt": "2026-11-30T06:26:08.409Z",
+      "expiresAt": "2026-11-30T07:11:08.440Z",
+      "lastSavedAt": "2026-11-30T06:59:08.409Z",
+      "lastHeartbeatAt": "2026-11-30T07:01:08.440Z",
       "answers": [
         {
+          "questionId": "net-q2",
           "value": "opt-c",
-          "savedAt": "2026-11-23T05:23:19.427Z",
-          "updatedAt": "2026-11-23T05:23:19.427Z",
-          "questionId": "net-q2"
+          "updatedAt": "2026-11-30T06:56:08.409Z",
+          "savedAt": "2026-11-30T06:56:08.409Z"
         }
       ],
-      "createdAt": "2026-11-23T04:53:19.427Z",
-      "expiresAt": "2026-11-23T05:53:19.427Z",
-      "startedAt": "2026-11-23T04:53:19.427Z",
-      "studentId": "stu-sample-002",
-      "updatedAt": "2026-11-23T05:53:48.460Z",
-      "lastSavedAt": "2026-11-23T05:26:19.427Z",
-      "studentName": "Brian Kipkorir",
-      "submittedAt": "2026-11-23T05:53:48.460Z",
-      "studentRegNo": "HCA/STU/2026/014",
-      "attemptNumber": 1,
-      "lastHeartbeatAt": "2026-11-23T05:26:19.427Z",
-      "totalMarksAwarded": 3
+      "createdAt": "2026-11-30T06:26:08.409Z",
+      "updatedAt": "2026-11-30T07:01:08.440Z",
+      "timeAdjustments": [
+        {
+          "id": "TIMEADJ-C7BDE379",
+          "sessionId": "EXAM-SESSION-001",
+          "examId": "sec-exam-net-cat",
+          "studentId": "stu-sample-002",
+          "additionalSeconds": 900,
+          "reason": "Approved 15-minute accommodation after lab power switchover.",
+          "adjustedById": "staff-01",
+          "adjustedByName": "Dr. Kiprop Chemweno",
+          "previousExpiresAt": "2026-11-30T07:26:08.409Z",
+          "newExpiresAt": "2026-11-30T07:41:08.409Z",
+          "createdAt": "2026-11-30T07:01:08.422Z"
+        }
+      ],
+      "connectionLost": false
     }
   ],
   "secureExamEvents": [
     {
       "id": "sec-ev-001",
-      "details": "Candidate tab visibility changed to hidden.",
-      "eventType": "TAB_HIDDEN",
       "sessionId": "EXAM-SESSION-001",
-      "occurredAt": "2026-11-23T05:16:19.427Z",
-      "receivedAt": "2026-11-23T05:16:19.427Z",
+      "eventType": "TAB_HIDDEN",
+      "occurredAt": "2026-11-30T06:49:08.409Z",
+      "receivedAt": "2026-11-30T06:49:08.409Z",
+      "details": "Candidate tab visibility changed to hidden.",
       "responseTriggered": "WARNING"
     },
     {
       "id": "sec-ev-002",
-      "details": "Browser exited fullscreen during active session.",
-      "eventType": "FULLSCREEN_EXIT",
       "sessionId": "EXAM-SESSION-001",
-      "occurredAt": "2026-11-23T05:17:19.427Z",
-      "receivedAt": "2026-11-23T05:17:19.427Z",
+      "eventType": "FULLSCREEN_EXIT",
+      "occurredAt": "2026-11-30T06:50:08.409Z",
+      "receivedAt": "2026-11-30T06:50:08.409Z",
+      "details": "Browser exited fullscreen during active session.",
       "responseTriggered": "WARNING_AND_LOG"
     },
     {
       "id": "sec-ev-003",
-      "details": "Clipboard copy blocked inside exam workspace.",
-      "eventType": "COPY_ATTEMPT",
       "sessionId": "EXAM-SESSION-001",
-      "occurredAt": "2026-11-23T05:20:19.427Z",
-      "receivedAt": "2026-11-23T05:20:19.427Z",
+      "eventType": "COPY_ATTEMPT",
+      "occurredAt": "2026-11-30T06:53:08.409Z",
+      "receivedAt": "2026-11-30T06:53:08.409Z",
+      "details": "Clipboard copy blocked inside exam workspace.",
       "responseTriggered": "BLOCK_AND_LOG"
     }
   ],
   "secureExamIncidents": [
     {
       "id": "INC-2026-001",
-      "examId": "sec-exam-net-cat",
-      "status": "UNDER_REVIEW",
-      "summary": "Multiple focus/fullscreen interruptions and blocked clipboard copy attempt recorded.",
-      "severity": "MEDIUM",
-      "createdAt": "2026-11-23T05:17:19.427Z",
-      "examTitle": "Computer Networking CAT",
       "sessionId": "EXAM-SESSION-001",
+      "examId": "sec-exam-net-cat",
+      "examTitle": "Computer Networking CAT",
       "studentId": "stu-sample-002",
-      "updatedAt": "2026-11-23T05:20:19.427Z",
-      "eventCount": 3,
+      "studentRegNo": "HCA/STU/2026/014",
       "studentName": "Brian Kipkorir",
-      "studentRegNo": "HCA/STU/2026/014"
+      "status": "UNDER_REVIEW",
+      "severity": "MEDIUM",
+      "summary": "Multiple focus/fullscreen interruptions and blocked clipboard copy attempt recorded.",
+      "eventCount": 3,
+      "createdAt": "2026-11-30T06:50:08.409Z",
+      "updatedAt": "2026-11-30T06:53:08.409Z"
     }
   ],
   "secureExamAuditLogs": [
     {
-      "id": "SECAUD-4E2CA342",
-      "action": "SESSION_EXPIRED",
-      "detail": "Auto-finalized expired session EXAMSESS-7012B9AC while retaining 0 saved answer(s).",
-      "examId": "sec-exam-net-cat",
-      "actorId": "system-expiry-worker",
-      "actorName": "Server Expiry Timer",
-      "sessionId": "EXAMSESS-7012B9AC",
-      "timestampIso": "2026-11-29T17:54:55.381Z"
-    },
-    {
-      "id": "SECAUD-82476123",
-      "action": "SESSION_STARTED",
-      "detail": "Attempt #1 started for Computer Networking CAT (expires 2026-11-23T07:38:53.497Z).",
-      "examId": "sec-exam-net-cat",
-      "actorId": "usr-hod-001",
-      "actorName": "Dr. Margaret Wambui",
-      "sessionId": "EXAMSESS-7012B9AC",
-      "timestampIso": "2026-11-23T06:38:53.498Z"
-    },
-    {
-      "id": "SECAUD-B6A6AA11",
-      "action": "SESSION_EXPIRED",
-      "detail": "Auto-finalized expired session EXAMSESS-714FE3B8 while retaining 0 saved answer(s).",
-      "examId": "sec-exam-net-cat",
-      "actorId": "system-expiry-worker",
-      "actorName": "Server Expiry Timer",
-      "sessionId": "EXAMSESS-714FE3B8",
-      "timestampIso": "2026-11-23T06:28:50.577Z"
-    },
-    {
-      "id": "SECAUD-1A2224E8",
-      "action": "SESSION_EXPIRED",
-      "detail": "Auto-finalized expired session EXAM-SESSION-001 while retaining 1 saved answer(s).",
-      "examId": "sec-exam-net-cat",
-      "actorId": "system-expiry-worker",
-      "actorName": "Server Expiry Timer",
+      "id": "SECAUD-68F93E52",
       "sessionId": "EXAM-SESSION-001",
-      "timestampIso": "2026-11-23T05:53:48.460Z"
+      "examId": "sec-exam-net-cat",
+      "actorId": "staff-01",
+      "actorName": "Dr. Kiprop Chemweno",
+      "action": "SUPERVISOR_RESTORE_SESSION",
+      "detail": "Restored candidate session EXAM-SESSION-001 to ACTIVE. Reason: Campus Wi-Fi drop verified by invigilator.",
+      "timestampIso": "2026-11-30T07:01:08.441Z"
     },
     {
-      "id": "SECAUD-0CEC3933",
-      "action": "SESSION_STARTED",
-      "detail": "Attempt #1 started for Computer Networking CAT (expires 2026-11-23T06:28:19.439Z).",
+      "id": "SECAUD-CBC5A36E",
+      "sessionId": "EXAM-SESSION-001",
       "examId": "sec-exam-net-cat",
-      "actorId": "usr-admin-001",
-      "actorName": "Grace Nyambura",
-      "sessionId": "EXAMSESS-714FE3B8",
-      "timestampIso": "2026-11-23T05:28:19.439Z"
+      "actorId": "staff-01",
+      "actorName": "Dr. Kiprop Chemweno",
+      "action": "SUPERVISOR_EXTEND_TIME",
+      "detail": "Extended time by +15 min(s) (new expiry 2026-11-30T07:41:08.409Z). Reason: Approved 15-minute accommodation after lab power switchover.",
+      "timestampIso": "2026-11-30T07:01:08.422Z"
     },
     {
       "id": "seclog-001",
-      "action": "SESSION_STARTED",
-      "detail": "Started Computer Networking CAT under Level 1 Web Secure Mode.",
+      "sessionId": "EXAM-SESSION-001",
       "examId": "sec-exam-net-cat",
       "actorId": "stu-sample-002",
       "actorName": "Brian Kipkorir",
-      "sessionId": "EXAM-SESSION-001",
-      "timestampIso": "2026-11-23T04:53:19.427Z"
+      "action": "SESSION_STARTED",
+      "detail": "Started Computer Networking CAT under Level 1 Web Secure Mode.",
+      "timestampIso": "2026-11-30T06:26:08.409Z"
     }
   ],
   "secureExamMessages": [
     {
       "id": "EXAMMSG-001",
-      "body": "Browser exited fullscreen briefly after a low-battery notification appeared. Can I continue my attempt?",
-      "kind": "HELP_REQUEST",
-      "examId": "sec-exam-net-cat",
-      "priority": "URGENT",
-      "senderId": "stu-sample-002",
-      "createdAt": "2026-11-23T05:18:19.427Z",
-      "examTitle": "Computer Networking CAT",
       "sessionId": "EXAM-SESSION-001",
+      "examId": "sec-exam-net-cat",
+      "examTitle": "Computer Networking CAT",
       "studentId": "stu-sample-002",
-      "senderName": "Brian Kipkorir",
-      "senderRole": "STUDENT",
       "studentName": "Brian Kipkorir",
       "studentRegNo": "HCA/STU/2026/014",
+      "senderRole": "STUDENT",
+      "senderId": "stu-sample-002",
+      "senderName": "Brian Kipkorir",
+      "kind": "HELP_REQUEST",
+      "priority": "URGENT",
+      "body": "Browser exited fullscreen briefly after a low-battery notification appeared. Can I continue my attempt?",
+      "createdAt": "2026-11-30T06:51:08.409Z",
       "readByStudent": true,
       "readBySupervisor": false
     },
     {
       "id": "EXAMMSG-002",
-      "body": "Noted. Click Re-enter Fullscreen and continue your assessment. Your answers remain saved.",
-      "kind": "SUPERVISOR_INSTRUCTION",
-      "examId": "sec-exam-net-cat",
-      "priority": "NORMAL",
-      "senderId": "usr-exam-01",
-      "createdAt": "2026-11-23T05:19:19.427Z",
-      "examTitle": "Computer Networking CAT",
       "sessionId": "EXAM-SESSION-001",
+      "examId": "sec-exam-net-cat",
+      "examTitle": "Computer Networking CAT",
       "studentId": "stu-sample-002",
-      "senderName": "Dr. Kiprop Chemweno",
-      "senderRole": "SUPERVISOR",
       "studentName": "Brian Kipkorir",
       "studentRegNo": "HCA/STU/2026/014",
+      "senderRole": "SUPERVISOR",
+      "senderId": "usr-exam-01",
+      "senderName": "Dr. Kiprop Chemweno",
+      "kind": "SUPERVISOR_INSTRUCTION",
+      "priority": "NORMAL",
+      "body": "Noted. Click Re-enter Fullscreen and continue your assessment. Your answers remain saved.",
+      "createdAt": "2026-11-30T06:52:08.409Z",
       "readByStudent": false,
       "readBySupervisor": true
     }
