@@ -1,15 +1,16 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, desc } from 'drizzle-orm';
 import { db, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
+  admissionsApplications,
   registrationNumberSequences,
   studentProfiles,
   studentStatusHistory,
   users,
 } from '../../../src/db/schema.ts';
 import { getDb, saveDb } from '../../data/store.ts';
-import { hashPasswordScrypt } from '../../lib/crypto.ts';
+import { createConfiguredSeedPasswordHash } from '../../lib/seed-password.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requireAuth, requirePermission } from '../../middleware/auth.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
@@ -67,7 +68,7 @@ async function allocateStudentRegNumber(): Promise<string> {
   return `HCA/STU/${year}/${String(store.sequences.studentSeq).padStart(4, '0')}`;
 }
 
-function createApplicationFromBody(body: Record<string, unknown>, initialStatus: AdmissionWorkflowStatus): AdmissionApplicationRecord {
+async function createApplicationFromBody(body: Record<string, unknown>, initialStatus: AdmissionWorkflowStatus): Promise<AdmissionApplicationRecord> {
   const store = getDb();
   const fullName = String(body.applicantName ?? '').trim();
   const email = String(body.email ?? '').trim().toLowerCase();
@@ -113,13 +114,46 @@ function createApplicationFromBody(body: Record<string, unknown>, initialStatus:
 
   store.admissionApplications.unshift(record);
   saveDb(store);
+
+  if (isPostgresConfigured()) {
+    await ensurePostgresSeeded();
+    await db.insert(admissionsApplications).values({
+      id: record.id,
+      applicationNumber: record.applicationNumber,
+      applicantName: record.applicantName,
+      firstName: record.firstName,
+      lastName: record.lastName,
+      email: record.email,
+      phone: record.phone,
+      nationalIdOrIndex: record.nationalIdOrIndex,
+      programmeName: record.programmeName,
+      departmentName: record.departmentName ?? null,
+      campusName: record.campusName,
+      intakeName: record.intakeName,
+      studyMode: record.studyMode,
+      meanGrade: record.meanGrade,
+      status: record.status,
+      missingDocumentsNote: record.missingDocumentsNote ?? null,
+      documents: record.documents,
+      offerLetterRef: record.offerLetterRef ?? null,
+      offerIssuedAt: record.offerIssuedAt ? new Date(record.offerIssuedAt) : null,
+      acceptedAt: record.acceptedAt ? new Date(record.acceptedAt) : null,
+      reviewedByName: record.reviewedByName ?? null,
+      approvedByName: record.approvedByName ?? null,
+      generatedStudentRegNo: record.generatedStudentRegNo ?? null,
+      linkedStudentId: record.linkedStudentId ?? null,
+      submittedAt: new Date(record.submittedAt),
+      updatedAt: new Date(record.updatedAt),
+    });
+  }
+
   return record;
 }
 
 // Public online application endpoint from website /apply
-router.post('/apply', (req, res) => {
+router.post('/apply', async (req, res) => {
   try {
-    const created = createApplicationFromBody(req.body ?? {}, 'SUBMITTED');
+    const created = await createApplicationFromBody(req.body ?? {}, 'SUBMITTED');
     res.status(201).json({ success: true, data: created });
   } catch (err) {
     res.status(400).json({
@@ -134,13 +168,52 @@ router.get(
   '/',
   requireAuth,
   requirePermission(STAFF_PERMISSIONS.STUDENTS_VIEW),
-  (req, res) => {
-    const store = getDb();
+  async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
     const status = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : 'ALL';
     const campus = typeof req.query.campus === 'string' ? req.query.campus : 'ALL';
 
-    const all = store.admissionApplications;
+    const page = Math.max(1, Number(req.query.page ?? 1) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize ?? 20) || 20));
+
+    let all: AdmissionApplicationRecord[];
+
+    if (isPostgresConfigured()) {
+      await ensurePostgresSeeded();
+      const rows = await db.select().from(admissionsApplications).orderBy(desc(admissionsApplications.submittedAt));
+      all = rows.map((r) => ({
+        id: r.id,
+        applicationNumber: r.applicationNumber,
+        applicantName: r.applicantName,
+        firstName: r.firstName,
+        lastName: r.lastName,
+        email: r.email,
+        phone: r.phone ?? '',
+        nationalIdOrIndex: r.nationalIdOrIndex,
+        programmeName: r.programmeName,
+        departmentName: r.departmentName ?? undefined,
+        campusName: r.campusName,
+        intakeName: r.intakeName,
+        studyMode: r.studyMode,
+        meanGrade: r.meanGrade,
+        status: r.status as AdmissionWorkflowStatus,
+        missingDocumentsNote: r.missingDocumentsNote ?? null,
+        documents: Array.isArray(r.documents) ? r.documents : [],
+        offerLetterRef: r.offerLetterRef ?? null,
+        offerIssuedAt: r.offerIssuedAt?.toISOString() ?? null,
+        acceptedAt: r.acceptedAt?.toISOString() ?? null,
+        reviewedByName: r.reviewedByName ?? null,
+        approvedByName: r.approvedByName ?? null,
+        generatedStudentRegNo: r.generatedStudentRegNo ?? null,
+        linkedStudentId: r.linkedStudentId ?? null,
+        submittedAt: r.submittedAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+      }));
+    } else {
+      const store = getDb();
+      all = store.admissionApplications;
+    }
+
     const filtered = all.filter((app) => {
       if (status !== 'ALL' && app.status !== status) return false;
       if (campus !== 'ALL' && app.campusName !== campus) return false;
@@ -151,8 +224,6 @@ router.get(
       return true;
     });
 
-    const page = Math.max(1, Number(req.query.page ?? 1) || 1);
-    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize ?? 20) || 20));
     const total = filtered.length;
 
     res.json({
@@ -179,9 +250,9 @@ router.post(
   '/',
   requireAuth,
   requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
+  async (req, res) => {
     try {
-      const created = createApplicationFromBody(req.body ?? {}, 'UNDER_REVIEW');
+      const created = await createApplicationFromBody(req.body ?? {}, 'UNDER_REVIEW');
       res.status(201).json({ success: true, data: created });
     } catch (err) {
       res.status(400).json({
@@ -196,7 +267,7 @@ router.patch(
   '/:id/status',
   requireAuth,
   requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
+  async (req, res) => {
     const store = getDb();
     const app = store.admissionApplications.find((a) => a.id === String(req.params.id));
     if (!app) {
@@ -237,6 +308,24 @@ router.patch(
     }
 
     saveDb(store);
+
+    if (isPostgresConfigured()) {
+      await ensurePostgresSeeded();
+      await db
+        .update(admissionsApplications)
+        .set({
+          status: nextStatus,
+          missingDocumentsNote: app.missingDocumentsNote ?? null,
+          reviewedByName: app.reviewedByName ?? null,
+          approvedByName: app.approvedByName ?? null,
+          offerLetterRef: app.offerLetterRef ?? null,
+          offerIssuedAt: app.offerIssuedAt ? new Date(app.offerIssuedAt) : null,
+          acceptedAt: app.acceptedAt ? new Date(app.acceptedAt) : null,
+          updatedAt: new Date(now),
+        })
+        .where(eq(admissionsApplications.id, String(req.params.id)));
+    }
+
     res.json({ success: true, data: app });
   }
 );
@@ -289,7 +378,7 @@ router.post(
               fullName: app.applicantName,
               primaryRole: 'STUDENT',
               accountStatus: 'ACTIVE',
-              passwordHash: hashPasswordScrypt(process.env.SEED_DEFAULT_PASSWORD || 'Hitech@2026!'),
+              passwordHash: createConfiguredSeedPasswordHash(),
               mustChangePassword: true,
               requiresProfileCompletion: true,
               campusId: 'cmp-nairobi',
@@ -336,6 +425,18 @@ router.post(
       app.linkedStudentId = linkedStudentId;
       app.updatedAt = new Date().toISOString();
       saveDb(store);
+
+      if (isPostgresConfigured()) {
+        await db
+          .update(admissionsApplications)
+          .set({
+            status: 'REGISTERED',
+            generatedStudentRegNo: registrationNumber,
+            linkedStudentId: linkedStudentId,
+            updatedAt: new Date(app.updatedAt),
+          })
+          .where(eq(admissionsApplications.id, String(req.params.id)));
+      }
 
       res.json({ success: true, data: app });
     } catch (err) {

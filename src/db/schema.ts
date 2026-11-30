@@ -570,6 +570,7 @@ export const studentProfilesRelations = relations(studentProfiles, ({ one, many 
   statusHistory: many(studentStatusHistory),
   changeRequests: many(studentChangeRequests),
   academicRegistrations: many(academicRegistrations),
+  admissionsApplications: many(admissionsApplications),
 }));
 
 export const signatureRequestsRelations = relations(signatureRequests, ({ many }) => ({
@@ -1584,6 +1585,40 @@ export const financeAuditLogs = pgTable('finance_audit_logs', {
 });
 
 // ============================================================================
+// 10B. ADMISSIONS APPLICATIONS (PRIORITY 1 — FEAT-013 / FEAT-004)
+// ============================================================================
+
+export const admissionsApplications = pgTable('admissions_applications', {
+  id: text('id').primaryKey(),
+  applicationNumber: text('application_number').notNull().unique(),
+  applicantName: text('applicant_name').notNull(),
+  firstName: text('first_name').notNull(),
+  lastName: text('last_name').notNull(),
+  email: text('email').notNull(),
+  phone: text('phone').notNull(),
+  nationalIdOrIndex: text('national_id_or_index').notNull(),
+  programmeName: text('programme_name').notNull(),
+  departmentName: text('department_name'),
+  campusName: text('campus_name').notNull(),
+  intakeName: text('intake_name').notNull(),
+  studyMode: text('study_mode').notNull(),
+  meanGrade: text('mean_grade').notNull(),
+  status: text('status').notNull(), // DRAFT | SUBMITTED | UNDER_REVIEW | DOCUMENTS_REQUIRED | APPROVED | OFFER_SENT | OFFER_ACCEPTED | REJECTED | WITHDRAWN | REGISTERED
+  missingDocumentsNote: text('missing_documents_note'),
+  documents: jsonb('documents').$type<{ name: string; status: 'VERIFIED' | 'PENDING' | 'MISSING' }[]>().notNull().default([]),
+  offerLetterRef: text('offer_letter_ref'),
+  offerIssuedAt: timestamp('offer_issued_at'),
+  acceptedAt: timestamp('accepted_at'),
+  reviewedByName: text('reviewed_by_name'),
+  approvedByName: text('approved_by_name'),
+  generatedStudentRegNo: text('generated_student_reg_no'),
+  linkedStudentId: text('linked_student_id').references(() => studentProfiles.id, { onDelete: 'set null' }),
+  submittedAt: timestamp('submitted_at').notNull(),
+  updatedAt: timestamp('updated_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [uniqueIndex('admissions_app_email_idx').on(table.email)]);
+
+// ============================================================================
 // 11. UNIFIED PORTAL STATE SNAPSHOTS (DURABLE CLOUD SQL BACKUP FOR STORE)
 // ============================================================================
 
@@ -1591,6 +1626,35 @@ export const portalStateSnapshots = pgTable('portal_state_snapshots', {
   snapshotKey: text('snapshot_key').primaryKey(),
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// ============================================================================
+// 12. MIGRATION LEDGER & DOCUMENT SIGNATURE EVENTS
+// ============================================================================
+
+export const migrationRuns = pgTable('migration_runs', {
+  id: text('id').primaryKey(),
+  migrationKey: text('migration_key').notNull().unique(),
+  sourceSnapshotHash: text('source_snapshot_hash').notNull(),
+  status: text('status').notNull().default('RUNNING'),
+  sourceCounts: jsonb('source_counts').$type<Record<string, number>>().notNull().default({}),
+  destinationCounts: jsonb('destination_counts').$type<Record<string, number>>().notNull().default({}),
+  conflictCount: integer('conflict_count').notNull().default(0),
+  errorMessage: text('error_message'),
+  startedAt: timestamp('started_at').defaultNow().notNull(),
+  completedAt: timestamp('completed_at'),
+});
+
+export const documentSignatureEvents = pgTable('document_signature_events', {
+  id: text('id').primaryKey(),
+  documentId: text('document_id').notNull(),
+  signerId: text('signer_id').notNull(),
+  signerName: text('signer_name').notNull(),
+  signerTitle: text('signer_title').notNull(),
+  signatureTitle: text('signature_title').notNull(),
+  signatureDigest: text('signature_digest').notNull().unique(),
+  signedAt: text('signed_at').notNull(),
+  source: text('source').notNull().default('PORTAL_STORE'),
 });
 
 
