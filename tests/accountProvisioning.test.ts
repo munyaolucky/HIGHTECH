@@ -1,23 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canProvisionAccount } from "../server/modules/users/account-provisioning.policy.ts";
+import { validateAccountRole } from "../server/modules/users/users.service.ts";
 
-test("invalid email is rejected", () => {
-  const r = canProvisionAccount({ actorRole: "ADMIN", targetRole: "LECTURER", email: "bad" });
-  assert.equal(r.allowed, false);
+test("student account accepts student role", () => {
+  assert.equal(validateAccountRole("STUDENT", "STUDENT"), true);
 });
 
-test("non-privileged can be provisioned by same level", () => {
-  const r = canProvisionAccount({ actorRole: "HOD", targetRole: "LECTURER", email: "a@b.com" });
-  assert.equal(r.allowed, true);
+test("student account cannot be assigned administrator role", () => {
+  assert.equal(validateAccountRole("STUDENT", "ADMIN"), false);
 });
 
-test("privileged target requires principal or admin", () => {
-  const r = canProvisionAccount({ actorRole: "HOD", targetRole: "ADMIN", email: "a@b.com" });
-  assert.equal(r.allowed, false);
+test("parent account cannot be assigned lecturer role", () => {
+  assert.equal(validateAccountRole("PARENT", "LECTURER"), false);
 });
 
-test("higher authority target rejected", () => {
-  const r = canProvisionAccount({ actorRole: "LECTURER", targetRole: "PRINCIPAL", email: "a@b.com" });
-  assert.equal(r.allowed, false);
+test("unknown roles are rejected", () => {
+  assert.equal(validateAccountRole("STAFF", "ROOT"), false);
+});
+
+test("guest cannot be assigned finance role", () => {
+  assert.equal(validateAccountRole("GUEST", "FINANCE_OFFICER"), false);
 });

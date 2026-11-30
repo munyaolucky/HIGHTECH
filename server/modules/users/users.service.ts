@@ -489,6 +489,12 @@ export const usersService = {
 
     const category = input.category;
     const roleUpper = (input.role?.trim() || (category === 'STAFF' ? 'LECTURER' : category)).toUpperCase();
+    if (!validateAccountRole(category, roleUpper)) {
+      throw new UsersHttpError(
+        400,
+        `Role ${roleUpper} is not valid for account category ${category}.`
+      );
+    }
     const prefix = REGISTRATION_NUMBER_PREFIX[category] ?? 'HCA/USR';
 
     store.sequences.staffSeq += 1;
@@ -862,3 +868,53 @@ export const usersService = {
     return { message: `Account for ${matchedName} has been reactivated.` };
   },
 };
+
+const ALLOWED_STAFF_ROLES = new Set([
+  "ADMIN",
+  "PRINCIPAL",
+  "REGISTRAR",
+  "FINANCE_OFFICER",
+  "HR",
+  "LECTURER",
+  "LIBRARIAN",
+  "IT_SUPPORT",
+  "HOD",
+  "ADMISSIONS_OFFICER",
+  "EXAMINATIONS_OFFICER",
+  "QUALITY_ASSURANCE",
+  "STUDENT_AFFAIRS",
+  "HOSTEL_OFFICER",
+  "ICT_TECHNICIAN",
+  "PROCUREMENT_OFFICER",
+  "STORES_OFFICER",
+  "COMMUNICATIONS_OFFICER",
+  "RECEPTIONIST",
+  "SECURITY_OFFICER",
+  "TRANSPORT_OFFICER",
+  "DEPUTY_PRINCIPAL",
+  "ACADEMIC_DEAN",
+  "FINANCE_MANAGER",
+  "ACCOUNTANT",
+  "CASHIER",
+]);
+
+const CATEGORY_ALLOWED_ROLES: Record<string, string[]> = {
+  STUDENT: ["STUDENT"],
+  STAFF: [...ALLOWED_STAFF_ROLES],
+  PARENT: ["PARENT"],
+  ALUMNI: ["ALUMNI"],
+  CONTRACTOR: ["CONTRACTOR"],
+  PARTNER: ["PARTNER"],
+  GUEST: ["GUEST"],
+};
+
+export function validateAccountRole(
+  category: string,
+  requestedRole: string
+): boolean {
+  return (
+    CATEGORY_ALLOWED_ROLES[category]?.includes(
+      requestedRole.toUpperCase()
+    ) ?? false
+  );
+}
