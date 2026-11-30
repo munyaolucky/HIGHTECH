@@ -214,6 +214,11 @@ export const ROLE_DOCUMENT_PERMISSIONS: Record<StaffRoleCode, DocumentPermission
   ],
   SECURITY_OFFICER: [...COMMON_DOC_BASE],
   TRANSPORT_OFFICER: [...COMMON_DOC_BASE],
+  DEPUTY_PRINCIPAL: [],
+  ACADEMIC_DEAN: [],
+  FINANCE_MANAGER: [],
+  ACCOUNTANT: [],
+  CASHIER: [],
 };
 
 export function hasDocumentPermission(

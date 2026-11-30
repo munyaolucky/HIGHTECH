@@ -499,7 +499,7 @@ export const usersService = {
     const hasTempPassword = Boolean(passwordHash);
 
     const actorRoleCode: StaffRoleCode =
-      actor.role === 'UNCONFIGURED' ? 'ADMIN' : actor.role;
+      (() => { if (actor.role === 'UNCONFIGURED') throw new Error('Actor role is not configured.'); return actor.role; })()
 
     const regRecord: UserRegistrationRecord = {
       id: `reg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,

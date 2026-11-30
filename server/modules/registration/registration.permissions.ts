@@ -209,6 +209,11 @@ export const ROLE_REGISTRATION_PERMISSIONS: Record<StaffRoleCode, RegistrationPe
   STORES_OFFICER: [],
   COMMUNICATIONS_OFFICER: [],
   TRANSPORT_OFFICER: [],
+  DEPUTY_PRINCIPAL: [],
+  ACADEMIC_DEAN: [],
+  FINANCE_MANAGER: [],
+  ACCOUNTANT: [],
+  CASHIER: [],
 };
 
 export function hasRegistrationPermission(
