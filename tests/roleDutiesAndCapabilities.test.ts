@@ -89,6 +89,9 @@ const { default: StudentSubPages } = await import(
   '../src/modules/student/components/StudentSubPages.tsx'
 );
 const { default: UserPortalShell } = await import('../src/components/UserPortalShell.tsx');
+const { default: CollegeRoleDashboard } = await import(
+  '../src/modules/portal/CollegeRoleDashboard.tsx'
+);
 
 function assertCleanMarkup(html: string, label: string): void {
   assert.equal(html.includes('animate-pulse'), false, `${label}: must not include animate-pulse`);
@@ -330,3 +333,159 @@ test('requirePortalAuth rejects unauthenticated calls with 401 and buildCapabili
     store.staffAuditLogs = originalLogs;
   }
 });
+
+test('buildCapabilitiesForAuthenticatedRequest enforces platform-only SUPER_ADMIN, PARENT boundaries, and UNCONFIGURED isolation', async () => {
+  const superAdminReq = {
+    portalUser: {
+      pgUserId: 9001,
+      uid: 'usr-super-admin-001',
+      email: 'superadmin@hitech.ac.ke',
+      registrationNumber: 'HCA/SUPER/2026/001',
+      fullName: 'Platform Owner',
+      primaryRole: 'SUPER_ADMIN',
+      accountStatus: 'ACTIVE',
+      mustChangePassword: false,
+      passwordChangedAt: null,
+      emailVerified: true,
+      emailVerifiedAt: '2026-11-01T00:00:00.000Z',
+      emailVerificationRequired: true,
+      requiresProfileCompletion: false,
+      mfaEnabled: true,
+      campusId: 'cmp-nairobi',
+      departmentId: 'dept-platform',
+      sessionId: 'sess-sa-1',
+      destination: '/portal/staff',
+    },
+  } as unknown as Request;
+
+  const superAdminCaps = await buildCapabilitiesForAuthenticatedRequest(superAdminReq);
+  assert.equal(superAdminCaps.role, 'SUPER_ADMIN');
+  assert.equal(superAdminCaps.category, 'STAFF');
+  assert.ok(superAdminCaps.accessiblePortals.some((p) => p.path === '/staff/admin/baseline'));
+  assert.ok(superAdminCaps.accessiblePortals.some((p) => p.path === '/staff/admin/audit'));
+  assert.equal(
+    superAdminCaps.accessiblePortals.some((p) => p.path.includes('student') || p.path.includes('finance')),
+    false
+  );
+  assert.ok(
+    superAdminCaps.restrictedFrom.some((r) => r.includes('student-record'))
+  );
+
+  const parentReq = {
+    portalUser: {
+      pgUserId: 9002,
+      uid: 'usr-parent-001',
+      email: 'guardian@example.com',
+      registrationNumber: 'HCA/PAR/2026/001',
+      fullName: 'Grace Muthoni',
+      primaryRole: 'PARENT',
+      accountStatus: 'ACTIVE',
+      mustChangePassword: false,
+      passwordChangedAt: null,
+      emailVerified: true,
+      emailVerifiedAt: '2026-11-01T00:00:00.000Z',
+      emailVerificationRequired: true,
+      requiresProfileCompletion: false,
+      mfaEnabled: false,
+      campusId: 'cmp-nairobi',
+      departmentId: null,
+      sessionId: 'sess-par-1',
+      destination: '/portal/engagement',
+    },
+  } as unknown as Request;
+
+  const parentCaps = await buildCapabilitiesForAuthenticatedRequest(parentReq);
+  assert.equal(parentCaps.role, 'PARENT');
+  assert.equal(parentCaps.category, 'STAKEHOLDER');
+  assert.equal(parentCaps.accountProperties.studentMetrics, undefined);
+  assert.deepEqual(
+    parentCaps.accessiblePortals.map((p) => p.path),
+    ['/portal/engagement']
+  );
+
+  const unconfiguredReq = {
+    staffUser: {
+      ...STAFF_ACCOUNTS.LECTURER,
+      role: 'UNCONFIGURED',
+      permissions: [],
+      documentPermissions: [],
+      registrationPermissions: [],
+      restrictedFrom: ['All college operational workspaces until role is provisioned'],
+    },
+  } as unknown as Request;
+
+  const unconfiguredCaps = await buildCapabilitiesForAuthenticatedRequest(unconfiguredReq);
+  assert.equal(unconfiguredCaps.role, 'UNCONFIGURED');
+  assert.equal(unconfiguredCaps.accessiblePortals.length, 0);
+  assert.equal(unconfiguredCaps.duties.length, 0);
+  assert.equal(unconfiguredCaps.permissions.staffPermissions.length, 0);
+});
+
+test('CollegeRoleDashboard and StaffDashboardRouter(/staff/role-dashboard) render cleanly without anti-patterns', async () => {
+  const studentCaps = await buildCapabilitiesForAuthenticatedRequest({
+    portalUser: {
+      pgUserId: 9003,
+      uid: 'usr-stu-001',
+      email: 'student@hitech.ac.ke',
+      registrationNumber: 'HCA/STU/2026/001',
+      fullName: 'Brian Kipchoge',
+      primaryRole: 'STUDENT',
+      accountStatus: 'ACTIVE',
+      mustChangePassword: true,
+      passwordChangedAt: null,
+      emailVerified: false,
+      emailVerifiedAt: null,
+      emailVerificationRequired: true,
+      requiresProfileCompletion: true,
+      mfaEnabled: false,
+      campusId: 'cmp-nairobi',
+      departmentId: 'dept-computing',
+      sessionId: 'sess-stu-1',
+      destination: '/portal/student',
+    },
+  } as unknown as Request);
+
+  studentCaps.accountProperties.studentMetrics = {
+    programmeName: 'Diploma in Computer Science',
+    intakeName: 'September 2026',
+    studyMode: 'Full-time',
+    feeBalanceKes: 12500,
+    attendanceRatePct: 92,
+    meanGradeLabel: 'Credit',
+    academicStatus: 'ACTIVE',
+  };
+
+  const studentDashHtml = renderToStaticMarkup(
+    React.createElement(CollegeRoleDashboard, {
+      initialData: studentCaps,
+      onNavigate: () => {},
+      onLogout: () => {},
+    })
+  );
+
+  assert.ok(studentDashHtml.includes('Welcome, Brian Kipchoge'));
+  assert.ok(studentDashHtml.includes('Academic overview'));
+  assert.ok(studentDashHtml.includes('Diploma in Computer Science'));
+  assert.ok(studentDashHtml.includes('Password change required'));
+  assert.ok(studentDashHtml.includes('Verify your email'));
+  assert.ok(studentDashHtml.includes('My workspaces'));
+  assert.ok(studentDashHtml.includes('Your data access scope'));
+  assert.equal(studentDashHtml.includes('rounded-full'), false, 'CollegeRoleDashboard must avoid static rounded-full pills');
+  assert.equal(studentDashHtml.includes('border-l-4'), false, 'CollegeRoleDashboard must avoid thick border-l-4 stripes');
+  assertCleanMarkup(studentDashHtml, 'CollegeRoleDashboard(STUDENT)');
+
+  const staffRouterRoleDashHtml = renderToStaticMarkup(
+    React.createElement(StaffDashboardRouter, {
+      role: 'REGISTRAR',
+      user: STAFF_ACCOUNTS.REGISTRAR,
+      activePath: '/staff/role-dashboard',
+      activeCampus: 'Nairobi Main Campus',
+      onNavigate: () => {},
+      onSwitchPortal: () => {},
+    })
+  );
+  assert.ok(staffRouterRoleDashHtml.includes('Back to Role Dashboard'));
+  assert.ok(staffRouterRoleDashHtml.includes('Loading your college portal...'));
+  assertCleanMarkup(staffRouterRoleDashHtml, 'StaffDashboardRouter(/staff/role-dashboard)');
+});
+

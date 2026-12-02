@@ -1,0 +1,1584 @@
+I’ll continue with the **college user portals** as the next implementation batch. The code will use the uploaded project’s existing React, Express, TypeScript and Drizzle/PostgreSQL architecture—not introduce a second backend or database.
+
+This batch covers role-specific portal navigation, permission checks, dashboard data contracts, portal APIs and frontend components. Super Admin will have platform-level access only; student and parent records will remain restricted to authorised data.The uploaded source already contains a substantial portal foundation, including `roleDutyCatalog.ts`, staff permission assignments, `StaffDashboardRouter.tsx`, `StudentDashboard.tsx`, and the authenticated `/api/portal/my-capabilities` endpoint. Replacing these would risk breaking existing functionality.
+
+I’ll build on those existing modules. The following is **Part 1: a shared role-aware portal dashboard**. It reads the authenticated server capabilities, displays only the portals assigned to the signed-in role, and does not treat frontend navigation as an authorisation mechanism.
+
+### **1. Add&#x20;**`src/modules/portal/CollegeRoleDashboard.tsx`
+
+```
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import {
+  Activity,
+  AlertCircle,
+  ArrowRight,
+  Award,
+  Bell,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  CreditCard,
+  FileCheck2,
+  FileText,
+  GraduationCap,
+  HeartHandshake,
+  LayoutDashboard,
+  Library,
+  Lock,
+  MessageSquare,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from 'lucide-react';
+
+import type { LucideIcon } from 'lucide-react';
+
+import './college-role-dashboard.css';
+
+/* ============================================================
+   1. TYPES
+============================================================ */
+
+export type CollegeRole =
+  | 'ADMIN'
+  | 'PRINCIPAL'
+  | 'REGISTRAR'
+  | 'FINANCE_OFFICER'
+  | 'HR'
+  | 'LECTURER'
+  | 'LIBRARIAN'
+  | 'IT_SUPPORT'
+  | 'HOD'
+  | 'ADMISSIONS_OFFICER'
+  | 'EXAMINATIONS_OFFICER'
+  | 'QUALITY_ASSURANCE'
+  | 'STUDENT_AFFAIRS'
+  | 'HOSTEL_OFFICER'
+  | 'ICT_TECHNICIAN'
+  | 'PROCUREMENT_OFFICER'
+  | 'STORES_OFFICER'
+  | 'COMMUNICATIONS_OFFICER'
+  | 'RECEPTIONIST'
+  | 'SECURITY_OFFICER'
+  | 'TRANSPORT_OFFICER'
+  | 'STUDENT'
+  | 'PARENT'
+  | 'ALUMNI'
+  | 'CONTRACTOR'
+  | 'PARTNER'
+  | 'GUEST';
+
+export type PortalSeverity =
+  | 'INFO'
+  | 'ACTION_REQUIRED'
+  | 'CRITICAL'
+  | 'SUCCESS';
+
+export interface PortalAccount {
+  uid: string;
+  fullName: string;
+  email: string;
+  registrationNumber: string;
+  primaryRole: string;
+  roleTitle: string;
+  accountStatus: string;
+  department: string;
+  campus: string;
+  allowedCampuses: string[];
+  emailVerified: boolean;
+  mustChangePassword: boolean;
+  mfaEnabled: boolean;
+  requiresProfileCompletion: boolean;
+  activeSessionsCount: number;
+  portalDestination: string;
+
+  studentMetrics?: {
+    programmeName: string | null;
+    intakeName: string | null;
+    studyMode: string | null;
+    feeBalanceKes: number;
+    attendanceRatePct: number;
+    meanGradeLabel: string | null;
+    academicStatus: string;
+  };
+}
+
+export interface PortalLink {
+  id: string;
+  label: string;
+  path: string;
+  portalRole: string;
+  studentSection?: string;
+}
+
+export interface PortalEvent {
+  id: string;
+  source: string;
+  eventType: string;
+  title: string;
+  detail: string;
+  severity: PortalSeverity;
+  timestampIso: string;
+}
+
+export interface PortalDuty {
+  id: string;
+  title: string;
+  description: string;
+  workflowType: string;
+  targetPath: string;
+  portalRole: string;
+}
+
+export interface PortalCapabilities {
+  role: string;
+  title: string;
+  category: 'STAFF' | 'STUDENT' | 'STAKEHOLDER';
+  dataScopeSummary: string;
+  restrictedFrom: string[];
+
+  accountProperties: PortalAccount;
+
+  duties: PortalDuty[];
+  roleEvents: Array<{
+    id: string;
+    eventType: string;
+    channel: string;
+    title: string;
+    trigger: string;
+    responsibility: string;
+  }>;
+
+  liveEvents: PortalEvent[];
+
+  propertyDefinitions: Array<{
+    key: string;
+    label: string;
+    category: string;
+    description: string;
+    defaultValue: string;
+  }>;
+
+  permissions: {
+    staffPermissions: string[];
+    uiNavPermissions: string[];
+    documentPermissions: string[];
+    registrationPermissions: string[];
+    portalCapabilities: string[];
+  };
+
+  accessiblePortals: PortalLink[];
+}
+
+export interface CollegeRoleDashboardProps {
+  onNavigate: (path: string) => void;
+  onLogout?: () => void;
+}
+
+/* ============================================================
+   2. API CONTRACTS
+============================================================ */
+
+interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  code?: string;
+}
+
+const CAPABILITIES_ENDPOINT = '/api/portal/my-capabilities';
+
+async function requestCapabilities(): Promise<PortalCapabilities> {
+  const response = await fetch(CAPABILITIES_ENDPOINT, {
+    method: 'GET',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+    },
+  });
+
+  if (response.status === 401) {
+    throw new Error('Your session has expired. Please sign in again.');
+  }
+
+  if (response.status === 403) {
+    throw new Error(
+      'Your account cannot access this portal at the moment.',
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error('Unable to retrieve your portal information.');
+  }
+
+  const result = (await response.json()) as ApiResponse<PortalCapabilities>;
+
+  if (!result.success || !result.data) {
+    throw new Error(result.error ?? 'Invalid portal response.');
+  }
+
+  return result.data;
+}
+
+/* ============================================================
+   3. ROLE LABELS
+============================================================ */
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: 'College Administrator',
+  PRINCIPAL: 'Principal',
+  REGISTRAR: 'Registrar',
+  FINANCE_OFFICER: 'Finance Officer',
+  HR: 'Human Resource Officer',
+  LECTURER: 'Lecturer',
+  LIBRARIAN: 'Librarian',
+  IT_SUPPORT: 'IT Support',
+  HOD: 'Head of Department',
+  ADMISSIONS_OFFICER: 'Admissions Officer',
+  EXAMINATIONS_OFFICER: 'Examinations Officer',
+  QUALITY_ASSURANCE: 'Quality Assurance Officer',
+  STUDENT_AFFAIRS: 'Student Affairs Officer',
+  HOSTEL_OFFICER: 'Hostel Officer',
+  ICT_TECHNICIAN: 'ICT Technician',
+  PROCUREMENT_OFFICER: 'Procurement Officer',
+  STORES_OFFICER: 'Stores Officer',
+  COMMUNICATIONS_OFFICER: 'Communications Officer',
+  RECEPTIONIST: 'Receptionist',
+  SECURITY_OFFICER: 'Security Officer',
+  TRANSPORT_OFFICER: 'Transport Officer',
+  STUDENT: 'Student',
+  PARENT: 'Parent / Guardian',
+  ALUMNI: 'Alumni',
+  CONTRACTOR: 'Contractor',
+  PARTNER: 'Institutional Partner',
+  GUEST: 'Guest',
+};
+
+/* ============================================================
+   4. ICON RESOLUTION
+============================================================ */
+
+const PORTAL_ICONS: Record<string, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  student: GraduationCap,
+  admissions: Users,
+  registrar: ClipboardCheck,
+  finance: Wallet,
+  hr: Building2,
+  lecturer: BookOpen,
+  library: Library,
+  examination: FileCheck2,
+  documents: FileText,
+  events: CalendarDays,
+  notifications: Bell,
+  community: HeartHandshake,
+  security: ShieldCheck,
+  support: MessageSquare,
+  certification: Award,
+  payments: CreditCard,
+  activities: Activity,
+};
+
+function getPortalIcon(portal: PortalLink): LucideIcon {
+  const id = portal.id.toLowerCase();
+
+  if (id.includes('student')) return GraduationCap;
+  if (id.includes('admission')) return Users;
+  if (id.includes('registr')) return ClipboardCheck;
+  if (id.includes('finance')) return Wallet;
+  if (id.includes('hr')) return Building2;
+  if (id.includes('lecturer')) return BookOpen;
+  if (id.includes('library')) return Library;
+  if (id.includes('exam')) return FileCheck2;
+  if (id.includes('document')) return FileText;
+  if (id.includes('event')) return CalendarDays;
+  if (id.includes('notification')) return Bell;
+  if (id.includes('community')) return HeartHandshake;
+  if (id.includes('security')) return ShieldCheck;
+  if (id.includes('support')) return MessageSquare;
+  if (id.includes('certification')) return Award;
+
+  return PORTAL_ICONS.dashboard;
+}
+
+/* ============================================================
+   5. DATE FORMATTING
+============================================================ */
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return 'Date unavailable';
+  }
+
+  return new Intl.DateTimeFormat('en-KE', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat('en-KE', {
+    style: 'currency',
+    currency: 'KES',
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+/* ============================================================
+   6. SEVERITY CONFIGURATION
+============================================================ */
+
+const SEVERITY_CONFIG: Record<
+  PortalSeverity,
+  {
+    label: string;
+    className: string;
+  }
+> = {
+  INFO: {
+    label: 'Information',
+    className: 'portal-event-info',
+  },
+  ACTION_REQUIRED: {
+    label: 'Action required',
+    className: 'portal-event-action',
+  },
+  CRITICAL: {
+    label: 'Critical',
+    className: 'portal-event-critical',
+  },
+  SUCCESS: {
+    label: 'Completed',
+    className: 'portal-event-success',
+  },
+};
+
+/* ============================================================
+   7. LOADING COMPONENT
+============================================================ */
+
+function PortalLoading() {
+  return (
+    <div className="college-portal-loading">
+      <div className="portal-loading-spinner" />
+      <p>Loading your college portal...</p>
+    </div>
+  );
+}
+
+/* ============================================================
+   8. ERROR COMPONENT
+============================================================ */
+
+function PortalError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="college-portal-error">
+      <AlertCircle size={28} />
+
+      <h2>Portal information unavailable</h2>
+
+      <p>{message}</p>
+
+      <button type="button" onClick={onRetry}>
+        <RefreshCw size={16} />
+        Try again
+      </button>
+    </div>
+  );
+}
+
+/* ============================================================
+   9. STAT CARD
+============================================================ */
+
+function PortalStatCard({
+  label,
+  value,
+  description,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  description?: string;
+  icon: LucideIcon;
+}) {
+  return (
+    <article className="portal-stat-card">
+      <div className="portal-stat-icon">
+        <Icon size={21} />
+      </div>
+
+      <div className="portal-stat-content">
+        <span>{label}</span>
+        <strong>{value}</strong>
+
+        {description && (
+          <small>{description}</small>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/* ============================================================
+   10. ACCOUNT SECURITY NOTICE
+============================================================ */
+
+function AccountSecurityNotice({
+  account,
+}: {
+  account: PortalAccount;
+}) {
+  const notices: Array<{
+    id: string;
+    title: string;
+    description: string;
+    critical: boolean;
+  }> = [];
+
+  if (account.mustChangePassword) {
+    notices.push({
+      id: 'password',
+      title: 'Password change required',
+      description:
+        'Change your temporary password before continuing.',
+      critical: true,
+    });
+  }
+
+  if (account.requiresProfileCompletion) {
+    notices.push({
+      id: 'profile',
+      title: 'Complete your profile',
+      description:
+        'Some account details are still incomplete.',
+      critical: false,
+    });
+  }
+
+  if (!account.emailVerified) {
+    notices.push({
+      id: 'email',
+      title: 'Verify your email',
+      description:
+        'Verify your institutional email address.',
+      critical: false,
+    });
+  }
+
+  if (!account.mfaEnabled) {
+    notices.push({
+      id: 'mfa',
+      title: 'Improve account security',
+      description:
+        'Enable multi-factor authentication if available to your account.',
+      critical: false,
+    });
+  }
+
+  if (notices.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="portal-security-notices">
+      <div className="portal-section-heading">
+        <ShieldCheck size={19} />
+        <h2>Account actions</h2>
+      </div>
+
+      {notices.map((notice) => (
+        <div
+          key={notice.id}
+          className={
+            notice.critical
+              ? 'portal-security-notice critical'
+              : 'portal-security-notice'
+          }
+        >
+          <Lock size={18} />
+
+          <div>
+            <strong>{notice.title}</strong>
+            <p>{notice.description}</p>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/* ============================================================
+   11. PORTAL NAVIGATION CARD
+============================================================ */
+
+function PortalNavigationCard({
+  portal,
+  onNavigate,
+}: {
+  portal: PortalLink;
+  onNavigate: (path: string) => void;
+}) {
+  const Icon = getPortalIcon(portal);
+
+  return (
+    <button
+      type="button"
+      className="portal-navigation-card"
+      onClick={() => onNavigate(portal.path)}
+    >
+      <span className="portal-navigation-icon">
+        <Icon size={22} />
+      </span>
+
+      <span className="portal-navigation-copy">
+        <strong>{portal.label}</strong>
+        <small>Open workspace</small>
+      </span>
+
+      <ChevronRight size={19} />
+    </button>
+  );
+}
+
+/* ============================================================
+   12. EVENT LIST
+============================================================ */
+
+function PortalEventList({
+  events,
+}: {
+  events: PortalEvent[];
+}) {
+  if (!events.length) {
+    return (
+      <div className="portal-empty-state">
+        <Bell size={25} />
+        <strong>No recent events</strong>
+        <p>New account and workflow events will appear here.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="portal-event-list">
+      {events.map((event) => {
+        const severity =
+          SEVERITY_CONFIG[event.severity] ??
+          SEVERITY_CONFIG.INFO;
+
+        return (
+          <article
+            className={`portal-event-item ${severity.className}`}
+            key={event.id}
+          >
+            <div className="portal-event-indicator">
+              {event.severity === 'SUCCESS' ? (
+                <CheckCircle2 size={18} />
+              ) : (
+                <Activity size={18} />
+              )}
+            </div>
+
+            <div className="portal-event-body">
+              <div className="portal-event-title-row">
+                <strong>{event.title}</strong>
+                <span>{severity.label}</span>
+              </div>
+
+              <p>{event.detail}</p>
+
+              <small>
+                <Clock size={13} />
+                {formatDate(event.timestampIso)}
+              </small>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ============================================================
+   13. DUTY LIST
+============================================================ */
+
+function PortalDutyList({
+  duties,
+  onNavigate,
+}: {
+  duties: PortalDuty[];
+  onNavigate: (path: string) => void;
+}) {
+  if (!duties.length) {
+    return (
+      <div className="portal-empty-state">
+        <ClipboardCheck size={25} />
+        <strong>No assigned workflows</strong>
+        <p>There are no workflow duties assigned to this role.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="portal-duty-list">
+      {duties.map((duty) => (
+        <button
+          type="button"
+          key={duty.id}
+          className="portal-duty-item"
+          onClick={() => onNavigate(duty.targetPath)}
+        >
+          <div>
+            <strong>{duty.title}</strong>
+            <p>{duty.description}</p>
+            <small>{duty.workflowType}</small>
+          </div>
+
+          <ArrowRight size={18} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ============================================================
+   14. STUDENT SUMMARY
+============================================================ */
+
+function StudentSummary({
+  account,
+}: {
+  account: PortalAccount;
+}) {
+  const metrics = account.studentMetrics;
+
+  if (!metrics) {
+    return null;
+  }
+
+  return (
+    <section className="portal-student-summary">
+      <div className="portal-section-heading">
+        <GraduationCap size={20} />
+        <h2>Academic overview</h2>
+      </div>
+
+      <div className="portal-stat-grid">
+        <PortalStatCard
+          label="Fee balance"
+          value={formatCurrency(metrics.feeBalanceKes)}
+          description="Current outstanding balance"
+          icon={Wallet}
+        />
+
+        <PortalStatCard
+          label="Attendance"
+          value={`${metrics.attendanceRatePct}%`}
+          description="Recorded attendance rate"
+          icon={CalendarDays}
+        />
+
+        <PortalStatCard
+          label="Mean grade"
+          value={metrics.meanGradeLabel ?? 'Not available'}
+          description="Latest approved academic result"
+          icon={Award}
+        />
+
+        <PortalStatCard
+          label="Academic status"
+          value={metrics.academicStatus}
+          description="Current student status"
+          icon={CheckCircle2}
+        />
+      </div>
+
+      <div className="portal-academic-details">
+        <div>
+          <span>Programme</span>
+          <strong>{metrics.programmeName ?? 'Not assigned'}</strong>
+        </div>
+
+        <div>
+          <span>Intake</span>
+          <strong>{metrics.intakeName ?? 'Not assigned'}</strong>
+        </div>
+
+        <div>
+          <span>Study mode</span>
+          <strong>{metrics.studyMode ?? 'Not assigned'}</strong>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ============================================================
+   15. MAIN ROLE DASHBOARD
+============================================================ */
+
+export default function CollegeRoleDashboard({
+  onNavigate,
+  onLogout,
+}: CollegeRoleDashboardProps) {
+  const [data, setData] = useState<PortalCapabilities | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const result = await requestCapabilities();
+
+      setData(result);
+      setLastUpdated(new Date());
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load the portal.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const roleTitle = useMemo(() => {
+    if (!data) return 'College Portal';
+
+    return (
+      ROLE_LABELS[data.role.toUpperCase()] ??
+      data.title ??
+      'College Portal'
+    );
+  }, [data]);
+
+  const orderedPortals = useMemo(() => {
+    if (!data) return [];
+
+    return [...data.accessiblePortals].sort((a, b) =>
+      a.label.localeCompare(b.label),
+    );
+  }, [data]);
+
+  const actionCount = useMemo(() => {
+    if (!data) return 0;
+
+    return data.liveEvents.filter(
+      (event) =>
+        event.severity === 'ACTION_REQUIRED' ||
+        event.severity === 'CRITICAL',
+    ).length;
+  }, [data]);
+
+  if (loading && !data) {
+    return <PortalLoading />;
+  }
+
+  if (error && !data) {
+    return (
+      <PortalError
+        message={error}
+        onRetry={() => void load()}
+      />
+    );
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  const account = data.accountProperties;
+
+  return (
+    <main className="college-role-dashboard">
+      <header className="portal-welcome-header">
+        <div>
+          <span className="portal-eyebrow">
+            HI-TECH COLLEGE PORTAL
+          </span>
+
+          <h1>Welcome, {account.fullName}</h1>
+
+          <p>
+            {roleTitle}
+            {' · '}
+            {account.department}
+            {' · '}
+            {account.campus}
+          </p>
+        </div>
+
+        <div className="portal-header-actions">
+          <button
+            type="button"
+            className="portal-icon-button"
+            title="Refresh portal"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <RefreshCw
+              size={18}
+              className={loading ? 'portal-spin' : ''}
+            />
+          </button>
+
+          {onLogout && (
+            <button
+              type="button"
+              className="portal-logout-button"
+              onClick={onLogout}
+            >
+              Sign out
+            </button>
+          )}
+        </div>
+      </header>
+
+      <AccountSecurityNotice account={account} />
+
+      {data.role === 'STUDENT' && (
+        <StudentSummary account={account} />
+      )}
+
+      <section className="portal-overview-section">
+        <div className="portal-section-heading">
+          <LayoutDashboard size={20} />
+          <h2>Account overview</h2>
+        </div>
+
+        <div className="portal-stat-grid">
+          <PortalStatCard
+            label="Account status"
+            value={account.accountStatus}
+            description="Institutional account"
+            icon={ShieldCheck}
+          />
+
+          <PortalStatCard
+            label="Active sessions"
+            value={String(account.activeSessionsCount)}
+            description="Currently active sessions"
+            icon={Activity}
+          />
+
+          <PortalStatCard
+            label="Pending actions"
+            value={String(actionCount)}
+            description="Items requiring attention"
+            icon={Bell}
+          />
+
+          <PortalStatCard
+            label="Available workspaces"
+            value={String(orderedPortals.length)}
+            description="Role-assigned portal areas"
+            icon={Building2}
+          />
+        </div>
+      </section>
+
+      <section className="portal-workspaces-section">
+        <div className="portal-section-heading">
+          <Building2 size={20} />
+          <div>
+            <h2>My workspaces</h2>
+            <p>Areas available to your institutional account.</p>
+          </div>
+        </div>
+
+        <div className="portal-navigation-grid">
+          {orderedPortals.map((portal) => (
+            <PortalNavigationCard
+              key={portal.id}
+              portal={portal}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      </section>
+
+      <div className="portal-two-column-layout">
+        <section className="portal-panel">
+          <div className="portal-section-heading">
+            <ClipboardCheck size={20} />
+            <div>
+              <h2>My responsibilities</h2>
+              <p>Workflows associated with your role.</p>
+            </div>
+          </div>
+
+          <PortalDutyList
+            duties={data.duties}
+            onNavigate={onNavigate}
+          />
+        </section>
+
+        <section className="portal-panel">
+          <div className="portal-section-heading">
+            <Activity size={20} />
+            <div>
+              <h2>Recent activity</h2>
+              <p>Recent events associated with your account.</p>
+            </div>
+          </div>
+
+          <PortalEventList events={data.liveEvents} />
+        </section>
+      </div>
+
+      <section className="portal-data-scope">
+        <div className="portal-section-heading">
+          <ShieldCheck size={19} />
+          <h2>Your data access scope</h2>
+        </div>
+
+        <p>{data.dataScopeSummary}</p>
+
+        {data.restrictedFrom.length > 0 && (
+          <div className="portal-restriction-list">
+            <strong>Restricted areas</strong>
+
+            <ul>
+              {data.restrictedFrom.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <footer className="portal-dashboard-footer">
+        <span>
+          HI-TECH College · Institutional Digital Platform
+        </span>
+
+        <span>
+          {lastUpdated
+            ? `Updated ${lastUpdated.toLocaleTimeString('en-KE')}`
+            : 'Not yet synchronised'}
+        </span>
+      </footer>
+    </main>
+  );
+}
+```
+
+### **2. Add&#x20;**`src/modules/portal/college-role-dashboard.css`
+
+```
+.college-role-dashboard {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  color: #172033;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.portal-welcome-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 28px;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #123b72, #1769aa);
+  color: #fff;
+}
+
+.portal-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  opacity: 0.8;
+}
+
+.portal-welcome-header h1 {
+  margin: 10px 0 6px;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 800;
+}
+
+.portal-welcome-header p {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.88;
+}
+
+.portal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.portal-icon-button,
+.portal-logout-button {
+  min-height: 40px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 10px;
+  color: white;
+  background: rgba(255,255,255,.12);
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+.portal-icon-button:hover,
+.portal-logout-button:hover {
+  background: rgba(255,255,255,.22);
+}
+
+.portal-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 16px;
+  color: #174b83;
+}
+
+.portal-section-heading h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.portal-section-heading p {
+  margin: 4px 0 0;
+  color: #718096;
+  font-size: 12px;
+}
+
+.portal-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.portal-stat-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e5eaf1;
+  border-radius: 14px;
+  background: white;
+}
+
+.portal-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  background: #edf4fc;
+  color: #1769aa;
+}
+
+.portal-stat-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 5px;
+}
+
+.portal-stat-content span {
+  color: #68758a;
+  font-size: 12px;
+}
+
+.portal-stat-content strong {
+  overflow-wrap: anywhere;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.portal-stat-content small {
+  color: #8792a3;
+  font-size: 11px;
+}
+
+.portal-navigation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.portal-navigation-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #e5eaf1;
+  border-radius: 13px;
+  background: white;
+  color: #26354a;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, transform .15s ease;
+}
+
+.portal-navigation-card:hover {
+  border-color: #1769aa;
+  transform: translateY(-2px);
+}
+
+.portal-navigation-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  color: #1769aa;
+  background: #edf4fc;
+}
+
+.portal-navigation-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 5px;
+}
+
+.portal-navigation-copy strong {
+  font-size: 13px;
+}
+
+.portal-navigation-copy small {
+  color: #8792a3;
+  font-size: 11px;
+}
+
+.portal-two-column-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.portal-panel,
+.portal-overview-section,
+.portal-workspaces-section,
+.portal-data-scope,
+.portal-student-summary {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e5eaf1;
+  border-radius: 15px;
+  background: white;
+}
+
+.portal-duty-list,
+.portal-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.portal-duty-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #edf0f4;
+  border-radius: 11px;
+  background: #fff;
+  color: #27364b;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-duty-item:hover {
+  border-color: #1769aa;
+  background: #f8fbff;
+}
+
+.portal-duty-item strong {
+  font-size: 13px;
+}
+
+.portal-duty-item p {
+  margin: 5px 0;
+  color: #718096;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.portal-duty-item small {
+  color: #1769aa;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.portal-event-item {
+  display: flex;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid #edf0f4;
+  border-radius: 11px;
+}
+
+.portal-event-indicator {
+  flex: 0 0 22px;
+  padding-top: 2px;
+}
+
+.portal-event-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.portal-event-title-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.portal-event-title-row strong {
+  font-size: 12px;
+}
+
+.portal-event-title-row span {
+  color: #718096;
+  font-size: 10px;
+}
+
+.portal-event-body p {
+  margin: 5px 0;
+  color: #718096;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.portal-event-body small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #8b96a6;
+  font-size: 10px;
+}
+
+.portal-event-info {
+  border-left: 3px solid #1769aa;
+}
+
+.portal-event-action {
+  border-left: 3px solid #d97706;
+}
+
+.portal-event-critical {
+  border-left: 3px solid #dc2626;
+}
+
+.portal-event-success {
+  border-left: 3px solid #059669;
+}
+
+.portal-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 25px 15px;
+  color: #8290a3;
+  text-align: center;
+}
+
+.portal-empty-state strong {
+  color: #46556b;
+  font-size: 13px;
+}
+
+.portal-empty-state p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.portal-security-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.portal-security-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #f3d9a5;
+  border-radius: 11px;
+  background: #fffbeb;
+  color: #854d0e;
+}
+
+.portal-security-notice.critical {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.portal-security-notice strong {
+  font-size: 13px;
+}
+
+.portal-security-notice p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.portal-student-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.portal-academic-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #edf0f4;
+}
+
+.portal-academic-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.portal-academic-details span {
+  color: #8290a3;
+  font-size: 11px;
+}
+
+.portal-academic-details strong {
+  font-size: 12px;
+}
+
+.portal-data-scope > p {
+  color: #68758a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.portal-restriction-list {
+  padding: 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #536176;
+  font-size: 12px;
+}
+
+.portal-restriction-list ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.portal-dashboard-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px;
+  color: #8994a4;
+  font-size: 11px;
+}
+
+.college-portal-loading,
+.college-portal-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  gap: 14px;
+  color: #64748b;
+  text-align: center;
+}
+
+.college-portal-error h2 {
+  margin: 0;
+  color: #26354a;
+}
+
+.college-portal-error p {
+  max-width: 440px;
+  font-size: 13px;
+}
+
+.college-portal-error button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 9px;
+  background: #1769aa;
+  color: white;
+  cursor: pointer;
+}
+
+.portal-loading-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #dbe7f3;
+  border-top-color: #1769aa;
+  border-radius: 50%;
+  animation: portal-spin .8s linear infinite;
+}
+
+.portal-spin {
+  animation: portal-spin .8s linear infinite;
+}
+
+@keyframes portal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1100px) {
+  .portal-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .portal-navigation-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .portal-welcome-header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 21px;
+  }
+
+  .portal-header-actions {
+    width: 100%;
+  }
+
+  .portal-two-column-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-navigation-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-academic-details {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-dashboard-footer {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .portal-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-panel,
+  .portal-overview-section,
+  .portal-workspaces-section,
+  .portal-data-scope,
+  .portal-student-summary {
+    padding: 15px;
+  }
+}
+```
+
+### **3. Role coverage and responsibilities**
+
+The shared dashboard above uses the existing server role catalogue. The following is the intended division of work; it does not automatically grant new permissions.
+
+| Portal role          | Main workspace responsibilities                                               |
+| -------------------- | ----------------------------------------------------------------------------- |
+| Super Admin          | Platform configuration, security policies, integrations, system health        |
+| Administrator        | User administration, institutional settings, operational oversight            |
+| Principal            | Institutional performance, approvals, escalations and reports                 |
+| Registrar            | Admissions, student records, registration, academic progression               |
+| Finance Officer      | Fees, receipts, reconciliation, budgets and financial reports                 |
+| HR                   | Staff records, recruitment, leave, payroll workflows and performance          |
+| HOD                  | Department operations, lecturer workload, attendance and departmental reports |
+| Lecturer             | Teaching, lesson plans, attendance, assignments, marking and referrals        |
+| Examinations Officer | Examination sessions, examination records, moderation and result workflows    |
+| Librarian            | Library catalogue, loans, returns, reservations and digital resources         |
+| IT Support           | Devices, accounts, support tickets, infrastructure and security incidents     |
+| Student Affairs      | Welfare, counselling referrals, activities and student support                |
+| Student              | Personal academic records, fees, attendance, learning and examinations        |
+| Parent               | Only authorised linked-student information                                    |
+| Alumni               | Alumni profile, events and authorised alumni services                         |
+| Guest                | Public information and permitted visitor services                             |
+
+**Important security rule:** hiding a menu item does not secure its API. Every sensitive backend route must independently check the authenticated user's role, permissions, ownership and data scope. The existing `requireStaffPortalAuth` and `requirePermission` middleware should remain the enforcement layer for staff operations.
+
+### **4. How to integrate this component**
+
+The existing project has its own route state and dashboard router. Do not replace `App.tsx` or `StaffDashboardRouter.tsx` with a new router just to add this dashboard. Import the component into the appropriate portal entry point and pass the existing navigation callback:
+
+```
+import CollegeRoleDashboard from '../portal/CollegeRoleDashboard';
+
+// Inside the existing portal component:
+<CollegeRoleDashboard
+  onNavigate={(path) => {
+    setActivePath(path);
+  }}
+  onLogout={onLogout}
+/>
+```
+
+Use the actual relative import path for the file in which you integrate it.
+
+### **Next implementation batch**
+
+The next batch should be the backend and data workflows that make the portals operational:
+
+1. **Student Information System:** student profiles, enrolment, programme and unit registration, progression and transfers.
+2. **Admissions:** applications, document verification, offers, acceptance and conversion to student accounts.
+3. **Finance:** fee structures, invoices, receipts, M-Pesa reconciliation, balances and statements.
+4. **Teaching:** lecturer workload, schemes of work, lesson plans, records of work, class attendance and absence explanations.
+5. **Examinations:** exam sessions, question banks, candidate attempts, marking, moderation and result approval.
+6. **Documents:** central upload repository, versioning, access policies, approvals and audit history.
+7. **Tasks and referrals:** assignment, deadlines, escalation, evidence, resolution and reporting.
+
+This is the first portal UI installment, not a claim that 2,000+ lines have been implemented or that the project has been tested. The existing source has not been modified by the code shown above.

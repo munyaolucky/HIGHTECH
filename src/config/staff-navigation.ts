@@ -683,6 +683,7 @@ export const SHARED_STAFF_NAV: StaffNavItem[] = [
   { label: 'Dashboard', path: '/staff/dashboard', icon: 'LayoutDashboard' },
   { label: 'My Profile', path: '/staff/profile', icon: 'User' },
   { label: 'My Duties & Permissions', path: '/staff/duties', icon: 'ShieldCheck' },
+  { label: 'Role Portal Overview', path: '/staff/role-dashboard', icon: 'LayoutDashboard' },
   { label: 'My Tasks', path: '/staff/tasks', icon: 'ClipboardList' },
   { label: 'Messages', path: '/staff/messages', icon: 'MessageSquare' },
   { label: 'Notifications', path: '/staff/notifications', icon: 'Bell' },

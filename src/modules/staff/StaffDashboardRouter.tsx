@@ -101,6 +101,7 @@ import {
   StaffOperationalModuleView,
 } from './StaffOperationalViews';
 import AccountRoleWorkspace from '../../components/portal/AccountRoleWorkspace';
+import CollegeRoleDashboard from '../portal/CollegeRoleDashboard';
 import {
   StaffMessagesPage,
   StaffProfilePage,
@@ -287,6 +288,7 @@ export default function StaffDashboardRouter({
   onSwitchPortal,
   onOpenActivationPage,
   onOpenPublicPreview,
+  onRequestLogout,
 }: {
   role: StaffRole | 'UNCONFIGURED';
   user: StaffUserAccount | null;
@@ -296,23 +298,9 @@ export default function StaffDashboardRouter({
   onSwitchPortal?: (role: PortalRole) => void;
   onOpenActivationPage?: (token?: string) => void;
   onOpenPublicPreview?: (publicPath: string) => void;
+  onRequestLogout?: () => void;
 }) {
   const { data: dashboardData, loading, error, refetch } = useStaffDashboard(role);
-
-  // Handle unconfigured or missing role safely
-  if (role === 'UNCONFIGURED' || !user || !STAFF_ACCOUNTS[role]) {
-    return (
-      <div className="rounded-2xl border border-amber-200 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 p-6">
-        <h1 className="text-lg font-bold text-amber-900 dark:text-amber-300">
-          Dashboard not configured
-        </h1>
-        <p className="mt-2 text-sm text-amber-800 dark:text-amber-200">
-          Your account role does not yet have a dedicated dashboard or active permission scope.
-          Contact the system administrator or select a valid staff role in the sidebar.
-        </p>
-      </div>
-    );
-  }
 
   const handleInternalPortalSwitch = (targetPortal: PortalRole) => {
     const matchingEntry = Object.entries(MODULE_PATH_TO_PORTAL_ROLE).find(
@@ -324,6 +312,66 @@ export default function StaffDashboardRouter({
     }
     onSwitchPortal?.(targetPortal);
   };
+
+  const handleCollegeDashboardNavigate = (targetPath: string) => {
+    if (targetPath === '/portal/security') {
+      onNavigate('/staff/security');
+      return;
+    }
+    if (targetPath.startsWith('/staff/')) {
+      onNavigate(targetPath);
+      return;
+    }
+    if (targetPath.startsWith('/portal/')) {
+      const seg = targetPath.slice('/portal/'.length).split('/')[0] as PortalRole;
+      handleInternalPortalSwitch(seg);
+      return;
+    }
+    onNavigate(targetPath);
+  };
+
+  if (activePath === '/staff/role-dashboard' || activePath === '/staff/portal-overview') {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <StaffButton variant="secondary" onClick={() => onNavigate('/staff/dashboard')}>
+            Back to Role Dashboard
+          </StaffButton>
+          <StaffButton variant="secondary" onClick={() => onNavigate('/staff/duties')}>
+            <span>Duties &amp; Permissions Matrix</span>
+            <ArrowRight size={14} />
+          </StaffButton>
+        </div>
+        <CollegeRoleDashboard
+          onNavigate={handleCollegeDashboardNavigate}
+          onLogout={onRequestLogout}
+        />
+      </div>
+    );
+  }
+
+  // Handle unconfigured or missing role safely
+  if (role === 'UNCONFIGURED' || !user || !STAFF_ACCOUNTS[role]) {
+    return (
+      <div className="rounded-2xl border border-amber-200 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 p-6 space-y-4">
+        <div>
+          <h1 className="text-lg font-bold text-amber-900 dark:text-amber-300">
+            Dashboard not configured
+          </h1>
+          <p className="mt-2 text-sm text-amber-800 dark:text-amber-200">
+            Your account role does not yet have a dedicated dashboard or active permission scope.
+            Contact the system administrator or open the live role capability overview.
+          </p>
+        </div>
+        <div>
+          <StaffButton variant="secondary" onClick={() => onNavigate('/staff/role-dashboard')}>
+            <span>Open Role Capability Overview</span>
+            <ArrowRight size={14} />
+          </StaffButton>
+        </div>
+      </div>
+    );
+  }
 
   // Shared staff pages
   if (activePath === '/staff/profile') return <StaffProfilePage user={user} />;
@@ -990,7 +1038,11 @@ export default function StaffDashboardRouter({
           dataScopeSummary={user.dataScopeSummary}
           restrictedFrom={user.restrictedFrom}
         />
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2.5">
+          <StaffButton variant="secondary" onClick={() => onNavigate('/staff/role-dashboard')}>
+            <span>Open Role Portal Overview</span>
+            <ArrowRight size={14} />
+          </StaffButton>
           <StaffButton variant="secondary" onClick={() => onNavigate('/staff/duties')}>
             <span>Inspect All Duties, Events, Properties &amp; Permissions</span>
             <ArrowRight size={14} />

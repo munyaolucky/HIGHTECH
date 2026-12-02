@@ -33,10 +33,12 @@ import VerifyEmailPage from "./modules/auth/VerifyEmailPage";
 import CompleteProfilePage from "./modules/auth/CompleteProfilePage";
 import AccountSecurityPage from "./modules/security/AccountSecurityPage";
 import StudentProfileDetailPage from "./modules/sis/StudentProfileDetailPage";
+import CollegeRoleDashboard from "./modules/portal/CollegeRoleDashboard";
 import PublicWebsite from "./website/PublicWebsite";
 import UserPortalShell from "./components/UserPortalShell";
 import { ScrollProgressBar, ScrollToTopButton } from "./components/ScrollView";
 import { AuthProvider } from "./auth/AuthProvider";
+import { useAuth } from "./auth/useAuth";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { PortalRedirect } from "./auth/PortalRedirect";
 import StaffUserManagementPage from "./modules/users/StaffUserManagementPage";
@@ -124,6 +126,7 @@ interface RouteState {
     | "verify-email"
     | "complete-profile"
     | "portal-redirect"
+    | "role-dashboard"
     | "security"
     | "sis-detail";
   role: PortalRole;
@@ -238,6 +241,16 @@ function parseLocationToRoute(): RouteState {
   if (pathname === "/portal/dashboard" || pathname === "/portal") {
     return {
       mode: "portal-redirect",
+      role: "website",
+      websitePage: "home",
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+    };
+  }
+
+  if (pathname === "/portal/role-dashboard" || pathname === "/portal/overview") {
+    return {
+      mode: "role-dashboard",
       role: "website",
       websitePage: "home",
       staffInitialPath: "/staff/dashboard",
@@ -484,6 +497,45 @@ function GlobalPortalSwitcherWrapper({
   );
 }
 
+function RoleDashboardView({
+  onNavigate,
+  onReturnAssignedWorkspace,
+  onLogoutComplete,
+}: {
+  onNavigate: (path: string) => void;
+  onReturnAssignedWorkspace: () => void;
+  onLogoutComplete: () => void;
+}) {
+  const { signOut } = useAuth();
+
+  return (
+    <div className="mx-auto max-w-[1440px] p-4 md:p-8 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onReturnAssignedWorkspace}
+          className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#102D50] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
+        >
+          Open Primary Workspace
+        </button>
+        <button
+          type="button"
+          onClick={onLogoutComplete}
+          className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#102D50] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
+        >
+          College Website
+        </button>
+      </div>
+      <CollegeRoleDashboard
+        onNavigate={onNavigate}
+        onLogout={() => {
+          void signOut().finally(onLogoutComplete);
+        }}
+      />
+    </div>
+  );
+}
+
 export default function App() {
   const [route, setRoute] = useState<RouteState>(() => parseLocationToRoute());
 
@@ -623,6 +675,27 @@ export default function App() {
           role: "website",
           websitePage: "home",
           staffInitialPath: "/staff/dashboard",
+          openLoginModal: false,
+        });
+        return;
+      }
+      if (target === "/portal/role-dashboard" || target === "/portal/overview") {
+        pushUrl("/portal/role-dashboard", {
+          mode: "role-dashboard",
+          role: "website",
+          websitePage: "home",
+          staffInitialPath: "/staff/dashboard",
+          openLoginModal: false,
+        });
+        return;
+      }
+      if (target.startsWith("/staff/")) {
+        pushUrl("/portal/staff", {
+          mode: "portal",
+          role: "staff",
+          websitePage: "home",
+          staffInitialPath: target,
+          authenticatedStaffRole: staffRoleOverride,
           openLoginModal: false,
         });
         return;
@@ -830,6 +903,17 @@ export default function App() {
                 </ProtectedRoute>
               ) : route.mode === "portal-redirect" ? (
                 <PortalRedirect onRedirect={(dest) => navigateToPortal(dest)} />
+              ) : route.mode === "role-dashboard" ? (
+                <ProtectedRoute
+                  onRedirect={(dest) => navigateToPortal(dest)}
+                  onNavigateHome={() => navigateToWebsite("home", false)}
+                >
+                  <RoleDashboardView
+                    onNavigate={(dest) => navigateToPortal(dest)}
+                    onReturnAssignedWorkspace={() => navigateToPortal("/portal/dashboard")}
+                    onLogoutComplete={() => navigateToWebsite("home", false)}
+                  />
+                </ProtectedRoute>
               ) : route.mode === "security" ? (
                 <ProtectedRoute
                   onRedirect={(dest) => navigateToPortal(dest)}

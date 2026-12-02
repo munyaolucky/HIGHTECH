@@ -9,11 +9,24 @@ import {
   userSessions,
 } from '../../../src/db/schema.ts';
 import {
+  getInstitutionalRole,
+  type InstitutionalRoleDefinition,
+} from '../../../src/config/institutional-role-matrix.ts';
+import {
+  getStaffNavigation,
+  MODULE_PATH_TO_PORTAL_ROLE,
+  STAFF_ACCOUNTS,
+  type StaffRole,
+} from '../../../src/config/staff-navigation.ts';
+import {
+  ROLE_DUTY_CATALOG,
   resolveCatalogEntryForRole,
+  type InstitutionalUserRoleCode,
   type RoleDutyCatalogEntry,
 } from '../../../src/config/roleDutyCatalog.ts';
+import type { PortalRole } from '../../../src/types/index.ts';
 import { getDb } from '../../data/store.ts';
-import { requirePortalAuth } from '../../middleware/auth.ts';
+import { requirePortalAuth, type AuthenticatedSessionUser } from '../../middleware/auth.ts';
 
 const router = Router();
 
@@ -70,6 +83,200 @@ export interface MyPortalCapabilitiesPayload {
   accessiblePortals: RoleDutyCatalogEntry['accessiblePortals'];
 }
 
+function buildMatrixFallbackCatalog(matrixRole: InstitutionalRoleDefinition): RoleDutyCatalogEntry {
+  const isSuperAdmin = matrixRole.code === 'SUPER_ADMIN';
+  const category: RoleDutyCatalogEntry['category'] =
+    matrixRole.category === 'STUDENT'
+      ? 'STUDENT'
+      : matrixRole.category === 'STAKEHOLDER'
+      ? 'STAKEHOLDER'
+      : 'STAFF';
+
+  if (isSuperAdmin) {
+    return {
+      role: 'ADMIN',
+      title: matrixRole.label,
+      category: 'STAFF',
+      regNoPrefix: 'HCA/SUPER',
+      department: 'Platform & Identity Governance',
+      defaultCampus: 'Nairobi Main Campus',
+      allowedCampuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus', 'Mombasa Coastal Campus'],
+      portalDestination: '/portal/staff',
+      primaryPortalRole: 'staff-users',
+      dataScopeSummary:
+        'Platform-level configuration, identity governance, security policies, integrations and system health only (no automatic student, finance transaction, or HR salary access).',
+      restrictedFrom: [...matrixRole.restrictions],
+      duties: [
+        {
+          id: 'sa-platform-config',
+          title: 'Govern Platform Configuration & Feature Baseline',
+          description: 'Manage platform-level system settings, module baseline registry, and integration health.',
+          workflowType: 'OVERSIGHT',
+          targetPath: '/staff/admin/baseline',
+          portalRole: 'staff',
+        },
+        {
+          id: 'sa-identity-roles',
+          title: 'Administer Identity Policies & Role Definitions',
+          description: 'Oversee institutional role matrices, session revocation, and delegated administrator provisioning.',
+          workflowType: 'SECURITY',
+          targetPath: '/staff/admin/users',
+          portalRole: 'staff-users',
+        },
+        {
+          id: 'sa-security-audit',
+          title: 'Inspect Platform Security & Authentication Audit Trails',
+          description: 'Review login security anomalies, MFA posture, and platform audit logs.',
+          workflowType: 'SECURITY',
+          targetPath: '/staff/admin/audit',
+          portalRole: 'staff',
+        },
+        {
+          id: 'sa-account-mfa',
+          title: 'Maintain Super Administrator MFA & Session Security',
+          description: 'Enforce multi-factor authentication and active session hygiene on privileged accounts.',
+          workflowType: 'SECURITY',
+          targetPath: '/staff/security',
+          portalRole: 'staff',
+        },
+      ],
+      events: [
+        {
+          id: 'ev-sa-1',
+          eventType: 'PLATFORM_SECURITY_AUDIT',
+          channel: 'security_audit',
+          title: 'Privileged Identity & Session Security Event',
+          trigger: 'MFA policy update, session revocation, or administrator role change',
+          responsibility: 'MONITORS',
+        },
+        {
+          id: 'ev-sa-2',
+          eventType: 'SYSTEM_HEALTH_CHECK',
+          channel: 'system_admin',
+          title: 'Platform Health & Integration Status',
+          trigger: 'Database, integration, or baseline configuration status updated',
+          responsibility: 'MONITORS',
+        },
+      ],
+      properties: resolveCatalogEntryForRole('ADMIN').properties,
+      permissions: {
+        staffPermissions: [],
+        uiNavPermissions: [...matrixRole.permissions],
+        documentPermissions: [],
+        registrationPermissions: [],
+        portalCapabilities: [
+          'Platform Configuration & Baseline',
+          'Identity, Roles & Session Revocation',
+          'Security Audit Logs & System Health',
+        ],
+      },
+      accessiblePortals: [
+        { id: '/staff/admin/baseline', label: 'Platform Configuration & Baseline', path: '/staff/admin/baseline', portalRole: 'staff' },
+        { id: '/staff/admin/users', label: 'Identity & Role Governance', path: '/staff/admin/users', portalRole: 'staff-users' },
+        { id: '/staff/admin/audit', label: 'Security & Audit Logs', path: '/staff/admin/audit', portalRole: 'staff' },
+        { id: '/staff/security', label: 'Account Security & MFA', path: '/staff/security', portalRole: 'staff' },
+      ],
+    };
+  }
+
+  const baseRole: InstitutionalUserRoleCode =
+    matrixRole.code === 'FINANCE_MANAGER' || matrixRole.code === 'ACCOUNTANT' || matrixRole.code === 'CASHIER'
+      ? 'FINANCE_OFFICER'
+      : matrixRole.code === 'DEPUTY_PRINCIPAL'
+      ? 'PRINCIPAL'
+      : matrixRole.code === 'ACADEMIC_DEAN'
+      ? 'REGISTRAR'
+      : matrixRole.code === 'TRAINER'
+      ? 'LECTURER'
+      : matrixRole.code === 'EMPLOYER'
+      ? 'PARTNER'
+      : 'GUEST';
+
+  const baseCatalog = resolveCatalogEntryForRole(baseRole);
+  return {
+    ...baseCatalog,
+    title: matrixRole.label,
+    category,
+    dataScopeSummary: `${matrixRole.description} (${matrixRole.dataScope})`,
+    restrictedFrom: [...matrixRole.restrictions],
+    permissions: {
+      ...baseCatalog.permissions,
+      uiNavPermissions: [...matrixRole.permissions],
+    },
+  };
+}
+
+function resolveCatalogForCapabilities(
+  effectiveRole: string,
+  staffUser?: AuthenticatedSessionUser
+): RoleDutyCatalogEntry {
+  const upper = effectiveRole.trim().toUpperCase();
+
+  if (upper === 'UNCONFIGURED') {
+    return {
+      role: 'GUEST',
+      title: 'Unconfigured Account',
+      category: 'STAFF',
+      regNoPrefix: 'HCA/PENDING',
+      department: 'Pending Assignment',
+      defaultCampus: 'Nairobi Main Campus',
+      allowedCampuses: [],
+      portalDestination: '/portal/staff',
+      primaryPortalRole: 'staff',
+      dataScopeSummary: 'Account awaiting formal institutional role and permission assignment.',
+      restrictedFrom: ['All college operational workspaces until role is provisioned'],
+      duties: [],
+      events: [],
+      properties: [],
+      permissions: {
+        staffPermissions: [],
+        uiNavPermissions: [],
+        documentPermissions: [],
+        registrationPermissions: [],
+        portalCapabilities: [],
+      },
+      accessiblePortals: [],
+    };
+  }
+
+  let catalog: RoleDutyCatalogEntry;
+  if (Object.prototype.hasOwnProperty.call(ROLE_DUTY_CATALOG, upper)) {
+    catalog = ROLE_DUTY_CATALOG[upper as InstitutionalUserRoleCode];
+  } else {
+    const matrixRole = getInstitutionalRole(upper);
+    catalog = matrixRole ? buildMatrixFallbackCatalog(matrixRole) : resolveCatalogEntryForRole(upper);
+  }
+
+  // When a staff account carries explicit server-verified navigation permissions,
+  // ensure accessiblePortals reflects only those currently authorized workspaces.
+  if (
+    staffUser &&
+    staffUser.role !== 'UNCONFIGURED' &&
+    Object.prototype.hasOwnProperty.call(STAFF_ACCOUNTS, staffUser.role) &&
+    upper !== 'SUPER_ADMIN'
+  ) {
+    const { roleItems, sharedItems } = getStaffNavigation(
+      staffUser.role as StaffRole,
+      staffUser.permissions
+    );
+    const filteredPortals = [...roleItems, ...sharedItems].map((item) => {
+      const moduleMeta = MODULE_PATH_TO_PORTAL_ROLE[item.path];
+      return {
+        id: item.path,
+        label: item.label,
+        path: item.path,
+        portalRole: (moduleMeta?.portal ?? catalog.primaryPortalRole) as PortalRole,
+      };
+    });
+    return {
+      ...catalog,
+      accessiblePortals: filteredPortals,
+    };
+  }
+
+  return catalog;
+}
+
 export async function buildCapabilitiesForAuthenticatedRequest(
   req: Request
 ): Promise<MyPortalCapabilitiesPayload> {
@@ -77,7 +284,7 @@ export async function buildCapabilitiesForAuthenticatedRequest(
   const staffUser = req.staffUser;
 
   const effectiveRole = (portalUser?.primaryRole ?? staffUser?.role ?? 'STUDENT').toUpperCase();
-  const catalog = resolveCatalogEntryForRole(effectiveRole);
+  const catalog = resolveCatalogForCapabilities(effectiveRole, staffUser);
 
   const liveEvents: LivePortalEventItem[] = [];
   let activeSessionsCount = portalUser?.sessionId ? 1 : 0;
@@ -244,17 +451,18 @@ export async function buildCapabilitiesForAuthenticatedRequest(
   );
 
   const mergedPermissions = {
-    staffPermissions: catalog.permissions.staffPermissions,
+    staffPermissions:
+      effectiveRole === 'UNCONFIGURED' ? [] : catalog.permissions.staffPermissions,
     uiNavPermissions:
-      staffUser?.permissions && staffUser.permissions.length > 0
+      staffUser && effectiveRole !== 'SUPER_ADMIN'
         ? staffUser.permissions
         : catalog.permissions.uiNavPermissions,
     documentPermissions:
-      staffUser?.documentPermissions && staffUser.documentPermissions.length > 0
+      staffUser && effectiveRole !== 'SUPER_ADMIN'
         ? staffUser.documentPermissions
         : catalog.permissions.documentPermissions,
     registrationPermissions:
-      staffUser?.registrationPermissions && staffUser.registrationPermissions.length > 0
+      staffUser && effectiveRole !== 'SUPER_ADMIN'
         ? staffUser.registrationPermissions
         : catalog.permissions.registrationPermissions,
     portalCapabilities: catalog.permissions.portalCapabilities,
@@ -266,7 +474,7 @@ export async function buildCapabilitiesForAuthenticatedRequest(
     category: catalog.category,
     dataScopeSummary: catalog.dataScopeSummary,
     restrictedFrom:
-      staffUser?.restrictedFrom && staffUser.restrictedFrom.length > 0
+      staffUser && staffUser.restrictedFrom.length > 0
         ? staffUser.restrictedFrom
         : catalog.restrictedFrom,
     accountProperties: {

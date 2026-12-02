@@ -114,6 +114,7 @@ export default function StaffLayout({
             onSwitchPortal={onSwitchPortal}
             onOpenActivationPage={onOpenActivationPage}
             onOpenPublicPreview={onOpenPublicPreview}
+            onRequestLogout={() => setLogoutConfirmOpen(true)}
           />
         </main>
 
