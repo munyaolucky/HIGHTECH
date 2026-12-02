@@ -1652,8 +1652,8 @@ function createSeedDatabase(): PortalDatabase {
       {
         id: 'stu-001',
         admissionNumber: 'HCA/STU/2026/001',
-        fullName: 'Brian Kiprop Mutai',
-        email: 'bmutai@student.hitech.ac.ke',
+        fullName: 'Amina Wanjiku Kamau',
+        email: 'aminawanjiku@student.hitech.ac.ke',
         programme: 'Diploma in Information Communication Technology',
         campusId: 'cmp-nairobi',
         campusName: 'Nairobi Main Campus',

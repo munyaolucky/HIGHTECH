@@ -583,22 +583,22 @@ studentAcademicRoutes.get(
   requirePortalAuth,
   async (req: Request, res: Response) => {
     try {
-      await ensurePostgresSeeded();
-
-      if (!isPostgresConfigured()) {
-        res.status(503).json({
-          success: false,
-          error: 'Academic records are unavailable because PostgreSQL is not configured.',
-        });
-        return;
-      }
-
       const portal = req.portalUser;
 
       if (!portal || portal.primaryRole.toUpperCase() !== 'STUDENT' || req.staffUser) {
         res.status(403).json({
           success: false,
           error: 'Only authenticated student accounts can access their registered units.',
+        });
+        return;
+      }
+
+      await ensurePostgresSeeded();
+
+      if (!isPostgresConfigured()) {
+        res.status(503).json({
+          success: false,
+          error: 'Academic records are unavailable because PostgreSQL is not configured.',
         });
         return;
       }

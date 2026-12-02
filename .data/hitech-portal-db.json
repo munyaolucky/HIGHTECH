@@ -1932,10 +1932,10 @@
   "studentAccounts": [
     {
       "id": "stu-001",
-      "email": "bmutai@student.hitech.ac.ke",
+      "email": "aminawanjiku@student.hitech.ac.ke",
       "status": "ACTIVE",
       "campusId": "cmp-nairobi",
-      "fullName": "Brian Kiprop Mutai",
+      "fullName": "Amina Wanjiku Kamau",
       "createdAt": "2026-01-15T09:00:00.000Z",
       "programme": "Diploma in Information Communication Technology",
       "campusName": "Nairobi Main Campus",
