@@ -12,6 +12,7 @@ import {
   Code2,
   EyeOff,
   FileCheck2,
+  FileText,
   GitBranch,
   Layers,
   Lock,
@@ -48,6 +49,7 @@ import ExaminationSupervisorDashboard from './ExaminationSupervisorDashboard';
 import InvigilatorPortalWorkspace from './InvigilatorPortalWorkspace';
 import ModuleDocumentRepository from '../documents/ModuleDocumentRepository';
 import ExamTimetableScheduler from './ExamTimetableScheduler';
+import ExamPdfCentre from './components/ExamPdfCentre';
 
 type ExamTab =
   | 'schedule'
@@ -59,7 +61,8 @@ type ExamTab =
   | 'invigilator'
   | 'supervisor-dashboard'
   | 'supervisor'
-  | 'exam_files';
+  | 'exam_files'
+  | 'pdf_centre';
 
 export default function ExaminationPortal() {
   const [role, setRole] = useState<ExamRolePersona>('LECTURER_AUTHOR');
@@ -325,6 +328,7 @@ export default function ExaminationPortal() {
     { id: 'marking', label: 'Anonymous Marking & Analysis', icon: ClipboardCheck },
     { id: 'incidents', label: 'Incidents & Supplementary', icon: ShieldAlert },
     { id: 'exam_files', label: 'Examination Files & Papers', icon: FileCheck2 },
+    { id: 'pdf_centre', label: 'PDF & Print Centre', icon: FileText },
     { id: 'invigilator', label: 'Invigilator Operations', icon: UserCheck },
     { id: 'supervisor-dashboard', label: 'Supervisor Dashboard', icon: Activity },
     { id: 'supervisor', label: 'Secure Exam Supervisor & Config', icon: Lock },
@@ -2151,6 +2155,8 @@ export default function ExaminationPortal() {
           securityBanner="Unpublished Exam Paper Isolation Guard: Students are strictly blocked by server RBAC from accessing unpublished EXAM_SCHEDULE files, marking schemes, or answer keys."
         />
       )}
+
+      {activeTab === 'pdf_centre' && <ExamPdfCentre mode="staff" onNotify={notify} />}
     </div>
   );
 }

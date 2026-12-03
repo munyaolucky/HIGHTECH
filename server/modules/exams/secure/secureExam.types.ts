@@ -5,7 +5,22 @@ export type SecureExamQuestionType =
   | 'MULTIPLE_CHOICE'
   | 'TRUE_FALSE'
   | 'SHORT_ANSWER'
-  | 'LONG_ANSWER';
+  | 'LONG_ANSWER'
+  | 'MATCHING'
+  | 'FILL_IN_THE_BLANK'
+  | 'ORDERING'
+  | 'NUMERIC'
+  | 'ESSAY'
+  | 'PRACTICAL'
+  | 'PROGRAMMING'
+  | 'PRONUNCIATION'
+  | 'SPELLING'
+  | 'ORAL'
+  | 'IMAGE_LABEL'
+  | 'CASE_STUDY'
+  | 'FILE_UPLOAD'
+  | 'HOTSPOT'
+  | 'DRAG_DROP';
 
 export type ExamSecurityEventType =
   | 'TAB_HIDDEN'
@@ -68,6 +83,17 @@ export interface SecureExamQuestionRecord {
   marks: number;
   options?: SecureExamOption[];
   correctOptionIds?: string[];
+  correctAnswer?: string | string[] | number;
+  expectedAnswer?: string | string[] | number;
+  explanation?: string;
+  passage?: string;
+  caseStudy?: string;
+  mediaCaption?: string;
+  language?: string;
+  codeLanguage?: string;
+  acceptedAnswers?: string[];
+  matchingPairs?: { left: string; right: string }[];
+  subQuestions?: { id: string; text: string; marks?: number }[];
 }
 
 export interface SecureExamDefinitionRecord {

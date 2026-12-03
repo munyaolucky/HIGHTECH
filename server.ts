@@ -35,6 +35,7 @@ import {
   supervisorSecureExamRoutes,
 } from './server/modules/exams/secure/secureExam.routes.ts';
 import { secureExamService } from './server/modules/exams/secure/secureExam.service.ts';
+import { studentExamPdfRoutes, staffExamPdfRoutes } from './server/modules/exams/pdf/examPdf.routes.ts';
 import { attachExamMessagingWebSocket } from './server/modules/exams/secure/examMessagingWs.ts';
 import {
   mpesaWebhookRoutes,
@@ -127,6 +128,8 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/student/academic', platformStudentAcademicRoutes);
   app.use('/api/management', managementRoutes);
   app.use('/api/student/exam-sessions', studentSecureExamRoutes);
+  app.use('/api/student/exam-pdfs', studentExamPdfRoutes);
+  app.use('/api/exams/pdf', staffExamPdfRoutes);
   app.use('/api/exams/supervisor', supervisorSecureExamRoutes);
   app.use('/api/exams/timetable', examTimetableRoutes);
   app.use('/api/exam-supervisor', supervisorSecureExamRoutes);
