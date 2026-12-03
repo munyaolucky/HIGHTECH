@@ -72,6 +72,7 @@ import { examEngineExtensionsRoutes } from './server/modules/certification/examE
 import { aiAssessmentRoutes } from './server/modules/certification/aiAssessment.routes.ts';
 import { analyticsRoutes } from './server/modules/analytics/academicAnalytics.routes.ts';
 import { interventionsRoutes } from './server/modules/interventions/academicInterventions.routes.ts';
+import { taskCentreRoutes } from './server/modules/tasks/taskCentre.routes.ts';
 import procurementRoutes from './server/modules/procurement/procurement.routes.ts';
 import inventoryRoutes from './server/modules/inventory/inventory.routes.ts';
 import assetsRoutes from './server/modules/assets/assets.routes.ts';
