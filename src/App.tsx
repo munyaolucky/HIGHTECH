@@ -34,6 +34,9 @@ import CompleteProfilePage from "./modules/auth/CompleteProfilePage";
 import AccountSecurityPage from "./modules/security/AccountSecurityPage";
 import StudentProfileDetailPage from "./modules/sis/StudentProfileDetailPage";
 import CollegeRoleDashboard from "./modules/portal/CollegeRoleDashboard";
+import StakeholderPortalWorkspace, {
+  type StakeholderPortalRole,
+} from "./modules/portal/StakeholderPortalWorkspace";
 import PublicWebsite from "./website/PublicWebsite";
 import UserPortalShell from "./components/UserPortalShell";
 import { ScrollProgressBar, ScrollToTopButton } from "./components/ScrollView";
@@ -111,6 +114,11 @@ const PORTAL_ROLES = new Set<PortalRole>([
   "ai-support",
   "campus-services",
   "staff-users",
+  "parent",
+  "alumni",
+  "employer",
+  "contractor",
+  "partner",
 ]);
 
 interface RouteState {
@@ -310,6 +318,16 @@ function parseLocationToRoute(): RouteState {
       websitePage: "home",
       staffInitialPath: "/staff/dashboard",
       studentInitialSection: resolveStudentSectionFromPath(pathname),
+      openLoginModal: false,
+    };
+  }
+
+  if (pathname.startsWith("/staff/")) {
+    return {
+      mode: "portal",
+      role: "staff",
+      websitePage: "home",
+      staffInitialPath: pathname,
       openLoginModal: false,
     };
   }
@@ -1069,6 +1087,21 @@ export default function App() {
                   onLogout={() => navigateToWebsite("home", false)}
                   onSwitchPortal={(role) => navigateToPortal(role)}
                 />
+              ) : route.role === "parent" ||
+                route.role === "alumni" ||
+                route.role === "employer" ||
+                route.role === "contractor" ||
+                route.role === "partner" ? (
+                <ProtectedRoute
+                  onRedirect={(dest) => navigateToPortal(dest)}
+                  onNavigateHome={() => navigateToWebsite("home", false)}
+                >
+                  <StakeholderPortalWorkspace
+                    role={route.role as StakeholderPortalRole}
+                    onNavigate={(dest) => navigateToPortal(dest)}
+                    onLogout={() => navigateToWebsite("home", false)}
+                  />
+                </ProtectedRoute>
               ) : (
                 <UserPortalShell
                   config={getPortalShellConfig(route.role as ShellRoleKey)}

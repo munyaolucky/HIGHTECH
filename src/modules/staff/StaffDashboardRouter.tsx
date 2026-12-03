@@ -783,19 +783,116 @@ export default function StaffDashboardRouter({
     return <AdminAttendancePolicyView user={user} onBack={() => onNavigate('/staff/dashboard')} />;
   }
 
+  if (activePath === '/staff/admin/platform') {
+    if (
+      !hasStaffPermission(user.permissions, 'platform.baseline.read') &&
+      !hasStaffPermission(user.permissions, 'admin.users.manage') &&
+      !hasStaffPermission(user.permissions, 'platform.config.read')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Platform configuration governance requires Super Administrator or Administrator privileges."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return (
+      <div className="space-y-6">
+        <StaffPageHeader
+          title="Platform Configuration & System Baseline"
+          description="Identity security, feature register baseline, integration health, and system configuration."
+          breadcrumb="Platform Governance"
+          actions={
+            <StaffButton variant="secondary" onClick={() => onNavigate('/staff/dashboard')}>
+              Back to Role Dashboard
+            </StaffButton>
+          }
+        />
+        <PlatformBaselineWorkspace />
+      </div>
+    );
+  }
+  if (activePath === '/staff/finance/accounting' || activePath === '/staff/finance/cashier') {
+    if (
+      !hasStaffPermission(user.permissions, 'finance.accounts.read') &&
+      !hasStaffPermission(user.permissions, 'finance.view') &&
+      !hasStaffPermission(user.permissions, 'finance.manage')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Finance, cashier, and ledger workspaces require Finance authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <FinancePortal onSwitchPortal={handleInternalPortalSwitch} />;
+  }
+  if (activePath === '/staff/it/dashboard' || activePath === '/staff/it/tickets') {
+    if (
+      !hasStaffPermission(user.permissions, 'it.tickets.manage') &&
+      !hasStaffPermission(user.permissions, 'it.support.manage') &&
+      !hasStaffPermission(user.permissions, 'staff.support.access')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="ICT Help Centre and ticket operations require IT Support or ICT Technician authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <AISupportCentrePortal />;
+  }
+  if (activePath === '/staff/student-affairs') {
+    if (
+      !hasStaffPermission(user.permissions, 'welfare.cases.manage') &&
+      !hasStaffPermission(user.permissions, 'community.elections.manage') &&
+      !hasStaffPermission(user.permissions, 'students.view')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Student Affairs workspace requires Student Affairs, Registrar, Principal, or Admin authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <ElectionsCommunityPortal />;
+  }
+  if (activePath === '/staff/module/quality') {
+    if (
+      !hasStaffPermission(user.permissions, 'qa.audits.manage') &&
+      !hasStaffPermission(user.permissions, 'principal.reports.read') &&
+      !hasStaffPermission(user.permissions, 'reports.view')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Quality Assurance workspace requires Quality Assurance, Principal, or Admin authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <QualityReportsPortal />;
+  }
+
   // Generic operational logs (Procurement, Stores, Fleet, Security, Reception, Lab Tech, IT Assets)
+  const operationalAliasMap: Record<string, string> = {
+    '/staff/procurement': '/staff/procurement/orders',
+    '/staff/stores': '/staff/stores/inventory',
+    '/staff/front-office': '/staff/reception/visitors',
+    '/staff/transport': '/staff/transport/fleet',
+  };
+  const resolvedOperationalPath = operationalAliasMap[activePath] ?? activePath;
   if (
-    activePath.startsWith('/staff/it/') ||
-    activePath.startsWith('/staff/tech/') ||
-    activePath.startsWith('/staff/procurement/') ||
-    activePath.startsWith('/staff/stores/') ||
-    activePath.startsWith('/staff/reception/') ||
-    activePath.startsWith('/staff/security/') ||
-    activePath.startsWith('/staff/transport/')
+    resolvedOperationalPath.startsWith('/staff/it/') ||
+    resolvedOperationalPath.startsWith('/staff/tech/') ||
+    resolvedOperationalPath.startsWith('/staff/procurement/') ||
+    resolvedOperationalPath.startsWith('/staff/stores/') ||
+    resolvedOperationalPath.startsWith('/staff/reception/') ||
+    resolvedOperationalPath.startsWith('/staff/security/') ||
+    resolvedOperationalPath.startsWith('/staff/transport/')
   ) {
     return (
       <StaffOperationalModuleView
-        path={activePath}
+        path={resolvedOperationalPath}
         user={user}
         activeCampus={activeCampus}
         onBack={() => onNavigate('/staff/dashboard')}

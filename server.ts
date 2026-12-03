@@ -43,6 +43,8 @@ import {
 } from './server/modules/finance/finance.routes.ts';
 import { studentAcademicRoutes } from './server/modules/student/studentAcademic.routes.ts';
 import portalCapabilitiesRoutes from './server/modules/portal/capabilities.routes.ts';
+import stakeholderRoutes from './server/modules/portal/stakeholder.routes.ts';
+import examTimetableRoutes from './server/modules/exams/timetable/examTimetable.routes.ts';
 import {
   academicCertificationRoutes,
   adminCertificationRoutes,
@@ -113,6 +115,7 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/staff', staffRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/portal', portalCapabilitiesRoutes);
+  app.use('/api/portal/stakeholder', stakeholderRoutes);
   app.use('/api/documents', documentsRoutes);
   app.use('/api/signatures', signaturesRoutes);
   app.use('/api/registrations', registrationRoutes);
@@ -125,6 +128,7 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/management', managementRoutes);
   app.use('/api/student/exam-sessions', studentSecureExamRoutes);
   app.use('/api/exams/supervisor', supervisorSecureExamRoutes);
+  app.use('/api/exams/timetable', examTimetableRoutes);
   app.use('/api/exam-supervisor', supervisorSecureExamRoutes);
   app.use('/api/public/verify-certificate', publicCertVerifyRoutes);
   app.use('/api/admin', adminCertificationRoutes);

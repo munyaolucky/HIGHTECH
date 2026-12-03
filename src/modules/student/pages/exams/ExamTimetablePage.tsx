@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CalendarDays,
@@ -61,6 +61,51 @@ export function ExamTimetablePage({ onNavigate, onNotify }: ExamWorkspaceProps) 
 
   const [viewMode, setViewMode] = useState<TimetableViewMode>('list');
   const [bodyFilter, setBodyFilter] = useState<string>('ALL');
+  const [publishedScheduleMeta, setPublishedScheduleMeta] = useState<{
+    reference: string;
+    title: string;
+  } | null>(null);
+  const [publishedPapers, setPublishedPapers] = useState<
+    Array<{
+      id: string;
+      unitCode: string;
+      unitTitle: string;
+      examBody: string;
+      deliveryMode: 'WRITTEN_HALL' | 'CBT_LAB';
+      campusName: string;
+      examDate: string;
+      slotLabel: string;
+      startTime: string;
+      endTime: string;
+      durationMinutes: number;
+      venueName: string;
+      invigilatorName: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/exams/timetable/my-schedule', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.success || !json.data) return;
+        if (json.data.publishedRun) {
+          setPublishedScheduleMeta({
+            reference: json.data.publishedRun.reference,
+            title: json.data.publishedRun.title,
+          });
+        }
+        if (Array.isArray(json.data.papers)) {
+          setPublishedPapers(json.data.papers);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: baseline local examination schedule still renders offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const mySeats = engineState.seatingAllocations.filter(
     (s) => s.studentRegNo.toUpperCase() === regNo.toUpperCase()
@@ -130,8 +175,39 @@ export function ExamTimetablePage({ onNavigate, onNotify }: ExamWorkspaceProps) 
         };
       });
 
-    return [...hallEntries, ...onlineEntries].sort((a, b) => a.sortKey - b.sortKey);
-  }, [engineState.assessments, mySeats, resources.exams, state.assessments, unitTitleByCode]);
+    const automatedEntries: TimetableEntry[] = publishedPapers.map((p) => {
+      const parsedTime = new Date(`${p.examDate}T${p.startTime}:00`).getTime();
+      return {
+        id: `auto-${p.id}`,
+        examDate: p.examDate,
+        sortKey: Number.isNaN(parsedTime) ? 0 : parsedTime,
+        timeLabel: `${p.startTime}–${p.endTime} · ${p.slotLabel}`,
+        paperCode: p.unitCode,
+        unitName: p.unitTitle,
+        examTitle: publishedScheduleMeta
+          ? `${publishedScheduleMeta.title} (${publishedScheduleMeta.reference})`
+          : 'Published Official Examination Timetable',
+        examBody: p.examBody,
+        mode: p.deliveryMode === 'CBT_LAB' ? 'ONLINE' : 'HALL',
+        venueLabel: `${p.campusName} · ${p.venueName}`,
+        seatLabel: `Invigilator: ${p.invigilatorName}`,
+        onlineRoute: p.deliveryMode === 'CBT_LAB' ? 'exams-online' : undefined,
+        durationMinutes: p.durationMinutes,
+      };
+    });
+
+    return [...automatedEntries, ...hallEntries, ...onlineEntries].sort(
+      (a, b) => a.sortKey - b.sortKey
+    );
+  }, [
+    engineState.assessments,
+    mySeats,
+    publishedPapers,
+    publishedScheduleMeta,
+    resources.exams,
+    state.assessments,
+    unitTitleByCode,
+  ]);
 
   const scheduledExams = useMemo(
     () =>

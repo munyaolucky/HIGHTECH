@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import { db, isPostgresConfigured } from '../../../src/db/index.ts';
+import { db, isPostgresConfigured, withPgRetry } from '../../../src/db/index.ts';
 import {
   academicPeriods,
   academicRegistrations,
@@ -606,26 +606,26 @@ studentAcademicRoutes.get(
       let student: typeof studentProfiles.$inferSelect | undefined;
 
       if (portal.pgUserId) {
-        const [byUserId] = await db
-          .select()
-          .from(studentProfiles)
-          .where(eq(studentProfiles.userId, portal.pgUserId))
-          .limit(1);
+        const [byUserId] = await withPgRetry(() =>
+          db
+            .select()
+            .from(studentProfiles)
+            .where(eq(studentProfiles.userId, portal.pgUserId))
+            .limit(1)
+        );
 
         student = byUserId;
       }
 
-      if (!student && portal.registrationNumber) {
-        const [byRegistration] = await db
-          .select()
-          .from(studentProfiles)
-          .where(
-            eq(
-              studentProfiles.registrationNumber,
-              portal.registrationNumber.trim()
-            )
-          )
-          .limit(1);
+      const regNo = portal.registrationNumber?.trim();
+      if (!student && regNo) {
+        const [byRegistration] = await withPgRetry(() =>
+          db
+            .select()
+            .from(studentProfiles)
+            .where(eq(studentProfiles.registrationNumber, regNo))
+            .limit(1)
+        );
 
         student = byRegistration;
       }
@@ -638,25 +638,27 @@ studentAcademicRoutes.get(
         return;
       }
 
-      const rows = await db
-        .select({
-          registration: academicRegistrations,
-          academicYear: academicPeriods.academicYear,
-          semesterName: academicPeriods.semesterName,
-          intakeCode: academicPeriods.intakeCode,
-          startDate: academicPeriods.startDate,
-          endDate: academicPeriods.endDate,
-          registrationOpen: academicPeriods.registrationOpen,
-          periodStatus: academicPeriods.status,
-          isCurrent: academicPeriods.isCurrent,
-        })
-        .from(academicRegistrations)
-        .innerJoin(
-          academicPeriods,
-          eq(academicRegistrations.academicPeriodId, academicPeriods.id)
-        )
-        .where(eq(academicRegistrations.studentProfileId, student.id))
-        .orderBy(desc(academicPeriods.startDate));
+      const rows = await withPgRetry(() =>
+        db
+          .select({
+            registration: academicRegistrations,
+            academicYear: academicPeriods.academicYear,
+            semesterName: academicPeriods.semesterName,
+            intakeCode: academicPeriods.intakeCode,
+            startDate: academicPeriods.startDate,
+            endDate: academicPeriods.endDate,
+            registrationOpen: academicPeriods.registrationOpen,
+            periodStatus: academicPeriods.status,
+            isCurrent: academicPeriods.isCurrent,
+          })
+          .from(academicRegistrations)
+          .innerJoin(
+            academicPeriods,
+            eq(academicRegistrations.academicPeriodId, academicPeriods.id)
+          )
+          .where(eq(academicRegistrations.studentProfileId, student.id))
+          .orderBy(desc(academicPeriods.startDate))
+      );
 
       res.json({
         success: true,
@@ -733,25 +735,27 @@ router.get('/academic-registrations', requirePortalAuth, async (req: Request, re
     const periodFilter = String(req.query.periodId ?? 'ALL').trim();
     const search = String(req.query.search ?? '').trim().toLowerCase();
 
-    const rows = await db
-      .select({
-        registration: academicRegistrations,
-        studentUserId: studentProfiles.userId,
-        studentName: studentProfiles.fullName,
-        registrationNumber: studentProfiles.registrationNumber,
-        programmeName: studentProfiles.programmeName,
-        campusName: studentProfiles.campusName,
-        studentStatus: studentProfiles.status,
-        feeBalanceKes: studentProfiles.feeBalanceKes,
-        academicYear: academicPeriods.academicYear,
-        semesterName: academicPeriods.semesterName,
-        intakeCode: academicPeriods.intakeCode,
-        registrationOpen: academicPeriods.registrationOpen,
-      })
-      .from(academicRegistrations)
-      .innerJoin(studentProfiles, eq(academicRegistrations.studentProfileId, studentProfiles.id))
-      .innerJoin(academicPeriods, eq(academicRegistrations.academicPeriodId, academicPeriods.id))
-      .orderBy(desc(academicRegistrations.createdAt));
+    const rows = await withPgRetry(() =>
+      db
+        .select({
+          registration: academicRegistrations,
+          studentUserId: studentProfiles.userId,
+          studentName: studentProfiles.fullName,
+          registrationNumber: studentProfiles.registrationNumber,
+          programmeName: studentProfiles.programmeName,
+          campusName: studentProfiles.campusName,
+          studentStatus: studentProfiles.status,
+          feeBalanceKes: studentProfiles.feeBalanceKes,
+          academicYear: academicPeriods.academicYear,
+          semesterName: academicPeriods.semesterName,
+          intakeCode: academicPeriods.intakeCode,
+          registrationOpen: academicPeriods.registrationOpen,
+        })
+        .from(academicRegistrations)
+        .innerJoin(studentProfiles, eq(academicRegistrations.studentProfileId, studentProfiles.id))
+        .innerJoin(academicPeriods, eq(academicRegistrations.academicPeriodId, academicPeriods.id))
+        .orderBy(desc(academicRegistrations.createdAt))
+    );
 
     const scoped = isStudent && req.portalUser
       ? rows.filter(

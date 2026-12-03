@@ -97,6 +97,8 @@ import type {
 import { createFinanceModuleSeed } from '../modules/finance/finance.seed.ts';
 import type { CertificationModuleState } from '../modules/certification/certification.types.ts';
 import { createCertificationSeed } from '../modules/certification/certification.seed.ts';
+import type { ExamTimetableModuleState } from '../modules/exams/timetable/examTimetable.types.ts';
+import { createExamTimetableSeed } from '../modules/exams/timetable/examTimetable.seed.ts';
 
 export type StaffTaskStatus =
   | 'PENDING'
@@ -900,6 +902,7 @@ export interface PortalDatabase {
   financeRefundRequests: FinanceRefundRequestRecord[];
   financeAuditLogs: FinanceAuditLogRecord[];
   certificationState: CertificationModuleState;
+  examTimetableState?: ExamTimetableModuleState;
   qrCodes: QrCodeRecord[];
   qrScanLogs: QrScanLogRecord[];
 }
@@ -2411,6 +2414,7 @@ function createSeedDatabase(): PortalDatabase {
         ...createSecureExamSeed(),
         ...createFinanceModuleSeed(),
         certificationState: createCertificationSeed(),
+        examTimetableState: createExamTimetableSeed(),
         ...createQrModuleSeed(),
       };
     })(),
@@ -2715,6 +2719,22 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
           },
         }
       : seed.certificationState,
+    examTimetableState: loaded.examTimetableState
+      ? {
+          venues: Array.isArray(loaded.examTimetableState.venues) && loaded.examTimetableState.venues.length > 0
+            ? loaded.examTimetableState.venues
+            : seed.examTimetableState!.venues,
+          manualRegistrations: Array.isArray(loaded.examTimetableState.manualRegistrations)
+            ? loaded.examTimetableState.manualRegistrations
+            : [],
+          runs: Array.isArray(loaded.examTimetableState.runs)
+            ? loaded.examTimetableState.runs
+            : [],
+          auditLogs: Array.isArray(loaded.examTimetableState.auditLogs)
+            ? loaded.examTimetableState.auditLogs
+            : seed.examTimetableState!.auditLogs,
+        }
+      : seed.examTimetableState,
     qrCodes: Array.isArray(loaded.qrCodes) ? loaded.qrCodes : seed.qrCodes,
     qrScanLogs: Array.isArray(loaded.qrScanLogs) ? loaded.qrScanLogs : seed.qrScanLogs,
     taskNotificationPreferences: Array.isArray(loaded.taskNotificationPreferences)

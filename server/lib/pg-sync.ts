@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { count, eq } from 'drizzle-orm';
-import { db, isPostgresConfigured } from '../../src/db/index.ts';
+import { db, isPostgresConfigured, withPgRetry } from '../../src/db/index.ts';
 import {
   academicPeriods,
   academicRegistrations,
@@ -66,6 +66,7 @@ import {
 import { hashPasswordScrypt } from './crypto.ts';
 
 let seedPromise: Promise<void> | null = null;
+let seedCompleted = false;
 
 // Seeded institutional credential hash used for newly seeded accounts in preview/dev
 const DEFAULT_SEEDED_HASH = hashPasswordScrypt(
@@ -85,7 +86,9 @@ async function runSeed(): Promise<void> {
   if (!isPostgresConfigured() || isTestEnvironment()) return;
 
   const store = getDb();
-  const [{ value: existingUserCount }] = await db.select({ value: count() }).from(users);
+  const [{ value: existingUserCount }] = await withPgRetry(() =>
+    db.select({ value: count() }).from(users)
+  );
 
   if (Number(existingUserCount) === 0) {
     // 1. Sync Staff Accounts into PostgreSQL `users`
@@ -923,11 +926,13 @@ async function runSeed(): Promise<void> {
     process.argv.some((arg) => arg.includes('--test'));
 
   if (!isTestEnv) {
-    const existingSnapshot = await db
-      .select()
-      .from(portalStateSnapshots)
-      .where(eq(portalStateSnapshots.snapshotKey, 'primary'))
-      .limit(1);
+    const existingSnapshot = await withPgRetry(() =>
+      db
+        .select()
+        .from(portalStateSnapshots)
+        .where(eq(portalStateSnapshots.snapshotKey, 'primary'))
+        .limit(1)
+    );
 
     if (existingSnapshot[0]?.payload) {
       hydrateDbFromSnapshot(existingSnapshot[0].payload as Partial<PortalDatabase>);
@@ -943,20 +948,22 @@ export async function syncPortalStoreToPostgres(storeData: PortalDatabase): Prom
   if (!isPostgresConfigured()) return;
 
   try {
-    await db
-      .insert(portalStateSnapshots)
-      .values({
-        snapshotKey: 'primary',
-        payload: storeData as unknown as Record<string, unknown>,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: portalStateSnapshots.snapshotKey,
-        set: {
+    await withPgRetry(() =>
+      db
+        .insert(portalStateSnapshots)
+        .values({
+          snapshotKey: 'primary',
           payload: storeData as unknown as Record<string, unknown>,
           updatedAt: new Date(),
-        },
-      });
+        })
+        .onConflictDoUpdate({
+          target: portalStateSnapshots.snapshotKey,
+          set: {
+            payload: storeData as unknown as Record<string, unknown>,
+            updatedAt: new Date(),
+          },
+        })
+    );
 
     for (const acc of storeData.financeStudentAccounts) {
       await db
@@ -1641,12 +1648,19 @@ export async function syncPortalStoreToPostgres(storeData: PortalDatabase): Prom
 }
 
 export async function ensurePostgresSeeded(): Promise<void> {
-  if (!isPostgresConfigured() || isTestEnvironment()) return;
+  if (!isPostgresConfigured() || isTestEnvironment() || seedCompleted) return;
   if (!seedPromise) {
-    seedPromise = runSeed().catch((err) => {
-      seedPromise = null;
-      console.error('Deferred Postgres seed error:', err);
-    });
+    seedPromise = withPgRetry(() => runSeed(), 4, 500)
+      .then(() => {
+        seedCompleted = true;
+      })
+      .catch((err) => {
+        seedPromise = null;
+        console.error(
+          'Deferred Postgres seed notice:',
+          err instanceof Error ? err.message : err
+        );
+      });
   }
   await seedPromise;
 }

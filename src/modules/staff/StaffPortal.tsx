@@ -37,10 +37,21 @@ export default function StaffPortal({
     );
   }
 
-  const assignedRole = user.primaryRole as StaffRole;
+  const assignedRole = String(user.primaryRole ?? '').toUpperCase();
+  const EXTENDED_STAFF_ROLE_BASE: Record<string, StaffRole> = {
+    SUPER_ADMIN: 'ADMIN',
+    DEPUTY_PRINCIPAL: 'PRINCIPAL',
+    ACADEMIC_DEAN: 'REGISTRAR',
+    FINANCE_MANAGER: 'FINANCE_OFFICER',
+    ACCOUNTANT: 'FINANCE_OFFICER',
+    CASHIER: 'FINANCE_OFFICER',
+    TRAINER: 'LECTURER',
+  };
 
   const role: StaffRole | 'UNCONFIGURED' =
-    STAFF_ACCOUNTS[assignedRole] ? assignedRole : 'UNCONFIGURED';
+    STAFF_ACCOUNTS[assignedRole as StaffRole]
+      ? (assignedRole as StaffRole)
+      : EXTENDED_STAFF_ROLE_BASE[assignedRole] ?? 'UNCONFIGURED';
 
   return (
     <StaffLayout

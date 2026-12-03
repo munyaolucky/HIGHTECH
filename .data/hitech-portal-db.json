@@ -1989,6 +1989,14 @@
       "status": "URGENT",
       "history": [
         {
+          "id": "th-1796258945065-zi68xmh",
+          "actorId": "system-scheduler",
+          "actorName": "Task Centre Escalation Job",
+          "action": "CRITICAL_HOD_NOTIFIED",
+          "note": "Notified 1 department head(s) regarding overdue CRITICAL task.",
+          "createdAt": "2026-12-03T00:49:05.064Z"
+        },
+        {
           "id": "th-1796191025732-7g5ldgr",
           "actorId": "system-scheduler",
           "actorName": "Task Centre Escalation Job",
@@ -2041,6 +2049,14 @@
       "status": "URGENT",
       "history": [
         {
+          "id": "th-1796258945065-ypi0fgw",
+          "actorId": "system-scheduler",
+          "actorName": "Task Centre Escalation Job",
+          "action": "CRITICAL_HOD_NOTIFIED",
+          "note": "Notified 1 department head(s) regarding overdue CRITICAL task.",
+          "createdAt": "2026-12-03T00:49:05.064Z"
+        },
+        {
           "id": "th-1796191025732-b8g2ugw",
           "actorId": "system-scheduler",
           "actorName": "Task Centre Escalation Job",
@@ -2077,6 +2093,111 @@
   ],
   "taskNotificationPreferences": [],
   "taskNotificationLogs": [
+    {
+      "id": "tnf-1796258945065-ecdxiod",
+      "taskId": "tsk-seed-lec-1",
+      "recipientId": "usr-hod-001",
+      "recipientName": "Dr. Margaret Wambui",
+      "recipientEmail": "hod.computing@hitech.ac.ke",
+      "departmentId": "dept-computing",
+      "eventType": "TASK_CRITICAL_ESCALATED",
+      "channels": [
+        "IN_APP",
+        "EMAIL",
+        "PUSH"
+      ],
+      "inAppDelivered": true,
+      "emailStatus": "QUEUED",
+      "portalNotificationId": "tnf-portal-1796258945065-3wwcifr",
+      "title": "Critical overdue task alert (School of Computing & Informatics): Finalize ICT 2101 continuous assessment marks",
+      "message": "CRITICAL task \"Finalize ICT 2101 continuous assessment marks\" assigned to staff/student passed its deadline (11/19/2026) and requires department head oversight.",
+      "readAt": null,
+      "createdAt": "2026-12-03T00:49:05.064Z"
+    },
+    {
+      "id": "tnf-1796258945064-5ep51ys",
+      "taskId": "tsk-seed-adm-1",
+      "recipientId": "usr-admin-001",
+      "recipientName": "Grace Nyambura",
+      "recipientEmail": "admin@hitech.ac.ke",
+      "departmentId": "dept-governance",
+      "eventType": "TASK_CRITICAL_ESCALATED",
+      "channels": [
+        "IN_APP",
+        "EMAIL",
+        "PUSH"
+      ],
+      "inAppDelivered": true,
+      "emailStatus": "QUEUED",
+      "portalNotificationId": "tnf-portal-1796258945064-0z19rfx",
+      "title": "Critical overdue task alert (Institutional Operations & Governance): Review pending institutional workflow approvals",
+      "message": "CRITICAL task \"Review pending institutional workflow approvals\" assigned to staff/student passed its deadline (11/20/2026) and requires department head oversight.",
+      "readAt": null,
+      "createdAt": "2026-12-03T00:49:05.064Z"
+    },
+    {
+      "id": "tnf-1796258945051-d069hdi",
+      "taskId": "tsk-seed-lec-1",
+      "recipientId": "usr-lecturer-kamau",
+      "recipientName": "Eng. Peter Kamau Njoroge",
+      "recipientEmail": "pkamau@hitech.ac.ke",
+      "departmentId": "dept-computing",
+      "eventType": "TASK_OVERDUE_REMINDER",
+      "channels": [
+        "IN_APP",
+        "EMAIL",
+        "PUSH"
+      ],
+      "inAppDelivered": true,
+      "emailStatus": "QUEUED",
+      "portalNotificationId": "tnf-portal-1796258945051-4kr0eev",
+      "title": "Overdue task reminder: Finalize ICT 2101 continuous assessment marks",
+      "message": "\"Finalize ICT 2101 continuous assessment marks\" passed its deadline (11/19/2026) and requires immediate attention.",
+      "readAt": null,
+      "createdAt": "2026-12-03T00:49:05.033Z"
+    },
+    {
+      "id": "tnf-1796258945051-17j7f5g",
+      "taskId": "tsk-seed-hod-1",
+      "recipientId": "usr-hod-001",
+      "recipientName": "Dr. Margaret Wambui",
+      "recipientEmail": "hod.computing@hitech.ac.ke",
+      "departmentId": "dept-computing",
+      "eventType": "TASK_OVERDUE_REMINDER",
+      "channels": [
+        "IN_APP",
+        "EMAIL",
+        "PUSH"
+      ],
+      "inAppDelivered": true,
+      "emailStatus": "QUEUED",
+      "portalNotificationId": "tnf-portal-1796258945051-ji55g77",
+      "title": "Overdue task reminder: Review Computing Lab practical examination schedule",
+      "message": "\"Review Computing Lab practical examination schedule\" passed its deadline (11/18/2026) and requires immediate attention.",
+      "readAt": null,
+      "createdAt": "2026-12-03T00:49:05.033Z"
+    },
+    {
+      "id": "tnf-1796258945049-fqz6mlh",
+      "taskId": "tsk-seed-adm-1",
+      "recipientId": "usr-admin-001",
+      "recipientName": "Grace Nyambura",
+      "recipientEmail": "admin@hitech.ac.ke",
+      "departmentId": "dept-governance",
+      "eventType": "TASK_OVERDUE_REMINDER",
+      "channels": [
+        "IN_APP",
+        "EMAIL",
+        "PUSH"
+      ],
+      "inAppDelivered": true,
+      "emailStatus": "QUEUED",
+      "portalNotificationId": "tnf-portal-1796258945049-aes5eka",
+      "title": "Overdue task reminder: Review pending institutional workflow approvals",
+      "message": "\"Review pending institutional workflow approvals\" passed its deadline (11/20/2026) and requires immediate attention.",
+      "readAt": null,
+      "createdAt": "2026-12-03T00:49:05.033Z"
+    },
     {
       "id": "tnf-1796191625733-mfuukw8",
       "taskId": "tsk-seed-lec-1",
@@ -12851,6 +12972,112 @@
       "certSeq": 1
     }
   },
+  "examTimetableState": {
+    "venues": [
+      {
+        "id": "ven-nbo-a1",
+        "code": "NBO-HALL-A1",
+        "name": "Examination Centre Room A-1",
+        "campusId": "cmp-nairobi",
+        "campusName": "Nairobi Main Campus",
+        "venueType": "WRITTEN_HALL",
+        "capacity": 65,
+        "active": true
+      },
+      {
+        "id": "ven-nbo-main",
+        "code": "NBO-MAIN-HALL",
+        "name": "Main Assembly Hall",
+        "campusId": "cmp-nairobi",
+        "campusName": "Nairobi Main Campus",
+        "venueType": "WRITTEN_HALL",
+        "capacity": 180,
+        "active": true
+      },
+      {
+        "id": "ven-nbo-b204",
+        "code": "NBO-BLK-B204",
+        "name": "Complex Block B Room 204",
+        "campusId": "cmp-nairobi",
+        "campusName": "Nairobi Main Campus",
+        "venueType": "WRITTEN_HALL",
+        "capacity": 48,
+        "active": true
+      },
+      {
+        "id": "ven-nbo-lab3b",
+        "code": "NBO-CBT-3B",
+        "name": "Computing Lab 3B · Tech Block C",
+        "campusId": "cmp-nairobi",
+        "campusName": "Nairobi Main Campus",
+        "venueType": "CBT_LAB",
+        "capacity": 42,
+        "active": true
+      },
+      {
+        "id": "ven-nbo-ailab",
+        "code": "NBO-CBT-AI2A",
+        "name": "AI Innovation Lab 2A",
+        "campusId": "cmp-nairobi",
+        "campusName": "Nairobi Main Campus",
+        "venueType": "CBT_LAB",
+        "capacity": 36,
+        "active": true
+      },
+      {
+        "id": "ven-wst-aud",
+        "code": "WST-AUD-101",
+        "name": "Westlands Examination Auditorium W-101",
+        "campusId": "cmp-westlands",
+        "campusName": "Westlands Technology Park Campus",
+        "venueType": "WRITTEN_HALL",
+        "capacity": 90,
+        "active": true
+      },
+      {
+        "id": "ven-wst-cbt",
+        "code": "WST-CBT-202",
+        "name": "Westlands Cloud & Security Lab W-202",
+        "campusId": "cmp-westlands",
+        "campusName": "Westlands Technology Park Campus",
+        "venueType": "CBT_LAB",
+        "capacity": 40,
+        "active": true
+      },
+      {
+        "id": "ven-mba-hall",
+        "code": "MBA-HALL-101",
+        "name": "Mombasa Coastal Examination Hall M-101",
+        "campusId": "cmp-mombasa",
+        "campusName": "Mombasa Coastal Campus",
+        "venueType": "WRITTEN_HALL",
+        "capacity": 75,
+        "active": true
+      },
+      {
+        "id": "ven-mba-cbt",
+        "code": "MBA-CBT-104",
+        "name": "Mombasa Coastal CBT Lab M-104",
+        "campusId": "cmp-mombasa",
+        "campusName": "Mombasa Coastal Campus",
+        "venueType": "CBT_LAB",
+        "capacity": 35,
+        "active": true
+      }
+    ],
+    "manualRegistrations": [],
+    "runs": [],
+    "auditLogs": [
+      {
+        "id": "ett-aud-seed-1",
+        "timestampIso": "2026-05-04T08:30:00.000Z",
+        "actorId": "usr-exam-001",
+        "actorName": "Dr. Kiprop Chemweno",
+        "action": "VENUE_MATRIX_INITIALIZED",
+        "detail": "Initialized 9 examination halls and CBT labs across 3 campuses."
+      }
+    ]
+  },
   "qrCodes": [
     {
       "id": "qr-stu-001",
@@ -13041,6 +13268,108 @@
     }
   ],
   "taskJobRuns": [
+    {
+      "id": "tjob-1796259597818-k7j8aa6",
+      "jobName": "CRITICAL_OVERDUE_ESCALATION",
+      "trigger": "SCHEDULED",
+      "startedAt": "2026-12-03T00:59:57.817Z",
+      "finishedAt": "2026-12-03T00:59:57.818Z",
+      "durationMs": 1,
+      "status": "SUCCESS",
+      "upcomingRemindersSent": 0,
+      "overdueRemindersSent": 0,
+      "emailDispatches": 0,
+      "inAppDispatches": 0,
+      "escalatedTaskCount": 0,
+      "criticalOverdueCount": 2,
+      "hodNotificationsSent": 0,
+      "errorMessage": null
+    },
+    {
+      "id": "tjob-1796259597769-mtp4l99",
+      "jobName": "REMINDER_SWEEP",
+      "trigger": "SCHEDULED",
+      "startedAt": "2026-12-03T00:59:57.753Z",
+      "finishedAt": "2026-12-03T00:59:57.769Z",
+      "durationMs": 16,
+      "status": "SUCCESS",
+      "upcomingRemindersSent": 0,
+      "overdueRemindersSent": 0,
+      "emailDispatches": 0,
+      "inAppDispatches": 0,
+      "escalatedTaskCount": 0,
+      "criticalOverdueCount": 0,
+      "hodNotificationsSent": 0,
+      "errorMessage": null
+    },
+    {
+      "id": "tjob-1796259540035-0siwfun",
+      "jobName": "CRITICAL_OVERDUE_ESCALATION",
+      "trigger": "SCHEDULED",
+      "startedAt": "2026-12-03T00:59:00.034Z",
+      "finishedAt": "2026-12-03T00:59:00.035Z",
+      "durationMs": 1,
+      "status": "SUCCESS",
+      "upcomingRemindersSent": 0,
+      "overdueRemindersSent": 0,
+      "emailDispatches": 0,
+      "inAppDispatches": 0,
+      "escalatedTaskCount": 0,
+      "criticalOverdueCount": 2,
+      "hodNotificationsSent": 0,
+      "errorMessage": null
+    },
+    {
+      "id": "tjob-1796259240033-w11icjh",
+      "jobName": "CRITICAL_OVERDUE_ESCALATION",
+      "trigger": "SCHEDULED",
+      "startedAt": "2026-12-03T00:54:00.033Z",
+      "finishedAt": "2026-12-03T00:54:00.033Z",
+      "durationMs": 0,
+      "status": "SUCCESS",
+      "upcomingRemindersSent": 0,
+      "overdueRemindersSent": 0,
+      "emailDispatches": 0,
+      "inAppDispatches": 0,
+      "escalatedTaskCount": 0,
+      "criticalOverdueCount": 2,
+      "hodNotificationsSent": 0,
+      "errorMessage": null
+    },
+    {
+      "id": "tjob-1796258945065-s02ut87",
+      "jobName": "CRITICAL_OVERDUE_ESCALATION",
+      "trigger": "SCHEDULED",
+      "startedAt": "2026-12-03T00:49:05.064Z",
+      "finishedAt": "2026-12-03T00:49:05.065Z",
+      "durationMs": 1,
+      "status": "SUCCESS",
+      "upcomingRemindersSent": 0,
+      "overdueRemindersSent": 0,
+      "emailDispatches": 2,
+      "inAppDispatches": 2,
+      "escalatedTaskCount": 0,
+      "criticalOverdueCount": 2,
+      "hodNotificationsSent": 2,
+      "errorMessage": null
+    },
+    {
+      "id": "tjob-1796258945055-eyz2cre",
+      "jobName": "REMINDER_SWEEP",
+      "trigger": "SCHEDULED",
+      "startedAt": "2026-12-03T00:49:05.033Z",
+      "finishedAt": "2026-12-03T00:49:05.055Z",
+      "durationMs": 22,
+      "status": "SUCCESS",
+      "upcomingRemindersSent": 0,
+      "overdueRemindersSent": 3,
+      "emailDispatches": 3,
+      "inAppDispatches": 3,
+      "escalatedTaskCount": 0,
+      "criticalOverdueCount": 0,
+      "hodNotificationsSent": 0,
+      "errorMessage": null
+    },
     {
       "id": "tjob-1796192530053-4svjs0x",
       "jobName": "CRITICAL_OVERDUE_ESCALATION",
@@ -13587,6 +13916,96 @@
     }
   ],
   "taskEmailDeliveries": [
+    {
+      "id": "temail-1796258945065-fpaqxdw",
+      "notificationLogId": "tnf-1796258945065-ecdxiod",
+      "taskId": "tsk-seed-lec-1",
+      "recipientId": "usr-hod-001",
+      "recipientName": "Dr. Margaret Wambui",
+      "recipientEmail": "hod.computing@hitech.ac.ke",
+      "eventType": "TASK_CRITICAL_ESCALATED",
+      "subject": "[HI-TECH Task Centre] Critical overdue task alert (School of Computing & Informatics): Finalize ICT 2101 continuous assessment marks",
+      "textBody": "Hello Dr. Margaret Wambui,\n\nCRITICAL task \"Finalize ICT 2101 continuous assessment marks\" assigned to staff/student passed its deadline (11/19/2026) and requires department head oversight.\n\nTask: Finalize ICT 2101 continuous assessment marks\nPriority: CRITICAL\nStatus: URGENT\nDue Date: Thu, 19 Nov 2026 00:00:00 GMT\n\nOpen Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app\n\nHI-TECH College Academic & Institutional Task Centre",
+      "htmlBody": "<!DOCTYPE html>\n<html>\n<body style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #f8fafc; padding: 24px;\">\n  <div style=\"max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;\">\n    <p style=\"margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1769AA;\">\n      HI-TECH College · Task Centre Notification (TASK_CRITICAL_ESCALATED)\n    </p>\n    <h2 style=\"margin: 0 0 12px; font-size: 18px; color: #102D50;\">Critical overdue task alert (School of Computing &amp; Informatics): Finalize ICT 2101 continuous assessment marks</h2>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #334155;\">Hello Dr. Margaret Wambui,</p>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #1e293b;\">CRITICAL task &quot;Finalize ICT 2101 continuous assessment marks&quot; assigned to staff/student passed its deadline (11/19/2026) and requires department head oversight.</p>\n    <table style=\"width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; background: #f8fafc; border: 1px solid #e2e8f0;\">\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Task</td><td style=\"padding: 8px 12px; color: #0f172a;\">Finalize ICT 2101 continuous assessment marks</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Priority</td><td style=\"padding: 8px 12px; color: #0f172a;\">CRITICAL</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Status</td><td style=\"padding: 8px 12px; color: #0f172a;\">URGENT</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Deadline</td><td style=\"padding: 8px 12px; color: #0f172a;\">Thu, 19 Nov 2026 00:00:00 GMT</td></tr>\n    </table>\n    <p style=\"margin: 0; font-size: 12px; color: #64748b;\">Open Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app</p>\n  </div>\n</body>\n</html>",
+      "provider": "PORTAL_QUEUE",
+      "status": "QUEUED",
+      "providerMessageId": null,
+      "errorMessage": null,
+      "sentAt": null,
+      "createdAt": "2026-12-03T00:49:05.065Z"
+    },
+    {
+      "id": "temail-1796258945064-6m3wv1o",
+      "notificationLogId": "tnf-1796258945064-5ep51ys",
+      "taskId": "tsk-seed-adm-1",
+      "recipientId": "usr-admin-001",
+      "recipientName": "Grace Nyambura",
+      "recipientEmail": "admin@hitech.ac.ke",
+      "eventType": "TASK_CRITICAL_ESCALATED",
+      "subject": "[HI-TECH Task Centre] Critical overdue task alert (Institutional Operations & Governance): Review pending institutional workflow approvals",
+      "textBody": "Hello Grace Nyambura,\n\nCRITICAL task \"Review pending institutional workflow approvals\" assigned to staff/student passed its deadline (11/20/2026) and requires department head oversight.\n\nTask: Review pending institutional workflow approvals\nPriority: CRITICAL\nStatus: URGENT\nDue Date: Fri, 20 Nov 2026 00:00:00 GMT\n\nOpen Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app\n\nHI-TECH College Academic & Institutional Task Centre",
+      "htmlBody": "<!DOCTYPE html>\n<html>\n<body style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #f8fafc; padding: 24px;\">\n  <div style=\"max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;\">\n    <p style=\"margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1769AA;\">\n      HI-TECH College · Task Centre Notification (TASK_CRITICAL_ESCALATED)\n    </p>\n    <h2 style=\"margin: 0 0 12px; font-size: 18px; color: #102D50;\">Critical overdue task alert (Institutional Operations &amp; Governance): Review pending institutional workflow approvals</h2>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #334155;\">Hello Grace Nyambura,</p>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #1e293b;\">CRITICAL task &quot;Review pending institutional workflow approvals&quot; assigned to staff/student passed its deadline (11/20/2026) and requires department head oversight.</p>\n    <table style=\"width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; background: #f8fafc; border: 1px solid #e2e8f0;\">\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Task</td><td style=\"padding: 8px 12px; color: #0f172a;\">Review pending institutional workflow approvals</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Priority</td><td style=\"padding: 8px 12px; color: #0f172a;\">CRITICAL</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Status</td><td style=\"padding: 8px 12px; color: #0f172a;\">URGENT</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Deadline</td><td style=\"padding: 8px 12px; color: #0f172a;\">Fri, 20 Nov 2026 00:00:00 GMT</td></tr>\n    </table>\n    <p style=\"margin: 0; font-size: 12px; color: #64748b;\">Open Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app</p>\n  </div>\n</body>\n</html>",
+      "provider": "PORTAL_QUEUE",
+      "status": "QUEUED",
+      "providerMessageId": null,
+      "errorMessage": null,
+      "sentAt": null,
+      "createdAt": "2026-12-03T00:49:05.064Z"
+    },
+    {
+      "id": "temail-1796258945051-oa0gqcz",
+      "notificationLogId": "tnf-1796258945051-d069hdi",
+      "taskId": "tsk-seed-lec-1",
+      "recipientId": "usr-lecturer-kamau",
+      "recipientName": "Eng. Peter Kamau Njoroge",
+      "recipientEmail": "pkamau@hitech.ac.ke",
+      "eventType": "TASK_OVERDUE_REMINDER",
+      "subject": "[HI-TECH Task Centre] Overdue task reminder: Finalize ICT 2101 continuous assessment marks",
+      "textBody": "Hello Eng. Peter Kamau Njoroge,\n\n\"Finalize ICT 2101 continuous assessment marks\" passed its deadline (11/19/2026) and requires immediate attention.\n\nTask: Finalize ICT 2101 continuous assessment marks\nPriority: CRITICAL\nStatus: URGENT\nDue Date: Thu, 19 Nov 2026 00:00:00 GMT\n\nOpen Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app\n\nHI-TECH College Academic & Institutional Task Centre",
+      "htmlBody": "<!DOCTYPE html>\n<html>\n<body style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #f8fafc; padding: 24px;\">\n  <div style=\"max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;\">\n    <p style=\"margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1769AA;\">\n      HI-TECH College · Task Centre Notification (TASK_OVERDUE_REMINDER)\n    </p>\n    <h2 style=\"margin: 0 0 12px; font-size: 18px; color: #102D50;\">Overdue task reminder: Finalize ICT 2101 continuous assessment marks</h2>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #334155;\">Hello Eng. Peter Kamau Njoroge,</p>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #1e293b;\">&quot;Finalize ICT 2101 continuous assessment marks&quot; passed its deadline (11/19/2026) and requires immediate attention.</p>\n    <table style=\"width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; background: #f8fafc; border: 1px solid #e2e8f0;\">\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Task</td><td style=\"padding: 8px 12px; color: #0f172a;\">Finalize ICT 2101 continuous assessment marks</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Priority</td><td style=\"padding: 8px 12px; color: #0f172a;\">CRITICAL</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Status</td><td style=\"padding: 8px 12px; color: #0f172a;\">URGENT</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Deadline</td><td style=\"padding: 8px 12px; color: #0f172a;\">Thu, 19 Nov 2026 00:00:00 GMT</td></tr>\n    </table>\n    <p style=\"margin: 0; font-size: 12px; color: #64748b;\">Open Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app</p>\n  </div>\n</body>\n</html>",
+      "provider": "PORTAL_QUEUE",
+      "status": "QUEUED",
+      "providerMessageId": null,
+      "errorMessage": null,
+      "sentAt": null,
+      "createdAt": "2026-12-03T00:49:05.051Z"
+    },
+    {
+      "id": "temail-1796258945051-t1otrv9",
+      "notificationLogId": "tnf-1796258945051-17j7f5g",
+      "taskId": "tsk-seed-hod-1",
+      "recipientId": "usr-hod-001",
+      "recipientName": "Dr. Margaret Wambui",
+      "recipientEmail": "hod.computing@hitech.ac.ke",
+      "eventType": "TASK_OVERDUE_REMINDER",
+      "subject": "[HI-TECH Task Centre] Overdue task reminder: Review Computing Lab practical examination schedule",
+      "textBody": "Hello Dr. Margaret Wambui,\n\n\"Review Computing Lab practical examination schedule\" passed its deadline (11/18/2026) and requires immediate attention.\n\nTask: Review Computing Lab practical examination schedule\nPriority: NORMAL\nStatus: URGENT\nDue Date: Wed, 18 Nov 2026 00:00:00 GMT\n\nOpen Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app\n\nHI-TECH College Academic & Institutional Task Centre",
+      "htmlBody": "<!DOCTYPE html>\n<html>\n<body style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #f8fafc; padding: 24px;\">\n  <div style=\"max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;\">\n    <p style=\"margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1769AA;\">\n      HI-TECH College · Task Centre Notification (TASK_OVERDUE_REMINDER)\n    </p>\n    <h2 style=\"margin: 0 0 12px; font-size: 18px; color: #102D50;\">Overdue task reminder: Review Computing Lab practical examination schedule</h2>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #334155;\">Hello Dr. Margaret Wambui,</p>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #1e293b;\">&quot;Review Computing Lab practical examination schedule&quot; passed its deadline (11/18/2026) and requires immediate attention.</p>\n    <table style=\"width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; background: #f8fafc; border: 1px solid #e2e8f0;\">\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Task</td><td style=\"padding: 8px 12px; color: #0f172a;\">Review Computing Lab practical examination schedule</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Priority</td><td style=\"padding: 8px 12px; color: #0f172a;\">NORMAL</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Status</td><td style=\"padding: 8px 12px; color: #0f172a;\">URGENT</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Deadline</td><td style=\"padding: 8px 12px; color: #0f172a;\">Wed, 18 Nov 2026 00:00:00 GMT</td></tr>\n    </table>\n    <p style=\"margin: 0; font-size: 12px; color: #64748b;\">Open Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app</p>\n  </div>\n</body>\n</html>",
+      "provider": "PORTAL_QUEUE",
+      "status": "QUEUED",
+      "providerMessageId": null,
+      "errorMessage": null,
+      "sentAt": null,
+      "createdAt": "2026-12-03T00:49:05.051Z"
+    },
+    {
+      "id": "temail-1796258945050-fazugoe",
+      "notificationLogId": "tnf-1796258945049-fqz6mlh",
+      "taskId": "tsk-seed-adm-1",
+      "recipientId": "usr-admin-001",
+      "recipientName": "Grace Nyambura",
+      "recipientEmail": "admin@hitech.ac.ke",
+      "eventType": "TASK_OVERDUE_REMINDER",
+      "subject": "[HI-TECH Task Centre] Overdue task reminder: Review pending institutional workflow approvals",
+      "textBody": "Hello Grace Nyambura,\n\n\"Review pending institutional workflow approvals\" passed its deadline (11/20/2026) and requires immediate attention.\n\nTask: Review pending institutional workflow approvals\nPriority: CRITICAL\nStatus: URGENT\nDue Date: Fri, 20 Nov 2026 00:00:00 GMT\n\nOpen Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app\n\nHI-TECH College Academic & Institutional Task Centre",
+      "htmlBody": "<!DOCTYPE html>\n<html>\n<body style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #f8fafc; padding: 24px;\">\n  <div style=\"max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;\">\n    <p style=\"margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1769AA;\">\n      HI-TECH College · Task Centre Notification (TASK_OVERDUE_REMINDER)\n    </p>\n    <h2 style=\"margin: 0 0 12px; font-size: 18px; color: #102D50;\">Overdue task reminder: Review pending institutional workflow approvals</h2>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #334155;\">Hello Grace Nyambura,</p>\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #1e293b;\">&quot;Review pending institutional workflow approvals&quot; passed its deadline (11/20/2026) and requires immediate attention.</p>\n    <table style=\"width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; background: #f8fafc; border: 1px solid #e2e8f0;\">\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Task</td><td style=\"padding: 8px 12px; color: #0f172a;\">Review pending institutional workflow approvals</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Priority</td><td style=\"padding: 8px 12px; color: #0f172a;\">CRITICAL</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Status</td><td style=\"padding: 8px 12px; color: #0f172a;\">URGENT</td></tr>\n      <tr><td style=\"padding: 8px 12px; font-weight: 600; color: #475569;\">Deadline</td><td style=\"padding: 8px 12px; color: #0f172a;\">Fri, 20 Nov 2026 00:00:00 GMT</td></tr>\n    </table>\n    <p style=\"margin: 0; font-size: 12px; color: #64748b;\">Open Task Centre: https://ais-dev-b2snqmvap3hoiuuvr4y2ie-45371898223.europe-west1.run.app</p>\n  </div>\n</body>\n</html>",
+      "provider": "PORTAL_QUEUE",
+      "status": "QUEUED",
+      "providerMessageId": null,
+      "errorMessage": null,
+      "sentAt": null,
+      "createdAt": "2026-12-03T00:49:05.050Z"
+    },
     {
       "id": "temail-1796191625733-lp9vicm",
       "notificationLogId": "tnf-1796191625733-mfuukw8",

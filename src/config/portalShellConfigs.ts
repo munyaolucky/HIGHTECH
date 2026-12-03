@@ -55,7 +55,18 @@ import { registrationService } from '../services/registrationService';
 import { studentPortalService } from '../services/studentPortalService';
 import { PortalRole } from '../types';
 
-export type ShellRoleKey = Exclude<PortalRole, 'website' | 'student' | 'lecturer' | 'staff'>;
+export type ShellRoleKey = Exclude<
+  PortalRole,
+  | 'website'
+  | 'student'
+  | 'lecturer'
+  | 'staff'
+  | 'parent'
+  | 'alumni'
+  | 'employer'
+  | 'contractor'
+  | 'partner'
+>;
 
 export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
   const erpState = collegeErpService.getState();

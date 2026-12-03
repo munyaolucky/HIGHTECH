@@ -64,7 +64,12 @@ export type PortalRole =
   | 'quality-reports'
   | 'ai-support'
   | 'campus-services'
-  | 'staff-users';
+  | 'staff-users'
+  | 'parent'
+  | 'alumni'
+  | 'employer'
+  | 'contractor'
+  | 'partner';
 
 
 export interface CourseProgramme {

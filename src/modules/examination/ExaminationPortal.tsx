@@ -47,6 +47,7 @@ import SecureExamSupervisorPanel from './SecureExamSupervisorPanel';
 import ExaminationSupervisorDashboard from './ExaminationSupervisorDashboard';
 import InvigilatorPortalWorkspace from './InvigilatorPortalWorkspace';
 import ModuleDocumentRepository from '../documents/ModuleDocumentRepository';
+import ExamTimetableScheduler from './ExamTimetableScheduler';
 
 type ExamTab =
   | 'schedule'
@@ -70,6 +71,7 @@ export default function ExaminationPortal() {
 
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const notify = (type: 'ok' | 'err', text: string) => setBanner({ type, text });
+  const [scheduleSubMode, setScheduleSubMode] = useState<'automated' | 'seating'>('automated');
 
   // --------------------------------------------------------------------------
   // Tab 1: Seating Roster & Exam Permit Form State
@@ -482,12 +484,51 @@ export default function ExaminationPortal() {
           ==================================================================== */}
       {activeTab === 'schedule' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {INITIAL_EXAMS.map((ex) => (
-              <div
-                key={ex.id}
-                className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between gap-4"
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-4 py-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#092c60]">
+                Examination Timetable &amp; Hall Seating Governance
+              </h2>
+              <p className="text-xs text-slate-500">
+                Switch between automated course-registration timetabling and individual hall seat permits.
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setScheduleSubMode('automated')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  scheduleSubMode === 'automated'
+                    ? 'bg-[#092c60] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
+                Automated Conflict-Free Scheduler
+              </button>
+              <button
+                type="button"
+                onClick={() => setScheduleSubMode('seating')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  scheduleSubMode === 'seating'
+                    ? 'bg-[#092c60] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Seating Roster &amp; Permits
+              </button>
+            </div>
+          </div>
+
+          {scheduleSubMode === 'automated' ? (
+            <ExamTimetableScheduler onNotify={notify} />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {INITIAL_EXAMS.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between gap-4"
+                  >
                 <div>
                   <p className="text-xs text-slate-500">
                     {ex.examBody} · {ex.courseCode} · {ex.candidatesCount} Candidates
@@ -698,6 +739,8 @@ export default function ExaminationPortal() {
               </div>
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 
