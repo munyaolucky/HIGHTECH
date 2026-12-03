@@ -75,7 +75,7 @@ import { interventionsRoutes } from './server/modules/interventions/academicInte
 import { taskCentreRoutes } from './server/modules/tasks/taskCentre.routes.ts';
 import procurementRoutes from './server/modules/procurement/procurement.routes.ts';
 import inventoryRoutes from './server/modules/inventory/inventory.routes.ts';
-import assetsRoutes from './server/modules/assets/assets.routes.ts';
+import backupRoutes from './server/modules/backup/backup.routes.ts';
 import { taskBackgroundJobsService } from './server/modules/tasks/taskBackgroundJobs.service.ts';
 import hrRoutes from './server/modules/hr/hr.routes.ts';
 import libraryRoutes from './server/modules/library/library.routes.ts';
@@ -180,7 +180,7 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/operations', operationsRoutes);
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/inventory', inventoryRoutes);
-  app.use('/api/assets', assetsRoutes);
+  app.use('/api/backup', backupRoutes);
   app.use('/api/workflows', workflowRoutes);
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes
