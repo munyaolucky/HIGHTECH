@@ -200,6 +200,43 @@ function resetStore(): void {
   db.taskNotificationPreferences = [];
   db.taskNotificationLogs = [];
   db.documents = db.documents.filter((d) => !d.id.startsWith('doc-test-'));
+  db.staffAccounts = db.staffAccounts.filter((account) => account.id !== 'task-test-staff-kamau');
+  db.staffAccounts.push({
+    id: 'task-test-staff-kamau',
+    employeeNumber: 'HCA/TEST/STAFF/001',
+    fullName: 'Task Test Staff Kamau',
+    email: 'task-test-staff-kamau@example.invalid',
+    phone: '',
+    officeLocation: '',
+    bio: '',
+    role: 'LECTURER',
+    roleTitle: 'Test Lecturer',
+    departmentId: 'dept-computing',
+    department: 'School of Computing & Informatics',
+    campusId: 'cmp-nairobi',
+    campus: 'Nairobi Main Campus',
+    allowedCampuses: ['Nairobi Main Campus'],
+    permissions: [],
+    documentPermissions: [],
+    restrictedFrom: [],
+    status: 'ACTIVE',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  });
+  db.studentAccounts = db.studentAccounts.filter((account) => account.id !== 'task-test-student-kamau');
+  db.studentAccounts.push({
+    id: 'task-test-student-kamau',
+    admissionNumber: 'HCA/TEST/STUDENT/001',
+    fullName: 'Task Test Student Kamau',
+    email: 'task-test-student-kamau@example.invalid',
+    programme:
+      db.programmes.find((programme) => programme.departmentId === 'dept-computing')?.code ??
+      'Task Centre Test Programme',
+    campusId: 'cmp-nairobi',
+    campusName: 'Nairobi Main Campus',
+    status: 'ACTIVE',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    createdById: 'usr-hod-001',
+  });
   saveDb(db);
 }
 
