@@ -860,6 +860,13 @@ examAdminRoutes.post(
   requirePermission(STAFF_PERMISSIONS.RESULTS_APPROVE, STAFF_PERMISSIONS.EXAMINATIONS_MANAGE),
   (req, res) => {
     try {
+      if (req.staffUser?.role === 'ACADEMIC_DEAN') {
+        res.status(403).json({
+          success: false,
+          error: 'Academic Dean may review analytics and advise interventions but cannot unilaterally release final examination results.',
+        });
+        return;
+      }
       const data = certificationService.approveAndReleaseResult(
         String(req.params.submissionId),
         typeof req.body?.moderatorNote === 'string' ? req.body.moderatorNote : undefined,

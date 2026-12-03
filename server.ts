@@ -44,6 +44,7 @@ import {
 } from './server/modules/finance/finance.routes.ts';
 import { studentAcademicRoutes } from './server/modules/student/studentAcademic.routes.ts';
 import portalCapabilitiesRoutes from './server/modules/portal/capabilities.routes.ts';
+import portalNavigationRoutes from './server/modules/portal/navigation.routes.ts';
 import stakeholderRoutes from './server/modules/portal/stakeholder.routes.ts';
 import examTimetableRoutes from './server/modules/exams/timetable/examTimetable.routes.ts';
 import {
@@ -73,6 +74,14 @@ import { analyticsRoutes } from './server/modules/analytics/academicAnalytics.ro
 import { interventionsRoutes } from './server/modules/interventions/academicInterventions.routes.ts';
 import { taskCentreRoutes } from './server/modules/tasks/taskCentre.routes.ts';
 import { taskBackgroundJobsService } from './server/modules/tasks/taskBackgroundJobs.service.ts';
+import hrRoutes from './server/modules/hr/hr.routes.ts';
+import libraryRoutes from './server/modules/library/library.routes.ts';
+import hostelsRoutes from './server/modules/hostels/hostels.routes.ts';
+import campusServicesRoutes from './server/modules/campus-services/campusServices.routes.ts';
+import communityRoutes from './server/modules/community/community.routes.ts';
+import qualityRoutes from './server/modules/quality/quality.routes.ts';
+import supportRoutes from './server/modules/support/support.routes.ts';
+import operationsRoutes from './server/modules/operations/operations.routes.ts';
 
 async function startServer() {
   const app = express();
@@ -115,6 +124,7 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/staff', staffRoutes);
   app.use('/api/users', usersRoutes);
+  app.use('/api/portal/navigation', portalNavigationRoutes);
   app.use('/api/portal', portalCapabilitiesRoutes);
   app.use('/api/portal/stakeholder', stakeholderRoutes);
   app.use('/api/documents', documentsRoutes);
@@ -156,6 +166,14 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/analytics', analyticsRoutes);
   app.use('/api/interventions', interventionsRoutes);
   app.use('/api/task-centre', taskCentreRoutes);
+  app.use('/api/hr', hrRoutes);
+  app.use('/api/library', libraryRoutes);
+  app.use('/api/hostels', hostelsRoutes);
+  app.use('/api/campus-services', campusServicesRoutes);
+  app.use('/api/community', communityRoutes);
+  app.use('/api/quality', qualityRoutes);
+  app.use('/api/support', supportRoutes);
+  app.use('/api/operations', operationsRoutes);
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes
   app.use('/api', (_req, res) => {

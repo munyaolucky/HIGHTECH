@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { portalApiJson } from '../../lib/portalApi';
 import {
   Sparkles,
   BookOpen,
@@ -34,12 +35,36 @@ export default function AISupportCentrePortal() {
   const [tick, setTick] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const [serverState, setServerState] = useState<ReturnType<typeof aiSupportCentreService.getState> | null>(null);
+
+  const syncFromServer = async () => {
+    const res = await portalApiJson<ReturnType<typeof aiSupportCentreService.getState>>('/api/support/state');
+    if (res.ok && res.data) {
+      setServerState(res.data);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    let active = true;
+    portalApiJson<ReturnType<typeof aiSupportCentreService.getState>>('/api/support/state').then((res) => {
+      if (active && res.ok && res.data) setServerState(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const persona = ASSISTANT_PERSONAS[role];
-  const state = aiSupportCentreService.getState();
+  const state = serverState ?? aiSupportCentreService.getState();
   void tick;
 
-  // Private conversations scoped strictly to signed-in ownerUserId
-  const myConversations = state.conversations.filter((c) => c.ownerUserId === persona.userId);
+  // Private conversations scoped strictly to owner
+  const myConversations =
+    serverState !== null
+      ? state.conversations
+      : state.conversations.filter((c) => c.ownerUserId === persona.userId);
   const [selectedConvId, setSelectedConvId] = useState<string | undefined>(myConversations[0]?.id);
   const activeConversation =
     myConversations.find((c) => c.id === selectedConvId) ?? myConversations[0];
@@ -69,11 +94,22 @@ export default function AISupportCentrePortal() {
   );
   const previewRedaction = redactSensitiveInput(testPiiInput);
 
-  const readableKnowledge = aiSupportCentreService.getReadableKnowledgeForRole(role, kbSearch);
+  const readableKnowledge =
+    serverState !== null
+      ? state.articles.filter(
+          (a) =>
+            a.status === 'PUBLISHED' &&
+            (!kbSearch.trim() ||
+              a.title.toLowerCase().includes(kbSearch.toLowerCase()) ||
+              a.body.toLowerCase().includes(kbSearch.toLowerCase()))
+        )
+      : aiSupportCentreService.getReadableKnowledgeForRole(role, kbSearch);
   const reviewQueue = state.articles.filter((a) => a.status === 'PENDING_REVIEW');
 
   const visibleTickets =
-    role === 'IT_SUPPORT'
+    serverState !== null
+      ? state.tickets
+      : role === 'IT_SUPPORT'
       ? state.tickets
       : state.tickets.filter((t) => t.requesterUserId === persona.userId);
 
@@ -86,6 +122,55 @@ export default function AISupportCentrePortal() {
       setTick((t) => t + 1);
     } else {
       setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
+    }
+  };
+
+  const runApi = async (
+    url: string,
+    method: 'POST' | 'PATCH',
+    body: unknown,
+    okMsg: string
+  ) => {
+    const res = await portalApiJson(url, { method, body });
+    if (res.ok) {
+      await syncFromServer();
+      setFeedback({ type: 'ok', text: okMsg });
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
+    }
+  };
+
+  const sendAssistantPrompt = async () => {
+    if (!promptInput.trim()) return;
+    if (serverState !== null) {
+      const apiRes = await portalApiJson<{ id: string }>('/api/support/assistant/message', {
+        method: 'POST',
+        body: {
+          conversationId: selectedConvId === '__NEW__' ? undefined : activeConversation?.id,
+          message: promptInput,
+        },
+      });
+      if (apiRes.ok && apiRes.data) {
+        await syncFromServer();
+        setSelectedConvId(apiRes.data.id);
+        setPromptInput('');
+      } else {
+        setFeedback({ type: 'err', text: apiRes.error || 'Quota or policy restriction reached.' });
+      }
+      return;
+    }
+
+    const res = aiSupportCentreService.sendMessage({
+      role,
+      conversationId: selectedConvId === '__NEW__' ? undefined : activeConversation?.id,
+      prompt: promptInput,
+    });
+    if (res.ok) {
+      setSelectedConvId(res.conversationId);
+      setPromptInput('');
+      setTick((t) => t + 1);
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Failed to send.' });
     }
   };
 
@@ -357,19 +442,7 @@ export default function AISupportCentrePortal() {
                   onChange={(e) => setPromptInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && promptInput.trim()) {
-                      const res = aiSupportCentreService.sendMessage({
-                        role,
-                        conversationId:
-                          selectedConvId === '__NEW__' ? undefined : activeConversation?.id,
-                        prompt: promptInput,
-                      });
-                      if (res.ok) {
-                        setSelectedConvId(res.conversationId);
-                        setPromptInput('');
-                        setTick((t) => t + 1);
-                      } else {
-                        setFeedback({ type: 'err', text: res.error || 'Failed to send.' });
-                      }
+                      void sendAssistantPrompt();
                     }
                   }}
                   className="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs"
@@ -377,19 +450,7 @@ export default function AISupportCentrePortal() {
                 <button
                   type="button"
                   onClick={() => {
-                    const res = aiSupportCentreService.sendMessage({
-                      role,
-                      conversationId:
-                        selectedConvId === '__NEW__' ? undefined : activeConversation?.id,
-                      prompt: promptInput,
-                    });
-                    if (res.ok) {
-                      setSelectedConvId(res.conversationId);
-                      setPromptInput('');
-                      setTick((t) => t + 1);
-                    } else {
-                      setFeedback({ type: 'err', text: res.error || 'Quota or input error.' });
-                    }
+                    void sendAssistantPrompt();
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#153b70] hover:bg-[#0f274a] text-white text-xs font-extrabold"
                 >
@@ -430,6 +491,18 @@ export default function AISupportCentrePortal() {
                     <button
                       type="button"
                       onClick={() => {
+                        if (serverState !== null) {
+                          void runApi(
+                            '/api/support/assistant/handoff',
+                            'POST',
+                            {
+                              conversationId: activeConversation.id,
+                              category: handoffCategory,
+                            },
+                            'Escalated conversation cleanly to Help Desk Ticket.'
+                          );
+                          return;
+                        }
                         const res = aiSupportCentreService.handoffConversationToTicket({
                           conversationId: activeConversation.id,
                           role,
@@ -516,7 +589,19 @@ export default function AISupportCentrePortal() {
                     />
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (serverState !== null) {
+                          void runApi(
+                            `/api/support/knowledge/${art.id}/review`,
+                            'POST',
+                            {
+                              decision: 'PUBLISH',
+                              note: kbReviewNote[art.id] || 'Verified institutional accuracy',
+                            },
+                            `Published "${art.title}" to Knowledge Base.`
+                          );
+                          return;
+                        }
                         run(
                           aiSupportCentreService.reviewKnowledgeArticle({
                             articleId: art.id,
@@ -526,15 +611,27 @@ export default function AISupportCentrePortal() {
                             note: kbReviewNote[art.id] || 'Verified institutional accuracy',
                           }),
                           `Published "${art.title}" to Knowledge Base.`
-                        )
-                      }
+                        );
+                      }}
                       className="px-3 py-1 rounded bg-emerald-700 text-white font-bold"
                     >
                       Approve &amp; Publish
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (serverState !== null) {
+                          void runApi(
+                            `/api/support/knowledge/${art.id}/review`,
+                            'POST',
+                            {
+                              decision: 'REJECT',
+                              note: kbReviewNote[art.id] || '',
+                            },
+                            `Rejected "${art.title}".`
+                          );
+                          return;
+                        }
                         run(
                           aiSupportCentreService.reviewKnowledgeArticle({
                             articleId: art.id,
@@ -544,8 +641,8 @@ export default function AISupportCentrePortal() {
                             note: kbReviewNote[art.id] || '',
                           }),
                           `Rejected "${art.title}".`
-                        )
-                      }
+                        );
+                      }}
                       className="px-3 py-1 rounded bg-red-600 text-white font-bold"
                     >
                       Reject
@@ -594,6 +691,25 @@ export default function AISupportCentrePortal() {
               type="button"
               onClick={() => {
                 if (!kbTitle || !kbBody) return;
+                if (serverState !== null) {
+                  void runApi(
+                    '/api/support/knowledge',
+                    'POST',
+                    {
+                      title: kbTitle,
+                      summary: kbSummary || kbTitle,
+                      body: kbBody,
+                      category: 'College Operations',
+                      visibility: kbVisibility,
+                      allowedRoles: [role],
+                    },
+                    'Article submitted to Pending Review queue.'
+                  );
+                  setKbTitle('');
+                  setKbSummary('');
+                  setKbBody('');
+                  return;
+                }
                 run(
                   aiSupportCentreService.createKnowledgeDraft({
                     title: kbTitle,
@@ -723,6 +839,19 @@ export default function AISupportCentrePortal() {
                       type="button"
                       onClick={() => {
                         if (!replyText[tkt.id]?.trim()) return;
+                        if (serverState !== null) {
+                          void runApi(
+                            `/api/support/tickets/${tkt.id}/reply`,
+                            'POST',
+                            {
+                              body: replyText[tkt.id],
+                              isInternalNote: Boolean(replyInternal[tkt.id]),
+                            },
+                            'Posted ticket message.'
+                          );
+                          setReplyText((prev) => ({ ...prev, [tkt.id]: '' }));
+                          return;
+                        }
                         run(
                           aiSupportCentreService.replyToTicket({
                             ticketId: tkt.id,
@@ -742,16 +871,26 @@ export default function AISupportCentrePortal() {
                       <select
                         aria-label={`Change status for ${tkt.ticketRef}`}
                         value={tkt.status}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const status = e.target.value as SupportTicketStatus;
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/support/tickets/${tkt.id}/status`,
+                              'PATCH',
+                              { status },
+                              `Ticket transitioned to ${status}.`
+                            );
+                            return;
+                          }
                           run(
                             aiSupportCentreService.transitionTicketStatus(
                               tkt.id,
-                              e.target.value as SupportTicketStatus,
+                              status,
                               persona.name
                             ),
-                            `Ticket transitioned to ${e.target.value}.`
-                          )
-                        }
+                            `Ticket transitioned to ${status}.`
+                          );
+                        }}
                         className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white font-bold"
                       >
                         <option value="OPEN">OPEN</option>
@@ -806,6 +945,21 @@ export default function AISupportCentrePortal() {
               type="button"
               onClick={() => {
                 if (!tktSubject || !tktDesc) return;
+                if (serverState !== null) {
+                  void runApi(
+                    '/api/support/tickets',
+                    'POST',
+                    {
+                      category: tktCategory,
+                      subject: tktSubject,
+                      description: tktDesc,
+                    },
+                    'Opened Support Ticket cleanly.'
+                  );
+                  setTktSubject('');
+                  setTktDesc('');
+                  return;
+                }
                 const res = aiSupportCentreService.createSupportTicket({
                   role,
                   category: tktCategory,
@@ -840,7 +994,7 @@ export default function AISupportCentrePortal() {
                   {usedCount} / {state.quota.monthlyLimitPerUser} ({quotaPct}%)
                 </span>
               </div>
-              <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-slate-200 rounded-lg overflow-hidden">
                 <div
                   className={`h-full bg-[#153b70] transition-all ${
                     quotaPct >= 80

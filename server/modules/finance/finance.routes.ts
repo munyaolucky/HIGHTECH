@@ -342,3 +342,174 @@ staffFinanceRoutes.post(
     }
   }
 );
+
+staffFinanceRoutes.get(
+  '/payments',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_VIEW),
+  (req, res) => {
+    try {
+      const payments = financeService.listStaffPayments({
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        method: typeof req.query.method === 'string' ? req.query.method : undefined,
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      });
+      res.json({ success: true, data: { payments } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/payments/:paymentId/allocate',
+  requirePermission(STAFF_PERMISSIONS.PAYMENTS_RECONCILE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const result = financeService.allocatePaymentToStudent({
+        paymentId: String(req.params.paymentId),
+        studentRegNo: String(req.body?.studentRegNo ?? ''),
+        notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+        actor: { id: actor.id, name: actor.fullName, role: actor.role },
+      });
+      res.json({ success: true, data: result });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.get(
+  '/reconciliation',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_VIEW),
+  (_req, res) => {
+    try {
+      const batches = financeService.listReconciliationBatches();
+      res.json({ success: true, data: { batches } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/reconciliation/import',
+  requirePermission(STAFF_PERMISSIONS.PAYMENTS_RECONCILE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const batch = financeService.reconcileStatementOrResolveMismatch({
+        mode: 'IMPORT',
+        label: String(req.body?.label ?? ''),
+        channel: req.body?.channel === 'MPESA' ? 'MPESA' : 'BANK',
+        statementDate:
+          typeof req.body?.statementDate === 'string' ? req.body.statementDate : undefined,
+        entries: Array.isArray(req.body?.entries) ? req.body.entries : [],
+        actor: { id: actor.id, name: actor.fullName, role: actor.role },
+      });
+      res.status(201).json({ success: true, data: { batch } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/reconciliation/:batchId/entries/:entryId/resolve',
+  requirePermission(STAFF_PERMISSIONS.PAYMENTS_RECONCILE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const batch = financeService.reconcileStatementOrResolveMismatch({
+        mode: 'RESOLVE',
+        batchId: String(req.params.batchId),
+        entryId: String(req.params.entryId),
+        resolutionNote: String(req.body?.resolutionNote ?? ''),
+        matchedStudentRegNo:
+          typeof req.body?.matchedStudentRegNo === 'string'
+            ? req.body.matchedStudentRegNo
+            : undefined,
+        actor: { id: actor.id, name: actor.fullName, role: actor.role },
+      });
+      res.json({ success: true, data: { batch } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.get(
+  '/reports/debtors-ageing',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_VIEW),
+  (_req, res) => {
+    try {
+      const report = financeService.getDebtorsAgeingReport();
+      res.json({ success: true, data: report });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.get(
+  '/adjustments',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_VIEW),
+  (_req, res) => {
+    try {
+      const adjustments = financeService.listAdjustments();
+      res.json({ success: true, data: { adjustments } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/adjustments',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE, STAFF_PERMISSIONS.PAYMENTS_RECONCILE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const adjustment = financeService.createFeeAdjustment({
+        studentRegNo: String(req.body?.studentRegNo ?? ''),
+        type:
+          req.body?.type === 'BURSARY' ||
+          req.body?.type === 'CREDIT_NOTE' ||
+          req.body?.type === 'SCHOLARSHIP'
+            ? req.body.type
+            : 'WAIVER',
+        amount: Number(req.body?.amount),
+        reason: String(req.body?.reason ?? ''),
+        referenceDocument:
+          typeof req.body?.referenceDocument === 'string'
+            ? req.body.referenceDocument
+            : undefined,
+        actor: { id: actor.id, name: actor.fullName, role: actor.role },
+      });
+      res.status(201).json({ success: true, data: { adjustment } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/adjustments/:adjustmentId/decide',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const decision = req.body?.decision === 'REJECT' ? 'REJECT' : 'APPROVE';
+      const adjustment = financeService.approveFeeAdjustment({
+        adjustmentId: String(req.params.adjustmentId),
+        decision,
+        decisionNote:
+          typeof req.body?.decisionNote === 'string' ? req.body.decisionNote : undefined,
+        actor: { id: actor.id, name: actor.fullName, role: actor.role },
+      });
+      res.json({ success: true, data: { adjustment } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);

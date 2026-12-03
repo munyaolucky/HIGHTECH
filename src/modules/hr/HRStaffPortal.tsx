@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { portalApiJson } from '../../lib/portalApi';
 import {
   Briefcase,
   Users,
@@ -56,8 +57,29 @@ export default function HRStaffPortal() {
   const [tick, setTick] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const [serverState, setServerState] = useState<ReturnType<typeof hrService.getState> | null>(null);
+
+  const syncHrFromServer = async () => {
+    const res = await portalApiJson<ReturnType<typeof hrService.getState>>('/api/hr/state');
+    if (res.ok && res.data) {
+      setServerState(res.data);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    let active = true;
+    portalApiJson<ReturnType<typeof hrService.getState>>('/api/hr/state').then((res) => {
+      if (active && res.ok && res.data) setServerState(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const actor = ACTORS[role];
-  const state = hrService.getState();
+  const state = serverState ?? hrService.getState();
   const nairobiToday = getNairobiTodayDate();
   void tick;
 
@@ -103,6 +125,21 @@ export default function HRStaffPortal() {
     if (res.ok) {
       setFeedback({ type: 'ok', text: okText });
       setTick((t) => t + 1);
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Action denied.' });
+    }
+  };
+
+  const runApiAction = async (
+    url: string,
+    method: 'POST' | 'PATCH',
+    body: unknown,
+    okText: string
+  ) => {
+    const res = await portalApiJson(url, { method, body });
+    if (res.ok) {
+      await syncHrFromServer();
+      setFeedback({ type: 'ok', text: okText });
     } else {
       setFeedback({ type: 'err', text: res.error || 'Action denied.' });
     }
@@ -303,16 +340,22 @@ export default function HRStaffPortal() {
                         <select
                           aria-label={`Update status for ${s.fullName}`}
                           value={s.status}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const status = e.target.value as StaffEmploymentStatus;
+                            if (serverState !== null) {
+                              void runApiAction(
+                                `/api/hr/staff/${s.id}/status`,
+                                'PATCH',
+                                { status },
+                                `Updated ${s.fullName} status.`
+                              );
+                              return;
+                            }
                             runAction(
-                              hrService.updateStaffStatus(
-                                s.id,
-                                e.target.value as StaffEmploymentStatus,
-                                actor.name
-                              ),
+                              hrService.updateStaffStatus(s.id, status, actor.name),
                               `Updated ${s.fullName} status.`
-                            )
-                          }
+                            );
+                          }}
                           className="border border-slate-300 rounded px-2 py-0.5 text-[10px] bg-white font-bold"
                         >
                           <option value="ACTIVE">ACTIVE</option>
@@ -424,21 +467,40 @@ export default function HRStaffPortal() {
                       setFeedback({ type: 'err', text: 'Complete full name, email, and job title.' });
                       return;
                     }
-                    runAction(
-                      hrService.createStaffProfile({
-                        employeeNumber: empNo,
-                        fullName,
-                        email,
-                        branch,
-                        department: dept,
-                        jobTitle,
-                        employmentType: empType,
-                        joiningDate: nairobiToday,
-                        workLocation: workLoc,
-                        actor: actor.name,
-                      }),
-                      `Created staff profile for ${fullName}.`
-                    );
+                    if (serverState !== null) {
+                      void runApiAction(
+                        '/api/hr/staff',
+                        'POST',
+                        {
+                          employeeNumber: empNo,
+                          fullName,
+                          email,
+                          branch,
+                          department: dept,
+                          jobTitle,
+                          employmentType: empType,
+                          joiningDate: nairobiToday,
+                          workLocation: workLoc,
+                        },
+                        `Created staff profile for ${fullName}.`
+                      );
+                    } else {
+                      runAction(
+                        hrService.createStaffProfile({
+                          employeeNumber: empNo,
+                          fullName,
+                          email,
+                          branch,
+                          department: dept,
+                          jobTitle,
+                          employmentType: empType,
+                          joiningDate: nairobiToday,
+                          workLocation: workLoc,
+                          actor: actor.name,
+                        }),
+                        `Created staff profile for ${fullName}.`
+                      );
+                    }
                     setFullName('');
                     setEmail('');
                     setJobTitle('');
@@ -519,12 +581,21 @@ export default function HRStaffPortal() {
                     {c.status === 'DRAFT' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApiAction(
+                              `/api/hr/contracts/${c.id}/submit`,
+                              'POST',
+                              {},
+                              `Submitted ${c.contractNumber} for independent review.`
+                            );
+                            return;
+                          }
                           runAction(
                             hrService.submitContract(c.id, actor.name),
                             `Submitted ${c.contractNumber} for independent review.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white font-bold"
                       >
                         Submit for Review
@@ -543,7 +614,19 @@ export default function HRStaffPortal() {
                         />
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (serverState !== null) {
+                              void runApiAction(
+                                `/api/hr/contracts/${c.id}/review`,
+                                'POST',
+                                {
+                                  decision: 'APPROVE',
+                                  note: cntReviewNote[c.id] || 'Approved after terms verification',
+                                },
+                                `Approved contract ${c.contractNumber}.`
+                              );
+                              return;
+                            }
                             runAction(
                               hrService.reviewContract({
                                 contractId: c.id,
@@ -553,15 +636,27 @@ export default function HRStaffPortal() {
                                 note: cntReviewNote[c.id] || 'Approved after terms verification',
                               }),
                               `Approved contract ${c.contractNumber}.`
-                            )
-                          }
+                            );
+                          }}
                           className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold"
                         >
                           Approve
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (serverState !== null) {
+                              void runApiAction(
+                                `/api/hr/contracts/${c.id}/review`,
+                                'POST',
+                                {
+                                  decision: 'REJECT',
+                                  note: cntReviewNote[c.id] || '',
+                                },
+                                `Rejected contract ${c.contractNumber}.`
+                              );
+                              return;
+                            }
                             runAction(
                               hrService.reviewContract({
                                 contractId: c.id,
@@ -571,8 +666,8 @@ export default function HRStaffPortal() {
                                 note: cntReviewNote[c.id] || '',
                               }),
                               `Rejected contract ${c.contractNumber}.`
-                            )
-                          }
+                            );
+                          }}
                           className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold"
                         >
                           Reject
@@ -582,12 +677,21 @@ export default function HRStaffPortal() {
                     {c.status === 'APPROVED' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApiAction(
+                              `/api/hr/contracts/${c.id}/activate`,
+                              'POST',
+                              {},
+                              `Activated contract ${c.contractNumber}.`
+                            );
+                            return;
+                          }
                           runAction(
                             hrService.activateContract(c.id, actor.name),
                             `Activated contract ${c.contractNumber}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold"
                       >
                         Activate Contract
@@ -652,7 +756,23 @@ export default function HRStaffPortal() {
               />
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (serverState !== null) {
+                    void runApiAction(
+                      '/api/hr/contracts',
+                      'POST',
+                      {
+                        staffId: cntStaffId,
+                        position: cntPos || 'Lecturer / Academic Staff',
+                        employmentType: cntType,
+                        startDate: cntStart,
+                        endDate: cntEnd,
+                        monthlySalaryKes: Number(cntSalary),
+                      },
+                      'Contract draft created.'
+                    );
+                    return;
+                  }
                   runAction(
                     hrService.createContractDraft({
                       staffId: cntStaffId,
@@ -665,8 +785,8 @@ export default function HRStaffPortal() {
                       creatorName: actor.name,
                     }),
                     'Contract draft created.'
-                  )
-                }
+                  );
+                }}
                 className="w-full bg-[#153b70] hover:bg-[#0f274a] text-white py-2 rounded-lg text-xs font-extrabold"
               >
                 Save Draft Contract
@@ -722,7 +842,16 @@ export default function HRStaffPortal() {
                         />
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (serverState !== null) {
+                              void runApiAction(
+                                `/api/hr/leave/${lv.id}/review`,
+                                'POST',
+                                { decision: 'APPROVE', note: lvReviewNote[lv.id] || 'Approved' },
+                                `Approved ${lv.reference}.`
+                              );
+                              return;
+                            }
                             runAction(
                               hrService.reviewLeaveRequest({
                                 leaveId: lv.id,
@@ -732,15 +861,24 @@ export default function HRStaffPortal() {
                                 note: lvReviewNote[lv.id] || 'Approved',
                               }),
                               `Approved ${lv.reference}.`
-                            )
-                          }
+                            );
+                          }}
                           className="px-3 py-1 rounded bg-emerald-700 text-white font-bold"
                         >
                           Approve
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (serverState !== null) {
+                              void runApiAction(
+                                `/api/hr/leave/${lv.id}/review`,
+                                'POST',
+                                { decision: 'REJECT', note: lvReviewNote[lv.id] || '' },
+                                `Rejected ${lv.reference}.`
+                              );
+                              return;
+                            }
                             runAction(
                               hrService.reviewLeaveRequest({
                                 leaveId: lv.id,
@@ -750,8 +888,8 @@ export default function HRStaffPortal() {
                                 note: lvReviewNote[lv.id] || '',
                               }),
                               `Rejected ${lv.reference}.`
-                            )
-                          }
+                            );
+                          }}
                           className="px-3 py-1 rounded bg-red-600 text-white font-bold"
                         >
                           Reject
@@ -761,12 +899,21 @@ export default function HRStaffPortal() {
                     {selfStaff?.id === lv.staffId && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApiAction(
+                              `/api/hr/leave/${lv.id}/cancel`,
+                              'POST',
+                              {},
+                              `Cancelled ${lv.reference}.`
+                            );
+                            return;
+                          }
                           runAction(
                             hrService.cancelOwnLeaveRequest(lv.id, actor.userId, actor.name),
                             `Cancelled ${lv.reference}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1 rounded border border-slate-300 bg-white text-slate-700 font-bold"
                       >
                         Cancel My Request
@@ -823,7 +970,23 @@ export default function HRStaffPortal() {
             />
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                if (serverState !== null) {
+                  void runApiAction(
+                    '/api/hr/leave',
+                    'POST',
+                    {
+                      staffId: selfStaff?.id || state.staff[0]?.id,
+                      leaveType: lvType,
+                      startDate: lvStart,
+                      endDate: lvEnd,
+                      requestedDays: Number(lvDays),
+                      reason: lvReason || 'Scheduled leave request',
+                    },
+                    'Leave request submitted cleanly.'
+                  );
+                  return;
+                }
                 runAction(
                   hrService.submitLeaveRequest({
                     staffId: selfStaff?.id || state.staff[0].id,
@@ -834,8 +997,8 @@ export default function HRStaffPortal() {
                     reason: lvReason || 'Scheduled leave request',
                   }),
                   'Leave request submitted cleanly.'
-                )
-              }
+                );
+              }}
               className="w-full bg-[#153b70] hover:bg-[#0f274a] text-white py-2 rounded-lg text-xs font-extrabold"
             >
               Submit Leave Request
@@ -930,7 +1093,23 @@ export default function HRStaffPortal() {
               />
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (serverState !== null) {
+                    void runApiAction(
+                      '/api/hr/attendance',
+                      'POST',
+                      {
+                        staffId: attStaffId,
+                        date: attDate,
+                        status: attStatus,
+                        checkIn: attIn,
+                        checkOut: attOut,
+                        note: attNote,
+                      },
+                      `Saved attendance record for ${attDate}.`
+                    );
+                    return;
+                  }
                   runAction(
                     hrService.recordAttendance({
                       staffId: attStaffId,
@@ -942,8 +1121,8 @@ export default function HRStaffPortal() {
                       actor: actor.name,
                     }),
                     `Saved attendance record for ${attDate}.`
-                  )
-                }
+                  );
+                }}
                 className="w-full bg-[#153b70] text-white py-2 rounded-lg text-xs font-extrabold"
               >
                 Save Attendance
@@ -1031,7 +1210,24 @@ export default function HRStaffPortal() {
               />
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (serverState !== null) {
+                    void runApiAction(
+                      '/api/hr/workloads',
+                      'POST',
+                      {
+                        staffId: wklStaffId,
+                        workloadType: wklType,
+                        courseOfferingCode: wklCourse,
+                        title: wklTitle || 'Trimester Course Delivery',
+                        weeklyHours: Number(wklHours),
+                        startDate: nairobiToday,
+                        endDate: '2027-03-31',
+                      },
+                      'Assigned staff workload.'
+                    );
+                    return;
+                  }
                   runAction(
                     hrService.assignWorkload({
                       staffId: wklStaffId,
@@ -1044,8 +1240,8 @@ export default function HRStaffPortal() {
                       actor: actor.name,
                     }),
                     'Assigned staff workload.'
-                  )
-                }
+                  );
+                }}
                 className="w-full bg-[#153b70] text-white py-2 rounded-lg text-xs font-extrabold"
               >
                 Assign Workload

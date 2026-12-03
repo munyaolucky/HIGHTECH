@@ -3,6 +3,14 @@ import path from 'node:path';
 import type { QrCodeRecord, QrScanLogRecord } from '../modules/qr/qr.types.ts';
 import { createQrModuleSeed } from '../modules/qr/qr.seed.ts';
 import {
+  createDefaultNavigationAdminConfig,
+  createDefaultPlatformSystemConfig,
+  type NavigationAdminConfig,
+  type NavigationAuditRecord,
+  type PlatformSystemConfig,
+  type UserUiPreferences,
+} from '../../src/config/navigationTree.ts';
+import {
   ROLE_TO_STAFF_PERMISSIONS,
   type StaffPermission,
   type StaffRoleCode,
@@ -83,6 +91,7 @@ import type {
 } from '../modules/exams/secure/secureExam.types.ts';
 import { createSecureExamSeed } from '../modules/exams/secure/secureExam.seed.ts';
 import type {
+  FinanceAdjustmentRecord,
   FinanceAuditLogRecord,
   FinanceClearanceRecord,
   FinanceFeeStructureRecord,
@@ -90,6 +99,7 @@ import type {
   FinancePaymentPlanRecord,
   FinancePaymentRecord,
   FinanceReceiptRecord,
+  FinanceReconciliationBatchRecord,
   FinanceRefundRequestRecord,
   FinanceStudentAccountRecord,
   MpesaTransactionRecord,
@@ -99,6 +109,28 @@ import type { CertificationModuleState } from '../modules/certification/certific
 import { createCertificationSeed } from '../modules/certification/certification.seed.ts';
 import type { ExamTimetableModuleState } from '../modules/exams/timetable/examTimetable.types.ts';
 import { createExamTimetableSeed } from '../modules/exams/timetable/examTimetable.seed.ts';
+import type {
+  GuardianConsentPref,
+  SisTranscriptRequestRecord,
+} from '../modules/sis/sis.routes.ts';
+import {
+  createCampusServicesModuleSeed,
+  createCommunityModuleSeed,
+  createHostelsModuleSeed,
+  createHrModuleSeed,
+  createLibraryModuleSeed,
+  createOperationsEntriesSeed,
+  createQualityModuleSeed,
+  createSupportModuleSeed,
+  type CampusServicesModuleState,
+  type CommunityModuleState,
+  type HostelsModuleState,
+  type HrModuleState,
+  type LibraryModuleState,
+  type QualityModuleState,
+  type StaffOperationalEntryRecord,
+  type SupportModuleState,
+} from '../modules/operations/operationalDomains.state.ts';
 
 export type StaffTaskStatus =
   | 'PENDING'
@@ -900,11 +932,27 @@ export interface PortalDatabase {
   financePaymentPlans: FinancePaymentPlanRecord[];
   financeClearances: FinanceClearanceRecord[];
   financeRefundRequests: FinanceRefundRequestRecord[];
+  financeReconciliationBatches?: FinanceReconciliationBatchRecord[];
+  financeAdjustments?: FinanceAdjustmentRecord[];
   financeAuditLogs: FinanceAuditLogRecord[];
+  sisTranscriptRequests?: SisTranscriptRequestRecord[];
+  guardianConsentPrefs?: Record<string, GuardianConsentPref>;
+  hrState?: HrModuleState;
+  libraryState?: LibraryModuleState;
+  hostelsState?: HostelsModuleState;
+  campusServicesState?: CampusServicesModuleState;
+  communityState?: CommunityModuleState;
+  qualityState?: QualityModuleState;
+  supportState?: SupportModuleState;
+  operationsEntries?: StaffOperationalEntryRecord[];
   certificationState: CertificationModuleState;
   examTimetableState?: ExamTimetableModuleState;
   qrCodes: QrCodeRecord[];
   qrScanLogs: QrScanLogRecord[];
+  navigationConfig?: NavigationAdminConfig;
+  navigationAuditLogs?: NavigationAuditRecord[];
+  userUiPreferences?: Record<string, UserUiPreferences>;
+  platformSystemConfig?: PlatformSystemConfig;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -1301,6 +1349,76 @@ const SEED_STAFF: StaffAccountRecord[] = [
     campus: 'Nairobi Main Campus',
     allowedCampuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus'],
     restrictedFrom: ['Student Academic Marks', 'HR Contracts', 'Vendor Tender Approval'],
+  }),
+  makeStaff({
+    id: 'usr-deputy-001',
+    employeeNumber: 'HCA/STAFF/2026/022',
+    fullName: 'Dr. Grace Muthoni Kariuki',
+    email: 'deputyprincipal@hitech.ac.ke',
+    role: 'DEPUTY_PRINCIPAL',
+    roleTitle: 'Deputy Principal (Academic & Administration)',
+    departmentId: 'dept-principal',
+    department: 'Office of the Principal',
+    campusId: 'cmp-nairobi',
+    campus: 'Nairobi Main Campus',
+    allowedCampuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus', 'Mombasa Coastal Campus'],
+    restrictedFrom: ['Direct Student Fee Receipt Issuance'],
+  }),
+  makeStaff({
+    id: 'usr-dean-001',
+    employeeNumber: 'HCA/STAFF/2026/023',
+    fullName: 'Prof. Geoffrey Kiprop',
+    email: 'dean@hitech.ac.ke',
+    role: 'ACADEMIC_DEAN',
+    roleTitle: 'Dean of Academic Affairs',
+    departmentId: 'dept-computing',
+    department: 'School of Computing & Informatics',
+    campusId: 'cmp-nairobi',
+    campus: 'Nairobi Main Campus',
+    allowedCampuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus', 'Mombasa Coastal Campus'],
+    restrictedFrom: ['Unilateral Exam Result Release', 'Confidential Finance Bank Reconciliation'],
+  }),
+  makeStaff({
+    id: 'usr-finmgr-001',
+    employeeNumber: 'HCA/STAFF/2026/024',
+    fullName: 'CPA Lydia Chepkemoi',
+    email: 'financemanager@hitech.ac.ke',
+    role: 'FINANCE_MANAGER',
+    roleTitle: 'Head of Finance & Comptroller',
+    departmentId: 'dept-finance',
+    department: 'Finance & Accounts Department',
+    campusId: 'cmp-nairobi',
+    campus: 'Nairobi Main Campus',
+    allowedCampuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus', 'Mombasa Coastal Campus'],
+    restrictedFrom: ['Self-Approval of Own Refund Requests'],
+  }),
+  makeStaff({
+    id: 'usr-acct-001',
+    employeeNumber: 'HCA/STAFF/2026/025',
+    fullName: 'CPA Evans Odhiambo',
+    email: 'accountant@hitech.ac.ke',
+    role: 'ACCOUNTANT',
+    roleTitle: 'Senior College Accountant',
+    departmentId: 'dept-finance',
+    department: 'Finance & Accounts Department',
+    campusId: 'cmp-nairobi',
+    campus: 'Nairobi Main Campus',
+    allowedCampuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus', 'Mombasa Coastal Campus'],
+    restrictedFrom: ['Fee Waiver Approval'],
+  }),
+  makeStaff({
+    id: 'usr-cashier-001',
+    employeeNumber: 'HCA/STAFF/2026/026',
+    fullName: 'M. Wanjala',
+    email: 'cashier@hitech.ac.ke',
+    role: 'CASHIER',
+    roleTitle: 'Bursar Cash Office Cashier',
+    departmentId: 'dept-finance',
+    department: 'Finance & Accounts Department',
+    campusId: 'cmp-nairobi',
+    campus: 'Nairobi Main Campus',
+    allowedCampuses: ['Nairobi Main Campus'],
+    restrictedFrom: ['Fee Waivers', 'Bank Reconciliation', 'Refund Approvals'],
   }),
 ];
 
@@ -2413,9 +2531,25 @@ function createSeedDatabase(): PortalDatabase {
         eventSettings: eventsSeed.eventSettings,
         ...createSecureExamSeed(),
         ...createFinanceModuleSeed(),
+        financeReconciliationBatches: [],
+        financeAdjustments: [],
+        sisTranscriptRequests: [],
+        guardianConsentPrefs: {},
+        hrState: createHrModuleSeed(),
+        libraryState: createLibraryModuleSeed(),
+        hostelsState: createHostelsModuleSeed(),
+        campusServicesState: createCampusServicesModuleSeed(),
+        communityState: createCommunityModuleSeed(),
+        qualityState: createQualityModuleSeed(),
+        supportState: createSupportModuleSeed(),
+        operationsEntries: createOperationsEntriesSeed(),
         certificationState: createCertificationSeed(),
         examTimetableState: createExamTimetableSeed(),
         ...createQrModuleSeed(),
+        navigationConfig: createDefaultNavigationAdminConfig(),
+        navigationAuditLogs: [],
+        userUiPreferences: {},
+        platformSystemConfig: createDefaultPlatformSystemConfig(),
       };
     })(),
   };
@@ -2688,9 +2822,71 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     financeRefundRequests: Array.isArray(loaded.financeRefundRequests)
       ? loaded.financeRefundRequests
       : seed.financeRefundRequests,
+    financeReconciliationBatches: Array.isArray(loaded.financeReconciliationBatches)
+      ? loaded.financeReconciliationBatches
+      : [],
+    financeAdjustments: Array.isArray(loaded.financeAdjustments)
+      ? loaded.financeAdjustments
+      : [],
     financeAuditLogs: Array.isArray(loaded.financeAuditLogs)
       ? loaded.financeAuditLogs
       : seed.financeAuditLogs,
+    sisTranscriptRequests: Array.isArray(loaded.sisTranscriptRequests)
+      ? loaded.sisTranscriptRequests
+      : [],
+    guardianConsentPrefs:
+      loaded.guardianConsentPrefs && typeof loaded.guardianConsentPrefs === 'object'
+        ? loaded.guardianConsentPrefs
+        : {},
+    hrState: loaded.hrState
+      ? {
+          ...seed.hrState!,
+          ...loaded.hrState,
+        }
+      : seed.hrState,
+    libraryState: loaded.libraryState
+      ? {
+          ...seed.libraryState!,
+          ...loaded.libraryState,
+        }
+      : seed.libraryState,
+    hostelsState: loaded.hostelsState
+      ? {
+          ...seed.hostelsState!,
+          ...loaded.hostelsState,
+        }
+      : seed.hostelsState,
+    campusServicesState: loaded.campusServicesState
+      ? {
+          ...seed.campusServicesState!,
+          ...loaded.campusServicesState,
+        }
+      : seed.campusServicesState,
+    communityState: loaded.communityState
+      ? {
+          ...seed.communityState!,
+          ...loaded.communityState,
+        }
+      : seed.communityState,
+    qualityState: loaded.qualityState
+      ? {
+          ...seed.qualityState!,
+          ...loaded.qualityState,
+        }
+      : seed.qualityState,
+    supportState: loaded.supportState
+      ? {
+          ...seed.supportState!,
+          ...loaded.supportState,
+          quota: {
+            ...seed.supportState!.quota,
+            ...(loaded.supportState.quota ?? {}),
+          },
+        }
+      : seed.supportState,
+    operationsEntries: Array.isArray(loaded.operationsEntries)
+      ? loaded.operationsEntries
+      : seed.operationsEntries,
     documentCategories: Array.isArray(loaded.documentCategories) && loaded.documentCategories.length > 0
       ? loaded.documentCategories
       : seed.documentCategories,
@@ -2749,6 +2945,49 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     taskJobRuns: Array.isArray(loaded.taskJobRuns)
       ? loaded.taskJobRuns
       : [],
+    navigationConfig: loaded.navigationConfig
+      ? {
+          ...seed.navigationConfig!,
+          ...loaded.navigationConfig,
+          disabledPathsByRole: {
+            ...(seed.navigationConfig?.disabledPathsByRole ?? {}),
+            ...(loaded.navigationConfig.disabledPathsByRole ?? {}),
+          },
+          labelOverrides: {
+            ...(seed.navigationConfig?.labelOverrides ?? {}),
+            ...(loaded.navigationConfig.labelOverrides ?? {}),
+          },
+          descriptionOverrides: {
+            ...(seed.navigationConfig?.descriptionOverrides ?? {}),
+            ...(loaded.navigationConfig.descriptionOverrides ?? {}),
+          },
+          groupOverrides: {
+            ...(seed.navigationConfig?.groupOverrides ?? {}),
+            ...(loaded.navigationConfig.groupOverrides ?? {}),
+          },
+          defaultLandingByRole: {
+            ...(seed.navigationConfig?.defaultLandingByRole ?? {}),
+            ...(loaded.navigationConfig.defaultLandingByRole ?? {}),
+          },
+        }
+      : seed.navigationConfig,
+    navigationAuditLogs: Array.isArray(loaded.navigationAuditLogs)
+      ? loaded.navigationAuditLogs
+      : [],
+    userUiPreferences:
+      loaded.userUiPreferences && typeof loaded.userUiPreferences === 'object'
+        ? loaded.userUiPreferences
+        : {},
+    platformSystemConfig: loaded.platformSystemConfig
+      ? {
+          ...seed.platformSystemConfig!,
+          ...loaded.platformSystemConfig,
+          featureFlags: {
+            ...seed.platformSystemConfig!.featureFlags,
+            ...(loaded.platformSystemConfig.featureFlags ?? {}),
+          },
+        }
+      : seed.platformSystemConfig,
   };
 }
 

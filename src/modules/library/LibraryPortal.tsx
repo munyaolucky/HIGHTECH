@@ -21,6 +21,7 @@ import { INITIAL_DIGITAL_RESOURCES } from "../../data/mockCollegeData";
 import { collegeErpService, subscribeErpSync } from "../../services/collegeErpService";
 import { LibraryBook, BookLoan, DigitalResource, PortalRole } from "../../types";
 import { useSyncedPortalTab } from "../../context/PortalShellContext";
+import { portalApiJson } from "../../lib/portalApi";
 import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
 
 interface LibraryPortalProps {
@@ -33,18 +34,57 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
   >("library", "catalogue");
   const [books, setBooks] = useState<LibraryBook[]>(() => collegeErpService.getState().books);
   const [loans, setLoans] = useState<BookLoan[]>(() => collegeErpService.getState().loans);
-  const [resources] = useState<DigitalResource[]>(INITIAL_DIGITAL_RESOURCES);
+  const [resources, setResources] = useState<DigitalResource[]>(INITIAL_DIGITAL_RESOURCES);
+  const [serverConnected, setServerConnected] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [libraryBanner, setLibraryBanner] = useState<string | null>(null);
 
+  const syncLibraryFromServer = async () => {
+    const res = await portalApiJson<{
+      books: LibraryBook[];
+      loans: BookLoan[];
+      digitalResources?: DigitalResource[];
+    }>("/api/library/state");
+    if (res.ok && res.data) {
+      setServerConnected(true);
+      setBooks(res.data.books);
+      setLoans(res.data.loans);
+      if (Array.isArray(res.data.digitalResources) && res.data.digitalResources.length > 0) {
+        setResources(res.data.digitalResources);
+      }
+      return true;
+    }
+    return false;
+  };
+
   useEffect(() => {
-    return subscribeErpSync(() => {
+    let active = true;
+    portalApiJson<{
+      books: LibraryBook[];
+      loans: BookLoan[];
+      digitalResources?: DigitalResource[];
+    }>("/api/library/state").then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      setServerConnected(true);
+      setBooks(res.data.books);
+      setLoans(res.data.loans);
+      if (Array.isArray(res.data.digitalResources) && res.data.digitalResources.length > 0) {
+        setResources(res.data.digitalResources);
+      }
+    });
+
+    const unsub = subscribeErpSync(() => {
+      if (serverConnected) return;
       const st = collegeErpService.getState();
       setBooks([...st.books]);
       setLoans([...st.loans]);
     });
-  }, []);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [serverConnected]);
 
   // Issue modal / form state
   const [showIssueModal, setShowIssueModal] = useState(false);
@@ -56,8 +96,32 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
   // Reader modal
   const [readingResource, setReadingResource] = useState<DigitalResource | null>(null);
 
-  const handleIssueBook = (e: React.FormEvent) => {
+  const handleIssueBook = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (serverConnected) {
+      const apiRes = await portalApiJson<BookLoan>("/api/library/loans", {
+        method: "POST",
+        body: {
+          barcode: issueBarcode,
+          borrowerRegNo: issueStudentReg,
+          borrowerName: issueStudentName,
+        },
+      });
+      if (!apiRes.ok || !apiRes.data) {
+        setLibraryBanner(apiRes.error ?? "Book copy is not currently available for checkout.");
+        return;
+      }
+      await syncLibraryFromServer();
+      setIssueSuccess(
+        `Successfully issued "${apiRes.data.bookTitle}" to ${issueStudentName} (${issueStudentReg}). Due in 14 days.`
+      );
+      setTimeout(() => {
+        setShowIssueModal(false);
+        setIssueSuccess(null);
+      }, 2000);
+      return;
+    }
+
     const res = collegeErpService.issueOrReserveBook({
       barcode: issueBarcode,
       studentRegNo: issueStudentReg,
@@ -78,7 +142,21 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
     }, 2000);
   };
 
-  const handleReturnBook = (loanId: string) => {
+  const handleReturnBook = async (loanId: string) => {
+    if (serverConnected) {
+      const apiRes = await portalApiJson<BookLoan>(`/api/library/loans/${loanId}/return`, {
+        method: "POST",
+        body: {},
+      });
+      if (!apiRes.ok) {
+        setLibraryBanner(apiRes.error ?? "Unable to process book return.");
+        return;
+      }
+      await syncLibraryFromServer();
+      setLibraryBanner("Book returned cleanly and inventory updated on server.");
+      return;
+    }
+
     const res = collegeErpService.returnLibraryBook(loanId);
     if (res.ok) {
       const st = collegeErpService.getState();

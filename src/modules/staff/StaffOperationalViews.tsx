@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { portalApiJson } from '../../lib/portalApi';
 import {
   Building2,
   CheckCircle2,
@@ -404,7 +405,34 @@ export function StaffExecutiveApprovalsView({
 }) {
   const [tick, setTick] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [serverContracts, setServerContracts] = useState<ReturnType<typeof hrService.getState>['contracts'] | null>(null);
+  const [serverPolicies, setServerPolicies] = useState<ReturnType<typeof campusServicesService.getState>['policies'] | null>(null);
   void tick;
+
+  const syncExecutiveQueues = async () => {
+    const [hrRes, csRes] = await Promise.all([
+      portalApiJson<{ contracts: ReturnType<typeof hrService.getState>['contracts'] }>('/api/hr/state'),
+      portalApiJson<{ policies: ReturnType<typeof campusServicesService.getState>['policies'] }>('/api/campus-services/state'),
+    ]);
+    if (hrRes.ok && hrRes.data) setServerContracts(hrRes.data.contracts);
+    if (csRes.ok && csRes.data) setServerPolicies(csRes.data.policies);
+  };
+
+  useEffect(() => {
+    if (!hasStaffPermission(user.permissions, 'principal.approvals.manage')) return;
+    let active = true;
+    Promise.all([
+      portalApiJson<{ contracts: ReturnType<typeof hrService.getState>['contracts'] }>('/api/hr/state'),
+      portalApiJson<{ policies: ReturnType<typeof campusServicesService.getState>['policies'] }>('/api/campus-services/state'),
+    ]).then(([hrRes, csRes]) => {
+      if (!active) return;
+      if (hrRes.ok && hrRes.data) setServerContracts(hrRes.data.contracts);
+      if (csRes.ok && csRes.data) setServerPolicies(csRes.data.policies);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user.permissions]);
 
   if (!hasStaffPermission(user.permissions, 'principal.approvals.manage')) {
     return (
@@ -415,11 +443,10 @@ export function StaffExecutiveApprovalsView({
     );
   }
 
-  const hrState = hrService.getState();
-  const pendingContracts = hrState.contracts.filter((c) => c.status === 'SUBMITTED');
-  const pendingPolicies = campusServicesService
-    .getState()
-    .policies.filter((p) => p.status === 'PENDING_APPROVAL');
+  const hrContracts = serverContracts ?? hrService.getState().contracts;
+  const pendingContracts = hrContracts.filter((c) => c.status === 'SUBMITTED');
+  const csPolicies = serverPolicies ?? campusServicesService.getState().policies;
+  const pendingPolicies = csPolicies.filter((p) => p.status === 'PENDING_APPROVAL');
 
   return (
     <div className="space-y-6">
@@ -462,7 +489,20 @@ export function StaffExecutiveApprovalsView({
                 <div className="flex gap-2 pt-1">
                   <StaffButton
                     variant="success"
-                    onClick={() => {
+                    onClick={async () => {
+                      if (serverContracts !== null) {
+                        const res = await portalApiJson(`/api/hr/contracts/${c.id}/review`, {
+                          method: 'POST',
+                          body: { decision: 'APPROVE', note: 'Approved by Office of the Principal.' },
+                        });
+                        if (res.ok) {
+                          await syncExecutiveQueues();
+                          setFeedback(`Approved ${c.contractNumber}.`);
+                        } else {
+                          setFeedback(res.error ?? 'Denied');
+                        }
+                        return;
+                      }
                       const res = hrService.reviewContract({
                         contractId: c.id,
                         decision: 'APPROVE',
@@ -508,7 +548,20 @@ export function StaffExecutiveApprovalsView({
                 </p>
                 <StaffButton
                   variant="success"
-                  onClick={() => {
+                  onClick={async () => {
+                    if (serverPolicies !== null) {
+                      const res = await portalApiJson(`/api/campus-services/policies/${pol.id}/approve`, {
+                        method: 'POST',
+                        body: {},
+                      });
+                      if (res.ok) {
+                        await syncExecutiveQueues();
+                        setFeedback(`Approved policy ${pol.code}.`);
+                      } else {
+                        setFeedback(res.error ?? 'Denied');
+                      }
+                      return;
+                    }
                     const res = campusServicesService.approvePolicy(
                       pol.id,
                       user.id,
@@ -546,9 +599,35 @@ export function StaffOperationalModuleView({
   const [title, setTitle] = useState('');
   const [detail, setDetail] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [serverEntries, setServerEntries] = useState<StaffOperationalEntry[] | null>(null);
 
   void tick;
   const cfg = OPERATIONAL_CONFIGS[path];
+
+  const syncOperationsFromServer = async (category: StaffOperationalEntry['category']) => {
+    const res = await portalApiJson<{ entries: StaffOperationalEntry[] }>(
+      `/api/operations/entries?category=${encodeURIComponent(category)}`
+    );
+    if (res.ok && res.data) {
+      setServerEntries(res.data.entries);
+    }
+  };
+
+  useEffect(() => {
+    if (!cfg || !hasStaffPermission(user.permissions, cfg.requiredPermission)) return;
+    let active = true;
+    portalApiJson<{ entries: StaffOperationalEntry[] }>(
+      `/api/operations/entries?category=${encodeURIComponent(cfg.category)}`
+    ).then((res) => {
+      if (active && res.ok && res.data) {
+        setServerEntries(res.data.entries);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [cfg, user.permissions]);
+
   if (!cfg) {
     return (
       <StaffAccessDeniedView
@@ -572,7 +651,7 @@ export function StaffOperationalModuleView({
   const canApprove =
     Boolean(cfg.approvePermission) && hasStaffPermission(user.permissions, cfg.approvePermission);
 
-  const entries = staffPortalService.getOperationalEntries(cfg.category);
+  const entries = serverEntries ?? staffPortalService.getOperationalEntries(cfg.category);
   const filtered = entries.filter((e) => {
     const matchesQ =
       !search.trim() ||
@@ -673,7 +752,20 @@ export function StaffOperationalModuleView({
                       <>
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
+                            if (serverEntries !== null) {
+                              const res = await portalApiJson(`/api/operations/entries/${entry.id}/status`, {
+                                method: 'PATCH',
+                                body: { status: 'COMPLETED' },
+                              });
+                              if (res.ok) {
+                                await syncOperationsFromServer(cfg.category);
+                                setNotice(`${entry.reference} marked completed.`);
+                              } else {
+                                setNotice(res.error ?? 'Failed to update status.');
+                              }
+                              return;
+                            }
                             staffPortalService.updateOperationalEntryStatus(
                               entry.id,
                               'COMPLETED',
@@ -688,7 +780,20 @@ export function StaffOperationalModuleView({
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
+                            if (serverEntries !== null) {
+                              const res = await portalApiJson(`/api/operations/entries/${entry.id}/status`, {
+                                method: 'PATCH',
+                                body: { status: 'REJECTED' },
+                              });
+                              if (res.ok) {
+                                await syncOperationsFromServer(cfg.category);
+                                setNotice(`${entry.reference} rejected.`);
+                              } else {
+                                setNotice(res.error ?? 'Failed to update status.');
+                              }
+                              return;
+                            }
                             staffPortalService.updateOperationalEntryStatus(
                               entry.id,
                               'REJECTED',
@@ -737,7 +842,27 @@ export function StaffOperationalModuleView({
                 />
               </label>
               <StaffButton
-                onClick={() => {
+                onClick={async () => {
+                  if (serverEntries !== null) {
+                    const res = await portalApiJson('/api/operations/entries', {
+                      method: 'POST',
+                      body: {
+                        category: cfg.category,
+                        title,
+                        detail,
+                        campus: activeCampus,
+                      },
+                    });
+                    if (res.ok) {
+                      setTitle('');
+                      setDetail('');
+                      await syncOperationsFromServer(cfg.category);
+                      setNotice('Entry recorded in server operational register.');
+                    } else {
+                      setNotice(res.error ?? 'Failed to add entry.');
+                    }
+                    return;
+                  }
                   const res = staffPortalService.addOperationalEntry({
                     role: user.role,
                     category: cfg.category,

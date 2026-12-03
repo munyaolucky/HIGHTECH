@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { portalApiJson } from '../../lib/portalApi';
 import {
   QrCode,
   ShieldCheck,
@@ -47,8 +48,29 @@ export default function CampusServicesPortal() {
   const [tick, setTick] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const [serverState, setServerState] = useState<ReturnType<typeof campusServicesService.getState> | null>(null);
+
+  const syncFromServer = async () => {
+    const res = await portalApiJson<ReturnType<typeof campusServicesService.getState>>('/api/campus-services/state');
+    if (res.ok && res.data) {
+      setServerState(res.data);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    let active = true;
+    portalApiJson<ReturnType<typeof campusServicesService.getState>>('/api/campus-services/state').then((res) => {
+      if (active && res.ok && res.data) setServerState(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const actor = ACTORS[role];
-  const state = campusServicesService.getState();
+  const state = serverState ?? campusServicesService.getState();
   void tick;
 
   // Credentials form & public lookup
@@ -80,6 +102,36 @@ export default function CampusServicesPortal() {
     } else {
       setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
     }
+  };
+
+  const runApi = async (
+    url: string,
+    method: 'POST' | 'PATCH',
+    body: unknown,
+    okMsg: string
+  ) => {
+    const res = await portalApiJson(url, { method, body });
+    if (res.ok) {
+      await syncFromServer();
+      setFeedback({ type: 'ok', text: okMsg });
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
+    }
+  };
+
+  const verifyCodeFromServer = async (code: string) => {
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    const res = await portalApiJson<ReturnType<typeof campusServicesService.verifyPublicCredential>>(
+      `/api/campus-services/public/verify/${encodeURIComponent(trimmed)}`
+    );
+    if (res.data) {
+      setVerifyResult(res.data);
+      if (serverState !== null) await syncFromServer();
+      return;
+    }
+    setVerifyResult(campusServicesService.verifyPublicCredential(trimmed));
+    setTick((t) => t + 1);
   };
 
   const selectedService = state.services.find((s) => s.id === aptServiceId) ?? state.services[0];
@@ -264,7 +316,16 @@ export default function CampusServicesPortal() {
                     {cred.status === 'REQUESTED' && role !== 'PUBLIC_OR_STUDENT' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/campus-services/credentials/${cred.id}/approve`,
+                              'POST',
+                              { issueNow: true },
+                              `Approved and issued ${cred.verificationCode}.`
+                            );
+                            return;
+                          }
                           run(
                             campusServicesService.approveAndIssueCredential(
                               cred.id,
@@ -272,8 +333,8 @@ export default function CampusServicesPortal() {
                               actor.name
                             ),
                             `Approved and issued ${cred.verificationCode}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1 rounded bg-emerald-700 text-white font-bold"
                       >
                         Approve &amp; Issue
@@ -283,7 +344,19 @@ export default function CampusServicesPortal() {
                     {cred.status === 'ISSUED' && role === 'APPROVER_REGISTRAR' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/campus-services/credentials/${cred.id}/revoke-replace`,
+                              'POST',
+                              {
+                                reason: 'Name typography correction requested by Registrar',
+                                issueReplacement: true,
+                              },
+                              `Replaced ${cred.verificationCode} with a new checksummed code.`
+                            );
+                            return;
+                          }
                           run(
                             campusServicesService.revokeOrReplaceCredential(
                               cred.id,
@@ -292,8 +365,8 @@ export default function CampusServicesPortal() {
                               actor.name
                             ),
                             `Replaced ${cred.verificationCode} with a new checksummed code.`
-                          )
-                        }
+                          );
+                        }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 font-bold"
                       >
                         <RefreshCw className="w-3 h-3" />
@@ -305,10 +378,7 @@ export default function CampusServicesPortal() {
                       type="button"
                       onClick={() => {
                         setVerifyCodeInput(cred.verificationCode);
-                        setVerifyResult(
-                          campusServicesService.verifyPublicCredential(cred.verificationCode)
-                        );
-                        setTick((t) => t + 1);
+                        void verifyCodeFromServer(cred.verificationCode);
                       }}
                       className="px-2.5 py-1 rounded bg-[#153b70] text-white font-bold"
                     >
@@ -338,8 +408,7 @@ export default function CampusServicesPortal() {
                 <button
                   type="button"
                   onClick={() => {
-                    setVerifyResult(campusServicesService.verifyPublicCredential(verifyCodeInput));
-                    setTick((t) => t + 1);
+                    void verifyCodeFromServer(verifyCodeInput);
                   }}
                   className="px-3 py-2 rounded-lg bg-[#153b70] text-white text-xs font-bold"
                 >
@@ -431,6 +500,23 @@ export default function CampusServicesPortal() {
                   type="button"
                   onClick={() => {
                     if (!credFirst || !credLast) return;
+                    if (serverState !== null) {
+                      void runApi(
+                        '/api/campus-services/credentials',
+                        'POST',
+                        {
+                          studentRegNo: credReg,
+                          firstName: credFirst,
+                          lastName: credLast,
+                          programme: credProg,
+                          awardType: credAward,
+                        },
+                        'Requested checksummed credential (awaiting Registrar approval).'
+                      );
+                      setCredFirst('');
+                      setCredLast('');
+                      return;
+                    }
                     const res = campusServicesService.requestCredential({
                       studentRegNo: credReg,
                       firstName: credFirst,
@@ -532,6 +618,19 @@ export default function CampusServicesPortal() {
                           key={st}
                           type="button"
                           onClick={() => {
+                            if (serverState !== null) {
+                              void runApi(
+                                `/api/campus-services/enquiries/${enq.id}/stage`,
+                                'PATCH',
+                                {
+                                  stage: st,
+                                  note: crmNotes[enq.id] || `Moved lead to ${st}`,
+                                },
+                                `Updated ${enq.reference} stage to ${st}.`
+                              );
+                              setCrmNotes((prev) => ({ ...prev, [enq.id]: '' }));
+                              return;
+                            }
                             run(
                               campusServicesService.updateEnquiryStage(
                                 enq.id,
@@ -588,7 +687,16 @@ export default function CampusServicesPortal() {
                       {role !== 'PUBLIC_OR_STUDENT' && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (serverState !== null) {
+                              void runApi(
+                                `/api/campus-services/appointments/${apt.id}`,
+                                'PATCH',
+                                { status: 'COMPLETED', outcomeNote: 'Served cleanly at desk' },
+                                `Completed appointment ${apt.bookingRef}.`
+                              );
+                              return;
+                            }
                             run(
                               campusServicesService.transitionAppointment(
                                 apt.id,
@@ -596,8 +704,8 @@ export default function CampusServicesPortal() {
                                 'Served cleanly at desk'
                               ),
                               `Completed appointment ${apt.bookingRef}.`
-                            )
-                          }
+                            );
+                          }}
                           className="px-2.5 py-1 rounded bg-emerald-700 text-white font-bold"
                         >
                           Mark Served
@@ -605,12 +713,21 @@ export default function CampusServicesPortal() {
                       )}
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/campus-services/appointments/${apt.id}`,
+                              'PATCH',
+                              { status: 'CANCELLED' },
+                              `Cancelled ${apt.bookingRef}.`
+                            );
+                            return;
+                          }
                           run(
                             campusServicesService.transitionAppointment(apt.id, 'CANCELLED'),
                             `Cancelled ${apt.bookingRef}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-2.5 py-1 rounded border border-red-300 text-red-700 bg-white font-bold"
                       >
                         Cancel
@@ -661,6 +778,21 @@ export default function CampusServicesPortal() {
             <button
               type="button"
               onClick={() => {
+                if (serverState !== null) {
+                  void runApi(
+                    '/api/campus-services/appointments',
+                    'POST',
+                    {
+                      serviceId: aptServiceId,
+                      studentRegNo: 'HCA/STU/2026/001',
+                      studentName: 'Brian Omondi Otieno',
+                      date: aptDate,
+                      timeSlot: aptSlot,
+                    },
+                    'Campus appointment reserved.'
+                  );
+                  return;
+                }
                 const res = campusServicesService.bookAppointment({
                   serviceId: aptServiceId,
                   studentRegNo: 'HCA/STU/2026/001',
@@ -703,12 +835,21 @@ export default function CampusServicesPortal() {
                   {pol.status === 'PENDING_APPROVAL' && role !== 'PUBLIC_OR_STUDENT' && (
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (serverState !== null) {
+                          void runApi(
+                            `/api/campus-services/policies/${pol.id}/approve`,
+                            'POST',
+                            {},
+                            `Approved policy ${pol.code}.`
+                          );
+                          return;
+                        }
                         run(
                           campusServicesService.approvePolicy(pol.id, actor.userId, actor.name),
                           `Approved policy ${pol.code}.`
-                        )
-                      }
+                        );
+                      }}
                       className="px-3 py-1 rounded bg-emerald-700 text-white font-bold"
                     >
                       Independent Approve
@@ -717,7 +858,16 @@ export default function CampusServicesPortal() {
                   {pol.status === 'APPROVED' && (
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (serverState !== null) {
+                          void runApi(
+                            `/api/campus-services/policies/${pol.id}/acknowledge`,
+                            'POST',
+                            {},
+                            `Recorded policy acknowledgement for ${pol.code}.`
+                          );
+                          return;
+                        }
                         run(
                           campusServicesService.acknowledgePolicy(
                             pol.id,
@@ -725,8 +875,8 @@ export default function CampusServicesPortal() {
                             actor.name
                           ),
                           `Recorded policy acknowledgement for ${pol.code}.`
-                        )
-                      }
+                        );
+                      }}
                       className="px-3 py-1 rounded bg-[#153b70] text-white font-bold"
                     >
                       Acknowledge Policy

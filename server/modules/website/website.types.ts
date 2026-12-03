@@ -184,9 +184,22 @@ export interface AdmissionApplicationRecord {
   documents: { name: string; status: 'VERIFIED' | 'PENDING' | 'MISSING' }[];
   offerLetterRef?: string | null;
   offerIssuedAt?: string | null;
+  offerExpiresAt?: string | null;
   acceptedAt?: string | null;
   reviewedByName?: string | null;
   approvedByName?: string | null;
+  rejectionReason?: string | null;
+  withdrawalReason?: string | null;
+  waiverReason?: string | null;
+  reviewHistory?: {
+    id: string;
+    fromStatus: AdmissionWorkflowStatus;
+    toStatus: AdmissionWorkflowStatus;
+    actorId: string;
+    actorName: string;
+    note?: string | null;
+    timestamp: string;
+  }[];
   generatedStudentRegNo?: string | null;
   linkedStudentId?: string | null;
   submittedAt: string;

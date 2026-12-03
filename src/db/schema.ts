@@ -1,6 +1,7 @@
 import { relations } from 'drizzle-orm';
 import {
   boolean,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -1648,7 +1649,7 @@ export const admissionsApplications = pgTable('admissions_applications', {
   submittedAt: timestamp('submitted_at').notNull(),
   updatedAt: timestamp('updated_at').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-}, (table) => [uniqueIndex('admissions_app_email_idx').on(table.email)]);
+}, (table) => [index('admissions_app_email_idx').on(table.email)]);
 
 // ============================================================================
 // 11. UNIFIED PORTAL STATE SNAPSHOTS (DURABLE CLOUD SQL BACKUP FOR STORE)

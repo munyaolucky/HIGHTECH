@@ -6,10 +6,13 @@ import {
   type PortalDatabase,
 } from '../../data/store.ts';
 import type {
+  FinanceAdjustmentRecord,
   FinanceClearanceRecord,
   FinancePaymentPlanRecord,
   FinancePaymentRecord,
   FinanceReceiptRecord,
+  FinanceReconciliationBatchRecord,
+  FinanceReconciliationEntry,
   FinanceRefundRequestRecord,
   FinanceStudentAccountRecord,
   MpesaTransactionRecord,
@@ -910,6 +913,7 @@ export const financeService = {
       payoutAccount: input.payoutAccount,
       supportingReference: input.supportingReference,
       status: 'PENDING',
+      requestedById: account.studentId,
       createdAt: nowIso,
       updatedAt: nowIso,
     };
@@ -966,6 +970,8 @@ export const financeService = {
           .length,
         pendingRefunds: db.financeRefundRequests.filter((r) => r.status === 'PENDING')
           .length,
+        pendingAdjustments: (db.financeAdjustments ?? []).filter((a) => a.status === 'PENDING')
+          .length,
       },
       studentAccounts: accountsWithTotals,
       payments: db.financePayments,
@@ -974,6 +980,8 @@ export const financeService = {
       feeStructures: db.financeFeeStructures,
       paymentPlans: db.financePaymentPlans,
       refundRequests: db.financeRefundRequests,
+      reconciliationBatches: db.financeReconciliationBatches ?? [],
+      adjustments: db.financeAdjustments ?? [],
       auditLogs: db.financeAuditLogs.slice(0, 120),
     };
   },
@@ -1106,6 +1114,13 @@ export const financeService = {
     notes?: string;
     actor: { id: string; name: string; role: string };
   }) {
+    if (input.actor.role === 'CASHIER') {
+      throw new FinanceHttpError(
+        403,
+        'Cashier role is not permitted to approve, reject, or disburse fee refunds.'
+      );
+    }
+
     const db = getDb();
     const refund = db.financeRefundRequests.find((r) => r.id === input.refundId);
     if (!refund) {
@@ -1113,16 +1128,50 @@ export const financeService = {
     }
 
     const nowIso = new Date().toISOString();
-    refund.status =
-      input.decision === 'APPROVE'
-        ? 'APPROVED'
-        : input.decision === 'DISBURSE'
-        ? 'DISBURSED'
-        : 'REJECTED';
-    refund.reviewerNotes = input.notes?.trim() || refund.reviewerNotes;
-    refund.reviewedByName = input.actor.name;
-    refund.reviewedAt = nowIso;
-    refund.updatedAt = nowIso;
+
+    if (input.decision === 'APPROVE' || input.decision === 'REJECT') {
+      if (refund.status !== 'PENDING') {
+        throw new FinanceHttpError(
+          409,
+          `Refund ${refund.id} is already ${refund.status} and cannot be ${input.decision.toLowerCase()}ed.`
+        );
+      }
+      if (refund.requestedById && refund.requestedById === input.actor.id) {
+        throw new FinanceHttpError(
+          403,
+          'Dual-control policy: the requester cannot approve or reject their own refund request.'
+        );
+      }
+      refund.status = input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      refund.reviewerNotes = input.notes?.trim() || refund.reviewerNotes;
+      refund.reviewedById = input.actor.id;
+      refund.reviewedByName = input.actor.name;
+      refund.reviewedAt = nowIso;
+      refund.updatedAt = nowIso;
+    } else {
+      // DISBURSE
+      if (refund.status !== 'APPROVED') {
+        throw new FinanceHttpError(
+          409,
+          'Dual-control policy: a refund must be APPROVED before disbursement.'
+        );
+      }
+      if (
+        (refund.reviewedById && refund.reviewedById === input.actor.id) ||
+        (refund.requestedById && refund.requestedById === input.actor.id)
+      ) {
+        throw new FinanceHttpError(
+          403,
+          'Dual-control policy: the officer who approved a refund cannot also disburse it.'
+        );
+      }
+      refund.status = 'DISBURSED';
+      refund.reviewerNotes = input.notes?.trim() || refund.reviewerNotes;
+      refund.disbursedById = input.actor.id;
+      refund.disbursedByName = input.actor.name;
+      refund.disbursedAt = nowIso;
+      refund.updatedAt = nowIso;
+    }
 
     appendFinanceAudit(
       db,
@@ -1133,5 +1182,445 @@ export const financeService = {
     );
     saveDb(db);
     return refund;
+  },
+
+  listStaffPayments(filters?: { status?: string; method?: string; search?: string }) {
+    const db = getDb();
+    const q = (filters?.search ?? '').trim().toLowerCase();
+    return db.financePayments.filter((p) => {
+      if (filters?.status && filters.status !== 'ALL' && p.status !== filters.status) {
+        return false;
+      }
+      if (filters?.method && filters.method !== 'ALL' && p.method !== filters.method) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        p.id.toLowerCase().includes(q) ||
+        p.studentRegNo.toLowerCase().includes(q) ||
+        p.studentName.toLowerCase().includes(q) ||
+        p.referenceNumber.toLowerCase().includes(q) ||
+        (p.receiptNumber ?? '').toLowerCase().includes(q)
+      );
+    });
+  },
+
+  allocatePaymentToStudent(input: {
+    paymentId: string;
+    studentRegNo: string;
+    notes?: string;
+    actor: { id: string; name: string; role: string };
+  }) {
+    if (input.actor.role === 'CASHIER') {
+      throw new FinanceHttpError(
+        403,
+        'Cashier role cannot reallocate posted collection receipts across student ledgers.'
+      );
+    }
+
+    const db = getDb();
+    const payment = db.financePayments.find((p) => p.id === input.paymentId);
+    if (!payment) {
+      throw new FinanceHttpError(404, 'Payment record not found.');
+    }
+
+    const regNo = String(input.studentRegNo ?? '').trim().toUpperCase();
+    const targetAccount = db.financeStudentAccounts.find(
+      (a) => a.studentRegNo.toUpperCase() === regNo
+    );
+    if (!targetAccount) {
+      throw new FinanceHttpError(404, `Target student fee account ${regNo} not found.`);
+    }
+
+    const previousRegNo = payment.studentRegNo;
+    const prevAccount = db.financeStudentAccounts.find(
+      (a) => a.studentRegNo.toUpperCase() === previousRegNo.toUpperCase()
+    );
+
+    payment.studentId = targetAccount.studentId;
+    payment.studentRegNo = targetAccount.studentRegNo;
+    payment.studentName = targetAccount.studentName;
+    payment.verifiedById = input.actor.id;
+    payment.verifiedByName = input.actor.name;
+    payment.updatedAt = new Date().toISOString();
+
+    let receipt = db.financeReceipts.find((r) => r.paymentId === payment.id);
+    if (receipt) {
+      receipt.studentId = targetAccount.studentId;
+      receipt.studentRegNo = targetAccount.studentRegNo;
+      receipt.studentName = targetAccount.studentName;
+      receipt.programme = targetAccount.programme;
+    } else if (payment.status === 'PENDING') {
+      receipt = confirmPaymentAndIssueReceipt(db, payment, payment.referenceNumber, input.actor);
+    }
+
+    if (prevAccount) {
+      const prevTotals = computeAccountTotals(db, prevAccount);
+      refreshClearanceStatuses(
+        db,
+        prevAccount,
+        prevTotals.progressPercent,
+        prevTotals.outstandingBalance
+      );
+    }
+    const targetTotals = computeAccountTotals(db, targetAccount);
+    refreshClearanceStatuses(
+      db,
+      targetAccount,
+      targetTotals.progressPercent,
+      targetTotals.outstandingBalance
+    );
+
+    appendFinanceAudit(
+      db,
+      input.actor,
+      'PAYMENT_ALLOCATED',
+      `Allocated payment ${payment.id} (${payment.referenceNumber}, KES ${payment.amount.toLocaleString()}) from ${previousRegNo} to ${targetAccount.studentRegNo}.${input.notes ? ` Note: ${input.notes}` : ''}`,
+      targetAccount.studentRegNo
+    );
+    saveDb(db);
+    return { payment, receipt };
+  },
+
+  listReconciliationBatches() {
+    const db = getDb();
+    return db.financeReconciliationBatches ?? [];
+  },
+
+  reconcileStatementOrResolveMismatch(
+    input:
+      | {
+          mode: 'IMPORT';
+          label: string;
+          channel: 'MPESA' | 'BANK';
+          statementDate?: string;
+          entries: Array<{
+            externalRef: string;
+            amount: number;
+            payerName?: string;
+            paidAt?: string;
+          }>;
+          actor: { id: string; name: string; role: string };
+        }
+      | {
+          mode: 'RESOLVE';
+          batchId: string;
+          entryId: string;
+          resolutionNote: string;
+          matchedStudentRegNo?: string;
+          actor: { id: string; name: string; role: string };
+        }
+  ) {
+    if (input.actor.role === 'CASHIER') {
+      throw new FinanceHttpError(
+        403,
+        'Cashier role cannot import bank/M-Pesa statements or resolve reconciliation mismatches.'
+      );
+    }
+
+    const db = getDb();
+    if (!db.financeReconciliationBatches) {
+      db.financeReconciliationBatches = [];
+    }
+    const nowIso = new Date().toISOString();
+
+    if (input.mode === 'IMPORT') {
+      if (!Array.isArray(input.entries) || input.entries.length === 0) {
+        throw new FinanceHttpError(400, 'At least one bank or M-Pesa statement entry is required.');
+      }
+      const mappedEntries: FinanceReconciliationEntry[] = input.entries.map((row) => {
+        const ref = String(row.externalRef ?? '').trim().toUpperCase();
+        const amount = Math.round(Number(row.amount ?? 0));
+        const matchedPayment = db.financePayments.find(
+          (p) => p.referenceNumber.toUpperCase() === ref
+        );
+
+        let status: FinanceReconciliationEntry['status'] = 'UNMATCHED';
+        if (matchedPayment) {
+          status = matchedPayment.amount === amount ? 'MATCHED' : 'AMOUNT_MISMATCH';
+        }
+
+        return {
+          id: createId('REC'),
+          externalRef: ref,
+          channel: input.channel,
+          amount,
+          payerName: String(row.payerName ?? matchedPayment?.studentName ?? 'Unidentified Payer').trim(),
+          paidAt: row.paidAt || nowIso,
+          status,
+          matchedPaymentId: matchedPayment?.id,
+          matchedStudentRegNo: matchedPayment?.studentRegNo,
+        };
+      });
+
+      const batch: FinanceReconciliationBatchRecord = {
+        id: createId('RECB'),
+        label: input.label.trim() || `${input.channel} Statement (${nowIso.slice(0, 10)})`,
+        channel: input.channel,
+        statementDate: input.statementDate || nowIso.slice(0, 10),
+        importedById: input.actor.id,
+        importedByName: input.actor.name,
+        entries: mappedEntries,
+        matchedCount: mappedEntries.filter((e) => e.status === 'MATCHED').length,
+        mismatchCount: mappedEntries.filter((e) => e.status !== 'MATCHED').length,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      db.financeReconciliationBatches.unshift(batch);
+      appendFinanceAudit(
+        db,
+        input.actor,
+        'STATEMENT_RECONCILED',
+        `Imported ${input.channel} batch "${batch.label}" (${batch.matchedCount} matched, ${batch.mismatchCount} unmatched/mismatch).`
+      );
+      saveDb(db);
+      return batch;
+    }
+
+    const batch = db.financeReconciliationBatches.find((b) => b.id === input.batchId);
+    if (!batch) {
+      throw new FinanceHttpError(404, 'Reconciliation batch not found.');
+    }
+    const entry = batch.entries.find((e) => e.id === input.entryId);
+    if (!entry) {
+      throw new FinanceHttpError(404, 'Reconciliation entry not found.');
+    }
+    const note = String(input.resolutionNote ?? '').trim();
+    if (!note) {
+      throw new FinanceHttpError(400, 'A resolution note is required to clear a reconciliation exception.');
+    }
+
+    entry.status = 'RESOLVED';
+    entry.resolutionNote = note;
+    entry.resolvedByName = input.actor.name;
+    entry.resolvedAt = nowIso;
+    if (input.matchedStudentRegNo) {
+      entry.matchedStudentRegNo = input.matchedStudentRegNo.trim().toUpperCase();
+    }
+
+    batch.matchedCount = batch.entries.filter(
+      (e) => e.status === 'MATCHED' || e.status === 'RESOLVED'
+    ).length;
+    batch.mismatchCount = batch.entries.filter(
+      (e) => e.status === 'UNMATCHED' || e.status === 'AMOUNT_MISMATCH'
+    ).length;
+    batch.updatedAt = nowIso;
+
+    appendFinanceAudit(
+      db,
+      input.actor,
+      'RECONCILIATION_MISMATCH_RESOLVED',
+      `Resolved ${entry.externalRef} in batch ${batch.id}: ${note}`,
+      entry.matchedStudentRegNo
+    );
+    saveDb(db);
+    return batch;
+  },
+
+  getDebtorsAgeingReport() {
+    const db = getDb();
+    const nowMs = Date.now();
+    const buckets = {
+      bucket0To30: 0,
+      bucket31To60: 0,
+      bucket61To90: 0,
+      bucket90Plus: 0,
+    };
+
+    const rows = db.financeStudentAccounts
+      .map((acc) => {
+        const totals = computeAccountTotals(db, acc);
+        if (totals.outstandingBalance <= 0) return null;
+
+        const oldestChargeDate = totals.charges
+          .filter((c) => c.amount > 0)
+          .map((c) => Date.parse(c.postedAt))
+          .filter((t) => Number.isFinite(t))
+          .sort((a, b) => a - b)[0];
+
+        const refMs = oldestChargeDate ?? Date.parse(acc.nextInstalmentDueDate);
+        const daysOverdue = Number.isFinite(refMs)
+          ? Math.max(0, Math.floor((nowMs - refMs) / 86_400_000))
+          : 0;
+
+        let bucket: '0-30' | '31-60' | '61-90' | '90+' = '0-30';
+        if (daysOverdue > 90) {
+          bucket = '90+';
+          buckets.bucket90Plus += totals.outstandingBalance;
+        } else if (daysOverdue > 60) {
+          bucket = '61-90';
+          buckets.bucket61To90 += totals.outstandingBalance;
+        } else if (daysOverdue > 30) {
+          bucket = '31-60';
+          buckets.bucket31To60 += totals.outstandingBalance;
+        } else {
+          buckets.bucket0To30 += totals.outstandingBalance;
+        }
+
+        return {
+          studentId: acc.studentId,
+          studentRegNo: acc.studentRegNo,
+          studentName: acc.studentName,
+          programme: acc.programme,
+          totalFees: totals.totalFees,
+          totalPaid: totals.totalPaid,
+          outstandingBalance: totals.outstandingBalance,
+          daysOverdue,
+          ageingBucket: bucket,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => Boolean(r))
+      .sort((a, b) => b.outstandingBalance - a.outstandingBalance);
+
+    const totalOutstanding = rows.reduce((sum, r) => sum + r.outstandingBalance, 0);
+
+    return {
+      summary: {
+        totalOutstanding,
+        debtorCount: rows.length,
+        ...buckets,
+      },
+      rows,
+    };
+  },
+
+  listAdjustments() {
+    const db = getDb();
+    return db.financeAdjustments ?? [];
+  },
+
+  createFeeAdjustment(input: {
+    studentRegNo: string;
+    type: 'WAIVER' | 'BURSARY' | 'CREDIT_NOTE' | 'SCHOLARSHIP';
+    amount: number;
+    reason: string;
+    referenceDocument?: string;
+    actor: { id: string; name: string; role: string };
+  }) {
+    if (input.actor.role === 'CASHIER') {
+      throw new FinanceHttpError(
+        403,
+        'Cashier role is not authorized to originate fee waivers, bursaries, or credit notes.'
+      );
+    }
+
+    const regNo = String(input.studentRegNo ?? '').trim().toUpperCase();
+    const amount = Math.round(Number(input.amount));
+    const reason = String(input.reason ?? '').trim();
+    if (!regNo || !Number.isFinite(amount) || amount < 50 || !reason) {
+      throw new FinanceHttpError(
+        400,
+        'Student registration number, valid amount (>= KES 50), and justification are required.'
+      );
+    }
+
+    const db = getDb();
+    const account = db.financeStudentAccounts.find(
+      (a) => a.studentRegNo.toUpperCase() === regNo
+    );
+    if (!account) {
+      throw new FinanceHttpError(404, `Student fee account ${regNo} not found.`);
+    }
+
+    if (!db.financeAdjustments) {
+      db.financeAdjustments = [];
+    }
+    const nowIso = new Date().toISOString();
+    const adjustment: FinanceAdjustmentRecord = {
+      id: createId('FADJ'),
+      studentId: account.studentId,
+      studentRegNo: account.studentRegNo,
+      studentName: account.studentName,
+      type: input.type || 'WAIVER',
+      amount,
+      reason,
+      referenceDocument: input.referenceDocument?.trim() || undefined,
+      status: 'PENDING',
+      requestedById: input.actor.id,
+      requestedByName: input.actor.name,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    db.financeAdjustments.unshift(adjustment);
+    appendFinanceAudit(
+      db,
+      input.actor,
+      'FEE_ADJUSTMENT_REQUESTED',
+      `Requested ${adjustment.type} of KES ${amount.toLocaleString()} for ${account.studentRegNo}: ${reason}`,
+      account.studentRegNo
+    );
+    saveDb(db);
+    return adjustment;
+  },
+
+  approveFeeAdjustment(input: {
+    adjustmentId: string;
+    decision: 'APPROVE' | 'REJECT';
+    decisionNote?: string;
+    actor: { id: string; name: string; role: string };
+  }) {
+    if (input.actor.role === 'CASHIER' || input.actor.role === 'ACCOUNTANT') {
+      throw new FinanceHttpError(
+        403,
+        'Only Finance Manager, Finance Officer, Principal, Deputy Principal, or Admin may approve fee waivers or credit notes.'
+      );
+    }
+
+    const db = getDb();
+    const adjustment = (db.financeAdjustments ?? []).find((a) => a.id === input.adjustmentId);
+    if (!adjustment) {
+      throw new FinanceHttpError(404, 'Fee adjustment record not found.');
+    }
+    if (adjustment.status !== 'PENDING') {
+      throw new FinanceHttpError(409, `Adjustment ${adjustment.id} is already ${adjustment.status}.`);
+    }
+    if (adjustment.requestedById === input.actor.id) {
+      throw new FinanceHttpError(
+        403,
+        'Dual-control policy: the officer who created a fee waiver/credit note cannot approve it.'
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    adjustment.status = input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    adjustment.approvedById = input.actor.id;
+    adjustment.approvedByName = input.actor.name;
+    adjustment.decisionNote = input.decisionNote?.trim() || undefined;
+    adjustment.decidedAt = nowIso;
+    adjustment.updatedAt = nowIso;
+
+    if (input.decision === 'APPROVE') {
+      db.financeLedgerCharges.push({
+        id: createId('FCHG'),
+        studentId: adjustment.studentId,
+        studentRegNo: adjustment.studentRegNo,
+        termLabel: 'Semester 1 (2026)',
+        academicYear: '2026',
+        category: 'ADJUSTMENT',
+        description: `${adjustment.type} Credit (${adjustment.id}): ${adjustment.reason}`,
+        amount: -adjustment.amount,
+        postedAt: nowIso,
+      });
+
+      const account = db.financeStudentAccounts.find(
+        (a) => a.studentRegNo.toUpperCase() === adjustment.studentRegNo.toUpperCase()
+      );
+      if (account) {
+        const totals = computeAccountTotals(db, account);
+        refreshClearanceStatuses(db, account, totals.progressPercent, totals.outstandingBalance);
+      }
+    }
+
+    appendFinanceAudit(
+      db,
+      input.actor,
+      `FEE_ADJUSTMENT_${adjustment.status}`,
+      `${adjustment.type} ${adjustment.id} (KES ${adjustment.amount.toLocaleString()}) marked ${adjustment.status}.`,
+      adjustment.studentRegNo
+    );
+    saveDb(db);
+    return adjustment;
   },
 };

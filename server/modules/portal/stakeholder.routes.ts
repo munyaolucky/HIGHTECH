@@ -16,6 +16,11 @@ export interface ParentGuardianLinkRecord {
   relationship: string;
   consentStatus: 'GRANTED' | 'PENDING_STUDENT_CONSENT' | 'REVOKED';
   consentGrantedAt: string | null;
+  revokedAt?: string | null;
+  canViewAttendance?: boolean;
+  canViewFees?: boolean;
+  canViewResults?: boolean;
+  canReceiveNotices?: boolean;
   attendanceSummaryPct: number | null;
   feeBalanceKes: number | null;
   academicStanding: string | null;
@@ -184,6 +189,38 @@ function getStakeholderState(): StakeholderModuleState {
   return store.stakeholderState as StakeholderModuleState;
 }
 
+export function syncGuardianConsentToStakeholderState(input: {
+  studentRegNo: string;
+  guardianName: string;
+  portalAccess: boolean;
+  canViewAttendance?: boolean;
+  canViewFees?: boolean;
+  canViewResults?: boolean;
+  canReceiveNotices?: boolean;
+}): void {
+  const state = getStakeholderState();
+  const now = new Date().toISOString();
+  const matching = state.parentLinks.filter(
+    (l) => l.studentRegNo.toUpperCase() === input.studentRegNo.trim().toUpperCase()
+  );
+
+  for (const link of matching) {
+    link.consentStatus = input.portalAccess ? 'GRANTED' : 'REVOKED';
+    link.consentGrantedAt = input.portalAccess ? link.consentGrantedAt ?? now : null;
+    link.revokedAt = input.portalAccess ? null : now;
+    link.canViewAttendance = input.portalAccess ? Boolean(input.canViewAttendance ?? true) : false;
+    link.canViewFees = input.portalAccess ? Boolean(input.canViewFees ?? true) : false;
+    link.canViewResults = input.portalAccess ? Boolean(input.canViewResults ?? true) : false;
+    link.canReceiveNotices = input.portalAccess ? Boolean(input.canReceiveNotices ?? true) : false;
+    if (!input.portalAccess) {
+      link.attendanceSummaryPct = null;
+      link.feeBalanceKes = null;
+      link.academicStanding = null;
+    }
+  }
+  saveDb(getDb());
+}
+
 function resolveUserKey(req: Request): string {
   return String(req.portalUser?.uid || req.portalUser?.pgUserId || req.staffUser?.id || 'anonymous');
 }
@@ -221,16 +258,22 @@ router.get('/workspace', requirePortalAuth, (req: Request, res: Response) => {
   if (requestedRole === 'PARENT') {
     const links = state.parentLinks
       .filter((l) => l.guardianUserId === userKey || l.guardianUserId === 'default-parent')
-      .map((l) =>
-        l.consentStatus === 'GRANTED'
-          ? l
-          : {
-              ...l,
-              attendanceSummaryPct: null,
-              feeBalanceKes: null,
-              academicStanding: null,
-            }
-      );
+      .map((l) => {
+        if (l.consentStatus !== 'GRANTED' || l.revokedAt) {
+          return {
+            ...l,
+            attendanceSummaryPct: null,
+            feeBalanceKes: null,
+            academicStanding: null,
+          };
+        }
+        return {
+          ...l,
+          attendanceSummaryPct: l.canViewAttendance === false ? null : l.attendanceSummaryPct,
+          feeBalanceKes: l.canViewFees === false ? null : l.feeBalanceKes,
+          academicStanding: l.canViewResults === false ? null : l.academicStanding,
+        };
+      });
     res.json({
       success: true,
       data: {

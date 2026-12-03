@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { portalApiJson } from '../../lib/portalApi';
 import {
   Vote,
   ShieldCheck,
@@ -18,6 +19,20 @@ import { useSyncedPortalTab } from '../../context/PortalShellContext';
 
 type TabId = 'elections' | 'clubs' | 'events-volunteers' | 'alumni';
 
+interface CommunityApiState {
+  elections: ReturnType<typeof communityService.getState>['elections'];
+  candidates: ReturnType<typeof communityService.getState>['candidates'];
+  participations: Array<{ electionId: string; voterStudentRegNo: string; hasVoted: boolean }>;
+  ballotsCount: number;
+  tallies: Record<string, Record<string, Record<string, number>>>;
+  disputes: ReturnType<typeof communityService.getState>['disputes'];
+  clubs: ReturnType<typeof communityService.getState>['clubs'];
+  memberships: ReturnType<typeof communityService.getState>['memberships'];
+  events: ReturnType<typeof communityService.getState>['events'];
+  projects: ReturnType<typeof communityService.getState>['projects'];
+  alumni: ReturnType<typeof communityService.getState>['alumni'];
+}
+
 export default function ElectionsCommunityPortal() {
   const [role, setRole] = useState<CommunityOperatorRole>('STUDENT_VOTER');
   const [activeTab, setActiveTab] = useSyncedPortalTab<TabId>('community', 'elections');
@@ -26,8 +41,30 @@ export default function ElectionsCommunityPortal() {
   const [selections, setSelections] = useState<Record<string, string>>({});
   const [disputeSubject, setDisputeSubject] = useState('');
   const [disputeDetails, setDisputeDetails] = useState('');
+  const [serverState, setServerState] = useState<CommunityApiState | null>(null);
 
-  const state = communityService.getState();
+  const syncFromServer = async () => {
+    const res = await portalApiJson<CommunityApiState>('/api/community/state');
+    if (res.ok && res.data) {
+      setServerState(res.data);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    let active = true;
+    portalApiJson<CommunityApiState>('/api/community/state').then((res) => {
+      if (active && res.ok && res.data) setServerState(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const localState = communityService.getState();
+  const state = serverState ?? localState;
+  const totalBallotsCount = serverState ? serverState.ballotsCount : localState.ballots.length;
   void tick;
 
   const studentRegNo = role === 'ALUMNI_GRADUATE' ? 'HCA/ALU/2025/041' : 'HCA/STU/2026/001';
@@ -37,6 +74,21 @@ export default function ElectionsCommunityPortal() {
     if (res.ok) {
       setFeedback({ type: 'ok', text: msg });
       setTick((t) => t + 1);
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Operation failed.' });
+    }
+  };
+
+  const runApi = async (
+    url: string,
+    method: 'POST' | 'PATCH',
+    body: unknown,
+    msg: string
+  ) => {
+    const res = await portalApiJson(url, { method, body });
+    if (res.ok) {
+      await syncFromServer();
+      setFeedback({ type: 'ok', text: msg });
     } else {
       setFeedback({ type: 'err', text: res.error || 'Operation failed.' });
     }
@@ -175,12 +227,21 @@ export default function ElectionsCommunityPortal() {
                   activeElection.stage !== 'RESULTS_PUBLISHED' && (
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (serverState !== null) {
+                          void runApi(
+                            `/api/community/elections/${activeElection.id}/advance`,
+                            'POST',
+                            {},
+                            'Advanced election lifecycle stage.'
+                          );
+                          return;
+                        }
                         run(
                           communityService.advanceElectionStage(activeElection.id),
                           'Advanced election lifecycle stage.'
-                        )
-                      }
+                        );
+                      }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#d92332] hover:bg-[#b81d2a] text-white text-xs font-extrabold shadow-sm"
                     >
                       <span>Advance Election Stage</span>
@@ -195,7 +256,7 @@ export default function ElectionsCommunityPortal() {
                 <div>
                   <strong>Secret-Ballot Separation Enforced:</strong> Voter participation stores only
                   a boolean flag with zero ballot foreign key or timestamp. Ballot choices link
-                  solely to a random token (currently <strong>{state.ballots.length}</strong>{' '}
+                  solely to a random token (currently <strong>{totalBallotsCount}</strong>{' '}
                   anonymous ballots cast across{' '}
                   <strong>{totalTurnout}</strong> verified voters).
                 </div>
@@ -209,9 +270,11 @@ export default function ElectionsCommunityPortal() {
                     c.positionId === pos.id &&
                     (role === 'ELECTION_COMMUNITY_MANAGER' || c.status === 'APPROVED')
                 );
-                const posVotes = state.votes.filter(
-                  (v) => v.electionId === activeElection.id && v.positionId === pos.id
-                );
+                const posVotes = serverState
+                  ? []
+                  : localState.votes.filter(
+                      (v) => v.electionId === activeElection.id && v.positionId === pos.id
+                    );
 
                 return (
                   <div key={pos.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
@@ -221,7 +284,9 @@ export default function ElectionsCommunityPortal() {
                     </div>
                     <div className="space-y-2">
                       {posCandidates.map((c) => {
-                        const voteCount = posVotes.filter((v) => v.candidateId === c.id).length;
+                        const voteCount = serverState
+                          ? serverState.tallies?.[activeElection.id]?.[pos.id]?.[c.id] ?? 0
+                          : posVotes.filter((v) => v.candidateId === c.id).length;
                         const selected = selections[pos.id] === c.id;
                         return (
                           <div
@@ -287,6 +352,18 @@ export default function ElectionsCommunityPortal() {
                     <button
                       type="button"
                       onClick={() => {
+                        if (serverState !== null) {
+                          const payload = Object.entries(selections).map(
+                            ([positionId, candidateId]) => ({ positionId, candidateId })
+                          );
+                          void runApi(
+                            `/api/community/elections/${activeElection.id}/vote`,
+                            'POST',
+                            { selections: payload },
+                            'Secret ballot cast cleanly and anonymized on server.'
+                          );
+                          return;
+                        }
                         const res = communityService.castSecretBallot(
                           activeElection.id,
                           studentRegNo,
@@ -344,6 +421,17 @@ export default function ElectionsCommunityPortal() {
                 type="button"
                 onClick={() => {
                   if (!disputeSubject || !disputeDetails) return;
+                  if (serverState !== null) {
+                    void runApi(
+                      `/api/community/elections/${activeElection.id}/disputes`,
+                      'POST',
+                      { subject: disputeSubject, details: disputeDetails },
+                      'Election dispute filed cleanly.'
+                    );
+                    setDisputeSubject('');
+                    setDisputeDetails('');
+                    return;
+                  }
                   run(
                     communityService.submitDispute(
                       activeElection.id,
@@ -378,12 +466,24 @@ export default function ElectionsCommunityPortal() {
                     {role === 'ELECTION_COMMUNITY_MANAGER' && d.status === 'OPEN' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/community/disputes/${d.id}/resolve`,
+                              'PATCH',
+                              {
+                                status: 'RESOLVED',
+                                resolutionNote: 'Reviewed & closed by Electoral Board',
+                              },
+                              'Dispute marked RESOLVED.'
+                            );
+                            return;
+                          }
                           run(
                             communityService.resolveDispute(d.id, 'Reviewed & closed by Electoral Board'),
                             'Dispute marked RESOLVED.'
-                          )
-                        }
+                          );
+                        }}
                         className="mt-2 px-2.5 py-1 rounded bg-emerald-700 text-white font-bold text-[11px]"
                       >
                         Resolve Dispute
@@ -416,12 +516,21 @@ export default function ElectionsCommunityPortal() {
                   {!myMember ? (
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (serverState !== null) {
+                          void runApi(
+                            `/api/community/clubs/${club.id}/join`,
+                            'POST',
+                            {},
+                            `Requested membership in ${club.name}.`
+                          );
+                          return;
+                        }
                         run(
                           communityService.requestClubJoin(club.id, studentRegNo, studentName),
                           `Requested membership in ${club.name}.`
-                        )
-                      }
+                        );
+                      }}
                       className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white text-xs font-extrabold shrink-0"
                     >
                       Join Club
@@ -451,12 +560,21 @@ export default function ElectionsCommunityPortal() {
                         {role === 'ELECTION_COMMUNITY_MANAGER' && m.status === 'PENDING' && (
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              if (serverState !== null) {
+                                void runApi(
+                                  `/api/community/memberships/${m.id}/review`,
+                                  'PATCH',
+                                  { status: 'APPROVED' },
+                                  `Approved ${m.studentName}.`
+                                );
+                                return;
+                              }
                               run(
                                 communityService.reviewMembership(m.id, 'APPROVED'),
                                 `Approved ${m.studentName}.`
-                              )
-                            }
+                              );
+                            }}
                             className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
                           >
                             Approve
@@ -493,12 +611,21 @@ export default function ElectionsCommunityPortal() {
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    if (serverState !== null) {
+                      void runApi(
+                        `/api/community/events/${ev.id}/register`,
+                        'POST',
+                        {},
+                        `Registered for ${ev.title}.`
+                      );
+                      return;
+                    }
                     run(
                       communityService.registerForEvent(ev.id, studentRegNo, studentName),
                       `Registered for ${ev.title}.`
-                    )
-                  }
+                    );
+                  }}
                   className="px-3.5 py-1.5 rounded-lg bg-[#153b70] text-white font-bold"
                 >
                   RSVP / Register Seat
@@ -526,12 +653,21 @@ export default function ElectionsCommunityPortal() {
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    if (serverState !== null) {
+                      void runApi(
+                        `/api/community/projects/${prj.id}/volunteer`,
+                        'POST',
+                        {},
+                        `Registered volunteer interest for ${prj.title}.`
+                      );
+                      return;
+                    }
                     run(
                       communityService.volunteerForProject(prj.id, studentRegNo, studentName),
                       `Registered volunteer interest for ${prj.title}.`
-                    )
-                  }
+                    );
+                  }}
                   className="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold"
                 >
                   Apply to Volunteer
@@ -587,12 +723,21 @@ export default function ElectionsCommunityPortal() {
                   {(role === 'ALUMNI_GRADUATE' || role === 'ELECTION_COMMUNITY_MANAGER') && (
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (serverState !== null) {
+                          void runApi(
+                            `/api/community/alumni/${alm.id}/consent`,
+                            'PATCH',
+                            { publicConsent: !alm.publicConsent },
+                            `Updated public display consent for ${alm.fullName}.`
+                          );
+                          return;
+                        }
                         run(
                           communityService.updateAlumniConsent(alm.id, !alm.publicConsent),
                           `Updated public display consent for ${alm.fullName}.`
-                        )
-                      }
+                        );
+                      }}
                       className="mt-2 px-3 py-1 rounded-lg border border-slate-300 bg-white font-bold text-[#153b70]"
                     >
                       Toggle Public Display Consent

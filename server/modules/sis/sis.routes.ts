@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { Router } from 'express';
-import { db } from '../../../src/db/index.ts';
+import { Router, type Request, type Response } from 'express';
+import { db, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
+  academicPeriods,
+  academicRegistrations,
   notifications,
   registrationNumberSequences,
   studentChangeRequests,
@@ -12,14 +14,47 @@ import {
   studentStatusHistory,
   users,
 } from '../../../src/db/schema.ts';
-import { getDb } from '../../data/store.ts';
+import { getDb, saveDb } from '../../data/store.ts';
+import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { hashPasswordScrypt } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
+import { syncGuardianConsentToStakeholderState } from '../portal/stakeholder.routes.ts';
 import {
   commitBulkStudentsToPostgres,
   validateBulkStudentsForPostgres,
 } from './sis.bulkImport.ts';
+
+export interface GuardianConsentPref {
+  guardianId: string;
+  studentId: string;
+  portalAccess: boolean;
+  canViewAttendance: boolean;
+  canViewFees: boolean;
+  canViewResults: boolean;
+  canReceiveNotices: boolean;
+  updatedAt: string;
+  revokedAt: string | null;
+}
+
+export interface SisTranscriptRequestRecord {
+  id: string;
+  studentId: string;
+  studentRegNo: string;
+  studentName: string;
+  purpose: string;
+  destinationEmail?: string;
+  copies: number;
+  status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'ISSUED';
+  requestedById: string;
+  requestedByName: string;
+  approvedById?: string;
+  approvedByName?: string;
+  reviewComment?: string;
+  verificationCode?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
 
 const router = Router();
 router.use(requirePortalAuth);
@@ -27,21 +62,81 @@ router.use(requirePortalAuth);
 const SIS_VIEW_ROLES = new Set([
   'ADMIN',
   'PRINCIPAL',
+  'DEPUTY_PRINCIPAL',
+  'ACADEMIC_DEAN',
   'REGISTRAR',
   'ADMISSIONS_OFFICER',
   'HOD',
   'LECTURER',
+  'FINANCE_MANAGER',
   'FINANCE_OFFICER',
+  'ACCOUNTANT',
+  'CASHIER',
   'STUDENT_AFFAIRS',
   'LIBRARIAN',
   'EXAMINATIONS_OFFICER',
   'QUALITY_ASSURANCE',
 ]);
 
-const SIS_CREATE_ROLES = new Set(['ADMIN', 'PRINCIPAL', 'REGISTRAR', 'ADMISSIONS_OFFICER']);
-const SIS_APPROVE_ROLES = new Set(['PRINCIPAL', 'REGISTRAR', 'HOD']);
-const FINANCE_ROLES = new Set(['FINANCE_OFFICER', 'REGISTRAR', 'PRINCIPAL']);
-const WELFARE_ROLES = new Set(['STUDENT_AFFAIRS', 'PRINCIPAL']);
+const SIS_CREATE_ROLES = new Set(['ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR', 'ADMISSIONS_OFFICER']);
+const SIS_APPROVE_ROLES = new Set(['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'ACADEMIC_DEAN', 'REGISTRAR', 'HOD']);
+const TRANSCRIPT_APPROVE_ROLES = new Set(['REGISTRAR', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'ACADEMIC_DEAN']);
+const FINANCE_ROLES = new Set([
+  'FINANCE_MANAGER',
+  'FINANCE_OFFICER',
+  'ACCOUNTANT',
+  'CASHIER',
+  'REGISTRAR',
+  'PRINCIPAL',
+  'DEPUTY_PRINCIPAL',
+]);
+const WELFARE_ROLES = new Set(['STUDENT_AFFAIRS', 'PRINCIPAL', 'DEPUTY_PRINCIPAL']);
+
+async function fetchRegisteredUnitsForStudent(profileId: string): Promise<
+  Array<{ code: string; title: string; credits: number; grade: string | null; semester?: string }>
+> {
+  if (!isPostgresConfigured()) return [];
+  try {
+    const rows = await db
+      .select({
+        unitsJson: academicRegistrations.unitsJson,
+        approvalStatus: academicRegistrations.approvalStatus,
+        semesterName: academicPeriods.semesterName,
+        academicYear: academicPeriods.academicYear,
+      })
+      .from(academicRegistrations)
+      .leftJoin(academicPeriods, eq(academicRegistrations.academicPeriodId, academicPeriods.id))
+      .where(eq(academicRegistrations.studentProfileId, profileId))
+      .orderBy(desc(academicRegistrations.createdAt));
+
+    const units: Array<{
+      code: string;
+      title: string;
+      credits: number;
+      grade: string | null;
+      semester?: string;
+    }> = [];
+    for (const row of rows) {
+      if (row.approvalStatus === 'REJECTED') continue;
+      const semLabel =
+        row.academicYear && row.semesterName
+          ? `${row.academicYear} · ${row.semesterName}`
+          : undefined;
+      for (const u of row.unitsJson ?? []) {
+        units.push({
+          code: u.code,
+          title: u.title,
+          credits: Number(u.credits ?? 0),
+          grade: null,
+          semester: semLabel,
+        });
+      }
+    }
+    return units;
+  } catch {
+    return [];
+  }
+}
 
 async function allocateAtomicStudentNumber(): Promise<string> {
   const year = 2026;
@@ -378,6 +473,160 @@ router.post('/students/bulk-import', async (req, res) => {
   }
 });
 
+async function resolveOwnStudentProfile(req: Request) {
+  const portal = req.portalUser;
+  if (!portal) return null;
+  if (portal.pgUserId) {
+    const [byUid] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.userId, portal.pgUserId))
+      .limit(1);
+    if (byUid) return byUid;
+  }
+  if (portal.registrationNumber) {
+    const [byReg] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.registrationNumber, portal.registrationNumber))
+      .limit(1);
+    if (byReg) return byReg;
+  }
+  if (portal.email) {
+    const [byEmail] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.email, portal.email.toLowerCase()))
+      .limit(1);
+    if (byEmail) return byEmail;
+  }
+  return null;
+}
+
+async function buildStudentDetailPayload(
+  profile: typeof studentProfiles.$inferSelect,
+  role: string,
+  isOwn: boolean
+) {
+  const tabPerms = getTabPermissions(role, isOwn);
+  const [portalAccount] = await db
+    .select({
+      id: users.id,
+      uid: users.uid,
+      email: users.email,
+      primaryRole: users.primaryRole,
+      accountStatus: users.accountStatus,
+      mfaEnabled: users.mfaEnabled,
+      mustChangePassword: users.mustChangePassword,
+      lastLoginAt: users.lastLoginAt,
+    })
+    .from(users)
+    .where(eq(users.id, profile.userId))
+    .limit(1);
+
+  const guardians = await db
+    .select()
+    .from(studentGuardians)
+    .where(eq(studentGuardians.studentId, profile.id));
+  const emergencyContacts = await db
+    .select()
+    .from(studentEmergencyContacts)
+    .where(eq(studentEmergencyContacts.studentId, profile.id));
+  const statusHistory = await db
+    .select()
+    .from(studentStatusHistory)
+    .where(eq(studentStatusHistory.studentId, profile.id))
+    .orderBy(desc(studentStatusHistory.effectiveAt));
+  const changeRequests = await db
+    .select()
+    .from(studentChangeRequests)
+    .where(eq(studentChangeRequests.studentId, profile.id))
+    .orderBy(desc(studentChangeRequests.createdAt));
+
+  const store = getDb();
+  const docs = store.documents.filter(
+    (d) =>
+      d.recipientEmail?.toLowerCase() === profile.email.toLowerCase() ||
+      d.recipientLabel.toLowerCase().includes(profile.fullName.toLowerCase()) ||
+      d.confidentiality === 'PUBLIC'
+  );
+  const registeredUnits = await fetchRegisteredUnitsForStudent(profile.id);
+  const consentPrefs = store.guardianConsentPrefs ?? {};
+
+  return {
+    profile: sanitizeStudentRow(profile, role, isOwn),
+    portalAccount,
+    guardians: guardians.map((g) => ({
+      ...g,
+      consentPref: consentPrefs[g.id] ?? null,
+    })),
+    emergencyContacts,
+    statusHistory,
+    changeRequests,
+    documents: docs.map((d) => ({
+      id: d.id,
+      title: d.title,
+      referenceNumber: d.referenceNumber,
+      category: d.category,
+      status: d.status,
+      issuedAt: d.issuedAt,
+    })),
+    registeredUnits,
+    permissions: tabPerms,
+  };
+}
+
+router.get('/students/me', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    const portal = req.portalUser;
+    const role = staff?.role ?? portal?.primaryRole ?? 'STUDENT';
+    const profile = await resolveOwnStudentProfile(req);
+    if (!profile) {
+      res.status(404).json({ success: false, error: 'Student master profile not found for current session.' });
+      return;
+    }
+    const data = await buildStudentDetailPayload(profile, role, true);
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to load own student profile.',
+    });
+  }
+});
+
+router.patch('/students/me', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const profile = await resolveOwnStudentProfile(req);
+    if (!profile) {
+      res.status(404).json({ success: false, error: 'Student master profile not found for current session.' });
+      return;
+    }
+    const [updated] = await db
+      .update(studentProfiles)
+      .set({
+        phoneNumber: req.body?.phoneNumber !== undefined ? String(req.body.phoneNumber) : profile.phoneNumber,
+        alternatePhone: req.body?.alternatePhone !== undefined ? String(req.body.alternatePhone) : profile.alternatePhone,
+        address: req.body?.address !== undefined ? String(req.body.address) : profile.address,
+        nationality: req.body?.nationality !== undefined ? String(req.body.nationality) : profile.nationality,
+        profileCompleted: true,
+        updatedAt: new Date(),
+      })
+      .where(eq(studentProfiles.id, profile.id))
+      .returning();
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to update own student profile.',
+    });
+  }
+});
+
 router.get('/students/:id', async (req, res) => {
   try {
     await ensurePostgresSeeded();
@@ -405,74 +654,8 @@ router.get('/students/:id', async (req, res) => {
       return;
     }
 
-    const tabPerms = getTabPermissions(role, isOwn);
-    const [portalAccount] = await db
-      .select({
-        id: users.id,
-        uid: users.uid,
-        email: users.email,
-        primaryRole: users.primaryRole,
-        accountStatus: users.accountStatus,
-        mfaEnabled: users.mfaEnabled,
-        mustChangePassword: users.mustChangePassword,
-        lastLoginAt: users.lastLoginAt,
-      })
-      .from(users)
-      .where(eq(users.id, profile.userId))
-      .limit(1);
-
-    const guardians = await db
-      .select()
-      .from(studentGuardians)
-      .where(eq(studentGuardians.studentId, profile.id));
-    const emergencyContacts = await db
-      .select()
-      .from(studentEmergencyContacts)
-      .where(eq(studentEmergencyContacts.studentId, profile.id));
-    const statusHistory = await db
-      .select()
-      .from(studentStatusHistory)
-      .where(eq(studentStatusHistory.studentId, profile.id))
-      .orderBy(desc(studentStatusHistory.effectiveAt));
-    const changeRequests = await db
-      .select()
-      .from(studentChangeRequests)
-      .where(eq(studentChangeRequests.studentId, profile.id))
-      .orderBy(desc(studentChangeRequests.createdAt));
-
-    const store = getDb();
-    const docs = store.documents.filter(
-      (d) =>
-        d.recipientEmail?.toLowerCase() === profile.email.toLowerCase() ||
-        d.recipientLabel.toLowerCase().includes(profile.fullName.toLowerCase()) ||
-        d.confidentiality === 'PUBLIC'
-    );
-
-    res.json({
-      success: true,
-      data: {
-        profile: sanitizeStudentRow(profile, role, isOwn),
-        portalAccount,
-        guardians,
-        emergencyContacts,
-        statusHistory,
-        changeRequests,
-        documents: docs.map((d) => ({
-          id: d.id,
-          title: d.title,
-          referenceNumber: d.referenceNumber,
-          category: d.category,
-          status: d.status,
-          issuedAt: d.issuedAt,
-        })),
-        registeredUnits: [
-          { code: 'ICT 2101', title: 'Software Architecture & Design', credits: 4, grade: 'A-' },
-          { code: 'ICT 2104', title: 'Relational Databases & Cloud SQL', credits: 4, grade: 'A' },
-          { code: 'AI 3102', title: 'Applied Machine Learning', credits: 3, grade: 'B+' },
-        ],
-        permissions: tabPerms,
-      },
-    });
+    const data = await buildStudentDetailPayload(profile, role, isOwn);
+    res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({
       success: false,
@@ -497,7 +680,10 @@ router.patch('/students/:id', async (req, res) => {
       res.status(404).json({ success: false, error: 'Student profile not found.' });
       return;
     }
-    const isOwn = Boolean(portal?.pgUserId && profile.userId === portal.pgUserId);
+    const isOwn = Boolean(
+      (portal?.pgUserId && profile.userId === portal.pgUserId) ||
+        (portal?.email && profile.email.toLowerCase() === portal.email.toLowerCase())
+    );
     const perms = getTabPermissions(role, isOwn);
     if (!perms.canEditPersonal) {
       res.status(403).json({ success: false, error: 'Not authorized to update personal details.' });
@@ -761,6 +947,438 @@ router.post('/change-requests/:requestId/decide', async (req, res) => {
     res.status(500).json({
       success: false,
       error: err instanceof Error ? err.message : 'Failed to process change request decision.',
+    });
+  }
+});
+
+router.patch('/students/:id/guardians/:guardianId/consent', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    const portal = req.portalUser;
+    const role = staff?.role ?? portal?.primaryRole ?? 'STUDENT';
+
+    const [profile] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.id, String(req.params.id)))
+      .limit(1);
+    if (!profile) {
+      res.status(404).json({ success: false, error: 'Student profile not found.' });
+      return;
+    }
+
+    const isOwn = Boolean(
+      (portal?.pgUserId && profile.userId === portal.pgUserId) ||
+        (portal?.email && profile.email.toLowerCase() === portal.email.toLowerCase())
+    );
+    if (!isOwn && !['REGISTRAR', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'ADMIN'].includes(role)) {
+      res.status(403).json({ success: false, error: 'Only the student or Academic Registrar can manage guardian consent.' });
+      return;
+    }
+
+    const [guardian] = await db
+      .select()
+      .from(studentGuardians)
+      .where(
+        and(
+          eq(studentGuardians.id, String(req.params.guardianId)),
+          eq(studentGuardians.studentId, profile.id)
+        )
+      )
+      .limit(1);
+
+    const portalAccess = Boolean(req.body?.portalAccess);
+    const canViewAttendance = portalAccess && Boolean(req.body?.canViewAttendance ?? true);
+    const canViewFees = portalAccess && Boolean(req.body?.canViewFees ?? true);
+    const canViewResults = portalAccess && Boolean(req.body?.canViewResults ?? true);
+    const canReceiveNotices = portalAccess && Boolean(req.body?.canReceiveNotices ?? true);
+    const nowIso = new Date().toISOString();
+
+    if (guardian) {
+      await db
+        .update(studentGuardians)
+        .set({
+          portalAccess,
+          consentRecordedAt: portalAccess ? new Date() : null,
+        })
+        .where(eq(studentGuardians.id, guardian.id));
+    }
+
+    const store = getDb();
+    if (!store.guardianConsentPrefs) {
+      store.guardianConsentPrefs = {};
+    }
+    const pref: GuardianConsentPref = {
+      guardianId: String(req.params.guardianId),
+      studentId: profile.id,
+      portalAccess,
+      canViewAttendance,
+      canViewFees,
+      canViewResults,
+      canReceiveNotices,
+      updatedAt: nowIso,
+      revokedAt: portalAccess ? null : nowIso,
+    };
+    store.guardianConsentPrefs[pref.guardianId] = pref;
+
+    syncGuardianConsentToStakeholderState({
+      studentRegNo: profile.registrationNumber,
+      guardianName: guardian?.fullName ?? String(req.body?.guardianName ?? 'Verified Guardian'),
+      portalAccess,
+      canViewAttendance,
+      canViewFees,
+      canViewResults,
+      canReceiveNotices,
+    });
+
+    appendStaffAuditLog(store, {
+      actorId: staff?.id ?? portal?.uid ?? profile.id,
+      actorName: staff?.fullName ?? portal?.fullName ?? profile.fullName,
+      actorRole: role,
+      action: portalAccess ? 'SIS_GUARDIAN_CONSENT_GRANTED' : 'SIS_GUARDIAN_CONSENT_REVOKED',
+      description: `${portalAccess ? 'Granted' : 'Revoked'} guardian consent for ${profile.registrationNumber} (guardian ${pref.guardianId}).`,
+      campusId: profile.campusId,
+      departmentId: profile.departmentId,
+    });
+    saveDb(store);
+
+    res.json({ success: true, data: pref });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update guardian consent.',
+    });
+  }
+});
+
+router.post('/students/:id/registration-check', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    const portal = req.portalUser;
+    const role = staff?.role ?? portal?.primaryRole ?? 'STUDENT';
+
+    const [profile] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.id, String(req.params.id)))
+      .limit(1);
+    if (!profile) {
+      res.status(404).json({ success: false, error: 'Student profile not found.' });
+      return;
+    }
+
+    const isOwn = Boolean(
+      (portal?.pgUserId && profile.userId === portal.pgUserId) ||
+        (portal?.email && profile.email.toLowerCase() === portal.email.toLowerCase())
+    );
+    if (!isOwn && !(staff && SIS_VIEW_ROLES.has(role))) {
+      res.status(403).json({ success: false, error: 'Access denied to registration eligibility check.' });
+      return;
+    }
+
+    const blockers: string[] = [];
+    const statusOk = profile.status === 'ACTIVE';
+    if (!statusOk) {
+      blockers.push(`Student status is ${profile.status}; must be ACTIVE to register for semester units.`);
+    }
+
+    const store = getDb();
+    const account = store.financeStudentAccounts.find(
+      (a) =>
+        a.studentId === profile.id ||
+        a.studentRegNo.toUpperCase() === profile.registrationNumber.toUpperCase()
+    );
+    let feePercentPaid = 100;
+    if (account) {
+      const charges = store.financeLedgerCharges.filter(
+        (c) => c.studentRegNo.toUpperCase() === account.studentRegNo.toUpperCase()
+      );
+      const totalFees = Math.max(
+        0,
+        charges.length > 0 ? charges.reduce((s, c) => s + c.amount, 0) : account.totalFees
+      );
+      const totalPaid = store.financePayments
+        .filter(
+          (p) =>
+            p.status === 'CONFIRMED' &&
+            p.studentRegNo.toUpperCase() === account.studentRegNo.toUpperCase()
+        )
+        .reduce((s, p) => s + p.amount, 0);
+      feePercentPaid = totalFees > 0 ? Math.round((totalPaid / totalFees) * 100) : 100;
+    } else if ((profile.feeBalanceKes ?? 0) > 0) {
+      feePercentPaid = 0;
+    }
+
+    const feeCleared = feePercentPaid >= 50;
+    if (!feeCleared) {
+      blockers.push(`Minimum 50% fee payment required before unit registration (currently ${feePercentPaid}% paid).`);
+    }
+
+    const requestedCredits = Math.max(0, Number(req.body?.requestedCredits ?? req.body?.credits ?? 0));
+    const currentUnits = await fetchRegisteredUnitsForStudent(profile.id);
+    const existingCredits = currentUnits.reduce((sum, u) => sum + u.credits, 0);
+    const creditsTotal = existingCredits + requestedCredits;
+    const creditsOk = creditsTotal <= 24;
+    if (!creditsOk) {
+      blockers.push(`Credit load ${creditsTotal} exceeds the 24-credit semester maximum.`);
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const studentLoans = (store.libraryState?.loans ?? []).filter(
+      (l) => l.borrowerRegNo.toUpperCase() === profile.registrationNumber.toUpperCase()
+    );
+    const overdueLoans = studentLoans.filter(
+      (l) =>
+        l.status === 'OVERDUE' ||
+        (l.status === 'BORROWED' && l.dueDate < today)
+    );
+    const totalLibraryFinesKes = studentLoans.reduce((sum, l) => sum + Number(l.fineAmount ?? 0), 0);
+    const libraryClear = overdueLoans.length === 0 && totalLibraryFinesKes <= 0;
+    if (!libraryClear) {
+      blockers.push(
+        `Library hold active: ${overdueLoans.length} overdue item(s), KES ${totalLibraryFinesKes} unpaid fine(s).`
+      );
+    }
+
+    res.json({
+      success: true,
+      data: {
+        studentId: profile.id,
+        studentRegNo: profile.registrationNumber,
+        eligible: blockers.length === 0,
+        blockers,
+        checks: {
+          statusOk,
+          currentStatus: profile.status,
+          feePercentPaid,
+          feeCleared,
+          existingCredits,
+          requestedCredits,
+          creditsTotal,
+          creditsOk,
+          libraryClear,
+          overdueLoansCount: overdueLoans.length,
+          totalLibraryFinesKes,
+        },
+      },
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to run registration eligibility check.',
+    });
+  }
+});
+
+router.get('/transcripts/requests', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    const portal = req.portalUser;
+    const role = staff?.role ?? portal?.primaryRole ?? 'STUDENT';
+    const store = getDb();
+    const all = store.sisTranscriptRequests ?? [];
+
+    const isStaffViewer = Boolean(staff && SIS_VIEW_ROLES.has(role));
+    const items = isStaffViewer
+      ? all
+      : all.filter(
+          (r) =>
+            r.requestedById === (portal?.uid ?? staff?.id) ||
+            (portal?.registrationNumber &&
+              r.studentRegNo.toUpperCase() === portal.registrationNumber.toUpperCase())
+        );
+
+    res.json({ success: true, data: { items } });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to load transcript requests.',
+    });
+  }
+});
+
+router.post('/transcripts/requests', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    const portal = req.portalUser;
+    const role = staff?.role ?? portal?.primaryRole ?? 'STUDENT';
+
+    const studentIdInput = String(req.body?.studentId ?? '').trim();
+    const regNoInput = String(req.body?.studentRegNo ?? portal?.registrationNumber ?? '')
+      .trim()
+      .toUpperCase();
+    const purpose = String(req.body?.purpose ?? '').trim();
+    const destinationEmail = req.body?.destinationEmail
+      ? String(req.body.destinationEmail).trim()
+      : undefined;
+    const copies = Math.max(1, Math.min(10, Number(req.body?.copies ?? 1)));
+
+    if (!purpose) {
+      res.status(400).json({ success: false, error: 'Purpose for official transcript request is required.' });
+      return;
+    }
+
+    let profile: typeof studentProfiles.$inferSelect | null = null;
+    if (studentIdInput) {
+      const [found] = await db
+        .select()
+        .from(studentProfiles)
+        .where(eq(studentProfiles.id, studentIdInput))
+        .limit(1);
+      profile = found ?? null;
+    } else if (regNoInput) {
+      const [found] = await db
+        .select()
+        .from(studentProfiles)
+        .where(eq(studentProfiles.registrationNumber, regNoInput))
+        .limit(1);
+      profile = found ?? null;
+    } else {
+      profile = await resolveOwnStudentProfile(req);
+    }
+
+    const isStaffAllowed = Boolean(
+      staff && ['REGISTRAR', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'ACADEMIC_DEAN', 'ADMIN'].includes(role)
+    );
+    const isOwn = Boolean(
+      profile &&
+        ((portal?.pgUserId && profile.userId === portal.pgUserId) ||
+          (portal?.email && profile.email.toLowerCase() === portal.email.toLowerCase()) ||
+          (portal?.registrationNumber &&
+            profile.registrationNumber.toUpperCase() === portal.registrationNumber.toUpperCase()))
+    );
+
+    if (!isOwn && !isStaffAllowed) {
+      res.status(403).json({
+        success: false,
+        error: 'Not authorized to request a transcript for another student.',
+      });
+      return;
+    }
+
+    const resolvedRegNo = profile?.registrationNumber ?? regNoInput;
+    if (!resolvedRegNo) {
+      res.status(400).json({ success: false, error: 'Valid student registration number is required.' });
+      return;
+    }
+
+    const store = getDb();
+    if (!store.sisTranscriptRequests) {
+      store.sisTranscriptRequests = [];
+    }
+    const actorId = staff?.id ?? portal?.uid ?? profile?.id ?? 'unknown';
+    const actorName = staff?.fullName ?? portal?.fullName ?? profile?.fullName ?? 'Student';
+
+    const record: SisTranscriptRequestRecord = {
+      id: `TRQ-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      studentId: profile?.id ?? resolvedRegNo,
+      studentRegNo: resolvedRegNo,
+      studentName: profile?.fullName ?? String(req.body?.studentName ?? actorName),
+      purpose,
+      destinationEmail,
+      copies,
+      status: 'REQUESTED',
+      requestedById: actorId,
+      requestedByName: actorName,
+      createdAt: new Date().toISOString(),
+    };
+
+    store.sisTranscriptRequests.unshift(record);
+    appendStaffAuditLog(store, {
+      actorId,
+      actorName,
+      actorRole: role,
+      action: 'SIS_TRANSCRIPT_REQUESTED',
+      description: `Requested ${copies} transcript copy/copies for ${resolvedRegNo} (${purpose}).`,
+      campusId: profile?.campusId ?? null,
+      departmentId: profile?.departmentId ?? null,
+    });
+    saveDb(store);
+
+    res.status(201).json({ success: true, data: record });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to submit transcript request.',
+    });
+  }
+});
+
+router.post('/transcripts/requests/:requestId/approve', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    if (!staff || !TRANSCRIPT_APPROVE_ROLES.has(staff.role)) {
+      res.status(403).json({
+        success: false,
+        error: 'Transcript approval requires Registrar, Principal, Deputy Principal, or Academic Dean authorization.',
+      });
+      return;
+    }
+
+    const store = getDb();
+    const reqItem = (store.sisTranscriptRequests ?? []).find(
+      (r) => r.id === String(req.params.requestId)
+    );
+    if (!reqItem) {
+      res.status(404).json({ success: false, error: 'Transcript request not found.' });
+      return;
+    }
+
+    if (reqItem.requestedById === staff.id) {
+      res.status(403).json({
+        success: false,
+        error: 'Dual-control violation: the requester cannot approve or issue their own transcript request.',
+      });
+      return;
+    }
+
+    if (reqItem.status === 'ISSUED' || reqItem.status === 'REJECTED') {
+      res.status(409).json({
+        success: false,
+        error: `Transcript request is already finalized (${reqItem.status}).`,
+      });
+      return;
+    }
+
+    const decision = String(req.body?.decision ?? 'APPROVE').toUpperCase();
+    const issueNow = Boolean(req.body?.issue);
+    const comment = String(req.body?.comment ?? '').trim();
+
+    if (decision === 'REJECT' && !comment) {
+      res.status(400).json({ success: false, error: 'A review comment is required when rejecting a transcript request.' });
+      return;
+    }
+
+    reqItem.status =
+      decision === 'REJECT' ? 'REJECTED' : issueNow ? 'ISSUED' : 'APPROVED';
+    reqItem.approvedById = staff.id;
+    reqItem.approvedByName = staff.fullName;
+    reqItem.reviewComment = comment || (decision === 'REJECT' ? 'Declined' : 'Approved by Academic Registry');
+    reqItem.reviewedAt = new Date().toISOString();
+    if (reqItem.status === 'APPROVED' || reqItem.status === 'ISSUED') {
+      reqItem.verificationCode =
+        reqItem.verificationCode ?? `TRV-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    }
+
+    appendStaffAuditLog(store, {
+      actorId: staff.id,
+      actorName: staff.fullName,
+      actorRole: staff.role,
+      action: `SIS_TRANSCRIPT_${reqItem.status}`,
+      description: `Transcript request ${reqItem.id} for ${reqItem.studentRegNo} marked ${reqItem.status}.`,
+    });
+    saveDb(store);
+
+    res.json({ success: true, data: reqItem });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to review transcript request.',
     });
   }
 });

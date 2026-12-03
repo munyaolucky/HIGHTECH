@@ -163,9 +163,63 @@ export interface FinanceRefundRequestRecord {
   payoutAccount: string;
   supportingReference?: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISBURSED';
+  requestedById?: string;
   reviewerNotes?: string;
+  reviewedById?: string;
   reviewedByName?: string;
   reviewedAt?: string;
+  disbursedById?: string;
+  disbursedByName?: string;
+  disbursedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FinanceReconciliationEntry {
+  id: string;
+  externalRef: string;
+  channel: 'MPESA' | 'BANK';
+  amount: number;
+  payerName: string;
+  paidAt: string;
+  status: 'MATCHED' | 'UNMATCHED' | 'AMOUNT_MISMATCH' | 'RESOLVED';
+  matchedPaymentId?: string;
+  matchedStudentRegNo?: string;
+  resolutionNote?: string;
+  resolvedByName?: string;
+  resolvedAt?: string;
+}
+
+export interface FinanceReconciliationBatchRecord {
+  id: string;
+  label: string;
+  channel: 'MPESA' | 'BANK';
+  statementDate: string;
+  importedById: string;
+  importedByName: string;
+  entries: FinanceReconciliationEntry[];
+  matchedCount: number;
+  mismatchCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FinanceAdjustmentRecord {
+  id: string;
+  studentId: string;
+  studentRegNo: string;
+  studentName: string;
+  type: 'WAIVER' | 'BURSARY' | 'CREDIT_NOTE' | 'SCHOLARSHIP';
+  amount: number;
+  reason: string;
+  referenceDocument?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedById: string;
+  requestedByName: string;
+  approvedById?: string;
+  approvedByName?: string;
+  decisionNote?: string;
+  decidedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

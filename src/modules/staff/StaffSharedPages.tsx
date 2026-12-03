@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   BarChart3,
   Bell,
   CheckCircle2,
   Download,
   FileText,
+  LayoutGrid,
   LifeBuoy,
   Lock,
   Mail,
@@ -12,10 +15,17 @@ import {
   Plus,
   Send,
   Settings,
+  Star,
   Sun,
   Trash2,
   User,
 } from 'lucide-react';
+import {
+  DEFAULT_WIDGET_ORDER,
+  type DashboardWidgetId,
+  type NavNode,
+  type UserUiPreferences,
+} from '../../config/navigationTree';
 import {
   ALL_STAFF_ROLES,
   STAFF_ACCOUNTS,
@@ -1895,23 +1905,90 @@ export function StaffSupportPage({ user }: { user: StaffUserAccount }) {
   );
 }
 
-export function StaffSettingsPage({ user }: { user: StaffUserAccount }) {
+const WIDGET_LABELS: Record<DashboardWidgetId, string> = {
+  stats: 'KPI Statistics Cards',
+  workflow_indicators: 'Live Pending Workflow Indicators',
+  performance_chart: 'Workspace Performance Bar Chart',
+  tasks: 'Pending Tasks & Deadlines',
+  activity: 'Recent Audit & Account Activity',
+  calendar: 'Upcoming Calendar & Exam Deadlines',
+  approvals: 'Pending Approvals Summary',
+  documents: 'Quick Actions & Recent Documents',
+  quick_actions: 'Permitted Role Quick Actions',
+};
+
+export function StaffSettingsPage({
+  user,
+  preferences,
+  permittedItems = [],
+  onSavePreferences,
+}: {
+  user: StaffUserAccount;
+  preferences?: UserUiPreferences;
+  permittedItems?: NavNode[];
+  onSavePreferences?: (patch: Partial<UserUiPreferences>) => Promise<void>;
+}) {
   const { theme, toggleTheme } = useTheme();
   const [emailAlerts, setEmailAlerts] = useState(true);
-  const [compactTables, setCompactTables] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const density = preferences?.density ?? 'comfortable';
+  const sidebarWidth = preferences?.sidebarWidth ?? 'standard';
+  const sidebarCollapsed = preferences?.sidebarCollapsed ?? false;
+  const language = preferences?.language ?? 'en';
+  const defaultLandingPath = preferences?.defaultLandingPath ?? '/staff/dashboard';
+  const hiddenWidgets = preferences?.hiddenWidgets ?? [];
+  const widgetOrder = preferences?.widgetOrder?.length
+    ? preferences.widgetOrder
+    : DEFAULT_WIDGET_ORDER;
+  const favorites = preferences?.favorites ?? [];
+
+  async function applyPref(patch: Partial<UserUiPreferences>, message: string) {
+    if (!onSavePreferences) return;
+    setSaving(true);
+    try {
+      await onSavePreferences(patch);
+      setNotice(message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function moveWidget(index: number, delta: -1 | 1) {
+    const target = index + delta;
+    if (target < 0 || target >= widgetOrder.length) return;
+    const copy = [...widgetOrder];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(target, 0, moved);
+    void applyPref({ widgetOrder: copy }, 'Dashboard widget order saved.');
+  }
+
+  function toggleWidget(id: DashboardWidgetId) {
+    const nextHidden = hiddenWidgets.includes(id)
+      ? hiddenWidgets.filter((w) => w !== id)
+      : [...hiddenWidgets, id];
+    void applyPref({ hiddenWidgets: nextHidden }, 'Dashboard widget visibility updated.');
+  }
 
   return (
     <div className="space-y-6">
       <StaffPageHeader
-        title="Workspace Settings"
-        description="Configure appearance, notification preferences, and review your active RBAC permission grants."
-        breadcrumb="Settings"
+        title="Workspace Personalization & Settings"
+        description="Configure sidebar geometry, theme, layout density, language, default landing workspace, and dashboard widgets."
+        breadcrumb="Account Settings / Workspace Personalization"
       />
+
+      {notice && (
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+          <CheckCircle2 size={15} /> <span>{notice}</span>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-            <Settings size={17} /> Interface &amp; Display
+            <Settings size={17} /> Interface &amp; Navigation Preferences
           </h2>
 
           <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 p-4">
@@ -1921,11 +1998,123 @@ export function StaffSettingsPage({ user }: { user: StaffUserAccount }) {
                 Currently using {theme === 'dark' ? 'Dark' : 'Light'} mode across all portals.
               </p>
             </div>
-            <StaffButton variant="secondary" onClick={toggleTheme}>
+            <StaffButton
+              variant="secondary"
+              onClick={() => {
+                toggleTheme();
+                void applyPref(
+                  { themeMode: theme === 'dark' ? 'light' : 'dark' },
+                  `Switched portal theme to ${theme === 'dark' ? 'Light' : 'Dark'} mode.`
+                );
+              }}
+            >
               {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
               <span>Switch to {theme === 'dark' ? 'Light' : 'Dark'}</span>
             </StaffButton>
           </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Layout Density
+              <select
+                disabled={saving || !onSavePreferences}
+                value={density}
+                onChange={(e) =>
+                  void applyPref(
+                    { density: e.target.value as 'comfortable' | 'compact' },
+                    'Layout density saved.'
+                  )
+                }
+                className="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
+              >
+                <option value="comfortable">Comfortable (Recommended)</option>
+                <option value="compact">Compact High-Density</option>
+              </select>
+            </label>
+
+            <label className="block rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Sidebar Width
+              <select
+                disabled={saving || !onSavePreferences}
+                value={sidebarWidth}
+                onChange={(e) =>
+                  void applyPref(
+                    { sidebarWidth: e.target.value as 'standard' | 'wide' },
+                    'Sidebar width updated.'
+                  )
+                }
+                className="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
+              >
+                <option value="standard">Standard (288px)</option>
+                <option value="wide">Wide (320px)</option>
+              </select>
+            </label>
+
+            <label className="block rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Interface Language
+              <select
+                disabled={saving || !onSavePreferences}
+                value={language}
+                onChange={(e) =>
+                  void applyPref(
+                    { language: e.target.value as 'en' | 'sw' },
+                    'Language preference updated.'
+                  )
+                }
+                className="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
+              >
+                <option value="en">English (EN)</option>
+                <option value="sw">Kiswahili (SW)</option>
+              </select>
+            </label>
+
+            <label className="block rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Default Landing Workspace
+              <select
+                disabled={saving || !onSavePreferences}
+                value={defaultLandingPath}
+                onChange={(e) =>
+                  void applyPref(
+                    { defaultLandingPath: e.target.value },
+                    'Default landing page saved.'
+                  )
+                }
+                className="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
+              >
+                <option value="/staff/dashboard">Dashboard Home</option>
+                {permittedItems
+                  .filter((i) => i.path !== '/staff/dashboard')
+                  .map((item) => (
+                    <option key={item.path} value={item.path}>
+                      {item.label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
+
+          <label className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 p-4 cursor-pointer">
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                Start with Collapsed Icon Sidebar
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Maximize screen space for large academic or financial registers.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              disabled={saving || !onSavePreferences}
+              checked={sidebarCollapsed}
+              onChange={(e) =>
+                void applyPref(
+                  { sidebarCollapsed: e.target.checked },
+                  'Default sidebar state updated.'
+                )
+              }
+              className="h-4 w-4 accent-[#1769AA]"
+            />
+          </label>
 
           <label className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 p-4 cursor-pointer">
             <div>
@@ -1943,44 +2132,110 @@ export function StaffSettingsPage({ user }: { user: StaffUserAccount }) {
               className="h-4 w-4 accent-[#1769AA]"
             />
           </label>
-
-          <label className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 p-4 cursor-pointer">
-            <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                High-Density Data Tables
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Prefer compact row padding on large registers and ledgers.
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={compactTables}
-              onChange={(e) => setCompactTables(e.target.checked)}
-              className="h-4 w-4 accent-[#1769AA]"
-            />
-          </label>
         </section>
 
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-            <Lock size={17} /> Active Role Permissions
+            <LayoutGrid size={17} /> Dashboard Widgets &amp; Order
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Explicit permission scopes bound to {user.roleTitle} ({user.employeeNumber}):
+            Show, hide, or reorder sections on your Dashboard Home overview.
           </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {user.permissions.map((perm) => (
-              <div
-                key={perm}
-                className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 font-mono text-xs text-slate-700 dark:text-slate-200"
-              >
-                {perm}
+
+          <div className="space-y-2">
+            {widgetOrder.map((widgetId, idx) => {
+              const isVisible = !hiddenWidgets.includes(widgetId);
+              return (
+                <div
+                  key={widgetId}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3.5 py-2.5 text-xs"
+                >
+                  <label className="flex items-center gap-2.5 font-semibold text-slate-800 dark:text-slate-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      disabled={saving || !onSavePreferences}
+                      checked={isVisible}
+                      onChange={() => toggleWidget(widgetId)}
+                      className="h-4 w-4 accent-[#1769AA]"
+                    />
+                    <span>{WIDGET_LABELS[widgetId] ?? widgetId}</span>
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0 || saving || !onSavePreferences}
+                      onClick={() => moveWidget(idx, -1)}
+                      aria-label={`Move ${WIDGET_LABELS[widgetId]} up`}
+                      className="rounded-md border border-slate-200 dark:border-slate-700 p-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-40"
+                    >
+                      <ArrowUp size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === widgetOrder.length - 1 || saving || !onSavePreferences}
+                      onClick={() => moveWidget(idx, 1)}
+                      aria-label={`Move ${WIDGET_LABELS[widgetId]} down`}
+                      className="rounded-md border border-slate-200 dark:border-slate-700 p-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-40"
+                    >
+                      <ArrowDown size={13} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div className="text-xs font-bold text-[#102D50] dark:text-white flex items-center gap-1.5">
+              <Star size={14} className="text-amber-500" /> Pinned Sidebar Favorites ({favorites.length})
+            </div>
+            {favorites.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Click the star beside any sidebar link to pin it here.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {favorites.map((favPath) => (
+                  <button
+                    key={favPath}
+                    type="button"
+                    disabled={saving || !onSavePreferences}
+                    onClick={() =>
+                      void applyPref(
+                        { favorites: favorites.filter((f) => f !== favPath) },
+                        'Removed pinned favorite.'
+                      )
+                    }
+                    className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 font-mono text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100"
+                    title="Click to unpin"
+                  >
+                    {favPath} ×
+                  </button>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         </section>
       </div>
+
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+          <Lock size={17} /> Active Role Permissions
+        </h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Explicit permission scopes bound to {user.roleTitle} ({user.employeeNumber}):
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {user.permissions.map((perm) => (
+            <div
+              key={perm}
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 font-mono text-xs text-slate-700 dark:text-slate-200"
+            >
+              {perm}
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

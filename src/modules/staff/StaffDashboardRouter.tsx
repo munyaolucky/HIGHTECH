@@ -1,8 +1,9 @@
-import type { ElementType } from 'react';
+import type { ElementType, ReactNode } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   Award,
+  BarChart3,
   Bed,
   Bell,
   BookMarked,
@@ -16,6 +17,7 @@ import {
   ClipboardCheck,
   Clock,
   CreditCard,
+  FileText,
   FolderCheck,
   Gauge,
   Globe,
@@ -29,6 +31,8 @@ import {
   PackageCheck,
   ShieldCheck,
   ShoppingCart,
+  SlidersHorizontal,
+  Star,
   Truck,
   UserPlus,
   Users,
@@ -36,6 +40,12 @@ import {
   Wallet,
   Wrench,
 } from 'lucide-react';
+import {
+  DEFAULT_WIDGET_ORDER,
+  type DashboardWidgetId,
+  type NavNode,
+  type UserUiPreferences,
+} from '../../config/navigationTree';
 import {
   getStaffNavigation,
   hasStaffPermission,
@@ -102,6 +112,15 @@ import {
 } from './StaffOperationalViews';
 import AccountRoleWorkspace from '../../components/portal/AccountRoleWorkspace';
 import CollegeRoleDashboard from '../portal/CollegeRoleDashboard';
+import StaffAdminNavigationPage from './StaffAdminNavigationPage';
+import {
+  PlatformGovernancePanel,
+  StaffActivityView,
+  StaffApprovalsView,
+  StaffCalendarView,
+  StaffHelpCentreView,
+  StaffReportsView,
+} from './StaffPortalModules';
 import {
   StaffMessagesPage,
   StaffProfilePage,
@@ -279,11 +298,79 @@ const ROLE_DASHBOARD_META: Record<
   },
 };
 
+const EXTENDED_ROLE_DASHBOARD_META: Record<
+  string,
+  { title: string; description: string; primaryActionLabel?: string; primaryActionPath?: string }
+> = {
+  SUPER_ADMIN: {
+    title: 'Super Administrator Dashboard',
+    description: 'Govern platform security, system flags, menu structure, and audit compliance across campuses.',
+    primaryActionLabel: 'Platform Governance',
+    primaryActionPath: '/staff/admin/platform',
+  },
+  DEPUTY_PRINCIPAL: {
+    title: 'Deputy Principal Dashboard',
+    description: 'Oversee academic delivery, lesson attendance compliance, and executive approvals.',
+    primaryActionLabel: 'Deputy Principal Desk',
+    primaryActionPath: '/staff/deputy/overview',
+  },
+  ACADEMIC_DEAN: {
+    title: 'Academic Dean Dashboard',
+    description: 'Coordinate academic programmes, examination analytics, and curriculum standards.',
+    primaryActionLabel: 'Academic Dean Desk',
+    primaryActionPath: '/staff/academic/dean',
+  },
+  FINANCE_MANAGER: {
+    title: 'Finance Manager Dashboard',
+    description: 'Oversee institutional budgets, fee ledgers, M-Pesa reconciliation, and refund approvals.',
+    primaryActionLabel: 'Open Finance Ledger',
+    primaryActionPath: '/staff/module/finance',
+  },
+  ACCOUNTANT: {
+    title: 'Accountant Dashboard',
+    description: 'Maintain general ledger journals, bank reconciliations, and financial statements.',
+    primaryActionLabel: 'Open Accounting & Journals',
+    primaryActionPath: '/staff/finance/accounting',
+  },
+  CASHIER: {
+    title: 'Cashier Collection Desk',
+    description: 'Record student payments, issue verified receipts, and reconcile daily collection shifts.',
+    primaryActionLabel: 'Open Cashier Desk',
+    primaryActionPath: '/staff/finance/cashier',
+  },
+  TRAINER: {
+    title: 'Practical Trainer Dashboard',
+    description: 'Deliver practical lessons, track workshop attendance, and assess competency rubrics.',
+    primaryActionLabel: 'Open Teaching Workspace',
+    primaryActionPath: '/staff/module/lecturer',
+  },
+};
+
+const SUPER_ADMIN_BLOCKED_PORTALS = new Set<PortalRole>([
+  'registrar',
+  'admissions',
+  'generator',
+  'finance',
+  'hr',
+  'lecturer',
+  'library',
+  'examination',
+  'hostels',
+  'community',
+  'engagement',
+]);
+
 export default function StaffDashboardRouter({
   role,
+  actualRole,
   user,
   activePath,
   activeCampus,
+  preferences,
+  badgesByPath = {},
+  permittedItems,
+  onUpdatePreferences,
+  onNavigationConfigChanged,
   onNavigate,
   onSwitchPortal,
   onOpenActivationPage,
@@ -291,9 +378,15 @@ export default function StaffDashboardRouter({
   onRequestLogout,
 }: {
   role: StaffRole | 'UNCONFIGURED';
+  actualRole?: string;
   user: StaffUserAccount | null;
   activePath: string;
   activeCampus: string;
+  preferences?: UserUiPreferences;
+  badgesByPath?: Record<string, number>;
+  permittedItems?: NavNode[];
+  onUpdatePreferences?: (patch: Partial<UserUiPreferences>) => Promise<void>;
+  onNavigationConfigChanged?: () => void;
   onNavigate: (path: string) => void;
   onSwitchPortal?: (role: PortalRole) => void;
   onOpenActivationPage?: (token?: string) => void;
@@ -301,6 +394,10 @@ export default function StaffDashboardRouter({
   onRequestLogout?: () => void;
 }) {
   const { data: dashboardData, loading, error, refetch } = useStaffDashboard(role);
+
+  const effectiveRole = (actualRole || (user?.role ?? role)).toUpperCase();
+  const isSuperAdmin = effectiveRole === 'SUPER_ADMIN';
+  const isCashier = effectiveRole === 'CASHIER';
 
   const handleInternalPortalSwitch = (targetPortal: PortalRole) => {
     const matchingEntry = Object.entries(MODULE_PATH_TO_PORTAL_ROLE).find(
@@ -399,6 +496,49 @@ export default function StaffDashboardRouter({
   if (activePath === '/staff/tasks' || activePath === '/staff/tasks/performance') {
     return <StaffTasksPage user={user} initialShowPerformance={true} />;
   }
+  if (activePath === '/staff/calendar') {
+    return (
+      <StaffCalendarView
+        onNavigate={onNavigate}
+        onBack={() => onNavigate('/staff/dashboard')}
+      />
+    );
+  }
+  if (activePath === '/staff/approvals') {
+    return (
+      <StaffApprovalsView
+        onNavigate={onNavigate}
+        onBack={() => onNavigate('/staff/dashboard')}
+      />
+    );
+  }
+  if (activePath === '/staff/activity') {
+    return (
+      <StaffActivityView
+        user={user}
+        onBack={() => onNavigate('/staff/dashboard')}
+      />
+    );
+  }
+  if (activePath === '/staff/reports') {
+    return (
+      <StaffReportsView
+        user={user}
+        permittedItems={permittedItems ?? []}
+        onNavigate={onNavigate}
+        onBack={() => onNavigate('/staff/dashboard')}
+      />
+    );
+  }
+  if (activePath === '/staff/help') {
+    return (
+      <StaffHelpCentreView
+        user={user}
+        onNavigate={onNavigate}
+        onBack={() => onNavigate('/staff/dashboard')}
+      />
+    );
+  }
   if (activePath === '/staff/messages') return <StaffMessagesPage user={user} />;
   if (activePath === '/staff/notifications') {
     return <NotificationCenterPage onNavigatePath={onNavigate} />;
@@ -407,7 +547,7 @@ export default function StaffDashboardRouter({
     return <AccountSecurityPage />;
   }
   if (activePath === '/staff/communications') {
-    if (!hasStaffPermission(user.permissions, 'comms.broadcast.manage')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'comms.broadcast.manage')) {
       return (
         <StaffAccessDeniedView
           message="Institutional broadcasts require Communications, Registrar, Student Affairs, IT Support, Principal, or Admin role."
@@ -423,7 +563,7 @@ export default function StaffDashboardRouter({
     activePath === '/staff/website/departments' ||
     activePath === '/staff/website/approvals'
   ) {
-    if (!hasStaffPermission(user.permissions, 'website.content.view')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'website.content.view')) {
       return (
         <StaffAccessDeniedView
           message="Website Staff & Department Content Management requires Admin, Principal, Registrar, HR, HOD, or Communications privileges."
@@ -495,7 +635,7 @@ export default function StaffDashboardRouter({
     );
   }
   if (activePath === '/staff/sis') {
-    if (!hasStaffPermission(user.permissions, 'sis.students.read')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'sis.students.read')) {
       return (
         <StaffAccessDeniedView
           message="Your role does not have authorization to view Student Information System master records."
@@ -506,7 +646,7 @@ export default function StaffDashboardRouter({
     return <StudentManagementPage user={user} />;
   }
   if (activePath === '/staff/signatures') {
-    if (!hasStaffPermission(user.permissions, 'staff.documents.read')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'staff.documents.read')) {
       return (
         <StaffAccessDeniedView
           message="Your account lacks permission to access Digital Signatures."
@@ -517,7 +657,7 @@ export default function StaffDashboardRouter({
     return <SignatureWorkspace user={user} />;
   }
   if (activePath === '/staff/documents') {
-    if (!hasStaffPermission(user.permissions, 'staff.documents.read')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'staff.documents.read')) {
       return (
         <StaffAccessDeniedView
           message="Your account lacks permission to access College Documents."
@@ -529,8 +669,9 @@ export default function StaffDashboardRouter({
   }
   if (activePath === '/staff/admin/document-config') {
     if (
-      !hasStaffPermission(user.permissions, 'teaching.policy.configure') &&
-      !hasStaffPermission(user.permissions, 'qa.frameworks.manage')
+      isSuperAdmin ||
+      (!hasStaffPermission(user.permissions, 'teaching.policy.configure') &&
+        !hasStaffPermission(user.permissions, 'qa.frameworks.manage'))
     ) {
       return (
         <StaffAccessDeniedView
@@ -542,7 +683,7 @@ export default function StaffDashboardRouter({
     return <DocumentManagementPortal user={user} initialTab="config" />;
   }
   if (activePath === '/staff/registration') {
-    if (!hasStaffPermission(user.permissions, 'staff.registration.view')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'staff.registration.view')) {
       return (
         <StaffAccessDeniedView
           message="Your role does not have permission to access Central User Registration & Onboarding."
@@ -553,7 +694,7 @@ export default function StaffDashboardRouter({
     return <RegistrationWorkspace user={user} onOpenActivationPage={onOpenActivationPage} />;
   }
   if (activePath === '/staff/admin/users/manual-registration') {
-    if (!hasStaffPermission(user.permissions, 'staff.registration.view')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'staff.registration.view')) {
       return (
         <StaffAccessDeniedView
           message="Manual Portal User Registration requires authorized registration permissions."
@@ -580,7 +721,40 @@ export default function StaffDashboardRouter({
     }
     return <StaffSupportPage user={user} />;
   }
-  if (activePath === '/staff/settings') return <StaffSettingsPage user={user} />;
+  if (activePath === '/staff/settings') {
+    return (
+      <StaffSettingsPage
+        user={user}
+        preferences={preferences}
+        permittedItems={permittedItems}
+        onSavePreferences={onUpdatePreferences}
+      />
+    );
+  }
+
+  // Navigation customization administration (/staff/admin/navigation)
+  if (activePath === '/staff/admin/navigation') {
+    const canManageNav =
+      isSuperAdmin ||
+      user.role === 'ADMIN' ||
+      hasStaffPermission(user.permissions, 'admin.users.manage') ||
+      hasStaffPermission(user.permissions, 'platform.config.manage');
+    if (!canManageNav) {
+      return (
+        <StaffAccessDeniedView
+          message="Menu & navigation customization requires Administrator or Super Administrator privileges."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return (
+      <StaffAdminNavigationPage
+        user={user}
+        onSaved={onNavigationConfigChanged}
+        onBack={() => onNavigate('/staff/dashboard')}
+      />
+    );
+  }
 
   // Role-specific Governance & Operational views
   if (
@@ -589,10 +763,15 @@ export default function StaffDashboardRouter({
     activePath === '/staff/admin/approvals' ||
     activePath === '/staff/admin/audit'
   ) {
-    if (!hasStaffPermission(user.permissions, 'admin.users.manage') && !hasStaffPermission(user.permissions, 'admin.campuses.read') && !hasStaffPermission(user.permissions, 'admin.audit.read')) {
+    if (
+      (activePath === '/staff/admin/approvals' && isSuperAdmin) ||
+      (!hasStaffPermission(user.permissions, 'admin.users.manage') &&
+        !hasStaffPermission(user.permissions, 'admin.campuses.read') &&
+        !hasStaffPermission(user.permissions, 'admin.audit.read'))
+    ) {
       return (
         <StaffAccessDeniedView
-          message="Administration governance views require explicit ADMIN privileges."
+          message="Administration governance views require explicit authorized ADMIN privileges."
           onBack={() => onNavigate('/staff/dashboard')}
         />
       );
@@ -618,7 +797,7 @@ export default function StaffDashboardRouter({
     activePath === '/staff/admin/awarding-bodies' ||
     activePath === '/staff/admin/skills-studio'
   ) {
-    if (!hasStaffPermission(user.permissions, 'admin.certification.manage')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'admin.certification.manage')) {
       return (
         <StaffAccessDeniedView
           message="Certification, Credit Ledger, and Question Bank management requires authorized Administration or Examinations privileges."
@@ -673,7 +852,7 @@ export default function StaffDashboardRouter({
     return <AcademicInterventionWorkspace onBack={() => onNavigate('/staff/dashboard')} />;
   }
   if (activePath === '/staff/invigilator') {
-    if (!hasStaffPermission(user.permissions, 'exams.invigilate.sessions')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'exams.invigilate.sessions')) {
       return (
         <StaffAccessDeniedView
           message="Invigilator Examination Operations require explicit exams.invigilate.sessions permission."
@@ -716,8 +895,12 @@ export default function StaffDashboardRouter({
       <StaffExecutiveApprovalsView user={user} onBack={() => onNavigate('/staff/dashboard')} />
     );
   }
-  if (activePath === '/staff/principal/performance') {
-    if (!hasStaffPermission(user.permissions, 'principal.performance.read')) {
+  if (activePath === '/staff/principal/overview' || activePath === '/staff/principal/performance') {
+    if (
+      effectiveRole !== 'PRINCIPAL' &&
+      effectiveRole !== 'DEPUTY_PRINCIPAL' &&
+      !hasStaffPermission(user.permissions, 'principal.performance.read')
+    ) {
       return (
         <StaffAccessDeniedView
           message="Institutional performance overview requires principal.performance.read permission."
@@ -727,8 +910,40 @@ export default function StaffDashboardRouter({
     }
     return <QualityReportsPortal />;
   }
+  if (activePath === '/staff/deputy/overview') {
+    if (
+      effectiveRole !== 'DEPUTY_PRINCIPAL' &&
+      effectiveRole !== 'PRINCIPAL' &&
+      !hasStaffPermission(user.permissions, 'principal.performance.read')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Deputy Principal Desk requires Deputy Principal or Principal authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <PrincipalAttendanceOversight user={user} onBack={() => onNavigate('/staff/dashboard')} />;
+  }
+  if (activePath === '/staff/academic/dean') {
+    if (
+      effectiveRole !== 'ACADEMIC_DEAN' &&
+      effectiveRole !== 'REGISTRAR' &&
+      effectiveRole !== 'PRINCIPAL' &&
+      !hasStaffPermission(user.permissions, 'registrar.records.manage') &&
+      !hasStaffPermission(user.permissions, 'analytics.exams.view')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Academic Dean Overview requires Academic Dean, Registrar, or Principal authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <AcademicAnalyticsWorkspace onBack={() => onNavigate('/staff/dashboard')} />;
+  }
   if (activePath === '/staff/hr/operations' || activePath === '/staff/hr/attendance') {
-    if (!hasStaffPermission(user.permissions, 'hr.staff.read')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'hr.staff.read')) {
       return (
         <StaffAccessDeniedView
           message="HR operations require hr.staff.read permission."
@@ -772,7 +987,7 @@ export default function StaffDashboardRouter({
     return <PrincipalAttendanceOversight user={user} onBack={() => onNavigate('/staff/dashboard')} />;
   }
   if (activePath === '/staff/admin/attendance-policy') {
-    if (!hasStaffPermission(user.permissions, 'teaching.policy.configure')) {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'teaching.policy.configure')) {
       return (
         <StaffAccessDeniedView
           message="Attendance & Escalation Policy governance requires teaching.policy.configure permission."
@@ -785,6 +1000,7 @@ export default function StaffDashboardRouter({
 
   if (activePath === '/staff/admin/platform') {
     if (
+      !isSuperAdmin &&
       !hasStaffPermission(user.permissions, 'platform.baseline.read') &&
       !hasStaffPermission(user.permissions, 'admin.users.manage') &&
       !hasStaffPermission(user.permissions, 'platform.config.read')
@@ -796,17 +1012,31 @@ export default function StaffDashboardRouter({
         />
       );
     }
+    const canEditPlatform =
+      isSuperAdmin ||
+      user.role === 'ADMIN' ||
+      hasStaffPermission(user.permissions, 'admin.users.manage') ||
+      hasStaffPermission(user.permissions, 'platform.config.manage');
     return (
       <div className="space-y-6">
         <StaffPageHeader
           title="Platform Configuration & System Baseline"
-          description="Identity security, feature register baseline, integration health, and system configuration."
+          description="Identity security, maintenance controls, retention policies, feature flags, and module baseline."
           breadcrumb="Platform Governance"
           actions={
-            <StaffButton variant="secondary" onClick={() => onNavigate('/staff/dashboard')}>
-              Back to Role Dashboard
-            </StaffButton>
+            <div className="flex flex-wrap gap-2">
+              <StaffButton variant="secondary" onClick={() => onNavigate('/staff/admin/navigation')}>
+                Menu Customization
+              </StaffButton>
+              <StaffButton variant="secondary" onClick={() => onNavigate('/staff/dashboard')}>
+                Back to Role Dashboard
+              </StaffButton>
+            </div>
           }
+        />
+        <PlatformGovernancePanel
+          canEdit={canEditPlatform}
+          onSaved={onNavigationConfigChanged}
         />
         <PlatformBaselineWorkspace />
       </div>
@@ -814,13 +1044,15 @@ export default function StaffDashboardRouter({
   }
   if (activePath === '/staff/finance/accounting' || activePath === '/staff/finance/cashier') {
     if (
-      !hasStaffPermission(user.permissions, 'finance.accounts.read') &&
-      !hasStaffPermission(user.permissions, 'finance.view') &&
-      !hasStaffPermission(user.permissions, 'finance.manage')
+      isSuperAdmin ||
+      (activePath === '/staff/finance/accounting' && isCashier) ||
+      (!hasStaffPermission(user.permissions, 'finance.accounts.read') &&
+        !hasStaffPermission(user.permissions, 'finance.view') &&
+        !hasStaffPermission(user.permissions, 'finance.manage'))
     ) {
       return (
         <StaffAccessDeniedView
-          message="Finance, cashier, and ledger workspaces require Finance authorization."
+          message="Finance, cashier, and ledger workspaces require authorized role-scoped Finance permissions."
           onBack={() => onNavigate('/staff/dashboard')}
         />
       );
@@ -905,7 +1137,15 @@ export default function StaffDashboardRouter({
   if (moduleMeta) {
     const { roleItems } = getStaffNavigation(user.role, user.permissions);
     const navMatch = roleItems.find((item) => item.path === activePath);
-    if (!navMatch || !hasStaffPermission(user.permissions, navMatch.permission)) {
+    const blockedForExtendedRole =
+      (isSuperAdmin && SUPER_ADMIN_BLOCKED_PORTALS.has(moduleMeta.portal)) ||
+      (isCashier && moduleMeta.portal === 'finance');
+
+    if (
+      blockedForExtendedRole ||
+      !navMatch ||
+      !hasStaffPermission(user.permissions, navMatch.permission)
+    ) {
       return (
         <StaffAccessDeniedView
           message={`Access denied: ${user.roleTitle} does not have authorization to open ${moduleMeta.title}.`}
@@ -973,7 +1213,7 @@ export default function StaffDashboardRouter({
   }
 
   // Default: Authenticated Role-aware Dashboard (/staff/dashboard)
-  const config = ROLE_DASHBOARD_META[user.role];
+  const config = EXTENDED_ROLE_DASHBOARD_META[effectiveRole] ?? ROLE_DASHBOARD_META[user.role];
 
   if (loading && !dashboardData) return <DashboardLoading />;
   if (error) return <DashboardError message={error} onRetry={refetch} />;
@@ -1023,27 +1263,75 @@ export default function StaffDashboardRouter({
   }));
 
   const { roleItems } = getStaffNavigation(user.role, user.permissions);
-  const quickActionItems = roleItems
-    .filter((item) => item.path !== '/staff/dashboard')
-    .slice(0, 6);
+  const authorizedItems =
+    permittedItems && permittedItems.length > 0
+      ? permittedItems.filter((item) => item.path !== '/staff/dashboard')
+      : roleItems
+          .filter((item) => item.path !== '/staff/dashboard')
+          .map((item) => ({
+            id: item.path,
+            label: item.label,
+            path: item.path,
+            icon: item.icon,
+            group: 'dashboard' as const,
+            description: item.label,
+            keywords: [],
+          }));
+  const quickActionItems = authorizedItems.slice(0, 6);
+  const favoriteNodes = (preferences?.favorites ?? [])
+    .map((favPath) => authorizedItems.find((n) => n.path === favPath))
+    .filter((n): n is NavNode => Boolean(n));
 
-  return (
-    <div className="space-y-6">
-      <StaffPageHeader
-        title={`Welcome, ${dashboardData.staff.fullName}`}
-        description={`${config.title} · ${config.description}`}
-        breadcrumb={config.title}
-        actions={
-          config.primaryActionPath && config.primaryActionLabel ? (
-            <StaffButton onClick={() => onNavigate(config.primaryActionPath!)}>
-              <span>{config.primaryActionLabel}</span>
-              <ArrowRight size={15} />
-            </StaffButton>
-          ) : undefined
-        }
-      />
+  const hiddenSet = new Set<DashboardWidgetId>(preferences?.hiddenWidgets ?? []);
+  const widgetOrder: DashboardWidgetId[] =
+    preferences?.widgetOrder && preferences.widgetOrder.length > 0
+      ? preferences.widgetOrder
+      : DEFAULT_WIDGET_ORDER;
 
-      <section>
+  const totalTasks = dashboardData.tasks.length;
+  const completedTasks = dashboardData.tasks.filter((t) => t.status === 'COMPLETED').length;
+  const taskCompletionPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+  const numericMetrics = dashboardData.statistics
+    .map((stat) => ({
+      key: stat.key,
+      label: stat.label,
+      rawValue: stat.value,
+      numeric: Number(String(stat.value).replace(/[^0-9.]/g, '')) || 0,
+    }))
+    .slice(0, 4);
+  const maxMetricValue = Math.max(1, ...numericMetrics.map((m) => m.numeric));
+
+  const calendarTasks = dashboardData.tasks
+    .filter((t) => t.dueAt && t.status !== 'COMPLETED')
+    .slice(0, 4);
+
+  const workflowCards = [
+    {
+      label: 'Pending Tasks',
+      count: badgesByPath['/staff/tasks'] ?? dashboardData.tasks.filter((t) => t.status !== 'COMPLETED').length,
+      path: '/staff/tasks',
+    },
+    {
+      label: 'Pending Approvals',
+      count: badgesByPath['/staff/approvals'] ?? 0,
+      path: '/staff/approvals',
+    },
+    {
+      label: 'Unread Notifications',
+      count: badgesByPath['/staff/notifications'] ?? 0,
+      path: '/staff/notifications',
+    },
+    {
+      label: 'Support & Tickets',
+      count: badgesByPath['/staff/support'] ?? 0,
+      path: '/staff/support',
+    },
+  ];
+
+  const widgetRenderers: Record<DashboardWidgetId, ReactNode> = {
+    stats: (
+      <section key="widget-stats">
         <div className="mb-3.5 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-[#102D50] dark:text-white">
@@ -1073,61 +1361,293 @@ export default function StaffDashboardRouter({
           })}
         </div>
       </section>
+    ),
 
-      <section className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <StaffTaskList
-          tasks={dashboardData.tasks}
-          onViewAll={() => onNavigate('/staff/tasks')}
-          onQuickCreate={() => onNavigate('/staff/tasks')}
-          onUpdateStatus={async (taskId, status) => {
-            await fetch(`/api/staff/tasks/${taskId}`, {
-              method: 'PATCH',
-              credentials: 'include',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status }),
-            });
-            refetch();
-          }}
-        />
-        <StaffActivityPanel items={formattedActivities} />
-      </section>
-
-      {quickActionItems.length > 0 && (
-        <section
-          aria-labelledby="staff-quick-actions-heading"
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5"
-        >
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2
-                id="staff-quick-actions-heading"
-                className="text-base font-bold text-[#102D50] dark:text-white"
-              >
-                Role Quick Actions
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Permitted workspaces for {user.roleTitle}
+    workflow_indicators: (
+      <section
+        key="widget-workflow"
+        aria-label="Live workflow queues"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        {workflowCards.map((card) => (
+          <button
+            key={card.path}
+            type="button"
+            onClick={() => onNavigate(card.path)}
+            className="flex items-center justify-between rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 text-left hover:border-[#1769AA] transition-colors"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                {card.label}
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-[#102D50] dark:text-white tabular-nums">
+                {card.count}
               </p>
             </div>
-            <span className="rounded-lg bg-[#F5EBDD] dark:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-[#102D50] dark:text-blue-300">
-              {quickActionItems.length} Active Modules
-            </span>
+            <ArrowRight size={15} className="shrink-0 text-[#1769AA] dark:text-blue-400" aria-hidden="true" />
+          </button>
+        ))}
+      </section>
+    ),
+
+    performance_chart: (
+      <section
+        key="widget-performance"
+        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+              <BarChart3 size={17} className="text-[#1769AA] dark:text-blue-400" />
+              Role Workload &amp; Key Metrics Summary
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Live comparison across current server indicators and task completion progress.
+            </p>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {quickActionItems.map((action) => (
+          <span className="rounded-lg bg-[#eef4fd] dark:bg-slate-800 px-2.5 py-1 font-mono text-xs font-bold text-[#102D50] dark:text-blue-300 tabular-nums">
+            Tasks Done: {taskCompletionPct}% ({completedTasks}/{totalTasks})
+          </span>
+        </div>
+
+        <svg
+          role="img"
+          aria-label={`Metrics comparison chart showing ${numericMetrics
+            .map((m) => `${m.label}: ${m.rawValue}`)
+            .join(', ')}`}
+          viewBox="0 0 640 168"
+          className="w-full h-auto"
+        >
+          {numericMetrics.map((metric, idx) => {
+            const y = idx * 40 + 8;
+            const barWidth = Math.max(12, Math.round((metric.numeric / maxMetricValue) * 320));
+            return (
+              <g key={metric.key} transform={`translate(0, ${y})`}>
+                <text
+                  x="0"
+                  y="16"
+                  className="fill-slate-700 dark:fill-slate-300 text-[12px] font-semibold"
+                >
+                  {metric.label.slice(0, 28)}
+                </text>
+                <rect
+                  x="220"
+                  y="4"
+                  width="320"
+                  height="16"
+                  rx="6"
+                  className="fill-slate-100 dark:fill-slate-800"
+                />
+                <rect
+                  x="220"
+                  y="4"
+                  width={barWidth}
+                  height="16"
+                  rx="6"
+                  className="fill-[#1769AA] dark:fill-blue-500"
+                />
+                <text
+                  x="552"
+                  y="16"
+                  className="fill-[#102D50] dark:fill-white font-mono text-[12px] font-bold"
+                >
+                  {String(metric.rawValue)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </section>
+    ),
+
+    tasks: (
+      <StaffTaskList
+        key="widget-tasks"
+        tasks={dashboardData.tasks}
+        onViewAll={() => onNavigate('/staff/tasks')}
+        onQuickCreate={() => onNavigate('/staff/tasks')}
+        onUpdateStatus={async (taskId, status) => {
+          await fetch(`/api/staff/tasks/${taskId}`, {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status }),
+          });
+          refetch();
+        }}
+      />
+    ),
+
+    activity: (
+      <StaffActivityPanel key="widget-activity" items={formattedActivities} />
+    ),
+
+    calendar: (
+      <section
+        key="widget-calendar"
+        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+            <CalendarDays size={17} className="text-[#1769AA] dark:text-blue-400" />
+            Upcoming Deadlines &amp; Institutional Calendar
+          </h2>
+          <StaffButton variant="secondary" onClick={() => onNavigate('/staff/calendar')}>
+            Open Full Calendar
+          </StaffButton>
+        </div>
+        {calendarTasks.length === 0 ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            No immediate task due dates assigned. View campus events and exam dates in the Institutional Calendar.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {calendarTasks.map((t) => (
+              <div key={t.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                  {t.title}
+                </span>
+                <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                  Due {t.dueAt}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    ),
+
+    approvals: (
+      <section
+        key="widget-approvals"
+        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+            <CheckCircle size={17} className="text-[#1769AA] dark:text-blue-400" />
+            Pending Role Approvals Queue
+          </h2>
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            {badgesByPath['/staff/approvals']
+              ? `${badgesByPath['/staff/approvals']} pending item(s) await your authorized decision.`
+              : 'Review workflow, document, registration, and leave requests scoped to your role.'}
+          </p>
+        </div>
+        <StaffButton onClick={() => onNavigate('/staff/approvals')}>
+          <span>Open Approvals Queue</span>
+          <ArrowRight size={14} />
+        </StaffButton>
+      </section>
+    ),
+
+    documents: (
+      <section
+        key="widget-documents"
+        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-wrap items-center justify-between gap-4"
+      >
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+            <FileText size={17} className="text-[#1769AA] dark:text-blue-400" />
+            Documents &amp; Authorized Reports
+          </h2>
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            Access policy circulars, signed approvals, and role-scoped CSV exports.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!isSuperAdmin && hasStaffPermission(user.permissions, 'staff.documents.read') && (
+            <StaffButton variant="secondary" onClick={() => onNavigate('/staff/documents')}>
+              Documents ({badgesByPath['/staff/documents'] ?? 0})
+            </StaffButton>
+          )}
+          <StaffButton variant="secondary" onClick={() => onNavigate('/staff/reports')}>
+            Authorized Reports
+          </StaffButton>
+        </div>
+      </section>
+    ),
+
+    quick_actions: (
+      <section
+        key="widget-quick-actions"
+        aria-labelledby="staff-quick-actions-heading"
+        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              id="staff-quick-actions-heading"
+              className="text-base font-bold text-[#102D50] dark:text-white"
+            >
+              Role Quick Actions &amp; Pinned Shortcuts
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Permitted workspaces for {user.roleTitle}
+            </p>
+          </div>
+          <span className="rounded-lg bg-[#F5EBDD] dark:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-[#102D50] dark:text-blue-300 tabular-nums">
+            {quickActionItems.length} Active Modules
+          </span>
+        </div>
+
+        {favoriteNodes.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {favoriteNodes.map((fav) => (
               <button
-                key={action.path}
+                key={fav.path}
                 type="button"
-                onClick={() => onNavigate(action.path)}
-                className="min-h-[48px] flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FB] dark:bg-slate-800/70 px-4 py-3 text-left text-xs font-semibold text-[#102D50] dark:text-slate-100 hover:border-[#1769AA] hover:bg-blue-50/70 dark:hover:bg-slate-800 transition-colors"
+                onClick={() => onNavigate(fav.path)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 whitespace-nowrap"
               >
-                <span className="truncate">{action.label}</span>
-                <ArrowRight size={14} className="shrink-0 text-[#1769AA] dark:text-blue-400" aria-hidden="true" />
+                <Star size={12} className="fill-amber-500 text-amber-500" aria-hidden="true" />
+                <span>{fav.label}</span>
               </button>
             ))}
           </div>
-        </section>
-      )}
+        )}
+
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {quickActionItems.map((action) => (
+            <button
+              key={action.path}
+              type="button"
+              onClick={() => onNavigate(action.path)}
+              className="min-h-[48px] flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FB] dark:bg-slate-800/70 px-4 py-3 text-left text-xs font-semibold text-[#102D50] dark:text-slate-100 hover:border-[#1769AA] hover:bg-blue-50/70 dark:hover:bg-slate-800 transition-colors"
+            >
+              <span className="truncate">{action.label}</span>
+              <ArrowRight size={14} className="shrink-0 text-[#1769AA] dark:text-blue-400" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
+    ),
+  };
+
+  return (
+    <div className="space-y-6">
+      <StaffPageHeader
+        title={`Welcome, ${dashboardData.staff.fullName}`}
+        description={`${config.title} · ${config.description}`}
+        breadcrumb={config.title}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StaffButton variant="secondary" onClick={() => onNavigate('/staff/settings')}>
+              <SlidersHorizontal size={14} />
+              <span>Customize Widgets</span>
+            </StaffButton>
+            {config.primaryActionPath && config.primaryActionLabel && (
+              <StaffButton onClick={() => onNavigate(config.primaryActionPath!)}>
+                <span>{config.primaryActionLabel}</span>
+                <ArrowRight size={15} />
+              </StaffButton>
+            )}
+          </div>
+        }
+      />
+
+      {widgetOrder
+        .filter((widgetId) => !hiddenSet.has(widgetId))
+        .map((widgetId) => widgetRenderers[widgetId])}
 
       <div className="space-y-3">
         <StaffPermissionNotice

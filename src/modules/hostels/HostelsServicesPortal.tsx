@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { portalApiJson } from '../../lib/portalApi';
 import {
   Building,
   BedDouble,
@@ -65,8 +66,34 @@ export default function HostelsServicesPortal() {
   const [tick, setTick] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const state = hostelsService.getState();
-  const visibleHostels = hostelsService.getHostelsForRole(role);
+  const [serverState, setServerState] = useState<ReturnType<typeof hostelsService.getState> | null>(null);
+
+  const syncFromServer = async () => {
+    const res = await portalApiJson<ReturnType<typeof hostelsService.getState>>('/api/hostels/state');
+    if (res.ok && res.data) {
+      setServerState(res.data);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    let active = true;
+    portalApiJson<ReturnType<typeof hostelsService.getState>>('/api/hostels/state').then((res) => {
+      if (active && res.ok && res.data) setServerState(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const state = serverState ?? hostelsService.getState();
+  const visibleHostels =
+    serverState !== null
+      ? role === 'STUDENT'
+        ? state.hostels.filter((h) => h.occupancyPolicy !== 'STAFF_ONLY')
+        : state.hostels
+      : hostelsService.getHostelsForRole(role);
   const actor = ACTOR_BY_ROLE[role];
   const nairobiToday = getNairobiTodayDate();
 
@@ -120,6 +147,21 @@ export default function HostelsServicesPortal() {
     if (res.ok) {
       setFeedback({ type: 'ok', text: okMsg });
       setTick((t) => t + 1);
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
+    }
+  };
+
+  const runApi = async (
+    url: string,
+    method: 'POST' | 'PATCH',
+    body: unknown,
+    okMsg: string
+  ) => {
+    const res = await portalApiJson(url, { method, body });
+    if (res.ok) {
+      await syncFromServer();
+      setFeedback({ type: 'ok', text: okMsg });
     } else {
       setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
     }
@@ -387,16 +429,26 @@ export default function HostelsServicesPortal() {
                                             <select
                                               aria-label={`Change status for ${bed.bedCode}`}
                                               value={bed.status}
-                                              onChange={(e) =>
+                                              onChange={(e) => {
+                                                const nextStatus = e.target.value as BedStatus;
+                                                if (serverState !== null) {
+                                                  void runApi(
+                                                    `/api/hostels/beds/${bed.id}/status`,
+                                                    'PATCH',
+                                                    { status: nextStatus },
+                                                    `Updated ${bed.bedCode} status.`
+                                                  );
+                                                  return;
+                                                }
                                                 refresh(
                                                   hostelsService.updateBedStatus(
                                                     bed.id,
-                                                    e.target.value as BedStatus,
+                                                    nextStatus,
                                                     actor.name
                                                   ),
                                                   `Updated ${bed.bedCode} status.`
-                                                )
-                                              }
+                                                );
+                                              }}
                                               className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white"
                                             >
                                               <option value="AVAILABLE">AVAILABLE</option>
@@ -486,18 +538,34 @@ export default function HostelsServicesPortal() {
                         setFeedback({ type: 'err', text: 'Enter hostel code and name.' });
                         return;
                       }
-                      refresh(
-                        hostelsService.createHostel({
-                          code: newHostelCode,
-                          name: newHostelName,
-                          branch: newHostelBranch,
-                          occupancyPolicy: newHostelPolicy,
-                          shortDescription: newHostelDesc || 'Official college hostel wing.',
-                          wardenName: newHostelWarden || 'Campus Warden',
-                          actor: actor.name,
-                        }),
-                        `Created hostel ${newHostelCode.toUpperCase()}.`
-                      );
+                      if (serverState !== null) {
+                        void runApi(
+                          '/api/hostels/hostels',
+                          'POST',
+                          {
+                            code: newHostelCode,
+                            name: newHostelName,
+                            branch: newHostelBranch,
+                            occupancyPolicy: newHostelPolicy,
+                            shortDescription: newHostelDesc || 'Official college hostel wing.',
+                            wardenName: newHostelWarden || 'Campus Warden',
+                          },
+                          `Created hostel ${newHostelCode.toUpperCase()}.`
+                        );
+                      } else {
+                        refresh(
+                          hostelsService.createHostel({
+                            code: newHostelCode,
+                            name: newHostelName,
+                            branch: newHostelBranch,
+                            occupancyPolicy: newHostelPolicy,
+                            shortDescription: newHostelDesc || 'Official college hostel wing.',
+                            wardenName: newHostelWarden || 'Campus Warden',
+                            actor: actor.name,
+                          }),
+                          `Created hostel ${newHostelCode.toUpperCase()}.`
+                        );
+                      }
                       setNewHostelCode('');
                       setNewHostelName('');
                       setNewHostelDesc('');
@@ -554,16 +622,30 @@ export default function HostelsServicesPortal() {
                         setFeedback({ type: 'err', text: 'Provide room and bed codes.' });
                         return;
                       }
-                      refresh(
-                        hostelsService.addRoomAndBed({
-                          hostelId: roomHostelId,
-                          roomCode,
-                          floor: roomFloor,
-                          bedCode,
-                          actor: actor.name,
-                        }),
-                        `Added bed ${bedCode.toUpperCase()} to ${roomCode.toUpperCase()}.`
-                      );
+                      if (serverState !== null) {
+                        void runApi(
+                          '/api/hostels/rooms-beds',
+                          'POST',
+                          {
+                            hostelId: roomHostelId,
+                            roomCode,
+                            floor: roomFloor,
+                            capacity: 1,
+                          },
+                          `Added room ${roomCode.toUpperCase()} bed inventory.`
+                        );
+                      } else {
+                        refresh(
+                          hostelsService.addRoomAndBed({
+                            hostelId: roomHostelId,
+                            roomCode,
+                            floor: roomFloor,
+                            bedCode,
+                            actor: actor.name,
+                          }),
+                          `Added bed ${bedCode.toUpperCase()} to ${roomCode.toUpperCase()}.`
+                        );
+                      }
                       setBedCode('');
                     }}
                     className="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-2 rounded-lg text-xs font-extrabold transition"
@@ -643,7 +725,16 @@ export default function HostelsServicesPortal() {
                               <>
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    if (serverState !== null) {
+                                      void runApi(
+                                        `/api/hostels/applications/${app.id}/review`,
+                                        'POST',
+                                        { status: 'APPROVED', note: 'Verified stay dates' },
+                                        `Approved ${app.reference}.`
+                                      );
+                                      return;
+                                    }
                                     refresh(
                                       hostelsService.reviewApplication(
                                         app.id,
@@ -652,15 +743,24 @@ export default function HostelsServicesPortal() {
                                         'Verified stay dates'
                                       ),
                                       `Approved ${app.reference}.`
-                                    )
-                                  }
+                                    );
+                                  }}
                                   className="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold hover:bg-emerald-700"
                                 >
                                   Approve
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    if (serverState !== null) {
+                                      void runApi(
+                                        `/api/hostels/applications/${app.id}/review`,
+                                        'POST',
+                                        { status: 'REJECTED', note: 'Capacity exceeded' },
+                                        `Rejected ${app.reference}.`
+                                      );
+                                      return;
+                                    }
                                     refresh(
                                       hostelsService.reviewApplication(
                                         app.id,
@@ -669,8 +769,8 @@ export default function HostelsServicesPortal() {
                                         'Capacity exceeded'
                                       ),
                                       `Rejected ${app.reference}.`
-                                    )
-                                  }
+                                    );
+                                  }}
                                   className="px-2.5 py-1 rounded bg-red-600 text-white font-bold hover:bg-red-700"
                                 >
                                   Reject
@@ -728,12 +828,21 @@ export default function HostelsServicesPortal() {
                           {role === 'HOSTEL_OFFICER' && al.status === 'RESERVED' && (
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                if (serverState !== null) {
+                                  void runApi(
+                                    `/api/hostels/allocations/${al.id}/check-in`,
+                                    'POST',
+                                    {},
+                                    `Checked in ${al.studentRegNo}.`
+                                  );
+                                  return;
+                                }
                                 refresh(
                                   hostelsService.checkInAllocation(al.id, actor.name),
                                   `Checked in ${al.studentRegNo}.`
-                                )
-                              }
+                                );
+                              }}
                               className="px-2.5 py-1 rounded bg-[#153b70] text-white font-bold hover:bg-[#0f274a]"
                             >
                               Check In
@@ -742,12 +851,21 @@ export default function HostelsServicesPortal() {
                           {role === 'HOSTEL_OFFICER' && al.status === 'CHECKED_IN' && (
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                if (serverState !== null) {
+                                  void runApi(
+                                    `/api/hostels/allocations/${al.id}/check-out`,
+                                    'POST',
+                                    {},
+                                    `Checked out ${al.studentRegNo}.`
+                                  );
+                                  return;
+                                }
                                 refresh(
                                   hostelsService.checkOutAllocation(al.id, actor.name),
                                   `Checked out ${al.studentRegNo}.`
-                                )
-                              }
+                                );
+                              }}
                               className="px-2.5 py-1 rounded bg-red-600 text-white font-bold hover:bg-red-700"
                             >
                               Check Out
@@ -808,6 +926,24 @@ export default function HostelsServicesPortal() {
               <button
                 type="button"
                 onClick={() => {
+                  if (serverState !== null) {
+                    void runApi(
+                      '/api/hostels/applications',
+                      'POST',
+                      {
+                        studentRegNo: 'HCA/STU/2026/001',
+                        studentName: 'Brian Omondi Otieno',
+                        branch: 'Nairobi Main Campus',
+                        hostelId: appHostelId,
+                        startDate: appStart,
+                        endDate: appEnd,
+                        reason: appReason || 'Trimester academic accommodation',
+                      },
+                      'Accommodation application submitted.'
+                    );
+                    setAppReason('');
+                    return;
+                  }
                   refresh(
                     hostelsService.submitApplication({
                       studentRegNo: 'HCA/STU/2026/001',
@@ -880,6 +1016,20 @@ export default function HostelsServicesPortal() {
                       setFeedback({ type: 'err', text: 'Select an approved application and bed.' });
                       return;
                     }
+                    if (serverState !== null) {
+                      void runApi(
+                        '/api/hostels/allocations',
+                        'POST',
+                        {
+                          applicationId: allocAppId,
+                          bedId: allocBedId,
+                          startDate: allocStart,
+                          endDate: allocEnd,
+                        },
+                        'Allocated bed cleanly inside overlap-checked window.'
+                      );
+                      return;
+                    }
                     refresh(
                       hostelsService.allocateBed({
                         applicationId: allocAppId,
@@ -931,6 +1081,21 @@ export default function HostelsServicesPortal() {
                 type="button"
                 onClick={() => {
                   if (!mntTitle.trim()) return;
+                  if (serverState !== null) {
+                    void runApi(
+                      '/api/hostels/maintenance',
+                      'POST',
+                      {
+                        issueTitle: mntTitle,
+                        priority: mntPriority,
+                        hostelId: state.hostels[0]?.id,
+                        roomId: state.rooms[0]?.id,
+                      },
+                      'Maintenance ticket logged.'
+                    );
+                    setMntTitle('');
+                    return;
+                  }
                   refresh(
                     hostelsService.reportMaintenance({
                       studentRegNo: role === 'STUDENT' ? actor.id : 'HCA/STU/2026/001',
@@ -1012,6 +1177,24 @@ export default function HostelsServicesPortal() {
                 type="button"
                 onClick={() => {
                   if (!visName || !visIdNo) return;
+                  if (serverState !== null) {
+                    void runApi(
+                      '/api/hostels/visitors',
+                      'POST',
+                      {
+                        residentRegNo: visResident,
+                        visitorName: visName,
+                        visitorIdNo: visIdNo,
+                        expectedDate: visDate,
+                        purpose: visPurpose || 'Academic / family visit',
+                      },
+                      'Visitor registered for active resident stay window.'
+                    );
+                    setVisName('');
+                    setVisIdNo('');
+                    setVisPurpose('');
+                    return;
+                  }
                   refresh(
                     hostelsService.registerVisitor({
                       residentRegNo: visResident,
@@ -1053,12 +1236,21 @@ export default function HostelsServicesPortal() {
                     {role === 'HOSTEL_OFFICER' && v.status === 'EXPECTED' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/hostels/visitors/${v.id}/transition`,
+                              'POST',
+                              { status: 'CHECKED_IN' },
+                              `${v.visitorName} checked in.`
+                            );
+                            return;
+                          }
                           refresh(
                             hostelsService.transitionVisitor(v.id, 'CHECKED_IN', actor.name),
                             `${v.visitorName} checked in.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-2 py-1 rounded bg-[#153b70] text-white font-bold"
                       >
                         Check In
@@ -1067,12 +1259,21 @@ export default function HostelsServicesPortal() {
                     {role === 'HOSTEL_OFFICER' && v.status === 'CHECKED_IN' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/hostels/visitors/${v.id}/transition`,
+                              'POST',
+                              { status: 'CHECKED_OUT' },
+                              `${v.visitorName} checked out.`
+                            );
+                            return;
+                          }
                           refresh(
                             hostelsService.transitionVisitor(v.id, 'CHECKED_OUT', actor.name),
                             `${v.visitorName} checked out.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-2 py-1 rounded bg-slate-700 text-white font-bold"
                       >
                         Check Out
@@ -1138,12 +1339,21 @@ export default function HostelsServicesPortal() {
                     {chg.status === 'DRAFT' && role !== 'STUDENT' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/hostels/charges/${chg.id}/approve`,
+                              'POST',
+                              { decision: 'APPROVE' },
+                              `Approved charge ${chg.chargeRef}.`
+                            );
+                            return;
+                          }
                           refresh(
                             hostelsService.approveCharge(chg.id, actor.id, actor.name),
                             `Approved charge ${chg.chargeRef}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
                       >
                         Approve Charge
@@ -1152,12 +1362,21 @@ export default function HostelsServicesPortal() {
                     {chg.status === 'APPROVED' && role === 'FINANCE_OFFICER' && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/hostels/charges/${chg.id}/invoice`,
+                              'POST',
+                              {},
+                              `Generated draft invoice for ${chg.chargeRef}.`
+                            );
+                            return;
+                          }
                           refresh(
                             hostelsService.generateDraftInvoice(chg.id, actor.name),
                             `Generated draft invoice for ${chg.chargeRef}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1.5 rounded-lg bg-[#153b70] hover:bg-[#0f274a] text-white font-bold"
                       >
                         Generate Draft Invoice
@@ -1201,7 +1420,23 @@ export default function HostelsServicesPortal() {
                 />
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    if (serverState !== null) {
+                      const alloc = state.allocations.find((a) => a.id === chgAllocId) ?? state.allocations[0];
+                      void runApi(
+                        '/api/hostels/charges',
+                        'POST',
+                        {
+                          allocationId: alloc?.id ?? chgAllocId,
+                          studentRegNo: alloc?.studentRegNo ?? 'HCA/STU/2026/001',
+                          studentName: alloc?.studentName ?? 'Hostel Resident',
+                          description: chgDesc,
+                          amount: Number(chgAmount),
+                        },
+                        'Draft accommodation charge created.'
+                      );
+                      return;
+                    }
                     refresh(
                       hostelsService.createDraftCharge({
                         allocationId: chgAllocId,
@@ -1211,8 +1446,8 @@ export default function HostelsServicesPortal() {
                         actorName: actor.name,
                       }),
                       'Draft accommodation charge created; switch to Finance Officer to approve.'
-                    )
-                  }
+                    );
+                  }}
                   className="w-full bg-[#153b70] hover:bg-[#0f274a] text-white py-2 rounded-lg text-xs font-extrabold"
                 >
                   Create Draft Charge
@@ -1270,12 +1505,21 @@ export default function HostelsServicesPortal() {
                       {role === 'STUDENT_SERVICES_OFFICER' && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (serverState !== null) {
+                              void runApi(
+                                `/api/hostels/support-cases/${req.id}/assign`,
+                                'POST',
+                                {},
+                                `Assigned restricted case ${req.caseRef}.`
+                              );
+                              return;
+                            }
                             refresh(
                               hostelsService.assignSupportRequest(req.id, actor.id, actor.name),
                               `Assigned restricted case ${req.caseRef} to ${actor.name}.`
-                            )
-                          }
+                            );
+                          }}
                           className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white font-bold hover:bg-[#0f274a]"
                         >
                           Assign to Me &amp; Unmask
@@ -1337,11 +1581,22 @@ export default function HostelsServicesPortal() {
                       <button
                         type="button"
                         onClick={() => {
+                          const note = welUpdateNote[req.id] || 'Case follow-up logged.';
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/hostels/support-cases/${req.id}/updates`,
+                              'POST',
+                              { note, status: 'IN_PROGRESS' },
+                              `Updated ${req.caseRef}.`
+                            );
+                            setWelUpdateNote((prev) => ({ ...prev, [req.id]: '' }));
+                            return;
+                          }
                           refresh(
                             hostelsService.addSupportUpdate(
                               req.id,
                               actor.name,
-                              welUpdateNote[req.id] || 'Case follow-up logged.',
+                              note,
                               'IN_PROGRESS'
                             ),
                             `Updated ${req.caseRef}.`
@@ -1354,7 +1609,16 @@ export default function HostelsServicesPortal() {
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/hostels/support-cases/${req.id}/updates`,
+                              'POST',
+                              { note: 'Support plan completed and closed.', status: 'RESOLVED' },
+                              `Resolved ${req.caseRef}.`
+                            );
+                            return;
+                          }
                           refresh(
                             hostelsService.addSupportUpdate(
                               req.id,
@@ -1363,8 +1627,8 @@ export default function HostelsServicesPortal() {
                               'RESOLVED' as SupportRequestStatus
                             ),
                             `Resolved ${req.caseRef}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold"
                       >
                         Resolve
@@ -1419,6 +1683,22 @@ export default function HostelsServicesPortal() {
               type="button"
               onClick={() => {
                 if (!welSubject || !welDesc) return;
+                if (serverState !== null) {
+                  void runApi(
+                    '/api/hostels/support-cases',
+                    'POST',
+                    {
+                      category: welCategory,
+                      restricted: welSensitive,
+                      subject: welSubject,
+                      description: welDesc,
+                    },
+                    'Support case submitted cleanly.'
+                  );
+                  setWelSubject('');
+                  setWelDesc('');
+                  return;
+                }
                 refresh(
                   hostelsService.submitSupportRequest({
                     studentRegNo: 'HCA/STU/2026/001',
@@ -1491,6 +1771,23 @@ export default function HostelsServicesPortal() {
                   type="button"
                   onClick={() => {
                     if (!annTitle || !annBody) return;
+                    if (serverState !== null) {
+                      void runApi(
+                        '/api/hostels/announcements',
+                        'POST',
+                        {
+                          title: annTitle,
+                          body: annBody,
+                          branch: annBranch,
+                          hostelId: annAudience === 'HOSTEL_RESIDENTS' ? state.hostels[0]?.id : undefined,
+                          audience: annAudience,
+                        },
+                        'Announcement published.'
+                      );
+                      setAnnTitle('');
+                      setAnnBody('');
+                      return;
+                    }
                     refresh(
                       hostelsService.publishAnnouncement({
                         title: annTitle,

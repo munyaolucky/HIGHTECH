@@ -1,7 +1,17 @@
-import { useContext, useEffect, useState } from 'react';
-import { Bell, ClipboardList, Home, Menu, User } from 'lucide-react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, CalendarDays, CheckCircle, ClipboardList, Home, Menu } from 'lucide-react';
 import { AuthContext } from '../../auth/AuthProvider';
+import CommandPaletteModal, { type CommandPaletteItem } from '../../components/CommandPaletteModal';
 import { PortalConfirmDialog } from '../../components/ui/PortalUI';
+import { useTheme } from '../../context/ThemeContext';
+import {
+  buildPermittedNavigationTree,
+  createDefaultUserUiPreferences,
+  type NavGroupId,
+  type NavNode,
+  type ResolvedNavGroup,
+  type UserUiPreferences,
+} from '../../config/navigationTree';
 import {
   STAFF_ACCOUNTS,
   type StaffRole,
@@ -28,6 +38,8 @@ interface Props {
   onLogout: () => void;
 }
 
+const PREFS_STORAGE_PREFIX = 'hitech_staff_ui_prefs_v1_';
+
 export default function StaffLayout({
   role,
   initialPath = '/staff/dashboard',
@@ -37,10 +49,39 @@ export default function StaffLayout({
   onLogout,
 }: Props) {
   const authCtx = useContext(AuthContext);
+  const { toggleTheme } = useTheme();
+  const actualRole = (authCtx?.user?.primaryRole ?? role).toUpperCase();
+  const userId = authCtx?.user?.uid ?? `role-${role}`;
+
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activePath, setActivePath] = useState(initialPath);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  const [preferences, setPreferences] = useState<UserUiPreferences>(() => {
+    try {
+      const saved = window.localStorage.getItem(`${PREFS_STORAGE_PREFIX}${userId}`);
+      if (saved) {
+        return {
+          ...createDefaultUserUiPreferences(userId),
+          ...(JSON.parse(saved) as Partial<UserUiPreferences>),
+          userId,
+        };
+      }
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+    return createDefaultUserUiPreferences(userId);
+  });
+
+  const [serverGroups, setServerGroups] = useState<ResolvedNavGroup[] | null>(null);
+  const [serverItems, setServerItems] = useState<NavNode[] | null>(null);
+  const [badgesByPath, setBadgesByPath] = useState<Record<string, number>>({});
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<string | null>(null);
+  const [sessionWarningMinutes, setSessionWarningMinutes] = useState(15);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState<string | undefined>(undefined);
+  const appliedInitialLandingRef = useRef(false);
 
   useEffect(() => {
     setActivePath(initialPath);
@@ -77,40 +118,315 @@ export default function StaffLayout({
       ? selectedCampus
       : account?.campus ?? 'Nairobi Main Campus';
 
+  const fallbackTree = useMemo(
+    () =>
+      buildPermittedNavigationTree({
+        role,
+        actualRole,
+        permissions: account?.permissions ?? [],
+      }),
+    [role, actualRole, account?.permissions]
+  );
+
+  const effectiveGroups = serverGroups ?? fallbackTree.groups;
+  const effectiveItems = serverItems ?? fallbackTree.items;
+
+  const loadNavigationAndIndicators = useCallback(async () => {
+    try {
+      const [navRes, indRes] = await Promise.all([
+        fetch('/api/portal/navigation', { credentials: 'include' }),
+        fetch('/api/portal/navigation/indicators', { credentials: 'include' }),
+      ]);
+
+      if (navRes.ok) {
+        const navJson = (await navRes.json()) as {
+          success?: boolean;
+          data?: {
+            groups: ResolvedNavGroup[];
+            items: NavNode[];
+            defaultLandingPath: string;
+            preferences: UserUiPreferences;
+            sessionExpiresAt: string;
+            sessionWarningMinutes: number;
+            maintenanceMode: boolean;
+            maintenanceMessage?: string;
+          };
+        };
+        if (navJson.success && navJson.data) {
+          setServerGroups(navJson.data.groups);
+          setServerItems(navJson.data.items);
+          setSessionExpiresAt(navJson.data.sessionExpiresAt);
+          setSessionWarningMinutes(navJson.data.sessionWarningMinutes ?? 15);
+          setMaintenanceMode(Boolean(navJson.data.maintenanceMode));
+          setMaintenanceMessage(navJson.data.maintenanceMessage);
+
+          if (navJson.data.preferences) {
+            setPreferences(navJson.data.preferences);
+            try {
+              window.localStorage.setItem(
+                `${PREFS_STORAGE_PREFIX}${userId}`,
+                JSON.stringify(navJson.data.preferences)
+              );
+            } catch {
+              // Ignore localStorage error
+            }
+          }
+
+          if (!appliedInitialLandingRef.current) {
+            appliedInitialLandingRef.current = true;
+            const preferred = navJson.data.preferences?.defaultLandingPath;
+            const targetLanding =
+              preferred &&
+              preferred !== '/staff/dashboard' &&
+              navJson.data.items.some((i) => i.path === preferred)
+                ? preferred
+                : navJson.data.defaultLandingPath;
+            if (
+              initialPath === '/staff/dashboard' &&
+              targetLanding &&
+              targetLanding !== '/staff/dashboard'
+            ) {
+              setActivePath(targetLanding);
+            }
+          }
+        }
+      }
+
+      if (indRes.ok) {
+        const indJson = (await indRes.json()) as {
+          success?: boolean;
+          data?: { badgesByPath?: Record<string, number> };
+        };
+        if (indJson.success && indJson.data?.badgesByPath) {
+          setBadgesByPath(indJson.data.badgesByPath);
+        }
+      }
+    } catch {
+      // Fallback tree remains active if offline
+    }
+  }, [initialPath, userId]);
+
+  useEffect(() => {
+    void loadNavigationAndIndicators();
+  }, [loadNavigationAndIndicators, role, actualRole]);
+
+  // Global keyboard shortcuts: Cmd/Ctrl + K for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const persistPreferences = useCallback(
+    async (patch: Partial<UserUiPreferences>) => {
+      setPreferences((curr) => {
+        const next = { ...curr, ...patch, updatedAt: new Date().toISOString() };
+        try {
+          window.localStorage.setItem(`${PREFS_STORAGE_PREFIX}${userId}`, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        return next;
+      });
+
+      try {
+        const res = await fetch('/api/portal/navigation/preferences', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patch),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { success?: boolean; data?: UserUiPreferences };
+          if (json.success && json.data) {
+            setPreferences(json.data);
+          }
+        }
+      } catch {
+        // Optimistic local state already applied
+      }
+    },
+    [userId]
+  );
+
+  const handleNavigate = useCallback(
+    (path: string) => {
+      setActivePath(path);
+      const matched = effectiveItems.find((i) => i.path === path);
+      const label = matched?.label ?? path.split('/').pop() ?? 'Workspace';
+
+      setPreferences((curr) => ({
+        ...curr,
+        recentPages: [
+          { path, label, visitedAt: new Date().toISOString() },
+          ...curr.recentPages.filter((r) => r.path !== path),
+        ].slice(0, 8),
+      }));
+
+      void fetch('/api/portal/navigation/recent', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, label }),
+      }).catch(() => {});
+    },
+    [effectiveItems]
+  );
+
+  const handleToggleFavorite = useCallback(
+    (path: string) => {
+      const nextFavs = preferences.favorites.includes(path)
+        ? preferences.favorites.filter((p) => p !== path)
+        : [...preferences.favorites, path];
+      void persistPreferences({ favorites: nextFavs });
+    },
+    [preferences.favorites, persistPreferences]
+  );
+
+  const handleToggleGroup = useCallback(
+    (groupId: NavGroupId) => {
+      const nextGroups = preferences.expandedGroups.includes(groupId)
+        ? preferences.expandedGroups.filter((g) => g !== groupId)
+        : [...preferences.expandedGroups, groupId];
+      void persistPreferences({ expandedGroups: nextGroups });
+    },
+    [preferences.expandedGroups, persistPreferences]
+  );
+
+  const handleExtendSession = useCallback(async () => {
+    const res = await fetch('/api/portal/navigation/extend-session', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        success?: boolean;
+        data?: { expiresAt?: string };
+      };
+      if (json.success && json.data?.expiresAt) {
+        setSessionExpiresAt(json.data.expiresAt);
+      }
+    }
+  }, []);
+
+  const commandItems = useMemo<CommandPaletteItem[]>(() => {
+    const navEntries: CommandPaletteItem[] = effectiveItems.map((item) => ({
+      id: `cmd-${item.path}`,
+      label: item.label,
+      description: item.description,
+      category: item.group.replaceAll('_', ' ').toUpperCase(),
+      keywords: item.keywords.join(' '),
+      badgeCount: badgesByPath[item.path],
+      isFavorite: preferences.favorites.includes(item.path),
+      isRecent: preferences.recentPages.some((r) => r.path === item.path),
+      onSelect: () => handleNavigate(item.path),
+    }));
+
+    navEntries.push(
+      {
+        id: 'cmd-toggle-theme',
+        label: 'Toggle Dark / Light Mode',
+        description: 'Switch portal visual color scheme',
+        category: 'INTERFACE',
+        keywords: 'theme dark light appearance',
+        onSelect: toggleTheme,
+      },
+      {
+        id: 'cmd-toggle-sidebar',
+        label: preferences.sidebarCollapsed ? 'Expand Navigation Sidebar' : 'Collapse Navigation Sidebar',
+        description: 'Toggle compact icon-rail vs full menu sidebar',
+        category: 'INTERFACE',
+        keywords: 'sidebar collapse expand menu',
+        onSelect: () => void persistPreferences({ sidebarCollapsed: !preferences.sidebarCollapsed }),
+      }
+    );
+
+    return navEntries;
+  }, [
+    effectiveItems,
+    badgesByPath,
+    preferences.favorites,
+    preferences.recentPages,
+    preferences.sidebarCollapsed,
+    handleNavigate,
+    toggleTheme,
+    persistPreferences,
+  ]);
+
   return (
     <div className="min-h-screen bg-[#F4F7FB] dark:bg-[#0b1424] text-slate-900 dark:text-slate-100 flex">
       <StaffSidebar
         role={role}
+        actualRole={actualRole}
         activePath={activePath}
-        onNavigate={setActivePath}
+        onNavigate={handleNavigate}
         permissions={account?.permissions ?? []}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
-        collapsed={sidebarCollapsed}
+        collapsed={preferences.sidebarCollapsed}
+        sidebarWidth={preferences.sidebarWidth}
+        density={preferences.density}
+        language={preferences.language}
+        groups={effectiveGroups}
+        badgesByPath={badgesByPath}
+        favorites={preferences.favorites}
+        recentPages={preferences.recentPages}
+        expandedGroups={preferences.expandedGroups}
+        onToggleGroup={handleToggleGroup}
+        onToggleFavorite={handleToggleFavorite}
       />
 
       <div className="flex min-h-screen flex-1 flex-col min-w-0 pb-20 lg:pb-0">
         <StaffHeader
           staffName={account?.fullName ?? authCtx?.user?.fullName ?? 'Unconfigured Staff Account'}
           staffRole={role}
+          actualRole={actualRole}
+          activePath={activePath}
           activeCampus={activeCampus}
           allowedCampuses={account?.allowedCampuses ?? ['Nairobi Main Campus']}
           permissions={account?.permissions ?? []}
-          sidebarCollapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          permittedItems={effectiveItems}
+          badgesByPath={badgesByPath}
+          language={preferences.language}
+          sessionExpiresAt={sessionExpiresAt}
+          sessionWarningMinutes={sessionWarningMinutes}
+          maintenanceMode={maintenanceMode}
+          maintenanceMessage={maintenanceMessage}
+          sidebarCollapsed={preferences.sidebarCollapsed}
+          onToggleCollapse={() =>
+            void persistPreferences({ sidebarCollapsed: !preferences.sidebarCollapsed })
+          }
           onCampusChange={setSelectedCampus}
+          onLanguageChange={(language) => void persistPreferences({ language })}
+          onExtendSession={handleExtendSession}
+          onOpenCommandPalette={() => setCommandOpen(true)}
           onMenuClick={() => setMobileOpen(true)}
-          onNavigate={setActivePath}
+          onNavigate={handleNavigate}
           onRequestLogout={() => setLogoutConfirmOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-7">
+        <main
+          className={`mx-auto w-full max-w-[1600px] flex-1 ${
+            preferences.density === 'compact' ? 'p-3 md:p-4' : 'p-4 md:p-7'
+          }`}
+        >
           <StaffDashboardRouter
             role={role}
+            actualRole={actualRole}
             user={account}
             activePath={activePath}
             activeCampus={activeCampus}
-            onNavigate={setActivePath}
+            preferences={preferences}
+            badgesByPath={badgesByPath}
+            permittedItems={effectiveItems}
+            onUpdatePreferences={persistPreferences}
+            onNavigationConfigChanged={loadNavigationAndIndicators}
+            onNavigate={handleNavigate}
             onSwitchPortal={onSwitchPortal}
             onOpenActivationPage={onOpenActivationPage}
             onOpenPublicPreview={onOpenPublicPreview}
@@ -131,7 +447,7 @@ export default function StaffLayout({
         <button
           type="button"
           aria-current={activePath === '/staff/dashboard' ? 'page' : undefined}
-          onClick={() => setActivePath('/staff/dashboard')}
+          onClick={() => handleNavigate('/staff/dashboard')}
           className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
             activePath === '/staff/dashboard'
               ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
@@ -144,7 +460,7 @@ export default function StaffLayout({
         <button
           type="button"
           aria-current={activePath === '/staff/tasks' ? 'page' : undefined}
-          onClick={() => setActivePath('/staff/tasks')}
+          onClick={() => handleNavigate('/staff/tasks')}
           className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
             activePath === '/staff/tasks'
               ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
@@ -156,29 +472,29 @@ export default function StaffLayout({
         </button>
         <button
           type="button"
-          aria-current={activePath === '/staff/notifications' ? 'page' : undefined}
-          onClick={() => setActivePath('/staff/notifications')}
+          aria-current={activePath === '/staff/approvals' ? 'page' : undefined}
+          onClick={() => handleNavigate('/staff/approvals')}
           className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
-            activePath === '/staff/notifications'
+            activePath === '/staff/approvals'
               ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          <Bell size={18} aria-hidden="true" />
-          <span>Notices</span>
+          <CheckCircle size={18} aria-hidden="true" />
+          <span>Approvals</span>
         </button>
         <button
           type="button"
-          aria-current={activePath === '/staff/profile' ? 'page' : undefined}
-          onClick={() => setActivePath('/staff/profile')}
+          aria-current={activePath === '/staff/calendar' ? 'page' : undefined}
+          onClick={() => handleNavigate('/staff/calendar')}
           className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
-            activePath === '/staff/profile'
+            activePath === '/staff/calendar'
               ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          <User size={18} aria-hidden="true" />
-          <span>Profile</span>
+          <CalendarDays size={18} aria-hidden="true" />
+          <span>Calendar</span>
         </button>
         <button
           type="button"
@@ -194,6 +510,12 @@ export default function StaffLayout({
           <span>Menu</span>
         </button>
       </nav>
+
+      <CommandPaletteModal
+        isOpen={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        items={commandItems}
+      />
 
       <PortalConfirmDialog
         isOpen={logoutConfirmOpen}

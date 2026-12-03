@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { portalApiJson } from '../../lib/portalApi';
 import {
   FileArchive,
   ShieldCheck,
@@ -51,8 +52,29 @@ export default function QualityReportsPortal() {
   const [tick, setTick] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const [serverState, setServerState] = useState<ReturnType<typeof qualityDocsReportsService.getState> | null>(null);
+
+  const syncFromServer = async () => {
+    const res = await portalApiJson<ReturnType<typeof qualityDocsReportsService.getState>>('/api/quality/state');
+    if (res.ok && res.data) {
+      setServerState(res.data);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    let active = true;
+    portalApiJson<ReturnType<typeof qualityDocsReportsService.getState>>('/api/quality/state').then((res) => {
+      if (active && res.ok && res.data) setServerState(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const actor = ACTORS[role];
-  const state = qualityDocsReportsService.getState();
+  const state = serverState ?? qualityDocsReportsService.getState();
   const hostelsState = hostelsService.getState();
   const hrState = hrService.getState();
   const communityState = communityService.getState();
@@ -87,7 +109,17 @@ export default function QualityReportsPortal() {
     }
   };
 
-  const handleDownloadCsv = (type: string) => {
+  const runApi = async (url: string, body: unknown, okMsg: string) => {
+    const res = await portalApiJson(url, { method: 'POST', body });
+    if (res.ok) {
+      await syncFromServer();
+      setFeedback({ type: 'ok', text: okMsg });
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Rejected by policy guardrail.' });
+    }
+  };
+
+  const handleDownloadCsv = async (type: string) => {
     const check = qualityDocsReportsService.validateDateWindow(fromDate, toDate);
     if (!check.ok) {
       setFeedback({ type: 'err', text: check.error! });
@@ -95,7 +127,24 @@ export default function QualityReportsPortal() {
     }
 
     let csv = '';
-    if (type === 'finance') {
+    if (serverState !== null && type === 'finance') {
+      try {
+        const res = await fetch(
+          `/api/quality/reports/export?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&currency=KES`,
+          { credentials: 'include' }
+        );
+        if (!res.ok) {
+          const errPayload = (await res.json().catch(() => ({}))) as { error?: string };
+          setFeedback({ type: 'err', text: errPayload.error || 'Server CSV export failed.' });
+          return;
+        }
+        csv = await res.text();
+      } catch {
+        csv = '';
+      }
+    }
+
+    if (!csv && type === 'finance') {
       // Strictly grouped by currency without mixing totals (per REPORTS-ANALYTICS.md)
       csv = buildSafeCsv(
         ['Currency', 'Invoice Count', 'Invoiced Total', 'Collected Total', 'Campus Scope'],
@@ -307,7 +356,18 @@ export default function QualityReportsPortal() {
                     <>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/quality/documents/${doc.id}/review`,
+                              {
+                                status: 'APPROVED',
+                                note: 'Verified against institutional repository standards',
+                              },
+                              `Approved document ${doc.reference}.`
+                            );
+                            return;
+                          }
                           run(
                             qualityDocsReportsService.reviewDocument({
                               docId: doc.id,
@@ -317,15 +377,26 @@ export default function QualityReportsPortal() {
                               note: 'Verified against institutional repository standards',
                             }),
                             `Approved document ${doc.reference}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1 rounded bg-emerald-700 text-white font-bold"
                       >
                         Approve Document
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (serverState !== null) {
+                            void runApi(
+                              `/api/quality/documents/${doc.id}/review`,
+                              {
+                                status: 'CHANGES_REQUESTED',
+                                note: 'Upload signed cover sheet',
+                              },
+                              `Requested changes on ${doc.reference}.`
+                            );
+                            return;
+                          }
                           run(
                             qualityDocsReportsService.reviewDocument({
                               docId: doc.id,
@@ -335,8 +406,8 @@ export default function QualityReportsPortal() {
                               note: 'Upload signed cover sheet',
                             }),
                             `Requested changes on ${doc.reference}.`
-                          )
-                        }
+                          );
+                        }}
                         className="px-3 py-1 rounded bg-amber-600 text-white font-bold"
                       >
                         Request Changes
@@ -356,6 +427,18 @@ export default function QualityReportsPortal() {
                     type="button"
                     onClick={() => {
                       if (!grantEmail[doc.id]) return;
+                      if (serverState !== null) {
+                        void runApi(
+                          `/api/quality/documents/${doc.id}/grants`,
+                          {
+                            granteeEmail: grantEmail[doc.id],
+                            expiresAt: '2026-12-31',
+                            canDownload: false,
+                          },
+                          `Granted preview-only expiring access to ${grantEmail[doc.id]}.`
+                        );
+                        return;
+                      }
                       run(
                         qualityDocsReportsService.grantDocumentAccess(
                           doc.id,
@@ -421,6 +504,21 @@ export default function QualityReportsPortal() {
               type="button"
               onClick={() => {
                 if (!docTitle) return;
+                if (serverState !== null) {
+                  void runApi(
+                    '/api/quality/documents',
+                    {
+                      title: docTitle,
+                      category: docCat,
+                      branch: 'Nairobi Main Campus',
+                      fileName: docFileName,
+                      accessPolicy: docPolicy,
+                    },
+                    'Uploaded document to private repository (status: PENDING_REVIEW).'
+                  );
+                  setDocTitle('');
+                  return;
+                }
                 run(
                   qualityDocsReportsService.uploadDocument({
                     title: docTitle,
@@ -473,7 +571,15 @@ export default function QualityReportsPortal() {
                       {rev.status !== 'APPROVED_CLOSED' && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (serverState !== null) {
+                              void runApi(
+                                `/api/quality/reviews/${rev.id}/close`,
+                                {},
+                                `Approved & closed accreditation review cycle ${rev.code}.`
+                              );
+                              return;
+                            }
                             run(
                               qualityDocsReportsService.closeReviewCycle(
                                 rev.id,
@@ -481,8 +587,8 @@ export default function QualityReportsPortal() {
                                 actor.name
                               ),
                               `Approved & closed accreditation review cycle ${rev.code}.`
-                            )
-                          }
+                            );
+                          }}
                           className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold"
                         >
                           Independent Close Review
@@ -515,7 +621,15 @@ export default function QualityReportsPortal() {
                           {ev.status === 'PENDING' && (
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                if (serverState !== null) {
+                                  void runApi(
+                                    `/api/quality/evidence/${ev.id}/verify`,
+                                    { status: 'VERIFIED' },
+                                    'Verified quality evidence independently.'
+                                  );
+                                  return;
+                                }
                                 run(
                                   qualityDocsReportsService.verifyEvidence(
                                     ev.id,
@@ -523,8 +637,8 @@ export default function QualityReportsPortal() {
                                     actor.name
                                   ),
                                   'Verified quality evidence independently.'
-                                )
-                              }
+                                );
+                              }}
                               className="px-2.5 py-1 rounded bg-emerald-700 text-white font-bold"
                             >
                               Verify Evidence
@@ -569,7 +683,15 @@ export default function QualityReportsPortal() {
                               {act.status === 'SUBMITTED_FOR_VERIFICATION' && (
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    if (serverState !== null) {
+                                      void runApi(
+                                        `/api/quality/findings/${fnd.id}/actions/${act.id}/verify`,
+                                        {},
+                                        'Corrective action independently verified.'
+                                      );
+                                      return;
+                                    }
                                     run(
                                       qualityDocsReportsService.verifyFindingAction(
                                         fnd.id,
@@ -577,8 +699,8 @@ export default function QualityReportsPortal() {
                                         actor.userId
                                       ),
                                       'Corrective action independently verified.'
-                                    )
-                                  }
+                                    );
+                                  }}
                                   className="px-2.5 py-1 rounded bg-emerald-700 text-white font-bold"
                                 >
                                   Verify Action
@@ -598,15 +720,22 @@ export default function QualityReportsPortal() {
                             />
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                const note =
+                                  closureNote || 'All corrective actions independently verified.';
+                                if (serverState !== null) {
+                                  void runApi(
+                                    `/api/quality/findings/${fnd.id}/close`,
+                                    { closureNote: note },
+                                    'Closed finding cleanly.'
+                                  );
+                                  return;
+                                }
                                 run(
-                                  qualityDocsReportsService.closeFinding(
-                                    fnd.id,
-                                    closureNote || 'All corrective actions independently verified.'
-                                  ),
+                                  qualityDocsReportsService.closeFinding(fnd.id, note),
                                   'Closed finding cleanly.'
-                                )
-                              }
+                                );
+                              }}
                               className="px-3 py-1 rounded bg-[#153b70] text-white font-bold"
                             >
                               Close Finding
@@ -669,7 +798,20 @@ export default function QualityReportsPortal() {
             />
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                if (serverState !== null) {
+                  void runApi(
+                    '/api/quality/evidence',
+                    {
+                      reviewId: evReviewId,
+                      standardCode: evStdCode,
+                      documentId: evDocId,
+                      summary: evSummary || 'Accreditation compliance evidence mapping',
+                    },
+                    'Linked document as quality evidence (pending independent verification).'
+                  );
+                  return;
+                }
                 run(
                   qualityDocsReportsService.linkQualityEvidence({
                     reviewId: evReviewId,
@@ -680,8 +822,8 @@ export default function QualityReportsPortal() {
                     submitterName: actor.name,
                   }),
                   'Linked document as quality evidence (pending independent verification).'
-                )
-              }
+                );
+              }}
               className="w-full bg-[#153b70] text-white py-2 rounded-lg text-xs font-extrabold"
             >
               Link Evidence

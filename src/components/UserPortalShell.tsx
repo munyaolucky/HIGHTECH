@@ -1,19 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Bell,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Command,
   GraduationCap,
   Home,
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   ShieldCheck,
   Sparkles,
+  Star,
   Sun,
   X,
 } from 'lucide-react';
+import CommandPaletteModal, { type CommandPaletteItem } from './CommandPaletteModal';
 import ScrollView from './ScrollView';
 import StaffEventFeedPane from './StaffEventFeedPane';
 import StaffIdentityDrawer from './StaffIdentityDrawer';
@@ -82,8 +90,10 @@ export default function UserPortalShell({
   const ctx = usePortalShellContext();
   const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarSearch, setSidebarSearch] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
+  const [commandOpen, setCommandOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [eventFeedOpen, setEventFeedOpen] = useState(false);
   const [identityDrawerOpen, setIdentityDrawerOpen] = useState(false);
@@ -94,6 +104,10 @@ export default function UserPortalShell({
 
   const isOverview = ctx?.overviewOpenByRole[config.role] ?? true;
   const activeTab = ctx?.tabsByRole[config.role] ?? config.defaultTab;
+  const sidebarCollapsed = ctx?.sidebarCollapsed ?? false;
+  const favorites = ctx?.favoritesByRole[config.role] ?? [];
+  const recentTabIds = ctx?.recentByRole[config.role] ?? [];
+  const collapsedGroups = ctx?.collapsedGroupsByRole[config.role] ?? [];
 
   useEffect(() => {
     const syncUnread = () => {
@@ -105,10 +119,14 @@ export default function UserPortalShell({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
         setSidebarOpen(false);
         setMobileSearchOpen(false);
         setSearchValue('');
+        setCommandOpen(false);
         setLogoutModalOpen(false);
         setEventFeedOpen(false);
         setIdentityDrawerOpen(false);
@@ -133,11 +151,41 @@ export default function UserPortalShell({
     setSearchValue('');
   };
 
-  const groupedItems = config.navItems.reduce<Record<string, SidebarNavItem[]>>((acc, item) => {
+  const filteredSidebarItems = useMemo(() => {
+    const q = sidebarSearch.trim().toLowerCase();
+    if (!q) return config.navItems;
+    return config.navItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.keywords.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q)
+    );
+  }, [config.navItems, sidebarSearch]);
+
+  const groupedItems = filteredSidebarItems.reduce<Record<string, SidebarNavItem[]>>((acc, item) => {
     if (!acc[item.group]) acc[item.group] = [];
     acc[item.group].push(item);
     return acc;
   }, {});
+
+  const favoriteItems = useMemo(() => {
+    if (sidebarSearch.trim()) return [];
+    const byId = new Map(config.navItems.map((item) => [item.id, item]));
+    return favorites
+      .map((id) => byId.get(id))
+      .filter((item): item is SidebarNavItem => Boolean(item));
+  }, [config.navItems, favorites, sidebarSearch]);
+
+  const recentItems = useMemo(() => {
+    if (sidebarSearch.trim()) return [];
+    const byId = new Map(config.navItems.map((item) => [item.id, item]));
+    return recentTabIds
+      .map((id) => byId.get(id))
+      .filter((item): item is SidebarNavItem => Boolean(item))
+      .filter((item) => !favorites.includes(item.id))
+      .slice(0, 4);
+  }, [config.navItems, recentTabIds, favorites, sidebarSearch]);
 
   const searchMatches = searchValue.trim()
     ? config.navItems.filter(
@@ -147,6 +195,43 @@ export default function UserPortalShell({
           item.description.toLowerCase().includes(searchValue.toLowerCase())
       )
     : [];
+
+  const activeNavItem = useMemo(
+    () => config.navItems.find((item) => item.id === activeTab),
+    [config.navItems, activeTab]
+  );
+
+  const commandPaletteItems = useMemo<CommandPaletteItem[]>(() => {
+    const items: CommandPaletteItem[] = [
+      {
+        id: 'overview',
+        label: 'My Dashboard Overview',
+        description: `${config.portalTitle} summary and quick access tiles`,
+        category: 'OVERVIEW',
+        keywords: 'home overview dashboard',
+        onSelect: openOverview,
+      },
+      ...config.navItems.map((item) => ({
+        id: item.id,
+        label: item.label,
+        description: item.description,
+        category: item.group.toUpperCase(),
+        keywords: item.keywords,
+        isFavorite: favorites.includes(item.id),
+        isRecent: recentTabIds.includes(item.id),
+        onSelect: () => selectTab(item.id),
+      })),
+      {
+        id: 'toggle-theme',
+        label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`,
+        description: 'Toggle portal visual appearance',
+        category: 'INTERFACE',
+        keywords: 'theme dark light',
+        onSelect: toggleTheme,
+      },
+    ];
+    return items;
+  }, [config.navItems, config.portalTitle, favorites, recentTabIds, theme]);
 
   const initials = config.userName
     .split(' ')
@@ -159,7 +244,7 @@ export default function UserPortalShell({
     <div className="min-h-screen bg-[#f5f8fd] dark:bg-[#0b1424] text-[#102b55] dark:text-slate-100 font-sans flex flex-col transition-colors">
       {/* TOP USER WORKSPACE BAR */}
       <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             aria-label={sidebarOpen ? 'Close workspace menu' : 'Open workspace menu'}
@@ -172,6 +257,15 @@ export default function UserPortalShell({
 
           <button
             type="button"
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => ctx?.toggleSidebarCollapsed?.()}
+            className="hidden lg:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
+
+          <button
+            type="button"
             onClick={openOverview}
             className="flex items-center gap-3 text-left min-w-0"
           >
@@ -179,9 +273,17 @@ export default function UserPortalShell({
               <GraduationCap size={22} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-extrabold text-[#092c60] dark:text-white tracking-tight truncate">
-                {config.portalTitle}
-              </h2>
+              <div className="flex items-center gap-1.5 text-sm sm:text-base font-extrabold text-[#092c60] dark:text-white tracking-tight truncate">
+                <span className="truncate">{config.portalTitle}</span>
+                {!isOverview && activeNavItem && (
+                  <>
+                    <ChevronRight size={14} className="text-slate-400 shrink-0 hidden sm:inline" />
+                    <span className="text-xs sm:text-sm font-semibold text-[#1769AA] dark:text-blue-300 truncate hidden sm:inline">
+                      {activeNavItem.label}
+                    </span>
+                  </>
+                )}
+              </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate hidden sm:block">
                 {config.portalSubtitle}
               </p>
@@ -189,10 +291,10 @@ export default function UserPortalShell({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* LIVE SECTION SEARCH (DESKTOP) */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* LIVE SECTION SEARCH + COMMAND PALETTE TRIGGER (DESKTOP) */}
           <div className="relative hidden md:block">
-            <div className="w-56 h-9 px-3 bg-[#f5f8fc] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center gap-2 text-slate-600 dark:text-slate-300 focus-within:border-[#0866d7] focus-within:ring-2 focus-within:ring-[#0866d7]/20">
+            <div className="w-60 h-9 px-3 bg-[#f5f8fc] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center gap-2 text-slate-600 dark:text-slate-300 focus-within:border-[#0866d7] focus-within:ring-2 focus-within:ring-[#0866d7]/20">
               <Search size={14} className="shrink-0" />
               <input
                 value={searchValue}
@@ -204,9 +306,9 @@ export default function UserPortalShell({
                 }}
                 placeholder="Jump to workspace tool..."
                 aria-label="Search portal modules"
-                className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400"
+                className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none"
               />
-              {searchValue && (
+              {searchValue ? (
                 <button
                   type="button"
                   onClick={() => setSearchValue('')}
@@ -214,6 +316,15 @@ export default function UserPortalShell({
                   className="text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white"
                 >
                   <X size={13} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCommandOpen(true)}
+                  aria-label="Open quick command palette"
+                  className="inline-flex items-center gap-0.5 rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-200 hover:text-[#1769AA] shrink-0"
+                >
+                  <Command size={10} />K
                 </button>
               )}
             </div>
@@ -245,7 +356,7 @@ export default function UserPortalShell({
           <button
             type="button"
             onClick={() => ctx?.openSwitcher?.()}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-[#092c60] dark:text-blue-200 text-xs font-bold border border-blue-200 dark:border-slate-700 transition"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-[#092c60] dark:text-blue-200 text-xs font-bold border border-blue-200 dark:border-slate-700 transition whitespace-nowrap"
             title="Browse all 20 institutional portals"
           >
             <Sparkles size={14} className="text-amber-500" />
@@ -271,7 +382,7 @@ export default function UserPortalShell({
           >
             <Bell size={17} />
             {unreadChannelCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-md bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                 {unreadChannelCount}
               </span>
             )}
@@ -321,7 +432,7 @@ export default function UserPortalShell({
             className="hidden sm:flex items-center gap-2.5 pl-2 pr-1.5 py-1 rounded-lg border-l border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title="Inspect Staff Identity &amp; Switch Officer Persona"
           >
-            <div className="w-8 h-8 rounded-full bg-[#092c60] text-amber-300 font-bold text-xs flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#092c60] text-amber-300 font-bold text-xs flex items-center justify-center shrink-0">
               {initials || 'HT'}
             </div>
             <div className="text-left leading-tight">
@@ -352,7 +463,7 @@ export default function UserPortalShell({
               }}
               placeholder="Jump to workspace tool..."
               aria-label="Search portal modules"
-              className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100"
+              className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 outline-none"
             />
             {searchValue && (
               <button
@@ -392,14 +503,39 @@ export default function UserPortalShell({
       <div className="flex flex-1 min-h-0">
         {/* DARK NAVY SIDEBAR MENU */}
         <aside
-          className={`fixed lg:sticky top-16 left-0 z-30 w-60 h-[calc(100vh-4rem)] bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col overflow-y-auto scrollview-dark transition-transform duration-200 ${
-            sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-          }`}
+          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col overflow-y-auto scrollview-dark transition-all duration-200 ${
+            sidebarCollapsed ? 'lg:w-20 w-64' : 'w-64'
+          } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         >
+          {!sidebarCollapsed && (
+            <div className="mb-3 relative">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-200/75" />
+              <input
+                type="search"
+                value={sidebarSearch}
+                onChange={(e) => setSidebarSearch(e.target.value)}
+                placeholder="Filter menu..."
+                aria-label="Filter sidebar navigation"
+                className="w-full rounded-lg border border-white/15 bg-white/10 py-1.5 pl-8 pr-7 text-xs text-white placeholder:text-blue-200/70 outline-none focus:border-amber-300"
+              />
+              {sidebarSearch && (
+                <button
+                  type="button"
+                  onClick={() => setSidebarSearch('')}
+                  aria-label="Clear menu filter"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-blue-200 hover:text-white"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          )}
+
           <nav aria-label={`${config.portalTitle} navigation`} className="space-y-1">
             <button
               type="button"
               onClick={openOverview}
+              title={sidebarCollapsed ? 'My Dashboard Overview' : undefined}
               aria-current={isOverview ? 'page' : undefined}
               className={`w-full min-h-[40px] px-3 rounded-lg flex items-center gap-3 text-xs font-semibold text-left transition-colors ${
                 isOverview
@@ -407,91 +543,194 @@ export default function UserPortalShell({
                   : 'text-blue-50 hover:bg-white/10'
               }`}
             >
-              <Home size={16} />
-              <span className="flex-1 whitespace-nowrap truncate">My Dashboard Overview</span>
+              <Home size={16} className="shrink-0" />
+              {!sidebarCollapsed && (
+                <span className="flex-1 whitespace-nowrap truncate">My Dashboard Overview</span>
+              )}
             </button>
           </nav>
 
-          {Object.entries(groupedItems).map(([group, items]) => (
-            <div key={group} className="mt-4">
-              <p className="px-3 mb-1.5 text-[11px] font-bold tracking-wide text-blue-200">
-                {group}
+          {/* FAVORITES */}
+          {!sidebarCollapsed && favoriteItems.length > 0 && (
+            <div className="mt-3 pt-2 border-t border-white/10">
+              <p className="px-3 mb-1.5 flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-amber-300">
+                <Star size={11} fill="currentColor" /> Pinned Favorites
               </p>
-              <nav aria-label={group} className="space-y-1">
-                {items.map((item) => {
+              <nav aria-label="Pinned favorites" className="space-y-1">
+                {favoriteItems.map((item) => {
                   const Icon = item.icon;
                   const active = !isOverview && activeTab === item.id;
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => selectTab(item.id)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-semibold text-left transition-colors ${
-                        active
-                          ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
-                          : 'text-blue-50 hover:bg-white/10'
-                      }`}
-                    >
-                      <Icon size={16} />
-                      <span className="flex-1 whitespace-nowrap truncate">{item.label}</span>
-                    </button>
+                    <div key={`fav-${item.id}`} className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => selectTab(item.id)}
+                        aria-current={active ? 'page' : undefined}
+                        className={`flex-1 min-w-0 min-h-[36px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-semibold text-left transition-colors ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
+                            : 'text-blue-50 hover:bg-white/10'
+                        }`}
+                      >
+                        <Icon size={15} />
+                        <span className="flex-1 whitespace-nowrap truncate">{item.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => ctx?.toggleFavoriteTab?.(config.role, item.id)}
+                        aria-label={`Unpin ${item.label}`}
+                        className="p-1.5 rounded-md text-amber-300 hover:bg-white/10 shrink-0"
+                      >
+                        <Star size={12} fill="currentColor" />
+                      </button>
+                    </div>
                   );
                 })}
               </nav>
             </div>
-          ))}
+          )}
 
-          <div className="mt-5">
-            <p className="px-3 mb-1.5 text-[11px] font-bold tracking-wide text-blue-200">
-              Connected Portals
-            </p>
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => onSwitchPortal('staff')}
-                className="w-full px-3 py-2 rounded-lg text-[11px] font-semibold text-amber-200 hover:bg-white/10 flex items-center justify-between transition-colors"
-              >
-                <span className="truncate">Staff Portal (21 Roles)</span>
-                <ArrowRight size={12} className="opacity-85 shrink-0" />
-              </button>
-              {config.relatedPortals
-                .filter((rel) => rel.role !== 'staff')
-                .map((rel) => (
+          {/* EXPANDABLE GROUPS */}
+          {Object.entries(groupedItems).map(([group, items]) => {
+            const isGroupExpanded = sidebarSearch.trim().length > 0 || !collapsedGroups.includes(group);
+            return (
+              <div key={group} className="mt-4">
+                {!sidebarCollapsed && (
                   <button
-                    key={rel.role}
                     type="button"
-                    onClick={() => onSwitchPortal(rel.role)}
-                    className="w-full px-3 py-2 rounded-lg text-[11px] font-medium text-blue-100 hover:bg-white/10 flex items-center justify-between transition-colors"
+                    onClick={() => ctx?.toggleNavGroup?.(config.role, group)}
+                    aria-expanded={isGroupExpanded}
+                    className="w-full px-3 mb-1.5 flex items-center justify-between text-[11px] font-bold tracking-wide text-blue-200 hover:text-white"
                   >
-                    <span className="truncate">{rel.label}</span>
-                    <ArrowRight size={12} className="opacity-85 shrink-0" />
+                    <span className="truncate">{group}</span>
+                    {isGroupExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                  </button>
+                )}
+                {(sidebarCollapsed || isGroupExpanded) && (
+                  <nav aria-label={group} className="space-y-1">
+                    {items.map((item) => {
+                      const Icon = item.icon;
+                      const active = !isOverview && activeTab === item.id;
+                      const isFav = favorites.includes(item.id);
+                      return (
+                        <div key={item.id} className="group/uitem flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => selectTab(item.id)}
+                            title={sidebarCollapsed ? `${item.label} — ${item.description}` : item.description}
+                            aria-current={active ? 'page' : undefined}
+                            className={`flex-1 min-w-0 min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-semibold text-left transition-colors ${
+                              active
+                                ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
+                                : 'text-blue-50 hover:bg-white/10'
+                            }`}
+                          >
+                            <Icon size={16} />
+                            {!sidebarCollapsed && (
+                              <span className="flex-1 whitespace-nowrap truncate">{item.label}</span>
+                            )}
+                          </button>
+                          {!sidebarCollapsed && ctx?.toggleFavoriteTab && (
+                            <button
+                              type="button"
+                              onClick={() => ctx.toggleFavoriteTab(config.role, item.id)}
+                              aria-label={isFav ? `Unpin ${item.label}` : `Pin ${item.label} to favorites`}
+                              className={`p-1.5 rounded-md transition-opacity shrink-0 ${
+                                isFav
+                                  ? 'text-amber-300 opacity-100 hover:bg-white/10'
+                                  : 'text-blue-200/60 opacity-0 group-hover/uitem:opacity-100 focus:opacity-100 hover:bg-white/10 hover:text-amber-300'
+                              }`}
+                            >
+                              <Star size={12} fill={isFav ? 'currentColor' : 'none'} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </nav>
+                )}
+              </div>
+            );
+          })}
+
+          {/* RECENTLY VISITED */}
+          {!sidebarCollapsed && recentItems.length > 0 && (
+            <div className="mt-4 pt-3 border-t border-white/10">
+              <p className="px-3 mb-1.5 flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-blue-200/80">
+                <Clock size={11} /> Recently Visited
+              </p>
+              <div className="space-y-1">
+                {recentItems.map((item) => (
+                  <button
+                    key={`rec-${item.id}`}
+                    type="button"
+                    onClick={() => selectTab(item.id)}
+                    className="w-full px-3 py-1.5 rounded-lg text-[11px] font-medium text-blue-100/90 hover:bg-white/10 flex items-center justify-between text-left"
+                  >
+                    <span className="truncate">{item.label}</span>
+                    <ArrowRight size={11} className="opacity-70 shrink-0" />
                   </button>
                 ))}
-              <button
-                type="button"
-                onClick={() => ctx?.openSwitcher?.()}
-                className="w-full px-3 py-2 rounded-lg text-[11px] font-bold text-amber-300 hover:bg-white/10 flex items-center justify-between transition-colors"
-              >
-                <span className="truncate">Browse All 20 Portals...</span>
-                <Sparkles size={12} className="opacity-90 shrink-0" />
-              </button>
+              </div>
             </div>
-          </div>
+          )}
+
+          {!sidebarCollapsed && (
+            <div className="mt-5">
+              <p className="px-3 mb-1.5 text-[11px] font-bold tracking-wide text-blue-200">
+                Connected Portals
+              </p>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => onSwitchPortal('staff')}
+                  className="w-full px-3 py-2 rounded-lg text-[11px] font-semibold text-amber-200 hover:bg-white/10 flex items-center justify-between transition-colors"
+                >
+                  <span className="truncate">Staff Portal (21 Roles)</span>
+                  <ArrowRight size={12} className="opacity-85 shrink-0" />
+                </button>
+                {config.relatedPortals
+                  .filter((rel) => rel.role !== 'staff')
+                  .map((rel) => (
+                    <button
+                      key={rel.role}
+                      type="button"
+                      onClick={() => onSwitchPortal(rel.role)}
+                      className="w-full px-3 py-2 rounded-lg text-[11px] font-medium text-blue-100 hover:bg-white/10 flex items-center justify-between transition-colors"
+                    >
+                      <span className="truncate">{rel.label}</span>
+                      <ArrowRight size={12} className="opacity-85 shrink-0" />
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  onClick={() => ctx?.openSwitcher?.()}
+                  className="w-full px-3 py-2 rounded-lg text-[11px] font-bold text-amber-300 hover:bg-white/10 flex items-center justify-between transition-colors"
+                >
+                  <span className="truncate">Browse All 20 Portals...</span>
+                  <Sparkles size={12} className="opacity-90 shrink-0" />
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="mt-auto pt-4 space-y-2">
-            <div className="p-3 rounded-xl bg-white/10 border border-white/15 space-y-0.5 text-[11px]">
-              <strong className="text-white block truncate">{config.userName}</strong>
-              <span className="text-amber-300 font-mono block">{config.userRegNo}</span>
-              <span className="text-blue-100 block truncate">{config.userTitle}</span>
-            </div>
+            {!sidebarCollapsed && (
+              <div className="p-3 rounded-xl bg-white/10 border border-white/15 space-y-0.5 text-[11px]">
+                <strong className="text-white block truncate">{config.userName}</strong>
+                <span className="text-amber-300 font-mono block">{config.userRegNo}</span>
+                <span className="text-blue-100 block truncate">{config.userTitle}</span>
+              </div>
+            )}
 
             <button
               type="button"
+              title={sidebarCollapsed ? 'Return to Public Website' : undefined}
               onClick={() => setLogoutModalOpen(true)}
               className="w-full py-2.5 px-3 border-t border-white/15 flex items-center gap-2.5 text-xs font-semibold text-blue-100 hover:text-red-200"
             >
-              <LogOut size={16} /> Return to Public Website
+              <LogOut size={16} className="shrink-0" />
+              {!sidebarCollapsed && <span>Return to Public Website</span>}
             </button>
           </div>
         </aside>
@@ -532,10 +771,10 @@ export default function UserPortalShell({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onSwitchPortal('student')}
-                        className="px-4 py-2 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-lg border border-white/25"
+                        onClick={() => setCommandOpen(true)}
+                        className="px-4 py-2 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-lg border border-white/25 inline-flex items-center gap-1.5"
                       >
-                        Switch to Student View
+                        <Command size={13} /> Quick Jump
                       </button>
                     </div>
                   </div>
@@ -674,6 +913,13 @@ export default function UserPortalShell({
           </div>
         </main>
       </div>
+
+      <CommandPaletteModal
+        isOpen={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        items={commandPaletteItems}
+        title={`${config.portalTitle} Quick Jump`}
+      />
 
       {/* LOGOUT MODAL */}
       {logoutModalOpen && (

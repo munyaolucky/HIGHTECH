@@ -35,6 +35,58 @@ interface FinancePortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
 }
 
+interface FinanceAdjustmentItem {
+  id: string;
+  studentRegNo: string;
+  studentName: string;
+  type: 'WAIVER' | 'BURSARY' | 'CREDIT_NOTE' | 'SCHOLARSHIP';
+  amount: number;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedByName: string;
+  approvedByName?: string;
+}
+
+interface FinanceReconciliationBatchItem {
+  id: string;
+  label: string;
+  channel: 'MPESA' | 'BANK';
+  statementDate: string;
+  matchedCount: number;
+  mismatchCount: number;
+  entries: Array<{
+    id: string;
+    externalRef: string;
+    amount: number;
+    payerName: string;
+    status: 'MATCHED' | 'UNMATCHED' | 'AMOUNT_MISMATCH' | 'RESOLVED';
+    matchedStudentRegNo?: string;
+    resolutionNote?: string;
+  }>;
+}
+
+interface DebtorsAgeingPayload {
+  summary: {
+    totalOutstanding: number;
+    debtorCount: number;
+    bucket0To30: number;
+    bucket31To60: number;
+    bucket61To90: number;
+    bucket90Plus: number;
+  };
+  rows: Array<{
+    studentId: string;
+    studentRegNo: string;
+    studentName: string;
+    programme: string;
+    totalFees: number;
+    totalPaid: number;
+    outstandingBalance: number;
+    daysOverdue: number;
+    ageingBucket: '0-30' | '31-60' | '61-90' | '90+';
+  }>;
+}
+
 interface StaffFinanceDashboardPayload {
   metrics: {
     totalCollections: number;
@@ -44,12 +96,15 @@ interface StaffFinanceDashboardPayload {
     pendingMpesaCallbacks: number;
     pendingPlans: number;
     pendingRefunds: number;
+    pendingAdjustments?: number;
   };
   payments: FinancePaymentRecord[];
   mpesaTransactions: MpesaTransactionRecord[];
   feeStructures: FinanceFeeStructureRecord[];
   paymentPlans: FinancePaymentPlanRecord[];
   refundRequests: FinanceRefundRequestRecord[];
+  reconciliationBatches?: FinanceReconciliationBatchItem[];
+  adjustments?: FinanceAdjustmentItem[];
   auditLogs: FinanceAuditLogRecord[];
 }
 
@@ -70,6 +125,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     () => collegeErpService.getState().transactions
   );
   const [staffData, setStaffData] = useState<StaffFinanceDashboardPayload | null>(null);
+  const [ageingReport, setAgeingReport] = useState<DebtorsAgeingPayload | null>(null);
   const [serverConnected, setServerConnected] = useState(false);
   const [loadingServer, setLoadingServer] = useState(false);
 
@@ -87,6 +143,19 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
   const [manualNotes, setManualNotes] = useState('');
   const [manualBusy, setManualBusy] = useState(false);
 
+  // Statement Reconciliation Import State
+  const [stmtLabel, setStmtLabel] = useState('KCB & M-Pesa Daily Collection Statement');
+  const [stmtChannel, setStmtChannel] = useState<'BANK' | 'MPESA'>('BANK');
+  const [stmtLines, setStmtLines] = useState('EQTY-99210, 15000, Amina Wanjiku');
+  const [stmtBusy, setStmtBusy] = useState(false);
+
+  // Fee Adjustment (Waiver / Bursary / Credit Note) State
+  const [adjRegNo, setAdjRegNo] = useState('HCA/STU/2026/001');
+  const [adjType, setAdjType] = useState<'WAIVER' | 'BURSARY' | 'CREDIT_NOTE' | 'SCHOLARSHIP'>('BURSARY');
+  const [adjAmount, setAdjAmount] = useState('5000');
+  const [adjReason, setAdjReason] = useState('');
+  const [adjBusy, setAdjBusy] = useState(false);
+
   // STK Push State
   const [stkPhone, setStkPhone] = useState('0712345678');
   const [stkAmount, setStkAmount] = useState('15000');
@@ -98,18 +167,30 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     if (typeof fetch !== 'function') return;
     setLoadingServer(true);
     try {
-      const res = await fetch('/api/finance/dashboard', { credentials: 'include' });
-      if (!res.ok) {
+      const [dashRes, ageingRes] = await Promise.all([
+        fetch('/api/finance/dashboard', { credentials: 'include' }),
+        fetch('/api/finance/reports/debtors-ageing', { credentials: 'include' }),
+      ]);
+      if (!dashRes.ok) {
         setServerConnected(false);
         return;
       }
-      const payload = (await res.json()) as {
+      const payload = (await dashRes.json()) as {
         success?: boolean;
         data?: StaffFinanceDashboardPayload;
       };
       if (payload.success && payload.data) {
         setStaffData(payload.data);
         setServerConnected(true);
+      }
+      if (ageingRes.ok) {
+        const ageingPayload = (await ageingRes.json()) as {
+          success?: boolean;
+          data?: DebtorsAgeingPayload;
+        };
+        if (ageingPayload.success && ageingPayload.data) {
+          setAgeingReport(ageingPayload.data);
+        }
       }
     } catch {
       setServerConnected(false);
@@ -316,6 +397,169 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
       });
     } finally {
       setManualBusy(false);
+    }
+  };
+
+  const handleImportStatement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStmtBusy(true);
+    try {
+      const entries = stmtLines
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [externalRef = '', amountStr = '0', payerName = ''] = line
+            .split(',')
+            .map((p) => p.trim());
+          return {
+            externalRef,
+            amount: Number(amountStr) || 0,
+            payerName,
+          };
+        });
+      const res = await fetch('/api/finance/reconciliation/import', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          label: stmtLabel,
+          channel: stmtChannel,
+          entries,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error || 'Statement reconciliation import failed.');
+      }
+      toast({
+        type: 'success',
+        title: 'Statement Reconciled',
+        message: `Imported ${entries.length} line(s) for ${stmtChannel} matching.`,
+      });
+      await loadStaffFinance();
+    } catch (err) {
+      toast({
+        type: 'error',
+        title: 'Reconciliation Import Error',
+        message: err instanceof Error ? err.message : 'Unable to import statement.',
+      });
+    } finally {
+      setStmtBusy(false);
+    }
+  };
+
+  const handleResolveMismatch = async (batchId: string, entryId: string) => {
+    try {
+      const res = await fetch(
+        `/api/finance/reconciliation/${encodeURIComponent(batchId)}/entries/${encodeURIComponent(entryId)}/resolve`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            resolutionNote: 'Verified and cleared against collection ledger.',
+          }),
+        }
+      );
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error || 'Could not resolve reconciliation item.');
+      }
+      toast({
+        type: 'success',
+        title: 'Mismatch Resolved',
+        message: `Entry ${entryId} marked RESOLVED.`,
+      });
+      await loadStaffFinance();
+    } catch (err) {
+      toast({
+        type: 'error',
+        title: 'Resolution Error',
+        message: err instanceof Error ? err.message : 'Unable to resolve mismatch.',
+      });
+    }
+  };
+
+  const handleCreateAdjustment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdjBusy(true);
+    try {
+      const res = await fetch('/api/finance/adjustments', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentRegNo: adjRegNo,
+          type: adjType,
+          amount: Number(adjAmount),
+          reason: adjReason,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error || 'Could not create fee adjustment.');
+      }
+      setAdjReason('');
+      toast({
+        type: 'success',
+        title: 'Adjustment Submitted',
+        message: `${adjType} request for ${adjRegNo} queued for Finance Manager approval.`,
+      });
+      await loadStaffFinance();
+    } catch (err) {
+      toast({
+        type: 'error',
+        title: 'Adjustment Error',
+        message: err instanceof Error ? err.message : 'Unable to submit adjustment.',
+      });
+    } finally {
+      setAdjBusy(false);
+    }
+  };
+
+  const handleDecideAdjustment = async (
+    adjustmentId: string,
+    decision: 'APPROVE' | 'REJECT'
+  ) => {
+    try {
+      const res = await fetch(
+        `/api/finance/adjustments/${encodeURIComponent(adjustmentId)}/decide`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ decision }),
+        }
+      );
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error || 'Could not decide fee adjustment.');
+      }
+      toast({
+        type: 'success',
+        title: `Adjustment ${decision === 'APPROVE' ? 'Approved' : 'Rejected'}`,
+        message: `Fee adjustment ${adjustmentId} updated.`,
+      });
+      await loadStaffFinance();
+    } catch (err) {
+      toast({
+        type: 'error',
+        title: 'Adjustment Decision Error',
+        message: err instanceof Error ? err.message : 'Unable to decide adjustment.',
+      });
     }
   };
 
@@ -540,6 +784,77 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               </div>
             </div>
           </div>
+
+          {ageingReport && (
+            <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Debtors Ageing Analysis (Student Receivables)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {ageingReport.summary.debtorCount} active account(s) · Total Outstanding: KES{' '}
+                    {ageingReport.summary.totalOutstanding.toLocaleString()}
+                  </p>
+                </div>
+                <div className="grid grid-cols-4 gap-2 text-[11px] font-mono">
+                  <div className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
+                    <span className="block text-slate-500">0–30d</span>
+                    <strong className="text-slate-900">
+                      KES {ageingReport.summary.bucket0To30.toLocaleString()}
+                    </strong>
+                  </div>
+                  <div className="px-2.5 py-1.5 bg-amber-50 border border-amber-200 rounded-lg">
+                    <span className="block text-amber-800">31–60d</span>
+                    <strong className="text-amber-950">
+                      KES {ageingReport.summary.bucket31To60.toLocaleString()}
+                    </strong>
+                  </div>
+                  <div className="px-2.5 py-1.5 bg-orange-50 border border-orange-200 rounded-lg">
+                    <span className="block text-orange-800">61–90d</span>
+                    <strong className="text-orange-950">
+                      KES {ageingReport.summary.bucket61To90.toLocaleString()}
+                    </strong>
+                  </div>
+                  <div className="px-2.5 py-1.5 bg-red-50 border border-red-200 rounded-lg">
+                    <span className="block text-red-800">90d+</span>
+                    <strong className="text-red-950">
+                      KES {ageingReport.summary.bucket90Plus.toLocaleString()}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-100 text-slate-700 uppercase font-semibold">
+                    <tr>
+                      <th className="p-3">Reg No</th>
+                      <th className="p-3">Student</th>
+                      <th className="p-3">Programme</th>
+                      <th className="p-3">Outstanding (KES)</th>
+                      <th className="p-3">Ageing Bucket</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {ageingReport.rows.map((r) => (
+                      <tr key={r.studentId} className="hover:bg-slate-50">
+                        <td className="p-3 font-mono font-bold text-[#092c60]">{r.studentRegNo}</td>
+                        <td className="p-3 font-semibold text-slate-900">{r.studentName}</td>
+                        <td className="p-3 text-slate-600">{r.programme}</td>
+                        <td className="p-3 font-mono font-bold text-slate-900">
+                          KES {r.outstandingBalance.toLocaleString()}
+                        </td>
+                        <td className="p-3 font-mono font-semibold text-slate-700">
+                          {r.ageingBucket} ({r.daysOverdue}d)
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -725,10 +1040,125 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               {manualBusy ? 'Posting Ledger Entry…' : 'Post & Issue Official Receipt'}
             </button>
           </form>
+
+          {/* BANK / MPESA STATEMENT RECONCILIATION IMPORT & EXCEPTION RESOLUTION */}
+          <div className="lg:col-span-12 grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+            <form
+              onSubmit={handleImportStatement}
+              className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3"
+            >
+              <h3 className="text-sm font-bold text-slate-900">
+                Import Bank / M-Pesa Collection Statement
+              </h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Batch Label</label>
+                  <input
+                    type="text"
+                    required
+                    value={stmtLabel}
+                    onChange={(e) => setStmtLabel(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Channel</label>
+                  <select
+                    value={stmtChannel}
+                    onChange={(e) => setStmtChannel(e.target.value as 'BANK' | 'MPESA')}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  >
+                    <option value="BANK">Bank Statement</option>
+                    <option value="MPESA">M-Pesa Paybill</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Entries (Ref, Amount, Payer — one per line)
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={stmtLines}
+                  onChange={(e) => setStmtLines(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={stmtBusy || !serverConnected}
+                className="w-full py-2.5 bg-[#092c60] hover:bg-[#1769AA] disabled:opacity-50 text-white font-bold rounded-lg"
+              >
+                {stmtBusy ? 'Reconciling…' : 'Run Automated Statement Matching'}
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Reconciliation Batches &amp; Mismatches
+                </h3>
+                <span className="font-mono text-slate-500">
+                  {(staffData?.reconciliationBatches ?? []).length} batch(es)
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {(staffData?.reconciliationBatches ?? []).length === 0 ? (
+                  <p className="p-5 text-slate-500 text-center">
+                    No bank or M-Pesa collection statements imported yet.
+                  </p>
+                ) : (
+                  (staffData?.reconciliationBatches ?? []).map((batch) => (
+                    <div key={batch.id} className="p-4 space-y-2">
+                      <div className="flex justify-between font-bold text-slate-900">
+                        <span>
+                          {batch.label} ({batch.channel})
+                        </span>
+                        <span className="font-mono text-slate-600">
+                          Matched: {batch.matchedCount} · Exceptions: {batch.mismatchCount}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {batch.entries.map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="flex flex-wrap items-center justify-between gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200"
+                          >
+                            <div>
+                              <span className="font-mono font-bold text-[#092c60]">
+                                {entry.externalRef}
+                              </span>{' '}
+                              · KES {entry.amount.toLocaleString()} · {entry.payerName}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-semibold text-slate-700">
+                                {entry.status}
+                              </span>
+                              {(entry.status === 'UNMATCHED' ||
+                                entry.status === 'AMOUNT_MISMATCH') && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleResolveMismatch(batch.id, entry.id)}
+                                  className="px-2.5 py-1 bg-[#092c60] text-white font-semibold rounded-lg"
+                                >
+                                  Resolve
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* PAYMENT PLANS & REFUNDS APPROVALS */}
+      {/* PAYMENT PLANS, WAIVERS & REFUNDS APPROVALS */}
       {activeTab === 'approvals' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
@@ -816,6 +1246,119 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* FEE WAIVERS, BURSARIES & CREDIT NOTES */}
+          <form
+            onSubmit={handleCreateAdjustment}
+            className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3"
+          >
+            <h3 className="text-sm font-bold text-slate-900">
+              Request Fee Waiver, Bursary or Credit Note
+            </h3>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Student Reg No</label>
+                <input
+                  type="text"
+                  required
+                  value={adjRegNo}
+                  onChange={(e) => setAdjRegNo(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Type</label>
+                <select
+                  value={adjType}
+                  onChange={(e) =>
+                    setAdjType(
+                      e.target.value as 'WAIVER' | 'BURSARY' | 'CREDIT_NOTE' | 'SCHOLARSHIP'
+                    )
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                >
+                  <option value="BURSARY">Bursary Allocation</option>
+                  <option value="WAIVER">Fee Waiver</option>
+                  <option value="CREDIT_NOTE">Credit Note</option>
+                  <option value="SCHOLARSHIP">Scholarship</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Amount (KES)</label>
+                <input
+                  type="number"
+                  min={50}
+                  required
+                  value={adjAmount}
+                  onChange={(e) => setAdjAmount(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Justification</label>
+              <input
+                type="text"
+                required
+                value={adjReason}
+                onChange={(e) => setAdjReason(e.target.value)}
+                placeholder="County bursary award letter or credit note memo"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={adjBusy || !serverConnected}
+              className="w-full py-2.5 bg-[#092c60] hover:bg-[#1769AA] disabled:opacity-50 text-white font-bold rounded-lg"
+            >
+              {adjBusy ? 'Submitting…' : 'Submit Adjustment for Manager Approval'}
+            </button>
+          </form>
+
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="p-4 bg-slate-50 border-b border-slate-200">
+              <h3 className="text-sm font-bold text-slate-900">
+                Fee Waivers &amp; Credit Notes Queue (Dual Control)
+              </h3>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {(staffData?.adjustments ?? []).length === 0 ? (
+                <p className="p-5 text-slate-500 text-center">No pending fee adjustments.</p>
+              ) : (
+                (staffData?.adjustments ?? []).map((adj) => (
+                  <div key={adj.id} className="p-4 space-y-2">
+                    <div className="flex justify-between font-bold">
+                      <span className="font-mono text-[#092c60]">
+                        {adj.type} · {adj.studentRegNo} (KES {adj.amount.toLocaleString()})
+                      </span>
+                      <span>{adj.status}</span>
+                    </div>
+                    <p className="text-slate-600">
+                      {adj.reason} · Requested by {adj.requestedByName}
+                    </p>
+                    {adj.status === 'PENDING' && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleDecideAdjustment(adj.id, 'APPROVE')}
+                          className="px-3 py-1.5 bg-emerald-600 text-white font-semibold rounded-lg"
+                        >
+                          Approve &amp; Credit Ledger
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDecideAdjustment(adj.id, 'REJECT')}
+                          className="px-3 py-1.5 border border-red-300 text-red-700 font-semibold rounded-lg"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
