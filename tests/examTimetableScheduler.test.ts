@@ -1,19 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { registerHooks } from 'node:module';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-
-registerHooks({
-  load(url, context, nextLoad) {
-    if (url.endsWith('.css')) {
-      return { format: 'module', shortCircuit: true, source: 'export default {};' };
-    }
-    return nextLoad(url, context);
-  },
-});
 
 const dbFilePath = path.join(process.cwd(), '.data', 'hitech-portal-db.json');
 const hadExistingDbFile = fs.existsSync(dbFilePath);

@@ -72,7 +72,9 @@ import { examEngineExtensionsRoutes } from './server/modules/certification/examE
 import { aiAssessmentRoutes } from './server/modules/certification/aiAssessment.routes.ts';
 import { analyticsRoutes } from './server/modules/analytics/academicAnalytics.routes.ts';
 import { interventionsRoutes } from './server/modules/interventions/academicInterventions.routes.ts';
-import { taskCentreRoutes } from './server/modules/tasks/taskCentre.routes.ts';
+import procurementRoutes from './server/modules/procurement/procurement.routes.ts';
+import inventoryRoutes from './server/modules/inventory/inventory.routes.ts';
+import assetsRoutes from './server/modules/assets/assets.routes.ts';
 import { taskBackgroundJobsService } from './server/modules/tasks/taskBackgroundJobs.service.ts';
 import hrRoutes from './server/modules/hr/hr.routes.ts';
 import libraryRoutes from './server/modules/library/library.routes.ts';
@@ -82,6 +84,7 @@ import communityRoutes from './server/modules/community/community.routes.ts';
 import qualityRoutes from './server/modules/quality/quality.routes.ts';
 import supportRoutes from './server/modules/support/support.routes.ts';
 import operationsRoutes from './server/modules/operations/operations.routes.ts';
+import workflowRoutes from './server/modules/workflows/workflow.routes.ts';
 
 async function startServer() {
   const app = express();
@@ -174,6 +177,10 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/quality', qualityRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/operations', operationsRoutes);
+  app.use('/api/procurement', procurementRoutes);
+  app.use('/api/inventory', inventoryRoutes);
+  app.use('/api/assets', assetsRoutes);
+  app.use('/api/workflows', workflowRoutes);
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes
   app.use('/api', (_req, res) => {

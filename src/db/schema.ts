@@ -2623,4 +2623,107 @@ export const interventionReviews = pgTable('intervention_reviews', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+export const workflowDefinitions = pgTable('workflow_definitions', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  category: text('category').notNull(),
+  status: text('status').notNull().default('DRAFT'),
+  version: integer('version').notNull().default(1),
+  campusId: text('campus_id'),
+  departmentId: text('department_id'),
+  stages: jsonb('stages').notNull().default([]),
+  metadata: jsonb('metadata').notNull().default({}),
+  createdBy: text('created_by').notNull(),
+  updatedBy: text('updated_by').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const workflowInstances = pgTable('workflow_instances', {
+  id: serial('id').primaryKey(),
+  publicId: text('public_id').notNull().unique(),
+  definitionId: integer('definition_id').notNull().references(() => workflowDefinitions.id),
+  definitionVersion: integer('definition_version').notNull(),
+  subject: text('subject').notNull(),
+  description: text('description').notNull().default(''),
+  category: text('category').notNull(),
+  entityType: text('entity_type').notNull(),
+  entityId: text('entity_id').notNull(),
+  status: text('status').notNull().default('PENDING'),
+  currentStageIndex: integer('current_stage_index').notNull().default(0),
+  initiatedBy: text('initiated_by').notNull(),
+  initiatedByName: text('initiated_by_name').notNull(),
+  campusId: text('campus_id'),
+  departmentId: text('department_id'),
+  data: jsonb('data').notNull().default({}),
+  watcherUserIds: jsonb('watcher_user_ids').notNull().default([]),
+  dueAt: timestamp('due_at'),
+  completedAt: timestamp('completed_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const workflowTasks = pgTable('workflow_tasks', {
+  id: serial('id').primaryKey(),
+  publicId: text('public_id').notNull().unique(),
+  instanceId: integer('instance_id')
+    .notNull()
+    .references(() => workflowInstances.id, { onDelete: 'cascade' }),
+  stageKey: text('stage_key').notNull(),
+  stageTitle: text('stage_title').notNull(),
+  requiredPermission: text('required_permission').notNull(),
+  assignedUserIds: jsonb('assigned_user_ids').notNull().default([]),
+  assignedRole: text('assigned_role'),
+  status: text('status').notNull().default('OPEN'),
+  approvalMode: text('approval_mode').notNull().default('ANY'),
+  quorum: integer('quorum'),
+  dueAt: timestamp('due_at'),
+  completedAt: timestamp('completed_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const workflowActions = pgTable('workflow_actions', {
+  id: serial('id').primaryKey(),
+  instanceId: integer('instance_id')
+    .notNull()
+    .references(() => workflowInstances.id, { onDelete: 'cascade' }),
+  taskId: integer('task_id').references(() => workflowTasks.id, { onDelete: 'set null' }),
+  actorId: text('actor_id').notNull(),
+  actorName: text('actor_name').notNull(),
+  actorRole: text('actor_role').notNull(),
+  action: text('action').notNull(),
+  comment: text('comment').notNull().default(''),
+  fromStatus: text('from_status'),
+  toStatus: text('to_status'),
+  metadata: jsonb('metadata').notNull().default({}),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const workflowDelegations = pgTable('workflow_delegations', {
+  id: serial('id').primaryKey(),
+  delegatorUserId: text('delegator_user_id').notNull(),
+  delegateUserId: text('delegate_user_id').notNull(),
+  permissions: jsonb('permissions').notNull().default([]),
+  startsAt: timestamp('starts_at').notNull(),
+  endsAt: timestamp('ends_at').notNull(),
+  reason: text('reason').notNull(),
+  revokedAt: timestamp('revoked_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const workflowAuditLogs = pgTable('workflow_audit_logs', {
+  id: serial('id').primaryKey(),
+  instanceId: integer('instance_id').references(() => workflowInstances.id, { onDelete: 'set null' }),
+  taskId: integer('task_id').references(() => workflowTasks.id, { onDelete: 'set null' }),
+  actorId: text('actor_id').notNull(),
+  eventType: text('event_type').notNull(),
+  detail: text('detail').notNull(),
+  ipAddress: text('ip_address').notNull().default(''),
+  userAgent: text('user_agent').notNull().default(''),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
 

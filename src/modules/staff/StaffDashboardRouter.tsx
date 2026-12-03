@@ -121,6 +121,7 @@ import {
   StaffHelpCentreView,
   StaffReportsView,
 } from './StaffPortalModules';
+import WorkflowAutomationPage from '../workflows/WorkflowAutomationPage';
 import {
   StaffMessagesPage,
   StaffProfilePage,
@@ -495,6 +496,9 @@ export default function StaffDashboardRouter({
   }
   if (activePath === '/staff/tasks' || activePath === '/staff/tasks/performance') {
     return <StaffTasksPage user={user} initialShowPerformance={true} />;
+  }
+  if (activePath === '/staff/workflows') {
+    return <WorkflowAutomationPage user={user} onBack={() => onNavigate('/staff/dashboard')} />;
   }
   if (activePath === '/staff/calendar') {
     return (

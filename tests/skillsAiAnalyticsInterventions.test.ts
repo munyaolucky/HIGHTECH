@@ -1,28 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import { registerHooks } from 'node:module';
 import path from 'node:path';
 import test, { after, beforeEach } from 'node:test';
 import express from 'express';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-
-registerHooks({
-  load(url, context, nextLoad) {
-    if (url.endsWith('.css')) {
-      return { format: 'module', shortCircuit: true, source: 'export default {};' };
-    }
-    if (/\.(jpg|jpeg|png|svg|webp|gif)$/i.test(url)) {
-      return {
-        format: 'module',
-        shortCircuit: true,
-        source: 'export default "/stub-asset.jpg";',
-      };
-    }
-    return nextLoad(url, context);
-  },
-});
 
 function installMemoryStorage(): void {
   const store = new Map<string, string>();

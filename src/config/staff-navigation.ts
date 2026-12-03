@@ -853,6 +853,14 @@ export function getStaffNavigation(role: StaffRole, permissions?: string[]): {
   const sharedItems = SHARED_STAFF_NAV.filter((item) =>
     hasStaffPermission(perms, item.permission)
   );
+  if (hasStaffPermission(perms, 'workflow.tasks.view')) {
+    roleItems.push({
+      label: 'Workflow & Approvals',
+      path: '/staff/workflows',
+      icon: 'ClipboardCheck',
+      permission: 'workflow.tasks.view',
+    });
+  }
   return { roleItems, sharedItems };
 }
 
