@@ -505,6 +505,10 @@ export const programmes = pgTable('programmes', {
   requiredCredits: integer('required_credits').notNull().default(0),
   tvetaApproved: boolean('tveta_approved').notNull().default(true),
   active: boolean('active').notNull().default(true),
+  // Admission requirements
+  minimumKcseGrade: text('minimum_kcse_grade'), // e.g., 'C+', 'C-'
+  subjectRequirements: jsonb('subject_requirements').$type<Array<{ subject: string; minimumGrade: string }>>().default([]),
+  additionalRequirements: text('additional_requirements'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
