@@ -4,6 +4,10 @@ import { db, isPostgresConfigured, withPgRetry } from '../../src/db/index.ts';
 import {
   academicPeriods,
   academicRegistrations,
+  admissionDecisions,
+  admissionDocuments,
+  admissionRequirements,
+  admissionsApplications,
   campuses,
   departments,
   documentAccessLogs,
@@ -720,6 +724,8 @@ async function runSeed(): Promise<void> {
           tuitionPerSemesterKes: 28500,
           tvetaApproved: true,
           active: true,
+          minimumKcseGrade: 'C+',
+          subjectRequirements: [{ subject: 'Mathematics', minimumGrade: 'C' }, { subject: 'English', minimumGrade: 'C' }],
         },
         {
           id: 'prog-dse-l6',
@@ -732,6 +738,8 @@ async function runSeed(): Promise<void> {
           tuitionPerSemesterKes: 32000,
           tvetaApproved: true,
           active: true,
+          minimumKcseGrade: 'C+',
+          subjectRequirements: [{ subject: 'Mathematics', minimumGrade: 'C' }, { subject: 'Physics', minimumGrade: 'C' }, { subject: 'English', minimumGrade: 'C' }],
         },
         {
           id: 'prog-cict-l5',
@@ -744,6 +752,7 @@ async function runSeed(): Promise<void> {
           tuitionPerSemesterKes: 22500,
           tvetaApproved: true,
           active: true,
+          minimumKcseGrade: 'C-',
         },
         {
           id: 'prog-dbm-l6',
@@ -756,6 +765,8 @@ async function runSeed(): Promise<void> {
           tuitionPerSemesterKes: 25000,
           tvetaApproved: true,
           active: true,
+          minimumKcseGrade: 'C',
+          subjectRequirements: [{ subject: 'English', minimumGrade: 'C-' }, { subject: 'Business Studies', minimumGrade: 'C-' }],
         },
         {
           id: 'prog-cpa',
@@ -768,7 +779,52 @@ async function runSeed(): Promise<void> {
           tuitionPerSemesterKes: 26500,
           tvetaApproved: true,
           active: true,
+          minimumKcseGrade: 'C+',
+          subjectRequirements: [{ subject: 'Mathematics', minimumGrade: 'C+' }, { subject: 'English', minimumGrade: 'C+' }],
         },
+      ])
+      .onConflictDoNothing();
+  }
+
+  // Seed admission requirements for programmes
+  const [{ value: reqCount }] = await db.select({ value: count() }).from(admissionRequirements);
+  if (Number(reqCount) === 0) {
+    await db
+      .insert(admissionRequirements)
+      .values([
+        // DICT-L6 requirements
+        { id: 'req-dict-l6-0', programmeId: 'prog-dict-l6', requirementType: 'ACADEMIC', requirementName: 'Minimum KCSE Grade', description: 'Minimum KCSE mean grade of C+ (plus) or equivalent', isMandatory: true, minimumGrade: 'C+', displayOrder: 0, active: true },
+        { id: 'req-dict-l6-1', programmeId: 'prog-dict-l6', requirementType: 'DOCUMENT', requirementName: 'KCSE Result Slip', description: 'Official KCSE result slip or equivalent', isMandatory: true, displayOrder: 1, active: true },
+        { id: 'req-dict-l6-2', programmeId: 'prog-dict-l6', requirementType: 'DOCUMENT', requirementName: 'National ID Copy', description: 'Copy of National ID or Birth Certificate', isMandatory: true, displayOrder: 2, active: true },
+        { id: 'req-dict-l6-3', programmeId: 'prog-dict-l6', requirementType: 'DOCUMENT', requirementName: 'Passport Photo', description: 'Recent passport-size photograph', isMandatory: true, displayOrder: 3, active: true },
+        { id: 'req-dict-l6-4', programmeId: 'prog-dict-l6', requirementType: 'ACADEMIC', requirementName: 'Mathematics & English', description: 'Minimum grade C in Mathematics and English', isMandatory: true, minimumGrade: 'C', subjectRequirements: [{ subject: 'Mathematics', minimumGrade: 'C' }, { subject: 'English', minimumGrade: 'C' }], displayOrder: 4, active: true },
+
+        // DSE-L6 requirements
+        { id: 'req-dse-l6-0', programmeId: 'prog-dse-l6', requirementType: 'ACADEMIC', requirementName: 'Minimum KCSE Grade', description: 'Minimum KCSE mean grade of C+ (plus) or equivalent', isMandatory: true, minimumGrade: 'C+', displayOrder: 0, active: true },
+        { id: 'req-dse-l6-1', programmeId: 'prog-dse-l6', requirementType: 'DOCUMENT', requirementName: 'KCSE Result Slip', description: 'Official KCSE result slip or equivalent', isMandatory: true, displayOrder: 1, active: true },
+        { id: 'req-dse-l6-2', programmeId: 'prog-dse-l6', requirementType: 'DOCUMENT', requirementName: 'National ID Copy', description: 'Copy of National ID or Birth Certificate', isMandatory: true, displayOrder: 2, active: true },
+        { id: 'req-dse-l6-3', programmeId: 'prog-dse-l6', requirementType: 'DOCUMENT', requirementName: 'Passport Photo', description: 'Recent passport-size photograph', isMandatory: true, displayOrder: 3, active: true },
+        { id: 'req-dse-l6-4', programmeId: 'prog-dse-l6', requirementType: 'ACADEMIC', requirementName: 'Mathematics, Physics & English', description: 'Minimum grade C in Mathematics, Physics and English', isMandatory: true, minimumGrade: 'C', subjectRequirements: [{ subject: 'Mathematics', minimumGrade: 'C' }, { subject: 'Physics', minimumGrade: 'C' }, { subject: 'English', minimumGrade: 'C' }], displayOrder: 4, active: true },
+
+        // CICT-L5 requirements
+        { id: 'req-cict-l5-0', programmeId: 'prog-cict-l5', requirementType: 'ACADEMIC', requirementName: 'Minimum KCSE Grade', description: 'Minimum KCSE mean grade of C- (minus) or equivalent', isMandatory: true, minimumGrade: 'C-', displayOrder: 0, active: true },
+        { id: 'req-cict-l5-1', programmeId: 'prog-cict-l5', requirementType: 'DOCUMENT', requirementName: 'KCSE Result Slip', description: 'Official KCSE result slip or equivalent', isMandatory: true, displayOrder: 1, active: true },
+        { id: 'req-cict-l5-2', programmeId: 'prog-cict-l5', requirementType: 'DOCUMENT', requirementName: 'National ID Copy', description: 'Copy of National ID or Birth Certificate', isMandatory: true, displayOrder: 2, active: true },
+        { id: 'req-cict-l5-3', programmeId: 'prog-cict-l5', requirementType: 'DOCUMENT', requirementName: 'Passport Photo', description: 'Recent passport-size photograph', isMandatory: true, displayOrder: 3, active: true },
+
+        // DBM-L6 requirements
+        { id: 'req-dbm-l6-0', programmeId: 'prog-dbm-l6', requirementType: 'ACADEMIC', requirementName: 'Minimum KCSE Grade', description: 'Minimum KCSE mean grade of C (plain) or equivalent', isMandatory: true, minimumGrade: 'C', displayOrder: 0, active: true },
+        { id: 'req-dbm-l6-1', programmeId: 'prog-dbm-l6', requirementType: 'DOCUMENT', requirementName: 'KCSE Result Slip', description: 'Official KCSE result slip or equivalent', isMandatory: true, displayOrder: 1, active: true },
+        { id: 'req-dbm-l6-2', programmeId: 'prog-dbm-l6', requirementType: 'DOCUMENT', requirementName: 'National ID Copy', description: 'Copy of National ID or Birth Certificate', isMandatory: true, displayOrder: 2, active: true },
+        { id: 'req-dbm-l6-3', programmeId: 'prog-dbm-l6', requirementType: 'DOCUMENT', requirementName: 'Passport Photo', description: 'Recent passport-size photograph', isMandatory: true, displayOrder: 3, active: true },
+        { id: 'req-dbm-l6-4', programmeId: 'prog-dbm-l6', requirementType: 'ACADEMIC', requirementName: 'English & Business Studies', description: 'Minimum grade C- in English and Business Studies', isMandatory: true, minimumGrade: 'C-', subjectRequirements: [{ subject: 'English', minimumGrade: 'C-' }, { subject: 'Business Studies', minimumGrade: 'C-' }], displayOrder: 4, active: true },
+
+        // CPA requirements
+        { id: 'req-cpa-0', programmeId: 'prog-cpa', requirementType: 'ACADEMIC', requirementName: 'Minimum KCSE Grade', description: 'Minimum KCSE mean grade of C+ (plus) or equivalent', isMandatory: true, minimumGrade: 'C+', displayOrder: 0, active: true },
+        { id: 'req-cpa-1', programmeId: 'prog-cpa', requirementType: 'DOCUMENT', requirementName: 'KCSE Result Slip', description: 'Official KCSE result slip or equivalent', isMandatory: true, displayOrder: 1, active: true },
+        { id: 'req-cpa-2', programmeId: 'prog-cpa', requirementType: 'DOCUMENT', requirementName: 'National ID Copy', description: 'Copy of National ID or Birth Certificate', isMandatory: true, displayOrder: 2, active: true },
+        { id: 'req-cpa-3', programmeId: 'prog-cpa', requirementType: 'DOCUMENT', requirementName: 'Passport Photo', description: 'Recent passport-size photograph', isMandatory: true, displayOrder: 3, active: true },
+        { id: 'req-cpa-4', programmeId: 'prog-cpa', requirementType: 'ACADEMIC', requirementName: 'Mathematics & English', description: 'Minimum grade C+ in Mathematics and English', isMandatory: true, minimumGrade: 'C+', subjectRequirements: [{ subject: 'Mathematics', minimumGrade: 'C+' }, { subject: 'English', minimumGrade: 'C+' }], displayOrder: 4, active: true },
       ])
       .onConflictDoNothing();
   }

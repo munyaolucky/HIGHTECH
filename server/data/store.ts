@@ -192,6 +192,9 @@ export interface ProgrammeRecord {
   departmentId: string;
   level: string;
   active: boolean;
+  minimumKcseGrade?: string;
+  subjectRequirements?: Array<{ subject: string; minimumGrade: string }>;
+  additionalRequirements?: string;
 }
 
 export interface IntakeRecord {

@@ -4,10 +4,14 @@ import { eq, and, sql, desc } from 'drizzle-orm';
 import { db, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
   admissionsApplications,
+  admissionRequirements,
+  admissionDocuments,
+  admissionDecisions,
   registrationNumberSequences,
   studentProfiles,
   studentStatusHistory,
   users,
+  programmes,
 } from '../../../src/db/schema.ts';
 import { getDb, saveDb } from '../../data/store.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
@@ -782,6 +786,338 @@ router.post(
         success: false,
         error: err instanceof Error ? err.message : 'Failed to convert applicant into student.',
       });
+    }
+  }
+);
+
+// ============================================================================
+// ADMISSION REQUIREMENTS ROUTES
+// ============================================================================
+
+// GET /api/admissions/requirements/:programmeId - Get requirements for a programme
+router.get(
+  '/requirements/:programmeId',
+  requireAuth,
+  async (req, res) => {
+    try {
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+        const requirements = await db
+          .select()
+          .from(admissionRequirements)
+          .where(and(eq(admissionRequirements.programmeId, req.params.programmeId), eq(admissionRequirements.active, true)))
+          .orderBy(admissionRequirements.displayOrder);
+        res.json({ success: true, data: requirements });
+        return;
+      }
+
+      // In-memory fallback - derive from programme
+      const programme = getDb().programmes.find((p) => p.id === req.params.programmeId);
+      if (!programme) {
+        res.status(404).json({ success: false, error: 'Programme not found' });
+        return;
+      }
+
+      const fallbackReqs: Array<{
+        id: string;
+        programmeId: string;
+        requirementType: string;
+        requirementName: string;
+        isMandatory: boolean;
+        description: string;
+        minimumGrade?: string;
+        displayOrder: number;
+        active: boolean;
+      }> = [
+        { id: `req-${programme.id}-1`, programmeId: programme.id, requirementType: 'DOCUMENT', requirementName: 'KCSE Result Slip', isMandatory: true, description: 'Official KCSE result slip or equivalent', displayOrder: 1, active: true },
+        { id: `req-${programme.id}-2`, programmeId: programme.id, requirementType: 'DOCUMENT', requirementName: 'National ID Copy', isMandatory: true, description: 'Copy of National ID or Birth Certificate', displayOrder: 2, active: true },
+        { id: `req-${programme.id}-3`, programmeId: programme.id, requirementType: 'DOCUMENT', requirementName: 'Passport Photo', isMandatory: true, description: 'Recent passport-size photograph', displayOrder: 3, active: true },
+      ];
+
+      if (programme.minimumKcseGrade) {
+        fallbackReqs.unshift({
+          id: `req-${programme.id}-0`,
+          programmeId: programme.id,
+          requirementType: 'ACADEMIC',
+          requirementName: 'Minimum KCSE Grade',
+          isMandatory: true,
+          description: `Minimum KCSE mean grade of ${programme.minimumKcseGrade}`,
+          minimumGrade: programme.minimumKcseGrade,
+          displayOrder: 0,
+          active: true,
+        });
+      }
+
+      res.json({ success: true, data: fallbackReqs });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to fetch admission requirements' });
+    }
+  }
+);
+
+// POST /api/admissions/requirements - Create admission requirement (admin)
+router.post(
+  '/requirements',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
+  async (req, res) => {
+    try {
+      const { programmeId, requirementType, requirementName, description, isMandatory, minimumGrade, subjectRequirements, acceptedAlternatives, displayOrder } = req.body;
+
+      if (!programmeId || !requirementType || !requirementName) {
+        res.status(400).json({ success: false, error: 'programmeId, requirementType, and requirementName are required' });
+        return;
+      }
+
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+        const [created] = await db
+          .insert(admissionRequirements)
+          .values({
+            id: `req-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+            programmeId,
+            requirementType,
+            requirementName,
+            description,
+            isMandatory: isMandatory ?? true,
+            minimumGrade,
+            subjectRequirements: subjectRequirements ?? [],
+            acceptedAlternatives,
+            displayOrder: displayOrder ?? 0,
+            active: true,
+          })
+          .returning();
+        res.json({ success: true, data: created });
+        return;
+      }
+
+      res.status(501).json({ success: false, error: 'In-memory creation not supported' });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to create admission requirement' });
+    }
+  }
+);
+
+// ============================================================================
+// ADMISSION DOCUMENTS ROUTES
+// ============================================================================
+
+// GET /api/admissions/applications/:applicationId/documents - Get documents for an application
+router.get(
+  '/applications/:applicationId/documents',
+  requireAuth,
+  async (req, res) => {
+    try {
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+        const documents = await db
+          .select()
+          .from(admissionDocuments)
+          .where(eq(admissionDocuments.applicationId, req.params.applicationId))
+          .orderBy(admissionDocuments.createdAt);
+        res.json({ success: true, data: documents });
+        return;
+      }
+
+      // In-memory fallback
+      const app = getDb().admissionApplications.find((a) => a.id === req.params.applicationId);
+      if (!app) {
+        res.status(404).json({ success: false, error: 'Application not found' });
+        return;
+      }
+
+      const docs = app.documents.map((d, i) => ({
+        id: `doc-${app.id}-${i}`,
+        applicationId: app.id,
+        documentType: d.name.toUpperCase().replace(/\s+/g, '_'),
+        fileName: d.name,
+        status: d.status,
+        uploadedByName: 'Applicant',
+        createdAt: app.submittedAt,
+      }));
+
+      res.json({ success: true, data: docs });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to fetch admission documents' });
+    }
+  }
+);
+
+// POST /api/admissions/applications/:applicationId/documents - Upload document
+router.post(
+  '/applications/:applicationId/documents',
+  requireAuth,
+  async (req, res) => {
+    try {
+      const { requirementId, documentType, fileName, mimeType, fileSizeBytes, fileContentBase64 } = req.body;
+
+      if (!requirementId || !documentType || !fileName) {
+        res.status(400).json({ success: false, error: 'requirementId, documentType, and fileName are required' });
+        return;
+      }
+
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+        const [created] = await db
+          .insert(admissionDocuments)
+          .values({
+            id: `doc-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+            applicationId: req.params.applicationId,
+            requirementId,
+            documentType,
+            fileName,
+            mimeType,
+            fileSizeBytes: fileSizeBytes ?? 0,
+            fileContentBase64: fileContentBase64 ?? '',
+            status: 'PENDING',
+            uploadedById: req.staffUser?.id ?? 'applicant',
+            uploadedByName: req.staffUser?.fullName ?? 'Applicant',
+          })
+          .returning();
+        res.json({ success: true, data: created });
+        return;
+      }
+
+      res.status(501).json({ success: false, error: 'In-memory upload not supported' });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to upload admission document' });
+    }
+  }
+);
+
+// PATCH /api/admissions/documents/:documentId/verify - Verify/reject document
+router.patch(
+  '/documents/:documentId/verify',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
+  async (req, res) => {
+    try {
+      const { status, rejectionReason } = req.body; // VERIFIED | REJECTED
+
+      if (!['VERIFIED', 'REJECTED'].includes(status)) {
+        res.status(400).json({ success: false, error: 'Invalid status' });
+        return;
+      }
+
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+        const [updated] = await db
+          .update(admissionDocuments)
+          .set({
+            status,
+            verifiedById: req.staffUser!.id,
+            verifiedByName: req.staffUser!.fullName,
+            verifiedAt: status === 'VERIFIED' ? new Date() : null,
+            rejectionReason: status === 'REJECTED' ? rejectionReason : null,
+            updatedAt: new Date(),
+          })
+          .where(eq(admissionDocuments.id, req.params.documentId))
+          .returning();
+
+        if (!updated) {
+          res.status(404).json({ success: false, error: 'Document not found' });
+          return;
+        }
+
+        res.json({ success: true, data: updated });
+        return;
+      }
+
+      res.status(501).json({ success: false, error: 'In-memory verification not supported' });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to verify document' });
+    }
+  }
+);
+
+// ============================================================================
+// ADMISSION DECISIONS ROUTES
+// ============================================================================
+
+// POST /api/admissions/applications/:applicationId/decisions - Record decision
+router.post(
+  '/applications/:applicationId/decisions',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
+  async (req, res) => {
+    try {
+      const { decision, reason, conditions, effectiveAt, offerLetterRef, offerExpiresAt } = req.body;
+
+      const validDecisions = ['APPROVED', 'REJECTED', 'CONDITIONAL', 'DEFERRED', 'WAITLISTED'];
+      if (!validDecisions.includes(decision)) {
+        res.status(400).json({ success: false, error: 'Invalid decision type' });
+        return;
+      }
+
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+        const [created] = await db
+          .insert(admissionDecisions)
+          .values({
+            id: `dec-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+            applicationId: req.params.applicationId,
+            decision,
+            reason,
+            conditions,
+            decidedById: req.staffUser!.id,
+            decidedByName: req.staffUser!.fullName,
+            decidedByRole: req.staffUser!.role,
+            effectiveAt: effectiveAt ? new Date(effectiveAt) : null,
+            offerLetterRef,
+            offerExpiresAt: offerExpiresAt ? new Date(offerExpiresAt) : null,
+          })
+          .returning();
+
+        // Update application status based on decision
+        const statusMap: Record<string, string> = {
+          APPROVED: 'APPROVED',
+          REJECTED: 'REJECTED',
+          CONDITIONAL: 'CONDITIONALLY_APPROVED',
+          DEFERRED: 'DEFERRED',
+          WAITLISTED: 'WAITLISTED',
+        };
+
+        await db
+          .update(admissionsApplications)
+          .set({
+            status: statusMap[decision] ?? 'UNDER_REVIEW',
+            reviewedByName: req.staffUser!.fullName,
+            approvedByName: decision === 'APPROVED' ? req.staffUser!.fullName : null,
+            updatedAt: new Date(),
+          })
+          .where(eq(admissionsApplications.id, req.params.applicationId));
+
+        res.json({ success: true, data: created });
+        return;
+      }
+
+      res.status(501).json({ success: false, error: 'In-memory decision not supported' });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to record admission decision' });
+    }
+  }
+);
+
+// GET /api/admissions/applications/:applicationId/decisions - Get decisions for an application
+router.get(
+  '/applications/:applicationId/decisions',
+  requireAuth,
+  async (req, res) => {
+    try {
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+        const decisions = await db
+          .select()
+          .from(admissionDecisions)
+          .where(eq(admissionDecisions.applicationId, req.params.applicationId))
+          .orderBy(desc(admissionDecisions.createdAt));
+        res.json({ success: true, data: decisions });
+        return;
+      }
+
+      res.json({ success: true, data: [] });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Failed to fetch admission decisions' });
     }
   }
 );

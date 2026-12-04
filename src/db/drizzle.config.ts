@@ -32,6 +32,7 @@ const baseConfig = {
 
 let dbCredentials: any = {
   host: sqlHost || 'localhost',
+  port: Number(process.env.SQL_PORT || 5432),
   user,
   password,
   database: sqlDbName,
