@@ -624,11 +624,12 @@ export const departmentsRelations = relations(departments, ({ one, many }) => ({
   programmes: many(programmes),
 }));
 
-export const programmesRelations = relations(programmes, ({ one }) => ({
+export const programmesRelations = relations(programmes, ({ one, many }) => ({
   department: one(departments, {
     fields: [programmes.departmentId],
     references: [departments.id],
   }),
+  admissionRequirements: many(admissionRequirements),
 }));
 
 export const academicPeriodsRelations = relations(academicPeriods, ({ many }) => ({
@@ -643,6 +644,41 @@ export const academicRegistrationsRelations = relations(academicRegistrations, (
   academicPeriod: one(academicPeriods, {
     fields: [academicRegistrations.academicPeriodId],
     references: [academicPeriods.id],
+  }),
+}));
+
+export const admissionRequirementsRelations = relations(admissionRequirements, ({ one, many }) => ({
+  programme: one(programmes, {
+    fields: [admissionRequirements.programmeId],
+    references: [programmes.id],
+  }),
+  documents: many(admissionDocuments),
+}));
+
+export const admissionDocumentsRelations = relations(admissionDocuments, ({ one }) => ({
+  application: one(admissionsApplications, {
+    fields: [admissionDocuments.applicationId],
+    references: [admissionsApplications.id],
+  }),
+  requirement: one(admissionRequirements, {
+    fields: [admissionDocuments.requirementId],
+    references: [admissionRequirements.id],
+  }),
+}));
+
+export const admissionDecisionsRelations = relations(admissionDecisions, ({ one }) => ({
+  application: one(admissionsApplications, {
+    fields: [admissionDecisions.applicationId],
+    references: [admissionsApplications.id],
+  }),
+}));
+
+export const admissionsApplicationsRelations = relations(admissionsApplications, ({ one, many }) => ({
+  documents: many(admissionDocuments),
+  decisions: many(admissionDecisions),
+  linkedStudent: one(studentProfiles, {
+    fields: [admissionsApplications.linkedStudentId],
+    references: [studentProfiles.id],
   }),
 }));
 
