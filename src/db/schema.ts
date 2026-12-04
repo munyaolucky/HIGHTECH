@@ -651,41 +651,6 @@ export const academicRegistrationsRelations = relations(academicRegistrations, (
   }),
 }));
 
-export const admissionRequirementsRelations = relations(admissionRequirements, ({ one, many }) => ({
-  programme: one(programmes, {
-    fields: [admissionRequirements.programmeId],
-    references: [programmes.id],
-  }),
-  documents: many(admissionDocuments),
-}));
-
-export const admissionDocumentsRelations = relations(admissionDocuments, ({ one }) => ({
-  application: one(admissionsApplications, {
-    fields: [admissionDocuments.applicationId],
-    references: [admissionsApplications.id],
-  }),
-  requirement: one(admissionRequirements, {
-    fields: [admissionDocuments.requirementId],
-    references: [admissionRequirements.id],
-  }),
-}));
-
-export const admissionDecisionsRelations = relations(admissionDecisions, ({ one }) => ({
-  application: one(admissionsApplications, {
-    fields: [admissionDecisions.applicationId],
-    references: [admissionsApplications.id],
-  }),
-}));
-
-export const admissionsApplicationsRelations = relations(admissionsApplications, ({ one, many }) => ({
-  documents: many(admissionDocuments),
-  decisions: many(admissionDecisions),
-  linkedStudent: one(studentProfiles, {
-    fields: [admissionsApplications.linkedStudentId],
-    references: [studentProfiles.id],
-  }),
-}));
-
 // ============================================================================
 // 7. TEACHING, LESSON DELIVERY & STUDENT ATTENDANCE MANAGEMENT MODULE
 // ============================================================================
@@ -1765,6 +1730,41 @@ export const admissionDecisions = pgTable('admission_decisions', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (table) => [index('admission_dec_app_idx').on(table.applicationId)]);
+
+export const admissionRequirementsRelations = relations(admissionRequirements, ({ one, many }) => ({
+  programme: one(programmes, {
+    fields: [admissionRequirements.programmeId],
+    references: [programmes.id],
+  }),
+  documents: many(admissionDocuments),
+}));
+
+export const admissionDocumentsRelations = relations(admissionDocuments, ({ one }) => ({
+  application: one(admissionsApplications, {
+    fields: [admissionDocuments.applicationId],
+    references: [admissionsApplications.id],
+  }),
+  requirement: one(admissionRequirements, {
+    fields: [admissionDocuments.requirementId],
+    references: [admissionRequirements.id],
+  }),
+}));
+
+export const admissionDecisionsRelations = relations(admissionDecisions, ({ one }) => ({
+  application: one(admissionsApplications, {
+    fields: [admissionDecisions.applicationId],
+    references: [admissionsApplications.id],
+  }),
+}));
+
+export const admissionsApplicationsRelations = relations(admissionsApplications, ({ one, many }) => ({
+  documents: many(admissionDocuments),
+  decisions: many(admissionDecisions),
+  linkedStudent: one(studentProfiles, {
+    fields: [admissionsApplications.linkedStudentId],
+    references: [studentProfiles.id],
+  }),
+}));
 
 // ============================================================================
 // 11. UNIFIED PORTAL STATE SNAPSHOTS (DURABLE CLOUD SQL BACKUP FOR STORE)

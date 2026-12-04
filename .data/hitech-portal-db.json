@@ -16,7 +16,8 @@
     },
     "eventRegSeq": 11,
     "eventCodeSeq": 8,
-    "eventCertSeq": 2
+    "eventCertSeq": 2,
+    "financeReceiptSeq": 3
   },
   "campuses": [
     {
@@ -397,7 +398,20 @@
         "analytics.reports.export",
         "interventions.referral.create",
         "interventions.referral.review",
-        "interventions.plan.manage"
+        "interventions.plan.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.definitions.manage",
+        "workflow.instances.view_all",
+        "workflow.instances.cancel",
+        "workflow.tasks.assign",
+        "workflow.tasks.escalate",
+        "workflow.delegations.manage",
+        "workflow.reports.view",
+        "workflow.audit.view"
       ],
       "departmentId": "dept-governance",
       "employeeNumber": "HCA/ADMIN/2026/001",
@@ -538,7 +552,16 @@
         "analytics.students.view",
         "analytics.reports.export",
         "interventions.referral.review",
-        "interventions.plan.manage"
+        "interventions.plan.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.instances.view_department",
+        "workflow.tasks.escalate",
+        "workflow.reports.view",
+        "workflow.audit.view"
       ],
       "departmentId": "dept-principal",
       "employeeNumber": "HCA/STAFF/2026/000",
@@ -671,7 +694,15 @@
         "analytics.students.view",
         "analytics.reports.export",
         "interventions.referral.review",
-        "interventions.plan.manage"
+        "interventions.plan.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.instances.view_department",
+        "workflow.tasks.assign",
+        "workflow.reports.view"
       ],
       "departmentId": "dept-registry",
       "employeeNumber": "HCA/STAFF/2026/005",
@@ -743,7 +774,15 @@
         "event.report.export",
         "event.audit.view",
         "credits.manage",
-        "credits.approve"
+        "credits.approve",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.instances.view_department",
+        "workflow.tasks.assign",
+        "workflow.reports.view"
       ],
       "departmentId": "dept-finance",
       "employeeNumber": "HCA/STAFF/2026/006",
@@ -802,7 +841,15 @@
         "website.content.view",
         "website.staff.view",
         "website.staff.create",
-        "website.staff.edit"
+        "website.staff.edit",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.instances.view_department",
+        "workflow.tasks.assign",
+        "workflow.reports.view"
       ],
       "departmentId": "dept-hr",
       "employeeNumber": "HCA/STAFF/2026/002",
@@ -891,7 +938,12 @@
         "analytics.questions.view",
         "analytics.students.view",
         "interventions.referral.create",
-        "interventions.plan.manage"
+        "interventions.plan.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-computing",
       "assignedUnits": [
@@ -941,7 +993,12 @@
         "staff.activity.view",
         "students.view",
         "library.manage",
-        "reports.view"
+        "reports.view",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-library",
       "employeeNumber": "HCA/STAFF/2026/007",
@@ -991,7 +1048,12 @@
         "staff.activity.view",
         "users.view",
         "it.support.manage",
-        "assets.manage"
+        "assets.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-ict",
       "employeeNumber": "HCA/STAFF/2026/008",
@@ -1100,7 +1162,15 @@
         "analytics.reports.export",
         "interventions.referral.create",
         "interventions.referral.review",
-        "interventions.plan.manage"
+        "interventions.plan.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.instances.view_department",
+        "workflow.tasks.assign",
+        "workflow.reports.view"
       ],
       "departmentId": "dept-computing",
       "employeeNumber": "HCA/STAFF/2026/009",
@@ -1154,7 +1224,15 @@
         "registration.manage",
         "event.view",
         "event.registration.view",
-        "event.checkin"
+        "event.checkin",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.instances.view_department",
+        "workflow.tasks.assign",
+        "workflow.reports.view"
       ],
       "departmentId": "dept-admissions",
       "employeeNumber": "HCA/STAFF/2026/010",
@@ -1234,7 +1312,15 @@
         "analytics.exams.view",
         "analytics.questions.view",
         "analytics.students.view",
-        "analytics.reports.export"
+        "analytics.reports.export",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.instances.view_department",
+        "workflow.tasks.assign",
+        "workflow.reports.view"
       ],
       "departmentId": "dept-exams",
       "employeeNumber": "HCA/STAFF/2026/011",
@@ -1305,7 +1391,15 @@
         "analytics.questions.view",
         "analytics.students.view",
         "analytics.reports.export",
-        "exam.moderate"
+        "exam.moderate",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act",
+        "workflow.instances.view_department",
+        "workflow.tasks.assign",
+        "workflow.reports.view"
       ],
       "departmentId": "dept-qa",
       "employeeNumber": "HCA/STAFF/2026/012",
@@ -1399,7 +1493,12 @@
         "event.invitation.manage",
         "event.report.export",
         "event.settings.manage",
-        "event.audit.view"
+        "event.audit.view",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-welfare",
       "employeeNumber": "HCA/STAFF/2026/013",
@@ -1449,7 +1548,12 @@
         "staff.tasks.update",
         "staff.activity.view",
         "students.view",
-        "assets.manage"
+        "assets.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-hostels",
       "employeeNumber": "HCA/STAFF/2026/014",
@@ -1496,7 +1600,12 @@
         "staff.tasks.update",
         "staff.activity.view",
         "it.support.manage",
-        "assets.manage"
+        "assets.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-labs",
       "employeeNumber": "HCA/STAFF/2026/015",
@@ -1542,7 +1651,12 @@
         "staff.tasks.update",
         "staff.activity.view",
         "assets.manage",
-        "reports.view"
+        "reports.view",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-procurement",
       "employeeNumber": "HCA/STAFF/2026/016",
@@ -1589,7 +1703,12 @@
         "staff.tasks.view",
         "staff.tasks.update",
         "staff.activity.view",
-        "assets.manage"
+        "assets.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-stores",
       "employeeNumber": "HCA/STAFF/2026/017",
@@ -1677,7 +1796,12 @@
         "event.notification.manage",
         "event.invitation.manage",
         "event.report.export",
-        "event.audit.view"
+        "event.audit.view",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-comms",
       "employeeNumber": "HCA/STAFF/2026/018",
@@ -1730,7 +1854,12 @@
         "event.registration.view",
         "event.checkin",
         "event.registration.create",
-        "event.attendance.view"
+        "event.attendance.view",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-reception",
       "employeeNumber": "HCA/STAFF/2026/019",
@@ -1773,7 +1902,12 @@
         "event.view",
         "event.registration.view",
         "event.checkin",
-        "event.attendance.view"
+        "event.attendance.view",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-security",
       "employeeNumber": "HCA/STAFF/2026/020",
@@ -1819,7 +1953,12 @@
         "staff.tasks.view",
         "staff.tasks.update",
         "staff.activity.view",
-        "assets.manage"
+        "assets.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-transport",
       "employeeNumber": "HCA/STAFF/2026/021",
@@ -1900,7 +2039,12 @@
         "analytics.questions.view",
         "analytics.students.view",
         "interventions.referral.create",
-        "interventions.plan.manage"
+        "interventions.plan.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-finance",
       "assignedUnits": [
@@ -1963,7 +2107,12 @@
         "reports.view",
         "reports.export",
         "interventions.referral.review",
-        "interventions.plan.manage"
+        "interventions.plan.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-principal",
       "employeeNumber": "HCA/STAFF/2026/022",
@@ -2016,7 +2165,12 @@
         "analytics.students.view",
         "reports.view",
         "interventions.referral.review",
-        "interventions.plan.manage"
+        "interventions.plan.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-registry",
       "employeeNumber": "HCA/STAFF/2026/023",
@@ -2062,7 +2216,12 @@
         "reports.export",
         "event.payment.view",
         "event.payment.verify",
-        "event.payment.refund"
+        "event.payment.refund",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-finance",
       "employeeNumber": "HCA/STAFF/2026/024",
@@ -2102,7 +2261,12 @@
         "finance.view",
         "payments.reconcile",
         "reports.view",
-        "reports.export"
+        "reports.export",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-finance",
       "employeeNumber": "HCA/STAFF/2026/025",
@@ -2138,7 +2302,12 @@
         "staff.activity.view",
         "students.view",
         "finance.view",
-        "finance.manage"
+        "finance.manage",
+        "workflow.definitions.view",
+        "workflow.instances.create",
+        "workflow.instances.view_assigned",
+        "workflow.tasks.view",
+        "workflow.tasks.act"
       ],
       "departmentId": "dept-finance",
       "employeeNumber": "HCA/STAFF/2026/026",
@@ -10016,199 +10185,305 @@
   ],
   "financeStudentAccounts": [
     {
-      "programme": "BSc. Computer Science",
       "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
+      "programme": "BSc. Computer Science",
+      "academicYear": "2026",
       "termLabel": "Academic Year 2026 · Semester 1",
       "totalFees": 45000,
-      "updatedAt": "2026-11-20T10:30:00.000Z",
-      "studentName": "Amina Wanjiku",
-      "academicYear": "2026",
-      "studentRegNo": "HCA/STU/2026/001",
-      "sponsorshipStatus": "Self-Sponsored · Instalment Plan Active",
       "nextInstalmentAmount": 5000,
-      "nextInstalmentDueDate": "2026-12-05"
+      "nextInstalmentDueDate": "2026-12-05",
+      "sponsorshipStatus": "Self-Sponsored · Instalment Plan Active",
+      "updatedAt": "2026-11-20T10:30:00.000Z"
     },
     {
-      "programme": "Diploma in Cyber Security",
       "studentId": "stu-sample-002",
+      "studentRegNo": "HCA/STU/2026/014",
+      "studentName": "Brian Kipkorir",
+      "programme": "Diploma in Cyber Security",
+      "academicYear": "2026",
       "termLabel": "Academic Year 2026 · Semester 1",
       "totalFees": 47000,
-      "updatedAt": "2026-11-18T09:00:00.000Z",
-      "studentName": "Brian Kipkorir",
-      "academicYear": "2026",
-      "studentRegNo": "HCA/STU/2026/014",
-      "sponsorshipStatus": "Self-Sponsored",
       "nextInstalmentAmount": 12000,
-      "nextInstalmentDueDate": "2026-12-05"
+      "nextInstalmentDueDate": "2026-12-05",
+      "sponsorshipStatus": "Self-Sponsored",
+      "updatedAt": "2026-11-18T09:00:00.000Z"
     }
   ],
   "financeLedgerCharges": [
     {
       "id": "FCHG-2026-001",
-      "amount": 33000,
-      "category": "TUITION",
-      "postedAt": "2026-09-01T08:00:00.000Z",
       "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
       "termLabel": "Semester 1 (2026)",
-      "description": "BSc. Computer Science — Tuition Fee",
       "academicYear": "2026",
-      "studentRegNo": "HCA/STU/2026/001"
+      "category": "TUITION",
+      "description": "BSc. Computer Science — Tuition Fee",
+      "amount": 33000,
+      "postedAt": "2026-09-01T08:00:00.000Z"
     },
     {
       "id": "FCHG-2026-002",
-      "amount": 6000,
-      "category": "ICT_LAB",
-      "postedAt": "2026-09-01T08:01:00.000Z",
       "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
       "termLabel": "Semester 1 (2026)",
-      "description": "Computer & Networking Laboratories Fee",
       "academicYear": "2026",
-      "studentRegNo": "HCA/STU/2026/001"
+      "category": "ICT_LAB",
+      "description": "Computer & Networking Laboratories Fee",
+      "amount": 6000,
+      "postedAt": "2026-09-01T08:01:00.000Z"
     },
     {
       "id": "FCHG-2026-003",
-      "amount": 4000,
-      "category": "EXAMINATION",
-      "postedAt": "2026-09-01T08:02:00.000Z",
       "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
       "termLabel": "Semester 1 (2026)",
-      "description": "Examination & Continuous Assessment Registration",
       "academicYear": "2026",
-      "studentRegNo": "HCA/STU/2026/001"
+      "category": "EXAMINATION",
+      "description": "Examination & Continuous Assessment Registration",
+      "amount": 4000,
+      "postedAt": "2026-09-01T08:02:00.000Z"
     },
     {
       "id": "FCHG-2026-004",
-      "amount": 2000,
-      "category": "LIBRARY",
-      "postedAt": "2026-09-01T08:03:00.000Z",
       "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
       "termLabel": "Semester 1 (2026)",
-      "description": "Digital Library & Student Activity Levy",
       "academicYear": "2026",
-      "studentRegNo": "HCA/STU/2026/001"
+      "category": "LIBRARY",
+      "description": "Digital Library & Student Activity Levy",
+      "amount": 2000,
+      "postedAt": "2026-09-01T08:03:00.000Z"
     }
   ],
   "financePayments": [
     {
-      "id": "TX-001",
-      "amount": 10000,
-      "method": "MPESA",
-      "paidAt": "2026-11-20T10:29:00.000Z",
-      "status": "CONFIRMED",
-      "createdAt": "2026-11-20T10:28:00.000Z",
-      "receiptId": "RCT-REC-001",
+      "id": "TX-5D064719",
       "studentId": "stu-sample-001",
-      "updatedAt": "2026-11-20T10:29:00.000Z",
-      "description": "Fee payment — Instalment 2",
-      "phoneNumber": "254712345678",
-      "studentName": "Amina Wanjiku",
-      "channelLabel": "M-Pesa STK Push",
       "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
+      "method": "BANK",
+      "channelLabel": "KCB Bank Kenya Deposit",
+      "bankName": "KCB Bank Kenya",
+      "referenceNumber": "KCB5500112",
+      "amount": 4000,
+      "status": "PENDING",
+      "description": "Bank deposit (KCB Bank Kenya · 2026-11-23): Moi Ave Branch counter slip",
+      "createdAt": "2026-12-04T15:30:13.100Z",
+      "updatedAt": "2026-12-04T15:30:13.100Z"
+    },
+    {
+      "id": "TX-B2E791D7",
+      "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
+      "method": "MPESA",
+      "channelLabel": "M-Pesa STK Push",
+      "referenceNumber": "QWE99NEW",
+      "idempotencyKey": "idem-key-001",
+      "phoneNumber": "254712345678",
+      "amount": 5000,
+      "status": "CONFIRMED",
+      "description": "Fee payment — M-Pesa STK Push (254712345678)",
+      "createdAt": "2026-12-04T15:30:12.518Z",
+      "updatedAt": "2026-12-04T15:30:12.872Z",
+      "receiptId": "RCT-95D4BC5C",
+      "receiptNumber": "RCT-2026-0003",
+      "paidAt": "2026-12-04T15:30:12.872Z"
+    },
+    {
+      "id": "TX-001",
+      "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
+      "method": "MPESA",
+      "channelLabel": "M-Pesa STK Push",
+      "referenceNumber": "QWE82KLM",
+      "phoneNumber": "254712345678",
+      "amount": 10000,
+      "status": "CONFIRMED",
+      "description": "Fee payment — Instalment 2",
+      "receiptId": "RCT-REC-001",
       "receiptNumber": "RCT-2026-0002",
-      "referenceNumber": "QWE82KLM"
+      "createdAt": "2026-11-20T10:28:00.000Z",
+      "updatedAt": "2026-11-20T10:29:00.000Z",
+      "paidAt": "2026-11-20T10:29:00.000Z"
     },
     {
       "id": "TX-002",
-      "amount": 20000,
-      "method": "MPESA",
-      "paidAt": "2026-11-10T09:15:00.000Z",
-      "status": "CONFIRMED",
-      "createdAt": "2026-11-10T09:14:00.000Z",
-      "receiptId": "RCT-REC-002",
       "studentId": "stu-sample-001",
-      "updatedAt": "2026-11-10T09:15:00.000Z",
-      "description": "Fee payment — Semester Registration Deposit",
-      "phoneNumber": "254712345678",
-      "studentName": "Amina Wanjiku",
-      "channelLabel": "M-Pesa STK Push",
       "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
+      "method": "MPESA",
+      "channelLabel": "M-Pesa STK Push",
+      "referenceNumber": "QWE12RTY",
+      "phoneNumber": "254712345678",
+      "amount": 20000,
+      "status": "CONFIRMED",
+      "description": "Fee payment — Semester Registration Deposit",
+      "receiptId": "RCT-REC-002",
       "receiptNumber": "RCT-2026-0001",
-      "referenceNumber": "QWE12RTY"
+      "createdAt": "2026-11-10T09:14:00.000Z",
+      "updatedAt": "2026-11-10T09:15:00.000Z",
+      "paidAt": "2026-11-10T09:15:00.000Z"
     }
   ],
   "mpesaTransactions": [
     {
-      "id": "MPESA-001",
-      "mode": "SANDBOX_SIMULATOR",
-      "amount": 10000,
-      "status": "CONFIRMED",
-      "createdAt": "2026-11-20T10:28:00.000Z",
-      "paymentId": "TX-001",
+      "id": "MPESA-C22D9AD6",
+      "paymentId": "TX-B2E791D7",
       "studentId": "stu-sample-001",
-      "updatedAt": "2026-11-20T10:29:00.000Z",
+      "studentRegNo": "HCA/STU/2026/001",
+      "phoneNumber": "254712345678",
+      "amount": 5000,
+      "accountReference": "HCA/STU/2026/001",
+      "transactionDesc": "College Fee Payment",
+      "merchantRequestId": "SIM-MR-391EE6B2D9",
+      "checkoutRequestId": "ws_CO_1796398212517_391EE6B2D9",
+      "status": "CONFIRMED",
+      "mode": "SANDBOX_SIMULATOR",
+      "createdAt": "2026-12-04T15:30:12.518Z",
+      "updatedAt": "2026-12-04T15:30:12.822Z",
+      "callbackReceivedAt": "2026-12-04T15:30:12.822Z",
       "resultCode": 0,
       "resultDesc": "The service request is processed successfully.",
-      "phoneNumber": "254712345678",
+      "rawCallback": {
+        "Body": {
+          "stkCallback": {
+            "MerchantRequestID": "SIM-MR-391EE6B2D9",
+            "CheckoutRequestID": "ws_CO_1796398212517_391EE6B2D9",
+            "ResultCode": 0,
+            "ResultDesc": "The service request is processed successfully.",
+            "CallbackMetadata": {
+              "Item": [
+                {
+                  "Name": "Amount",
+                  "Value": 5000
+                },
+                {
+                  "Name": "MpesaReceiptNumber",
+                  "Value": "QWE99NEW"
+                },
+                {
+                  "Name": "TransactionDate",
+                  "Value": 20261123084500
+                },
+                {
+                  "Name": "PhoneNumber",
+                  "Value": 254712345678
+                }
+              ]
+            }
+          }
+        }
+      },
+      "mpesaReceiptNumber": "QWE99NEW",
+      "transactionDate": "20261123084500"
+    },
+    {
+      "id": "MPESA-001",
+      "paymentId": "TX-001",
+      "studentId": "stu-sample-001",
       "studentRegNo": "HCA/STU/2026/001",
-      "transactionDate": "20261120102900",
-      "transactionDesc": "College Fee Payment",
+      "phoneNumber": "254712345678",
+      "amount": 10000,
       "accountReference": "HCA/STU/2026/001",
-      "checkoutRequestId": "ws_CO_20112026102800002",
+      "transactionDesc": "College Fee Payment",
       "merchantRequestId": "MR-2026-0002",
+      "checkoutRequestId": "ws_CO_20112026102800002",
+      "mpesaReceiptNumber": "QWE82KLM",
+      "transactionDate": "20261120102900",
+      "resultCode": 0,
+      "resultDesc": "The service request is processed successfully.",
+      "status": "CONFIRMED",
+      "mode": "SANDBOX_SIMULATOR",
       "callbackReceivedAt": "2026-11-20T10:29:00.000Z",
-      "mpesaReceiptNumber": "QWE82KLM"
+      "createdAt": "2026-11-20T10:28:00.000Z",
+      "updatedAt": "2026-11-20T10:29:00.000Z"
     },
     {
       "id": "MPESA-002",
-      "mode": "SANDBOX_SIMULATOR",
-      "amount": 20000,
-      "status": "CONFIRMED",
-      "createdAt": "2026-11-10T09:14:00.000Z",
       "paymentId": "TX-002",
       "studentId": "stu-sample-001",
-      "updatedAt": "2026-11-10T09:15:00.000Z",
+      "studentRegNo": "HCA/STU/2026/001",
+      "phoneNumber": "254712345678",
+      "amount": 20000,
+      "accountReference": "HCA/STU/2026/001",
+      "transactionDesc": "College Fee Payment",
+      "merchantRequestId": "MR-2026-0001",
+      "checkoutRequestId": "ws_CO_10112026091400001",
+      "mpesaReceiptNumber": "QWE12RTY",
+      "transactionDate": "20261110091500",
       "resultCode": 0,
       "resultDesc": "The service request is processed successfully.",
-      "phoneNumber": "254712345678",
-      "studentRegNo": "HCA/STU/2026/001",
-      "transactionDate": "20261110091500",
-      "transactionDesc": "College Fee Payment",
-      "accountReference": "HCA/STU/2026/001",
-      "checkoutRequestId": "ws_CO_10112026091400001",
-      "merchantRequestId": "MR-2026-0001",
+      "status": "CONFIRMED",
+      "mode": "SANDBOX_SIMULATOR",
       "callbackReceivedAt": "2026-11-10T09:15:00.000Z",
-      "mpesaReceiptNumber": "QWE12RTY"
+      "createdAt": "2026-11-10T09:14:00.000Z",
+      "updatedAt": "2026-11-10T09:15:00.000Z"
     }
   ],
   "financeReceipts": [
     {
-      "id": "RCT-REC-001",
-      "amount": 10000,
-      "method": "MPESA",
-      "issuedAt": "2026-11-20T10:29:00.000Z",
-      "paymentId": "TX-001",
-      "programme": "BSc. Computer Science",
+      "id": "RCT-95D4BC5C",
+      "receiptNumber": "RCT-2026-0003",
+      "paymentId": "TX-B2E791D7",
       "studentId": "stu-sample-001",
-      "termLabel": "Semester 1 (2026)",
-      "description": "Fee payment — Instalment 2",
-      "studentName": "Amina Wanjiku",
-      "academicYear": "2026",
       "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
+      "programme": "BSc. Computer Science",
+      "academicYear": "2026",
+      "termLabel": "Academic Year 2026 · Semester 1",
+      "method": "MPESA",
+      "referenceNumber": "QWE99NEW",
+      "amount": 5000,
+      "description": "Fee payment — M-Pesa STK Push (254712345678)",
+      "verificationCode": "VRF-QWE99NEW-03",
+      "issuedAt": "2026-12-04T15:30:12.872Z"
+    },
+    {
+      "id": "RCT-REC-001",
       "receiptNumber": "RCT-2026-0002",
+      "paymentId": "TX-001",
+      "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
+      "programme": "BSc. Computer Science",
+      "academicYear": "2026",
+      "termLabel": "Semester 1 (2026)",
+      "method": "MPESA",
       "referenceNumber": "QWE82KLM",
-      "verificationCode": "VRF-QWE82KLM-02"
+      "amount": 10000,
+      "description": "Fee payment — Instalment 2",
+      "verificationCode": "VRF-QWE82KLM-02",
+      "issuedAt": "2026-11-20T10:29:00.000Z"
     },
     {
       "id": "RCT-REC-002",
-      "amount": 20000,
-      "method": "MPESA",
-      "issuedAt": "2026-11-10T09:15:00.000Z",
-      "paymentId": "TX-002",
-      "programme": "BSc. Computer Science",
-      "studentId": "stu-sample-001",
-      "termLabel": "Semester 1 (2026)",
-      "description": "Fee payment — Semester Registration Deposit",
-      "studentName": "Amina Wanjiku",
-      "academicYear": "2026",
-      "studentRegNo": "HCA/STU/2026/001",
       "receiptNumber": "RCT-2026-0001",
+      "paymentId": "TX-002",
+      "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
+      "programme": "BSc. Computer Science",
+      "academicYear": "2026",
+      "termLabel": "Semester 1 (2026)",
+      "method": "MPESA",
       "referenceNumber": "QWE12RTY",
-      "verificationCode": "VRF-QWE12RTY-01"
+      "amount": 20000,
+      "description": "Fee payment — Semester Registration Deposit",
+      "verificationCode": "VRF-QWE12RTY-01",
+      "issuedAt": "2026-11-10T09:15:00.000Z"
     }
   ],
   "financeFeeStructures": [
     {
       "id": "FSTR-BCS-2026-S1",
+      "programmeCode": "BCS-Y2S1",
+      "programmeName": "BSc. Computer Science",
+      "academicYear": "2026",
+      "termLabel": "Semester 1",
       "items": [
         {
           "code": "TUI",
@@ -10231,15 +10506,15 @@
           "amount": 2000
         }
       ],
-      "active": true,
-      "termLabel": "Semester 1",
       "totalAmount": 45000,
-      "academicYear": "2026",
-      "programmeCode": "BCS-Y2S1",
-      "programmeName": "BSc. Computer Science"
+      "active": true
     },
     {
       "id": "FSTR-DCS-2026-S1",
+      "programmeCode": "DCS-L6",
+      "programmeName": "Diploma in Cyber Security (TVET CDACC)",
+      "academicYear": "2026",
+      "termLabel": "Semester 1",
       "items": [
         {
           "code": "TUI",
@@ -10257,15 +10532,15 @@
           "amount": 4000
         }
       ],
-      "active": true,
-      "termLabel": "Semester 1",
       "totalAmount": 47000,
-      "academicYear": "2026",
-      "programmeCode": "DCS-L6",
-      "programmeName": "Diploma in Cyber Security (TVET CDACC)"
+      "active": true
     },
     {
       "id": "FSTR-CIT-2026-S1",
+      "programmeCode": "CIT-L5",
+      "programmeName": "Certificate in Information Technology (KNEC)",
+      "academicYear": "2026",
+      "termLabel": "Semester 1",
       "items": [
         {
           "code": "TUI",
@@ -10283,141 +10558,167 @@
           "amount": 3000
         }
       ],
-      "active": true,
-      "termLabel": "Semester 1",
       "totalAmount": 30000,
-      "academicYear": "2026",
-      "programmeCode": "CIT-L5",
-      "programmeName": "Certificate in Information Technology (KNEC)"
+      "active": true
     }
   ],
   "financePaymentPlans": [
     {
       "id": "FPLAN-2026-001",
-      "status": "ACTIVE",
-      "createdAt": "2026-11-01T08:00:00.000Z",
       "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
       "termLabel": "Semester 1 (2026)",
-      "updatedAt": "2026-11-20T10:29:00.000Z",
+      "totalCoveredAmount": 45000,
       "instalments": [
         {
           "id": "INST-1",
           "label": "Instalment 1 — Registration Deposit (44%)",
-          "amount": 20000,
-          "status": "PAID",
           "dueDate": "2026-11-10",
-          "paidAmount": 20000
+          "amount": 20000,
+          "paidAmount": 20000,
+          "status": "PAID"
         },
         {
           "id": "INST-2",
           "label": "Instalment 2 — Mid-Semester Tuition (22%)",
-          "amount": 10000,
-          "status": "PAID",
           "dueDate": "2026-11-20",
-          "paidAmount": 10000
+          "amount": 10000,
+          "paidAmount": 10000,
+          "status": "PAID"
         },
         {
           "id": "INST-3",
           "label": "Instalment 3 — Pre-CAT Settlement",
-          "amount": 5000,
-          "status": "DUE",
           "dueDate": "2026-12-05",
-          "paidAmount": 0
+          "amount": 5000,
+          "paidAmount": 0,
+          "status": "DUE"
         },
         {
           "id": "INST-4",
           "label": "Instalment 4 — Final Exam Clearance Balance",
-          "amount": 10000,
-          "status": "UPCOMING",
           "dueDate": "2026-12-20",
-          "paidAmount": 0
+          "amount": 10000,
+          "paidAmount": 0,
+          "status": "UPCOMING"
         }
       ],
-      "studentName": "Amina Wanjiku",
-      "studentRegNo": "HCA/STU/2026/001",
+      "status": "ACTIVE",
       "reviewedByName": "Grace Muthoni (Finance Officer)",
-      "totalCoveredAmount": 45000
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "updatedAt": "2026-11-20T10:29:00.000Z"
     }
   ],
   "financeClearances": [
     {
       "id": "FCLR-REG-001",
-      "label": "Semester Unit Registration Clearance",
-      "status": "CLEARED",
-      "category": "REGISTRATION",
-      "checkedAt": "2026-11-20T10:30:00.000Z",
-      "checkedBy": "Automated Finance Ledger",
       "studentId": "stu-sample-001",
       "studentRegNo": "HCA/STU/2026/001",
-      "requirementNote": "Minimum 40% fee payment met (67% paid).",
-      "thresholdPercent": 40
+      "category": "REGISTRATION",
+      "label": "Semester Unit Registration Clearance",
+      "thresholdPercent": 40,
+      "status": "CLEARED",
+      "requirementNote": "Minimum 40% fee payment met (78% paid).",
+      "checkedAt": "2026-12-04T15:30:13.066Z",
+      "checkedBy": "Automated Finance Ledger"
     },
     {
       "id": "FCLR-CAT-001",
-      "label": "Mid-Term CATs & Final Examination Permit",
-      "status": "PROVISIONAL",
-      "category": "EXAMINATION",
-      "checkedAt": "2026-11-20T10:30:00.000Z",
-      "checkedBy": "Automated Finance Ledger",
       "studentId": "stu-sample-001",
       "studentRegNo": "HCA/STU/2026/001",
-      "requirementNote": "67% paid — pay KES 3,750+ to reach 75% CAT threshold or KES 15,000 for 100% Exam Card.",
-      "thresholdPercent": 75
+      "category": "EXAMINATION",
+      "label": "Mid-Term CATs & Final Examination Permit",
+      "thresholdPercent": 75,
+      "status": "PROVISIONAL",
+      "requirementNote": "78% paid (CAT threshold cleared). Clear KES 10,000 for final exams.",
+      "checkedAt": "2026-12-04T15:30:13.066Z",
+      "checkedBy": "Automated Finance Ledger"
     },
     {
       "id": "FCLR-LIB-001",
-      "label": "Library & Laboratory Dues Clearance",
-      "status": "CLEARED",
-      "category": "LIBRARY",
-      "checkedAt": "2026-11-20T10:30:00.000Z",
-      "checkedBy": "Automated Finance Ledger",
       "studentId": "stu-sample-001",
       "studentRegNo": "HCA/STU/2026/001",
+      "category": "LIBRARY",
+      "label": "Library & Laboratory Dues Clearance",
+      "thresholdPercent": 50,
+      "status": "CLEARED",
       "requirementNote": "No overdue library fines or lab surcharge arrears.",
-      "thresholdPercent": 50
+      "checkedAt": "2026-12-04T15:30:13.066Z",
+      "checkedBy": "Automated Finance Ledger"
     },
     {
       "id": "FCLR-GRAD-001",
-      "label": "Final Transcript & Graduation Financial Clearance",
-      "status": "PENDING",
-      "category": "GRADUATION",
-      "checkedAt": "2026-11-20T10:30:00.000Z",
-      "checkedBy": "Automated Finance Ledger",
       "studentId": "stu-sample-001",
       "studentRegNo": "HCA/STU/2026/001",
+      "category": "GRADUATION",
+      "label": "Final Transcript & Graduation Financial Clearance",
+      "thresholdPercent": 100,
+      "status": "PENDING",
       "requirementNote": "Requires 100% settlement of all academic & graduation fees.",
-      "thresholdPercent": 100
+      "checkedAt": "2026-12-04T15:30:13.066Z",
+      "checkedBy": "Automated Finance Ledger"
     }
   ],
   "financeRefundRequests": [
     {
       "id": "RFD-2026-001",
+      "studentId": "stu-sample-001",
+      "studentRegNo": "HCA/STU/2026/001",
+      "studentName": "Amina Wanjiku",
       "amount": 1500,
       "reason": "Duplicate caution deposit charge on ICT Workshop elective.",
-      "status": "APPROVED",
-      "createdAt": "2026-11-17T09:10:00.000Z",
-      "studentId": "stu-sample-001",
-      "updatedAt": "2026-11-19T14:20:00.000Z",
-      "reviewedAt": "2026-11-19T14:20:00.000Z",
-      "studentName": "Amina Wanjiku",
-      "studentRegNo": "HCA/STU/2026/001",
-      "payoutAccount": "254712345678",
       "payoutChannel": "MPESA",
+      "payoutAccount": "254712345678",
+      "supportingReference": "RCT-2026-0001",
+      "status": "APPROVED",
       "reviewerNotes": "Verified against ICT Workshop roster; scheduled for credit adjustment.",
       "reviewedByName": "Grace Muthoni (Finance Officer)",
-      "supportingReference": "RCT-2026-0001"
+      "reviewedAt": "2026-11-19T14:20:00.000Z",
+      "createdAt": "2026-11-17T09:10:00.000Z",
+      "updatedAt": "2026-11-19T14:20:00.000Z"
     }
   ],
   "financeAuditLogs": [
     {
+      "id": "FINAUD-9C966A58",
+      "actorId": "stu-sample-001",
+      "actorName": "Amina Wanjiku",
+      "actorRole": "STUDENT",
+      "studentRegNo": "HCA/STU/2026/001",
+      "action": "BANK_REFERENCE_SUBMITTED",
+      "detail": "Submitted KCB Bank Kenya deposit ref KCB5500112 for KES 4,000 (awaiting Finance verification).",
+      "createdAt": "2026-12-04T15:30:13.101Z"
+    },
+    {
+      "id": "FINAUD-28F18467",
+      "actorId": "system-mpesa-callback",
+      "actorName": "Safaricom Daraja Callback",
+      "actorRole": "SYSTEM",
+      "studentRegNo": "HCA/STU/2026/001",
+      "action": "PAYMENT_CONFIRMED_RECEIPT_ISSUED",
+      "detail": "Confirmed KES 5,000 (MPESA · QWE99NEW) -> RCT-2026-0003.",
+      "createdAt": "2026-12-04T15:30:12.884Z"
+    },
+    {
+      "id": "FINAUD-DB4BE473",
+      "actorId": "stu-sample-001",
+      "actorName": "Amina Wanjiku",
+      "actorRole": "STUDENT",
+      "studentRegNo": "HCA/STU/2026/001",
+      "action": "MPESA_STK_INITIATED",
+      "detail": "Initiated KES 5,000 M-Pesa STK Push (SANDBOX_SIMULATOR) to 254712345678.",
+      "createdAt": "2026-12-04T15:30:12.538Z"
+    },
+    {
       "id": "FINAUD-001",
-      "action": "MPESA_PAYMENT_CONFIRMED",
-      "detail": "Confirmed KES 10,000 via QWE82KLM · Issued RCT-2026-0002.",
       "actorId": "system-mpesa-webhook",
       "actorName": "Safaricom Daraja Callback",
       "actorRole": "SYSTEM",
-      "createdAt": "2026-11-20T10:29:00.000Z",
-      "studentRegNo": "HCA/STU/2026/001"
+      "studentRegNo": "HCA/STU/2026/001",
+      "action": "MPESA_PAYMENT_CONFIRMED",
+      "detail": "Confirmed KES 10,000 via QWE82KLM · Issued RCT-2026-0002.",
+      "createdAt": "2026-11-20T10:29:00.000Z"
     }
   ],
   "financeReconciliationBatches": [],
