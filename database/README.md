@@ -18,7 +18,11 @@ Configure either:
 For Drizzle Kit commands and native backup/restore utilities, use a reachable
 `SQL_HOST`. For Cloud SQL, run the Cloud SQL Auth Proxy and set `SQL_HOST` to
 its local listener. The application’s Cloud SQL Connector does not configure
-`pg_dump`, `pg_restore`, or Drizzle Kit.
+`pg_dump`, `pg_restore`, or Drizzle Kit. The backup scripts honor `SQL_SSL=true`
+by requiring TLS; set `PGSSLMODE=verify-full` and provide the appropriate CA
+configuration when the server certificate must also be verified. The shell
+backup and restore scripts read environment variables from the calling process;
+they do not source `.env` automatically.
 
 ## Schema changes
 

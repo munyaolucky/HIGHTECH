@@ -7,6 +7,10 @@ DUMP_FILE="${1:?Usage: scripts/database/restore.sh <backup.dump>}"
 : "${SQL_USER:?Set SQL_USER}"
 : "${SQL_PASSWORD:?Set SQL_PASSWORD}"
 
+if [[ -z "${PGSSLMODE:-}" && "${SQL_SSL:-false}" == "true" ]]; then
+  export PGSSLMODE=require
+fi
+
 if [[ ! -f "$DUMP_FILE" ]]; then
   echo "Backup file not found: $DUMP_FILE" >&2
   exit 1

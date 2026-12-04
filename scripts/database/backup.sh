@@ -7,6 +7,10 @@ umask 077
 : "${SQL_USER:?Set SQL_USER}"
 : "${SQL_PASSWORD:?Set SQL_PASSWORD}"
 
+if [[ -z "${PGSSLMODE:-}" && "${SQL_SSL:-false}" == "true" ]]; then
+  export PGSSLMODE=require
+fi
+
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${1:-backups/hitech_${STAMP}.dump}"
 
