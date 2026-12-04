@@ -21,7 +21,7 @@ import {
   generateBase32Secret,
   generateRandomToken,
   hashTokenSha256,
-  verifyPasswordScrypt,
+  verifyPassword,
   verifyTotpCode,
 } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
@@ -368,7 +368,7 @@ export const mfaService = {
     const [userRow] = await db.select().from(users).where(eq(users.id, pgUserId)).limit(1);
     if (!userRow) throw new AuthHttpError(404, 'User not found.');
 
-    if (!verifyPasswordScrypt(currentPassword, userRow.passwordHash)) {
+    if (!(await verifyPassword(currentPassword, userRow.passwordHash))) {
       throw new AuthHttpError(401, 'Current password confirmation failed.');
     }
 
@@ -396,7 +396,7 @@ export const mfaService = {
     if (!userRow.mfaEnabled) {
       throw new AuthHttpError(400, 'Enable MFA before generating backup recovery codes.');
     }
-    if (!verifyPasswordScrypt(currentPassword, userRow.passwordHash)) {
+    if (!(await verifyPassword(currentPassword, userRow.passwordHash))) {
       throw new AuthHttpError(401, 'Current password confirmation failed.');
     }
 

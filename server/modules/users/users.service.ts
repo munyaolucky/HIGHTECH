@@ -14,7 +14,7 @@ import {
   saveDb,
   type UserRegistrationRecord,
 } from '../../data/store.ts';
-import { hashPasswordScrypt, validatePasswordStrength } from '../../lib/crypto.ts';
+import { hashPasswordArgon2id, validatePasswordStrength } from '../../lib/crypto.ts';
 import type { AuthenticatedSessionUser } from '../../middleware/auth.ts';
 import { authService } from '../auth/auth.service.ts';
 import { STAFF_PERMISSIONS, type StaffRoleCode } from '../staff/staff.permissions.ts';
@@ -516,7 +516,7 @@ export const usersService = {
     const regNo = `${prefix}/2026/${String(store.sequences.staffSeq).padStart(3, '0')}`;
     const uid = `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const now = new Date().toISOString();
-    const passwordHash = tempPassword ? hashPasswordScrypt(tempPassword) : null;
+    const passwordHash = tempPassword ? await hashPasswordArgon2id(tempPassword) : null;
     const hasTempPassword = Boolean(passwordHash);
 
     const actorRoleCode: StaffRoleCode =

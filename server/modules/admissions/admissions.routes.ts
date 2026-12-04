@@ -11,7 +11,7 @@ import {
 } from '../../../src/db/schema.ts';
 import { getDb, saveDb } from '../../data/store.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
-import { hashPasswordScrypt } from '../../lib/crypto.ts';
+import { hashPasswordArgon2id } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requireAuth, requirePermission } from '../../middleware/auth.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
@@ -658,7 +658,7 @@ router.post(
         process.env.SEED_DEFAULT_PASSWORD && process.env.SEED_DEFAULT_PASSWORD.length >= 12
           ? process.env.SEED_DEFAULT_PASSWORD
           : crypto.randomBytes(24).toString('base64url');
-      const initialPasswordHash = hashPasswordScrypt(initialPassword);
+      const initialPasswordHash = await hashPasswordArgon2id(initialPassword);
 
       if (isPostgresConfigured()) {
         await ensurePostgresSeeded();

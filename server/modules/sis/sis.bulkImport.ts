@@ -11,7 +11,7 @@ import {
 } from '../../../src/db/schema.ts';
 import { programmes as pgProgrammes } from '../../../src/db/schema.ts';
 import { getDb } from '../../data/store.ts';
-import { hashPasswordScrypt } from '../../lib/crypto.ts';
+import { createConfiguredSeedPasswordHash } from '../../lib/seed-password.ts';
 
 export interface BulkStudentRowPreview {
   rowNumber: number;
@@ -487,7 +487,7 @@ export async function commitBulkStudentsToPostgres(
       errors: r.errors,
     }));
 
-  const defaultPass = hashPasswordScrypt(process.env.SEED_DEFAULT_PASSWORD || 'Hitech@2026!');
+  const defaultPass = await createConfiguredSeedPasswordHash();
   const year = validation.summary.year;
   const now = new Date();
 

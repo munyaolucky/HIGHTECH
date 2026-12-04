@@ -16,7 +16,7 @@ import {
 } from '../../../src/db/schema.ts';
 import { getDb, saveDb } from '../../data/store.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
-import { hashPasswordScrypt } from '../../lib/crypto.ts';
+import { createConfiguredSeedPasswordHash } from '../../lib/seed-password.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
 import { syncGuardianConsentToStakeholderState } from '../portal/stakeholder.routes.ts';
@@ -335,7 +335,7 @@ router.post('/students', async (req, res) => {
 
     const registrationNumber = await allocateAtomicStudentNumber();
     const uid = `acc-stu-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
-    const defaultPass = hashPasswordScrypt(process.env.SEED_DEFAULT_PASSWORD || 'Hitech@2026!');
+    const defaultPass = await createConfiguredSeedPasswordHash();
 
     const [createdUser] = await db
       .insert(users)

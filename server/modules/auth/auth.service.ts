@@ -23,10 +23,11 @@ import {
   generateNumericOtp,
   generateRandomToken,
   hashEmailVerificationCode,
-  hashPasswordScrypt,
+  hashPasswordArgon2id,
   hashTokenSha256,
+  needsPasswordHashUpgrade,
   validatePasswordStrength,
-  verifyPasswordScrypt,
+  verifyPassword,
   verifyTimingSafeHex,
 } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
@@ -438,7 +439,7 @@ export const authService = {
       );
     }
 
-    if (!verifyPasswordScrypt(password, userRow.passwordHash)) {
+    if (!(await verifyPassword(password, userRow.passwordHash))) {
       await db.insert(loginEvents).values({
         userId: userRow.id,
         identifier,
@@ -449,6 +450,23 @@ export const authService = {
         deviceLabel,
       });
       throw new AuthHttpError(401, 'Invalid email/registration number or password.');
+    }
+
+    if (needsPasswordHashUpgrade(userRow.passwordHash)) {
+      const upgradedHash = await hashPasswordArgon2id(password);
+      await db
+        .update(users)
+        .set({ passwordHash: upgradedHash, updatedAt: new Date() })
+        .where(eq(users.id, userRow.id));
+      const store = getDb();
+      const registration = store.registrations.find(
+        (r) => r.email.toLowerCase() === userRow.email.toLowerCase()
+      );
+      if (registration) {
+        registration.passwordHash = upgradedHash;
+        registration.updatedAt = new Date().toISOString();
+        saveDb(store);
+      }
     }
 
     // Check MFA & Trusted Device
@@ -697,7 +715,7 @@ export const authService = {
       );
     }
 
-    const newHash = hashPasswordScrypt(newPassword);
+    const newHash = await hashPasswordArgon2id(newPassword);
     const now = new Date();
 
     await db
@@ -786,7 +804,7 @@ export const authService = {
       .limit(1);
     if (!userRow) throw new AuthHttpError(404, 'User account not found.');
 
-    if (!verifyPasswordScrypt(currentPassword, userRow.passwordHash)) {
+    if (!(await verifyPassword(currentPassword, userRow.passwordHash))) {
       await recordSecurityAudit({
         userId: userRow.id,
         actorUid: userRow.uid,
@@ -803,7 +821,7 @@ export const authService = {
       throw new AuthHttpError(400, strengthErr);
     }
 
-    if (verifyPasswordScrypt(newPassword, userRow.passwordHash)) {
+    if (await verifyPassword(newPassword, userRow.passwordHash)) {
       throw new AuthHttpError(
         400,
         'Your new password must be different from your temporary or current password.'
@@ -811,7 +829,7 @@ export const authService = {
     }
 
     const wasFirstLoginChange = userRow.mustChangePassword;
-    const newHash = hashPasswordScrypt(newPassword);
+    const newHash = await hashPasswordArgon2id(newPassword);
     const now = new Date();
 
     const [updatedUser] = await db

@@ -63,15 +63,10 @@ import {
   registerPostgresSyncHook,
   type PortalDatabase,
 } from '../data/store.ts';
-import { hashPasswordScrypt } from './crypto.ts';
+import { createConfiguredSeedPasswordHash } from './seed-password.ts';
 
 let seedPromise: Promise<void> | null = null;
 let seedCompleted = false;
-
-// Seeded institutional credential hash used for newly seeded accounts in preview/dev
-const DEFAULT_SEEDED_HASH = hashPasswordScrypt(
-  process.env.SEED_DEFAULT_PASSWORD || 'Hitech@2026!'
-);
 
 function isTestEnvironment(): boolean {
   return (
@@ -91,6 +86,8 @@ async function runSeed(): Promise<void> {
   );
 
   if (Number(existingUserCount) === 0) {
+    const defaultSeededHash = await createConfiguredSeedPasswordHash();
+
     // 1. Sync Staff Accounts into PostgreSQL `users`
     if (store.staffAccounts.length > 0) {
       await db
@@ -103,7 +100,7 @@ async function runSeed(): Promise<void> {
             fullName: staff.fullName,
             primaryRole: staff.role,
             accountStatus: staff.status,
-            passwordHash: DEFAULT_SEEDED_HASH,
+            passwordHash: defaultSeededHash,
             mustChangePassword: false,
             passwordChangedAt: new Date(),
             emailVerifiedAt: new Date(),
@@ -227,7 +224,7 @@ async function runSeed(): Promise<void> {
         fullName: stu.fullName,
         primaryRole: 'STUDENT',
         accountStatus: 'ACTIVE',
-        passwordHash: DEFAULT_SEEDED_HASH,
+        passwordHash: defaultSeededHash,
         mustChangePassword: false,
         passwordChangedAt: new Date(),
         emailVerifiedAt: new Date(),

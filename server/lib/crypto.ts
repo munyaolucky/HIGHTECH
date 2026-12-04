@@ -1,9 +1,39 @@
 import crypto from 'node:crypto';
+import argon2 from 'argon2';
 
 const APP_CRYPTO_KEY_SOURCE =
   process.env.SESSION_SECRET || 'hitech-college-institutional-security-key-2026';
 const AES_KEY = crypto.createHash('sha256').update(APP_CRYPTO_KEY_SOURCE).digest();
 
+export async function hashPasswordArgon2id(password: string): Promise<string> {
+  return argon2.hash(password, {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 1,
+  });
+}
+
+export async function verifyPassword(
+  password: string,
+  storedHash: string | null | undefined
+): Promise<boolean> {
+  if (!storedHash) return false;
+  if (!storedHash.startsWith('$argon2id$')) {
+    return verifyPasswordScrypt(password, storedHash);
+  }
+  try {
+    return await argon2.verify(storedHash, password);
+  } catch {
+    return false;
+  }
+}
+
+export function needsPasswordHashUpgrade(storedHash: string | null | undefined): boolean {
+  return Boolean(storedHash && !storedHash.startsWith('$argon2id$'));
+}
+
+// Retained only to verify and migrate existing scrypt hashes.
 export function hashPasswordScrypt(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');

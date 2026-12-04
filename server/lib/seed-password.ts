@@ -1,13 +1,18 @@
-import { hashPasswordScrypt } from './crypto.ts';
+import { hashPasswordArgon2id, validatePasswordStrength } from './crypto.ts';
 
-export function createConfiguredSeedPasswordHash(): string {
+export async function createConfiguredSeedPasswordHash(): Promise<string> {
   const password = process.env.SEED_DEFAULT_PASSWORD;
 
-  if (!password || password.length < 12) {
+  if (!password) {
     throw new Error(
-      'SEED_DEFAULT_PASSWORD must be configured and contain at least 12 characters.'
+      'SEED_DEFAULT_PASSWORD must be configured before provisioning accounts.'
     );
   }
 
-  return hashPasswordScrypt(password);
+  const strengthError = validatePasswordStrength(password);
+  if (strengthError) {
+    throw new Error(`SEED_DEFAULT_PASSWORD does not meet the password policy: ${strengthError}`);
+  }
+
+  return hashPasswordArgon2id(password);
 }
