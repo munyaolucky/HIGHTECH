@@ -22,32 +22,23 @@ if (!password) {
   throw new Error('SQL_ADMIN_PASSWORD (or SQL_PASSWORD) must be set in environment variables.');
 }
 
-const config = defineConfig({
+const baseConfig = {
   schema: './src/db/schema.ts',
   out: './drizzle',
-  dialect: 'postgresql',
+  dialect: 'postgresql' as const,
   schemaFilter: ['public'],
   verbose: true,
+};
+
+let dbCredentials: any = {
+  host: sqlHost || 'localhost',
+  user,
+  password,
+  database: sqlDbName,
+  ssl: process.env.SQL_SSL === 'true',
+};
+
+export default defineConfig({
+  ...baseConfig,
+  dbCredentials,
 });
-
-if (cloudSqlConnectionName) {
-  // Cloud SQL configuration - use the connector for migrations
-  config.dbCredentials = {
-    host: 'localhost', // Placeholder, actual connection via connector
-    user,
-    password,
-    database: sqlDbName,
-    ssl: false,
-  };
-  config.driver = 'pg';
-} else {
-  config.dbCredentials = {
-    host: sqlHost!,
-    user,
-    password,
-    database: sqlDbName,
-    ssl: process.env.SQL_SSL === 'true',
-  };
-}
-
-export default config;
