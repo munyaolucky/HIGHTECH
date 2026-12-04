@@ -69,11 +69,19 @@ export const SESSION_COOKIE_NAME = 'hitech_staff_session';
 export const PORTAL_SESSION_COOKIE_NAME = 'hitech_portal_session';
 export const TRUSTED_DEVICE_COOKIE_NAME = 'hitech_trusted_device';
 
+const STAFF_SESSION_TTL_MS = 1000 * 60 * 60 * 12;
+
 const SESSION_SECRET = (() => {
-  if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
-    throw new Error('SESSION_SECRET must be configured in production.');
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured) {
+      throw new Error('SESSION_SECRET must be configured in production.');
+    }
+    if (configured.length < 32) {
+      throw new Error('SESSION_SECRET must contain at least 32 characters in production.');
+    }
   }
-  return process.env.SESSION_SECRET || 'hitech-college-dev-session-secret-2026';
+  return configured || 'hitech-college-dev-session-secret-2026';
 })();
 
 interface SessionPayload {
@@ -103,7 +111,26 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
     return null;
   }
   try {
-    return JSON.parse(Buffer.from(b64, 'base64url').toString('utf8')) as SessionPayload;
+    const payload = JSON.parse(
+      Buffer.from(b64, 'base64url').toString('utf8')
+    ) as Partial<SessionPayload>;
+    if (
+      typeof payload.userId !== 'string' ||
+      !payload.userId.trim() ||
+      typeof payload.role !== 'string' ||
+      !payload.role.trim() ||
+      typeof payload.iat !== 'number' ||
+      !Number.isFinite(payload.iat)
+    ) {
+      return null;
+    }
+
+    const now = Date.now();
+    if (payload.iat > now + 60_000 || now - payload.iat > STAFF_SESSION_TTL_MS) {
+      return null;
+    }
+
+    return payload as SessionPayload;
   } catch {
     return null;
   }
@@ -117,7 +144,13 @@ export function parseCookies(cookieHeader: string | undefined): Record<string, s
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) result[key] = decodeURIComponent(val);
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+        continue;
+      }
+    }
   }
   return result;
 }
@@ -133,7 +166,7 @@ export function setSessionCookie(
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge: 1000 * 60 * 60 * 12,
+    maxAge: STAFF_SESSION_TTL_MS,
   });
 }
 
