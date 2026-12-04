@@ -4,7 +4,6 @@
  * Controlled RAG, Knowledge Base, Escalations, Analytics, and AI Governance
  */
 
-import { GoogleGenAI } from '@google/genai';
 import {
   AIAuditAction,
   AIAlertStatus,
@@ -51,6 +50,10 @@ import {
   INITIAL_RETRIEVAL_METRICS,
   INITIAL_USAGE_RECORDS,
 } from '../data/chatbotKnowledgeData';
+import {
+  isPersonalDataLookup,
+  redactSensitiveInput,
+} from '../lib/pii-redaction';
 
 const STORAGE_KEYS = {
   ARTICLES: 'hca_chatbot_articles_v1',
@@ -112,6 +115,12 @@ function saveToStorage<T>(key: string, data: T): void {
 
 export function initChatbotService(): void {
   if (isInitialized) return;
+
+  try {
+    localStorage.removeItem('hca_gemini_api_key');
+  } catch (error) {
+    console.warn('Could not remove the legacy browser-stored AI key.', error);
+  }
 
   articlesCache = loadFromStorage(STORAGE_KEYS.ARTICLES, INITIAL_KNOWLEDGE_ARTICLES);
   escalationsCache = loadFromStorage(STORAGE_KEYS.ESCALATIONS, INITIAL_ESCALATIONS);
@@ -375,27 +384,6 @@ export function evaluateQuery(query: string): MatchResult {
   };
 }
 
-export function getGeminiApiKey(): string | null {
-  if (typeof window !== 'undefined') {
-    const local = localStorage.getItem('hca_gemini_api_key');
-    if (local && local.trim()) return local.trim();
-  }
-  const metaEnv = (import.meta as any).env;
-  if (metaEnv?.VITE_GEMINI_API_KEY && String(metaEnv.VITE_GEMINI_API_KEY).trim()) {
-    return String(metaEnv.VITE_GEMINI_API_KEY).trim();
-  }
-  if (typeof process !== 'undefined' && process.env?.GEMINI_API_KEY) {
-    return process.env.GEMINI_API_KEY.trim();
-  }
-  return null;
-}
-
-export function setGeminiApiKey(key: string): void {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('hca_gemini_api_key', key.trim());
-  }
-}
-
 export async function processUserMessageAsync(
   conversationId: string,
   userText: string
@@ -473,58 +461,62 @@ export async function processUserMessageAsync(
     return { userMessage, assistantMessage, isFallback: false };
   }
 
-  // Live Gemini generation if key is configured
-  const geminiKey = getGeminiApiKey();
-  if (geminiKey) {
+  // Live generation is limited to an approved article and handled server-side.
+  if (evalResult.article && !isPersonalDataLookup(userText)) {
     try {
-      const ai = new GoogleGenAI({ apiKey: geminiKey });
-      const prompt = `You are the official AI Academic Advisor and Campus Assistant for HI-TECH College of Academia & Technology (located in Nairobi, Kenya).
-Approved Institutional Context:
-- Accredited by TVETA (TVETA/ACC/2024/0912), KNEC, TVET CDACC, and KASNEB.
-- Offerings: Diploma and Certificate in Computer Science, Cyber Security, Software Engineering, Information Technology, and Business Systems.
-- Entry Requirements: Diploma (KCSE C- minus or Craft Certificate); Certificate (KCSE D plain or D- minus).
-- Tuition: KES 45,000 per semester. M-Pesa Paybill: 890123 (Account: Student Reg No or Application Reference).
-- Intakes: May 2026, September 2026, January 2027.
-- Language: Answer in ${lang === 'sw' ? 'Swahili (Kiswahili sanifu)' : 'English'}.
-User inquiry: "${userText}"
-Provide a helpful, polite, concise, and accurate institutional answer. Do not invent fees or policies not listed above.`;
-
-      const geminiRes = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
+      const { redacted } = redactSensitiveInput(userText);
+      const requestStartedAt = Date.now();
+      const response = await fetch('/api/public/chatbot/answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: redacted,
+          articleId: evalResult.article.id,
+          language: lang === 'sw' ? 'sw' : 'en',
+        }),
       });
 
-      const responseText = geminiRes.text;
-      if (responseText && responseText.trim()) {
-        const assistantMessage: ChatbotMessage = {
-          id: assistantMsgId,
-          conversationId,
-          role: 'ASSISTANT',
-          content: responseText.trim(),
-          citations: ['TVETA Institutional Charter 2026', 'HI-TECH Academic Regulations §4.2'],
-          confidence: 0.95,
-          createdAt: new Date().toISOString(),
+      if (response.ok) {
+        const result = await response.json() as {
+          success?: boolean;
+          data?: { answer?: unknown; citations?: string[] };
         };
+        const responseText =
+          result.success && typeof result.data?.answer === 'string'
+            ? result.data.answer.trim()
+            : '';
 
-        recordAIUsageInternal({
-          userRole: 'PUBLIC_VISITOR',
-          departmentId: 'GENERAL',
-          conversationId,
-          providerKey: 'gemini-live-api',
-          model: 'gemini-2.5-flash',
-          operation: 'CHAT_COMPLETION',
-          inputTokens: Math.max(200, userText.length * 3),
-          outputTokens: Math.max(60, Math.round(responseText.length / 4)),
-          latencyMs: 350,
-          requestStatus: 'SUCCESS',
-        });
+        if (responseText) {
+          const assistantMessage: ChatbotMessage = {
+            id: assistantMsgId,
+            conversationId,
+            role: 'ASSISTANT',
+            content: responseText,
+            citations: result.data?.citations ?? evalResult.article.citations,
+            confidence: evalResult.confidence,
+            createdAt: new Date().toISOString(),
+          };
 
-        saveConversationMessage(conversationId, userMessage);
-        saveConversationMessage(conversationId, assistantMessage);
-        return { userMessage, assistantMessage, isFallback: false };
+          recordAIUsageInternal({
+            userRole: 'PUBLIC_VISITOR',
+            departmentId: 'GENERAL',
+            conversationId,
+            providerKey: 'gemini-server-proxy',
+            model: 'gemini-2.5-flash',
+            operation: 'CHAT_COMPLETION',
+            inputTokens: Math.max(1, Math.ceil(redacted.length / 4)),
+            outputTokens: Math.max(1, Math.ceil(responseText.length / 4)),
+            latencyMs: Date.now() - requestStartedAt,
+            requestStatus: 'SUCCESS',
+          });
+
+          saveConversationMessage(conversationId, userMessage);
+          saveConversationMessage(conversationId, assistantMessage);
+          return { userMessage, assistantMessage, isFallback: false };
+        }
       }
     } catch (err) {
-      console.warn('Gemini live generation fallback:', err);
+      console.warn('Server-side chatbot generation fallback:', err);
     }
   }
 

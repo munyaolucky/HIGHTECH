@@ -8,11 +8,12 @@ declare global {
   var _poolInitPromise: Promise<Pool> | undefined;
 }
 
-export const isPostgresConfigured = (): boolean =>
-  Boolean(process.env.SQL_HOST && process.env.SQL_USER && process.env.SQL_DB_NAME);
-
 export const isCloudSqlConfigured = (): boolean =>
   Boolean(process.env.CLOUD_SQL_CONNECTION_NAME && process.env.SQL_USER && process.env.SQL_DB_NAME);
+
+export const isPostgresConfigured = (): boolean =>
+  isCloudSqlConfigured() ||
+  Boolean(process.env.SQL_HOST && process.env.SQL_USER && process.env.SQL_DB_NAME);
 
 async function createCloudSqlPool(): Promise<Pool> {
   const { Connector } = await import('@google-cloud/cloud-sql-connector');
@@ -64,15 +65,23 @@ async function initPool(): Promise<Pool> {
 
 export async function initializeDatabase(): Promise<void> {
   if (!global._postgresPool && !global._poolInitPromise) {
-    global._poolInitPromise = initPool().then((pool) => {
-      global._postgresPool = pool;
-      pool.on('error', (err) => {
-        console.error('Idle SQL pool client notice:', err instanceof Error ? err.message : err);
+    global._poolInitPromise = initPool()
+      .then((pool) => {
+        global._postgresPool = pool;
+        pool.on('error', (err) => {
+          console.error('Idle SQL pool client notice:', err instanceof Error ? err.message : err);
+        });
+        return pool;
+      })
+      .catch((error: unknown) => {
+        global._poolInitPromise = undefined;
+        throw error;
       });
-      return pool;
-    });
-    await global._poolInitPromise;
   }
+
+  const activePool = global._postgresPool ?? await global._poolInitPromise;
+  if (!activePool) throw new Error('PostgreSQL pool initialization did not produce a pool.');
+  await activePool.query('SELECT 1');
 }
 
 function getPoolSync(): Pool {

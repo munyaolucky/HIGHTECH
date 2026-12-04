@@ -24,6 +24,13 @@ configuration when the server certificate must also be verified. The shell
 backup and restore scripts read environment variables from the calling process;
 they do not source `.env` automatically.
 
+The application accepts `CLOUD_SQL_CONNECTION_NAME` with the database user and
+name even when `SQL_HOST` is unset. At startup, a configured PostgreSQL
+connection is checked with a live query; production startup fails if that
+check fails. Use `/api/health` as a liveness probe and `/api/ready` as a
+readiness probe. The readiness endpoint returns `503` while PostgreSQL is
+unavailable.
+
 ## Schema changes
 
 ```bash

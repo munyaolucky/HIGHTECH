@@ -12,6 +12,12 @@ import {
   SupportTicketPriority,
   SupportTicketStatus,
 } from '../types/aiSupportCentre';
+import {
+  isPersonalDataLookup,
+  redactSensitiveInput,
+} from '../lib/pii-redaction.ts';
+
+export { redactSensitiveInput } from '../lib/pii-redaction.ts';
 
 const STORAGE_KEY = 'hitech_ai_support_centre_v1';
 
@@ -409,45 +415,8 @@ function saveState(state: SupportCentreState): void {
   }
 }
 
-export function redactSensitiveInput(raw: string): {
-  redacted: string;
-  redactionsApplied: string[];
-} {
-  const redactionsApplied: string[] = [];
-  let text = raw;
-
-  const emailRegex = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g;
-  if (emailRegex.test(text)) {
-    redactionsApplied.push('Email address');
-    text = text.replace(emailRegex, '[REDACTED_EMAIL]');
-  }
-
-  const phoneRegex = /(?:\+254|0)[17]\d{8}\b/g;
-  if (phoneRegex.test(text)) {
-    redactionsApplied.push('Kenyan Phone Number');
-    text = text.replace(phoneRegex, '[REDACTED_PHONE]');
-  }
-
-  const nationalIdRegex = /\b\d{7,9}\b/g;
-  if (nationalIdRegex.test(text)) {
-    redactionsApplied.push('ID / Numeric Identifier');
-    text = text.replace(nationalIdRegex, '[REDACTED_ID]');
-  }
-
-  return { redacted: text, redactionsApplied };
-}
-
 function isPersonalDataProbe(query: string): boolean {
-  const lower = query.toLowerCase();
-  return (
-    (lower.includes('my ') || lower.includes('show ') || lower.includes('check ')) &&
-    (lower.includes('grade') ||
-      lower.includes('marks') ||
-      lower.includes('salary') ||
-      lower.includes('invoice') ||
-      lower.includes('fee balance') ||
-      lower.includes('password'))
-  );
+  return isPersonalDataLookup(query);
 }
 
 function computeSystemPriority(category: SupportTicketCategory): SupportTicketPriority {

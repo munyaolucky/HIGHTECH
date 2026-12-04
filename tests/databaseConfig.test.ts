@@ -9,7 +9,7 @@ process.env.SQL_DB_NAME = 'test-database';
 process.env.SQL_SSL = 'true';
 delete process.env.CLOUD_SQL_CONNECTION_NAME;
 
-const { db } = await import('../src/db/index.ts');
+const { db, isPostgresConfigured } = await import('../src/db/index.ts');
 
 test('standard PostgreSQL pool honors configured port and TLS', async () => {
   try {
@@ -17,5 +17,21 @@ test('standard PostgreSQL pool honors configured port and TLS', async () => {
     assert.equal(db.$client.options.ssl, true);
   } finally {
     await db.$client.end();
+  }
+});
+
+test('Cloud SQL connection name configures PostgreSQL without SQL_HOST', () => {
+  const previousHost = process.env.SQL_HOST;
+  const previousConnectionName = process.env.CLOUD_SQL_CONNECTION_NAME;
+  delete process.env.SQL_HOST;
+  process.env.CLOUD_SQL_CONNECTION_NAME = 'test-project:test-region:test-instance';
+
+  try {
+    assert.equal(isPostgresConfigured(), true);
+  } finally {
+    if (previousHost === undefined) delete process.env.SQL_HOST;
+    else process.env.SQL_HOST = previousHost;
+    if (previousConnectionName === undefined) delete process.env.CLOUD_SQL_CONNECTION_NAME;
+    else process.env.CLOUD_SQL_CONNECTION_NAME = previousConnectionName;
   }
 });

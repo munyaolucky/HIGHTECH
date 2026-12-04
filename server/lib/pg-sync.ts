@@ -1710,9 +1710,10 @@ export async function ensurePostgresSeeded(): Promise<void> {
       .catch((err) => {
         seedPromise = null;
         console.error(
-          'Deferred Postgres seed notice:',
+          'Deferred Postgres seed failed:',
           err instanceof Error ? err.message : err
         );
+        throw new Error('PostgreSQL seed synchronization failed.', { cause: err });
       });
   }
   await seedPromise;

@@ -59,6 +59,7 @@ import {
 import { initializeDatabase, isPostgresConfigured } from './src/db/index.ts';
 import { ensurePostgresSeeded } from './server/lib/pg-sync.ts';
 import { enforceAccountSecurityGate } from './server/middleware/auth.ts';
+import publicChatbotRoutes from './server/modules/ai/chatbot.routes.ts';
 import qrCodesRouter from './server/modules/qr/qr.routes.ts';
 import {
   awardingBodiesRoutes,
@@ -101,6 +102,7 @@ async function startServer() {
       console.log('Database initialized successfully');
     } catch (err) {
       console.error('Database initialization failed:', err);
+      if (isProd) throw err;
     }
   }
 
@@ -111,13 +113,41 @@ async function startServer() {
     res.json({ success: true, status: 'ok', service: 'hi-tech-college-portal' });
   });
 
+  app.get('/api/ready', async (_req, res) => {
+    if (!isPostgresConfigured()) {
+      res.json({ success: true, status: 'ready', storage: 'local' });
+      return;
+    }
+
+    try {
+      await initializeDatabase();
+      res.json({ success: true, status: 'ready', storage: 'postgres' });
+    } catch (err) {
+      console.error('Readiness check failed:', err);
+      res.status(503).json({
+        success: false,
+        status: 'not_ready',
+        code: 'DATABASE_NOT_READY',
+        error: 'Database is unavailable.',
+      });
+    }
+  });
+
   // Lazy store hydration on first incoming API request
-  app.use('/api', async (req, _res, next) => {
+  app.use('/api', async (req, res, next) => {
     if (req.path !== '/health' && isPostgresConfigured()) {
       try {
         await ensurePostgresSeeded();
       } catch (err) {
         console.error('Lazy Cloud SQL seed/hydration warning:', err);
+        if (isProd) {
+          res.status(503).json({
+            success: false,
+            code: 'DATABASE_NOT_READY',
+            error: 'Database services are temporarily unavailable.',
+          });
+          return;
+        }
       }
     }
     next();
@@ -128,6 +158,7 @@ async function startServer() {
 
   // Backend API Modules
   app.use('/api/public/events', publicEventsRoutes);
+  app.use('/api/public/chatbot', publicChatbotRoutes);
   app.use('/api/public', publicWebsiteRoutes);
   app.use('/api/website', websiteCmsRoutes);
   app.use('/api/events', staffEventsRoutes);

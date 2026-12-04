@@ -382,6 +382,7 @@ export async function resolveSessionContextFromCookieHeader(
 
 const SECURITY_GATE_ALLOWED_PREFIXES = [
   '/health',
+  '/ready',
   '/public',
   '/auth',
   '/mfa',
