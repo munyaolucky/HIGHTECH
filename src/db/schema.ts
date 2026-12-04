@@ -1652,6 +1652,81 @@ export const admissionsApplications = pgTable('admissions_applications', {
 }, (table) => [index('admissions_app_email_idx').on(table.email)]);
 
 // ============================================================================
+// 10C. ADMISSION REQUIREMENTS (PER PROGRAMME)
+// ============================================================================
+
+export const admissionRequirements = pgTable('admission_requirements', {
+  id: text('id').primaryKey(),
+  programmeId: text('programme_id')
+    .references(() => programmes.id, { onDelete: 'cascade' })
+    .notNull(),
+  requirementType: text('requirement_type').notNull(), // ACADEMIC | DOCUMENT | OTHER
+  requirementName: text('requirement_name').notNull(),
+  description: text('description'),
+  isMandatory: boolean('is_mandatory').notNull().default(true),
+  minimumGrade: text('minimum_grade'), // e.g., 'C+' for KCSE
+  subjectRequirements: jsonb('subject_requirements').$type<Array<{ subject: string; minimumGrade: string }>>().default([]),
+  acceptedAlternatives: text('accepted_alternatives'),
+  displayOrder: integer('display_order').notNull().default(0),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [index('admission_req_programme_idx').on(table.programmeId)]);
+
+// ============================================================================
+// 10D. ADMISSION DOCUMENTS (PER APPLICATION)
+// ============================================================================
+
+export const admissionDocuments = pgTable('admission_documents', {
+  id: text('id').primaryKey(),
+  applicationId: text('application_id')
+    .references(() => admissionsApplications.id, { onDelete: 'cascade' })
+    .notNull(),
+  requirementId: text('requirement_id')
+    .references(() => admissionRequirements.id, { onDelete: 'set null' }),
+  documentType: text('document_type').notNull(), // KCSE_SLIP | NATIONAL_ID | PASSPORT_PHOTO | BIRTH_CERT | TRANSCRIPT | OTHER
+  fileName: text('file_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  fileSizeBytes: integer('file_size_bytes').notNull(),
+  fileContentBase64: text('file_content_base64').notNull().default(''),
+  status: text('status').notNull().default('PENDING'), // PENDING | VERIFIED | REJECTED | MISSING
+  verifiedById: text('verified_by_id'),
+  verifiedByName: text('verified_by_name'),
+  verifiedAt: timestamp('verified_at'),
+  rejectionReason: text('rejection_reason'),
+  uploadedById: text('uploaded_by_id').notNull(),
+  uploadedByName: text('uploaded_by_name').notNull(),
+  uploadedAt: timestamp('uploaded_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  index('admission_doc_app_idx').on(table.applicationId),
+  index('admission_doc_req_idx').on(table.requirementId),
+]);
+
+// ============================================================================
+// 10E. ADMISSION DECISIONS (PER APPLICATION)
+// ============================================================================
+
+export const admissionDecisions = pgTable('admission_decisions', {
+  id: text('id').primaryKey(),
+  applicationId: text('application_id')
+    .references(() => admissionsApplications.id, { onDelete: 'cascade' })
+    .notNull(),
+  decision: text('decision').notNull(), // APPROVED | REJECTED | CONDITIONAL | DEFERRED | WAITLISTED
+  reason: text('reason'),
+  conditions: text('conditions'),
+  decidedById: text('decided_by_id').notNull(),
+  decidedByName: text('decided_by_name').notNull(),
+  decidedByRole: text('decided_by_role').notNull(),
+  effectiveAt: timestamp('effective_at'),
+  offerLetterRef: text('offer_letter_ref'),
+  offerExpiresAt: timestamp('offer_expires_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [index('admission_dec_app_idx').on(table.applicationId)]);
+
+// ============================================================================
 // 11. UNIFIED PORTAL STATE SNAPSHOTS (DURABLE CLOUD SQL BACKUP FOR STORE)
 // ============================================================================
 
