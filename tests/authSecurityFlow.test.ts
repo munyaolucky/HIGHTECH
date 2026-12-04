@@ -21,11 +21,14 @@ const {
 } = await import('../src/db/schema.ts');
 const {
   generateNumericOtp,
+  hashPasswordArgon2id,
   hashEmailVerificationCode,
   hashPasswordScrypt,
   hashTokenSha256,
+  needsPasswordHashUpgrade,
   validatePasswordStrength,
   verifyTimingSafeHex,
+  verifyPassword,
 } = await import('../server/lib/crypto.ts');
 const {
   enforceAccountSecurityGate,
@@ -50,6 +53,21 @@ import type { PortalUser } from '../src/auth/auth-types.ts';
 import type { PortalSessionContext } from '../server/middleware/auth.ts';
 
 const createdTestEmails: string[] = [];
+
+test('Argon2id passwords verify and legacy scrypt hashes remain upgradeable', async () => {
+  const password = 'SecureCollege#2026!';
+  const argonHash = await hashPasswordArgon2id(password);
+  const legacyHash = hashPasswordScrypt(password);
+
+  assert.match(argonHash, /^\$argon2id\$/);
+  assert.equal(await verifyPassword(password, argonHash), true);
+  assert.equal(await verifyPassword('WrongPassword#2026!', argonHash), false);
+  assert.equal(needsPasswordHashUpgrade(argonHash), false);
+
+  assert.equal(await verifyPassword(password, legacyHash), true);
+  assert.equal(needsPasswordHashUpgrade(legacyHash), true);
+  assert.equal(await verifyPassword(password, 'malformed-hash'), false);
+});
 
 after(async () => {
   setEmailOtpObserverForTests(null);

@@ -1,8 +1,12 @@
 import crypto from 'node:crypto';
 import argon2 from 'argon2';
 
-const APP_CRYPTO_KEY_SOURCE =
-  process.env.SESSION_SECRET || 'hitech-college-institutional-security-key-2026';
+const APP_CRYPTO_KEY_SOURCE = (() => {
+  if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET must be configured in production.');
+  }
+  return process.env.SESSION_SECRET || 'hitech-college-institutional-security-key-2026';
+})();
 const AES_KEY = crypto.createHash('sha256').update(APP_CRYPTO_KEY_SOURCE).digest();
 
 export async function hashPasswordArgon2id(password: string): Promise<string> {

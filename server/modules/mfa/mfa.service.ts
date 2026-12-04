@@ -336,6 +336,7 @@ export const mfaService = {
       });
       res.cookie(TRUSTED_DEVICE_COOKIE_NAME, rawDeviceToken, {
         httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
         maxAge: 30 * 24 * 60 * 60 * 1000,

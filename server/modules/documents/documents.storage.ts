@@ -8,10 +8,15 @@ export const PRIVATE_DMS_STORAGE_ROOT = path.resolve(
   'private-dms-storage'
 );
 
-const DOWNLOAD_TOKEN_SECRET =
-  process.env.DOCUMENT_DOWNLOAD_SECRET ||
-  process.env.SESSION_SECRET ||
-  'hitech-college-dms-hmac-2026';
+const DOWNLOAD_TOKEN_SECRET = (() => {
+  const secret = process.env.DOCUMENT_DOWNLOAD_SECRET || process.env.SESSION_SECRET;
+  if (process.env.NODE_ENV === 'production' && !secret) {
+    throw new Error(
+      'DOCUMENT_DOWNLOAD_SECRET or SESSION_SECRET must be configured in production.'
+    );
+  }
+  return secret || 'hitech-college-dms-hmac-2026';
+})();
 
 export const PERMITTED_DMS_EXTENSIONS = new Set([
   '.pdf',

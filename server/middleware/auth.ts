@@ -69,7 +69,12 @@ export const SESSION_COOKIE_NAME = 'hitech_staff_session';
 export const PORTAL_SESSION_COOKIE_NAME = 'hitech_portal_session';
 export const TRUSTED_DEVICE_COOKIE_NAME = 'hitech_trusted_device';
 
-const SESSION_SECRET = process.env.SESSION_SECRET || 'hitech-college-dev-session-secret-2026';
+const SESSION_SECRET = (() => {
+  if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET must be configured in production.');
+  }
+  return process.env.SESSION_SECRET || 'hitech-college-dev-session-secret-2026';
+})();
 
 interface SessionPayload {
   userId: string;
@@ -125,6 +130,7 @@ export function setSessionCookie(
   const token = createSessionToken({ userId, role, iat: Date.now() });
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
     maxAge: 1000 * 60 * 60 * 12,
@@ -138,6 +144,7 @@ export function setPortalSessionCookie(
 ): void {
   res.cookie(PORTAL_SESSION_COOKIE_NAME, rawSessionToken, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
     maxAge: rememberMe ? 1000 * 60 * 60 * 24 * 14 : 1000 * 60 * 60 * 12,
