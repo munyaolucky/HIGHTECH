@@ -56,7 +56,7 @@ import {
   invigilatorRoutes,
   publicCertVerifyRoutes,
 } from './server/modules/certification/certification.routes.ts';
-import { isPostgresConfigured } from './src/db/index.ts';
+import { initializeDatabase, isPostgresConfigured } from './src/db/index.ts';
 import { ensurePostgresSeeded } from './server/lib/pg-sync.ts';
 import { enforceAccountSecurityGate } from './server/middleware/auth.ts';
 import qrCodesRouter from './server/modules/qr/qr.routes.ts';
@@ -94,6 +94,16 @@ async function startServer() {
   const PORT = Number(process.env.PORT ?? 3000);
   const isProd = process.env.NODE_ENV === 'production';
 
+  // Initialize database (Cloud SQL or regular PostgreSQL)
+  if (isPostgresConfigured()) {
+    try {
+      await initializeDatabase();
+      console.log('Database initialized successfully');
+    } catch (err) {
+      console.error('Database initialization failed:', err);
+    }
+  }
+
   app.use(express.json({ limit: '35mb' }));
 
   // Healthcheck
@@ -101,7 +111,7 @@ async function startServer() {
     res.json({ success: true, status: 'ok', service: 'hi-tech-college-portal' });
   });
 
-  // Lazy Cloud SQL initialization & store hydration on first incoming API request
+  // Lazy store hydration on first incoming API request
   app.use('/api', async (req, _res, next) => {
     if (req.path !== '/health' && isPostgresConfigured()) {
       try {

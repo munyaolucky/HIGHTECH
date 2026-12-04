@@ -4,13 +4,80 @@ import * as schema from './schema.ts';
 
 declare global {
   var _postgresPool: Pool | undefined;
+  var _cloudSqlConnector: any | undefined;
+  var _poolInitPromise: Promise<Pool> | undefined;
 }
 
 export const isPostgresConfigured = (): boolean =>
   Boolean(process.env.SQL_HOST && process.env.SQL_USER && process.env.SQL_DB_NAME);
 
-export const createPool = (): Pool => {
+export const isCloudSqlConfigured = (): boolean =>
+  Boolean(process.env.CLOUD_SQL_CONNECTION_NAME && process.env.SQL_USER && process.env.SQL_DB_NAME);
+
+async function createCloudSqlPool(): Promise<Pool> {
+  const { Connector } = await import('@google-cloud/cloud-sql-connector');
+  
+  if (!global._cloudSqlConnector) {
+    global._cloudSqlConnector = new Connector();
+  }
+
+  const connector = global._cloudSqlConnector;
+  
+  const clientOpts = await connector.getOptions({
+    instanceConnectionName: process.env.CLOUD_SQL_CONNECTION_NAME!,
+    ipType: process.env.CLOUD_SQL_IP_TYPE || 'PRIVATE',
+  });
+
+  return new Pool({
+    ...clientOpts,
+    user: process.env.SQL_USER,
+    password: process.env.SQL_PASSWORD,
+    database: process.env.SQL_DB_NAME,
+    max: 10,
+    idleTimeoutMillis: 20000,
+    connectionTimeoutMillis: 25000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    allowExitOnIdle: true,
+  });
+}
+
+async function initPool(): Promise<Pool> {
+  if (isCloudSqlConfigured()) {
+    return createCloudSqlPool();
+  }
+  return new Pool({
+    host: process.env.SQL_HOST,
+    user: process.env.SQL_USER,
+    password: process.env.SQL_PASSWORD,
+    database: process.env.SQL_DB_NAME,
+    max: 10,
+    idleTimeoutMillis: 20000,
+    connectionTimeoutMillis: 25000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    allowExitOnIdle: true,
+  });
+}
+
+export async function initializeDatabase(): Promise<void> {
+  if (!global._postgresPool && !global._poolInitPromise) {
+    global._poolInitPromise = initPool().then((pool) => {
+      global._postgresPool = pool;
+      pool.on('error', (err) => {
+        console.error('Idle SQL pool client notice:', err instanceof Error ? err.message : err);
+      });
+      return pool;
+    });
+    await global._poolInitPromise;
+  }
+}
+
+function getPoolSync(): Pool {
   if (!global._postgresPool) {
+    if (isCloudSqlConfigured()) {
+      throw new Error('Cloud SQL pool not initialized. Call initializeDatabase() first.');
+    }
     global._postgresPool = new Pool({
       host: process.env.SQL_HOST,
       user: process.env.SQL_USER,
@@ -23,27 +90,38 @@ export const createPool = (): Pool => {
       keepAliveInitialDelayMillis: 10000,
       allowExitOnIdle: true,
     });
-
     global._postgresPool.on('error', (err) => {
       console.error('Idle SQL pool client notice:', err instanceof Error ? err.message : err);
     });
   }
   return global._postgresPool;
-};
+}
 
-const pool = createPool();
+const pool = isCloudSqlConfigured() 
+  ? new Proxy({} as Pool, {
+      get(_target, prop) {
+        if (prop === 'then') return undefined;
+        return async (...args: any[]) => {
+          if (!global._postgresPool) {
+            await initializeDatabase();
+          }
+          return (global._postgresPool as any)[prop](...args);
+        };
+      },
+    })
+  : getPoolSync();
 
 export const db = drizzle(pool, { schema });
 
 const TRANSIENT_PG_CODES = new Set([
-  '57P01', // admin_shutdown
-  '57P02', // crash_shutdown
-  '57P03', // cannot_connect_now
-  '08000', // connection_exception
-  '08001', // sqlclient_unable_to_establish_sqlconnection
-  '08003', // connection_does_not_exist
-  '08004', // sqlserver_rejected_establishment_of_sqlconnection
-  '08006', // connection_failure
+  '57P01',
+  '57P02',
+  '57P03',
+  '08000',
+  '08001',
+  '08003',
+  '08004',
+  '08006',
   'ECONNRESET',
   'ECONNREFUSED',
   'ETIMEDOUT',
@@ -99,4 +177,3 @@ export async function withPgRetry<T>(
   }
   throw lastError;
 }
-
