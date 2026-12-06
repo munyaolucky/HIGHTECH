@@ -42,6 +42,7 @@ export default function LaboratoryManagement() {
         </div>
 
         <button
+          type="button"
           className="primary-button"
           onClick={() => setShowFaultModal(true)}
         >
@@ -98,6 +99,7 @@ export default function LaboratoryManagement() {
                   <td className="font-mono text-slate-500 text-[11px]">{eq.lastServiceDate || "—"}</td>
                   <td className="text-right">
                     <button
+                      type="button"
                       onClick={() => {
                         setSelectedEqId(eq.id);
                         setShowFaultModal(true);
@@ -178,7 +180,7 @@ export default function LaboratoryManagement() {
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <AlertTriangle size={18} className="text-amber-600" /> Log Equipment Defect / Fault
               </h3>
-              <button onClick={() => setShowFaultModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" aria-label="Close fault modal" onClick={() => setShowFaultModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X size={18} />
               </button>
             </div>

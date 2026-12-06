@@ -45,7 +45,7 @@ export default function AssessmentDetails({
     <div className="space-y-6">
       <div className="page-heading">
         <div className="flex items-center gap-3">
-          <button onClick={onBack} className="secondary-button py-1.5 px-3">
+          <button type="button" onClick={onBack} className="secondary-button py-1.5 px-3">
             <ArrowLeft size={15} /> Back to Assessments
           </button>
           <div>
@@ -57,7 +57,7 @@ export default function AssessmentDetails({
 
         <div className="flex items-center gap-2">
           {status === "DRAFT" ? (
-            <button onClick={handleSubmitForApproval} className="primary-button">
+            <button type="button" onClick={handleSubmitForApproval} className="primary-button">
               <Send size={14} /> Submit for HOD Moderation
             </button>
           ) : (
@@ -112,12 +112,14 @@ export default function AssessmentDetails({
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setShowAttachModal(true)}
               className="primary-button text-xs py-1.5"
             >
               <Plus size={14} /> Attach from Question Bank
             </button>
             <button
+              type="button"
               onClick={onNavigateToQuestionBank}
               className="secondary-button text-xs py-1.5"
             >
@@ -173,7 +175,7 @@ export default function AssessmentDetails({
           <div className="bg-white rounded-2xl p-6 max-w-xl w-full shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b pb-3 shrink-0">
               <h3 className="text-base font-bold text-slate-900">Select Questions to Attach</h3>
-              <button onClick={() => setShowAttachModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" aria-label="Close modal" onClick={() => setShowAttachModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X size={18} />
               </button>
             </div>

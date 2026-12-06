@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Eye,
   FileCheck2,
+  FileSpreadsheet,
   FileText,
   GraduationCap,
   Plus,
@@ -20,6 +21,7 @@ import { useSyncedPortalTab } from "../../context/PortalShellContext";
 import { institutionalEventBus } from "../../services/institutionalEventBus";
 import AdmissionOfferLetterModal from "../../components/AdmissionOfferLetterModal";
 import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
+import AdmissionsBulkUploadPanel from "./AdmissionsBulkUploadPanel";
 
 interface AdmissionsPortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -103,7 +105,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useSyncedPortalTab<
-    "applications" | "new_apply" | "conversion" | "admissions_docs"
+    "applications" | "new_apply" | "bulk_upload" | "conversion" | "admissions_docs"
   >("admissions", "applications");
 
   const [selectedOfferApp, setSelectedOfferApp] = useState<AdmissionApplication | null>(null);
@@ -363,8 +365,15 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
           )}
           <button
             type="button"
+            onClick={() => setActiveTab("bulk_upload")}
+            className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-xl border border-white/20 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet size={15} /> Bulk Upload
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab("new_apply")}
-            className="px-4 py-2 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] text-xs font-bold rounded-xl flex items-center gap-2 shadow"
+            className="px-4 py-2 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] text-xs font-bold rounded-xl flex items-center gap-2 shadow whitespace-nowrap shrink-0"
           >
             <Plus size={16} /> New Application
           </button>
@@ -426,7 +435,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
       )}
 
       {/* TABS */}
-      <div className="flex items-center gap-2 border-b border-slate-200">
+      <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto">
         <button
           type="button"
           onClick={() => setActiveTab("applications")}
@@ -441,7 +450,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
         <button
           type="button"
           onClick={() => setActiveTab("new_apply")}
-          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
             activeTab === "new_apply"
               ? "border-blue-600 text-blue-800"
               : "border-transparent text-slate-500 hover:text-slate-800"
@@ -451,8 +460,19 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
         </button>
         <button
           type="button"
+          onClick={() => setActiveTab("bulk_upload")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            activeTab === "bulk_upload"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <FileSpreadsheet size={16} /> Bulk CSV / Excel Upload
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveTab("admissions_docs")}
-          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
             activeTab === "admissions_docs"
               ? "border-blue-600 text-blue-800"
               : "border-transparent text-slate-500 hover:text-slate-800"
@@ -968,6 +988,31 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
             </form>
           )}
         </div>
+      )}
+
+      {/* BULK CSV / EXCEL STUDENT REGISTRATION UPLOAD TAB */}
+      {activeTab === "bulk_upload" && (
+        <AdmissionsBulkUploadPanel
+          onStudentsCommitted={async (created) => {
+            setStatusNotice(
+              `Bulk registration committed ${created.length} student record(s) to the Admissions & Student Registry.`
+            );
+            institutionalEventBus.publish({
+              channel: "admissions",
+              title: "Bulk Student Registration Batch Committed",
+              summary: `${created.length} student(s) enrolled with HCA/STU numbers via Admissions Bulk Upload.`,
+              severity: "SUCCESS",
+              sourceRole: "Admissions Bulk Upload",
+              targetStaffName: "H. Oduor",
+              targetStaffRegNo: "HCA/STAFF/2026/001",
+              actionLabel: "View Application Queue",
+              actionTab: "applications",
+              actionRole: "admissions",
+            });
+            await loadApplications();
+          }}
+          onViewQueue={() => setActiveTab("applications")}
+        />
       )}
 
       {/* APPLICANT DOCUMENTS DMS TAB */}

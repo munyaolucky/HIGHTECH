@@ -229,11 +229,12 @@ test('usersService enforces RBAC, self-suspension guard, duplicate checks, and l
   const reactivated = await usersService.reactivateAccount(adminActor, created.id);
   assert.ok(reactivated.message.includes('reactivated'));
 
-  const filteredActive = await usersService.listAccounts(adminActor, {
+  // The account was invited but never activated, so reactivation restores PENDING_ACTIVATION.
+  const filteredPending = await usersService.listAccounts(adminActor, {
     search: uniqueEmail,
-    status: 'ACTIVE',
+    status: 'PENDING_ACTIVATION',
   });
-  assert.equal(filteredActive.items[0]?.status, 'ACTIVE');
+  assert.equal(filteredPending.items[0]?.status, 'PENDING_ACTIVATION');
 });
 
 test('sanitizeCsvCell neutralizes spreadsheet formula injection payloads', () => {

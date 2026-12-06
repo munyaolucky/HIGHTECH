@@ -39,6 +39,7 @@ export default function LecturerProfile() {
         </div>
 
         <button
+          type="button"
           className="primary-button"
           onClick={() => setShowRequestModal(true)}
         >

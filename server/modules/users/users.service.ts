@@ -364,6 +364,8 @@ export const usersService = {
         if (!existing.phone && reg.phone) existing.phone = reg.phone;
         if (reg.portalAccessStatus === 'SUSPENDED') {
           existing.status = 'SUSPENDED';
+        } else if (reg.status === 'INVITED') {
+          existing.status = 'PENDING_ACTIVATION';
         }
         continue;
       }
@@ -801,6 +803,12 @@ export const usersService = {
         (matchedEmail && r.email.toLowerCase() === matchedEmail.toLowerCase())
     );
     if (reg) {
+      if (reg.portalAccessStatus !== 'SUSPENDED') {
+        reg.preSuspensionPortalAccessStatus = reg.portalAccessStatus;
+      }
+      if (reg.status !== 'SUSPENDED') {
+        reg.preSuspensionStatus = reg.status;
+      }
       reg.portalAccessStatus = 'SUSPENDED';
       reg.updatedAt = new Date().toISOString();
       matchedName = matchedName ?? reg.fullName;
@@ -830,6 +838,11 @@ export const usersService = {
     let matchedName: string | null = null;
     let matchedEmail: string | null = null;
 
+    const reg = store.registrations.find(
+      (r) => r.id === targetId || r.userAccountId === targetId
+    );
+
+    let pgUserRow: typeof users.$inferSelect | undefined;
     if (isPostgresConfigured()) {
       const [pgUser] = await db
         .select()
@@ -837,12 +850,9 @@ export const usersService = {
         .where(eq(users.uid, targetId))
         .limit(1);
       if (pgUser) {
+        pgUserRow = pgUser;
         matchedName = pgUser.fullName;
         matchedEmail = pgUser.email;
-        await db
-          .update(users)
-          .set({ accountStatus: 'ACTIVE', updatedAt: new Date() })
-          .where(eq(users.id, pgUser.id));
       }
     }
 
@@ -855,18 +865,64 @@ export const usersService = {
       matchedEmail = staff.email;
     }
 
-    const reg = store.registrations.find(
-      (r) =>
-        r.id === targetId ||
-        r.userAccountId === targetId ||
-        (matchedEmail && r.email.toLowerCase() === matchedEmail.toLowerCase())
-    );
-    if (reg) {
-      reg.portalAccessStatus = 'ACTIVATED';
-      if (reg.status === 'SUSPENDED') reg.status = 'ACTIVATED';
-      reg.updatedAt = new Date().toISOString();
-      matchedName = matchedName ?? reg.fullName;
-      matchedEmail = matchedEmail ?? reg.email;
+    const matchedReg =
+      reg ??
+      (matchedEmail
+        ? store.registrations.find((r) => r.email.toLowerCase() === matchedEmail!.toLowerCase())
+        : undefined);
+
+    let restoredPgAccountStatus: 'ACTIVE' | 'PENDING_ACTIVATION' | 'INACTIVE' = 'ACTIVE';
+
+    if (matchedReg) {
+      const priorPortal = matchedReg.preSuspensionPortalAccessStatus;
+      const priorStatus = matchedReg.preSuspensionStatus;
+      let restoredPortalStatus: 'ACTIVATED' | 'INVITED' | 'INACTIVE';
+
+      if (priorPortal === 'ACTIVATED' || priorPortal === 'INVITED' || priorPortal === 'INACTIVE') {
+        restoredPortalStatus = priorPortal;
+      } else if (
+        matchedReg.status === 'INVITED' ||
+        (!matchedReg.activatedAt && matchedReg.status !== 'ACTIVATED')
+      ) {
+        restoredPortalStatus = 'INVITED';
+      } else if (matchedReg.status === 'ACTIVATED') {
+        restoredPortalStatus = 'ACTIVATED';
+      } else {
+        restoredPortalStatus = 'INACTIVE';
+      }
+
+      matchedReg.portalAccessStatus = restoredPortalStatus;
+      if (matchedReg.status === 'SUSPENDED') {
+        matchedReg.status =
+          priorStatus && priorStatus !== 'SUSPENDED'
+            ? priorStatus
+            : restoredPortalStatus === 'ACTIVATED'
+              ? 'ACTIVATED'
+              : restoredPortalStatus === 'INVITED'
+                ? 'INVITED'
+                : 'SUBMITTED';
+      }
+      delete matchedReg.preSuspensionPortalAccessStatus;
+      delete matchedReg.preSuspensionStatus;
+      matchedReg.updatedAt = new Date().toISOString();
+      matchedName = matchedName ?? matchedReg.fullName;
+      matchedEmail = matchedEmail ?? matchedReg.email;
+
+      restoredPgAccountStatus =
+        restoredPortalStatus === 'ACTIVATED'
+          ? 'ACTIVE'
+          : restoredPortalStatus === 'INVITED'
+            ? 'PENDING_ACTIVATION'
+            : 'INACTIVE';
+    } else if (pgUserRow && !pgUserRow.passwordHash) {
+      restoredPgAccountStatus = 'PENDING_ACTIVATION';
+    }
+
+    if (pgUserRow) {
+      await db
+        .update(users)
+        .set({ accountStatus: restoredPgAccountStatus, updatedAt: new Date() })
+        .where(eq(users.id, pgUserRow.id));
     }
 
     if (!matchedEmail) {

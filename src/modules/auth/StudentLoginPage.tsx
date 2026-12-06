@@ -128,6 +128,17 @@ export default function StudentLoginPage({
       ? getUserDashboardPath(resolvedUser)
       : data.destination || '/portal/student';
 
+    if (resolvedUser?.mustChangePassword || resolvedUser?.requiresProfileCompletion) {
+      setOnboardingStep({
+        destination: dest,
+        primaryRole: role,
+        mustChangePassword: Boolean(resolvedUser.mustChangePassword),
+        requiresProfileCompletion: Boolean(resolvedUser.requiresProfileCompletion),
+        fullName: resolvedUser.fullName,
+      });
+      return;
+    }
+
     onSuccessRedirect?.(dest, role);
   };
 
@@ -348,10 +359,10 @@ export default function StudentLoginPage({
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-6 sm:px-6 lg:py-8">
         <section
           aria-label="Student Portal Login"
-          className="grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-white/15 bg-white shadow-[0_24px_64px_rgba(4,16,38,0.48)] lg:grid-cols-[1.06fr_1fr]"
+          className="grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-white/15 bg-white dark:bg-slate-900 shadow-[0_24px_64px_rgba(4,16,38,0.48)] lg:grid-cols-[1.06fr_1fr]"
         >
           {/* Left Panel: HI-TECH Welcome, Features & Student Visual */}
-          <div className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#f8fbff] via-[#f1f6fd] to-[#e4eef9]">
+          <div className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#f8fbff] via-[#f1f6fd] to-[#e4eef9] dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
             <div className="relative z-10 px-6 pt-7 sm:px-9 sm:pt-8">
               {/* Institutional Crest & Wordmark */}
               <div className="flex items-center gap-3.5">
@@ -403,7 +414,7 @@ export default function StudentLoginPage({
                     fill="#FFFFFF"
                     fontSize="8"
                     fontWeight="800"
-                    fontFamily="Inter, system-ui, sans-serif"
+                    fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
                   >
                     HI-TECH
                   </text>
@@ -411,57 +422,57 @@ export default function StudentLoginPage({
 
                 <div>
                   <div className="text-[22px] font-black leading-none tracking-tight sm:text-2xl">
-                    <span className="text-[#102D50]">HI-TECH </span>
+                    <span className="text-[#102D50] dark:text-white">HI-TECH </span>
                     <span className="text-[#B83232]">COLLEGE</span>
                   </div>
-                  <p className="mt-1 text-[11px] font-semibold italic text-[#102D50]">
+                  <p className="mt-1 text-[11px] font-semibold italic text-[#102D50] dark:text-slate-300">
                     Excellence in Technology, Skills &amp; Innovation
                   </p>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <span className="h-[1px] flex-1 bg-slate-300" />
-                    <span className="text-[10px] font-black tracking-[0.22em] text-[#102D50]">
+                    <span className="h-[1px] flex-1 bg-slate-300 dark:bg-slate-700" />
+                    <span className="text-[10px] font-black tracking-[0.22em] text-[#102D50] dark:text-slate-300">
                       KENYA
                     </span>
-                    <span className="h-[1px] flex-1 bg-slate-300" />
+                    <span className="h-[1px] flex-1 bg-slate-300 dark:bg-slate-700" />
                   </div>
                 </div>
               </div>
 
               {/* Welcome Headlines */}
               <div className="mt-6">
-                <p className="text-lg font-extrabold tracking-tight text-[#102D50] sm:text-xl">
+                <p className="text-lg font-extrabold tracking-tight text-[#102D50] dark:text-slate-200 sm:text-xl">
                   Welcome to the
                 </p>
-                <h1 className="text-3xl font-black leading-[1.08] tracking-tight text-[#102D50] sm:text-[34px]">
+                <h1 className="text-3xl font-black leading-[1.08] tracking-tight text-[#102D50] dark:text-white sm:text-[34px]">
                   HI-TECH College
                   <span className="block text-[#B83232]">Student Portal</span>
                 </h1>
-                <p className="mt-2.5 text-sm font-semibold italic text-[#102D50]/85">
+                <p className="mt-2.5 text-sm font-semibold italic text-[#102D50]/85 dark:text-slate-300">
                   Access your academic records, register units and more...
                 </p>
               </div>
 
               {/* Three Academic Benefit Icons */}
-              <div className="mt-6 grid grid-cols-3 border-t border-slate-200/80 pt-5">
-                <div className="flex flex-col items-center border-r border-slate-300/75 px-2 text-center">
+              <div className="mt-6 grid grid-cols-3 border-t border-slate-200/80 dark:border-slate-700/80 pt-5">
+                <div className="flex flex-col items-center border-r border-slate-300/75 dark:border-slate-700 px-2 text-center">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0d2f66] text-white shadow-sm">
                     <BookOpen className="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <span className="mt-2 text-xs font-bold text-[#102D50]">View Results</span>
+                  <span className="mt-2 text-xs font-bold text-[#102D50] dark:text-slate-200">View Results</span>
                 </div>
 
-                <div className="flex flex-col items-center border-r border-slate-300/75 px-2 text-center">
+                <div className="flex flex-col items-center border-r border-slate-300/75 dark:border-slate-700 px-2 text-center">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0d2f66] text-white shadow-sm">
                     <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <span className="mt-2 text-xs font-bold text-[#102D50]">Register Units</span>
+                  <span className="mt-2 text-xs font-bold text-[#102D50] dark:text-slate-200">Register Units</span>
                 </div>
 
                 <div className="flex flex-col items-center px-2 text-center">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0d2f66] text-white shadow-sm">
                     <Headphones className="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <span className="mt-2 text-xs font-bold text-[#102D50]">Get Support</span>
+                  <span className="mt-2 text-xs font-bold text-[#102D50] dark:text-slate-200">Get Support</span>
                 </div>
               </div>
             </div>
@@ -479,7 +490,7 @@ export default function StudentLoginPage({
               </svg>
 
               <div className="relative z-10 flex h-full items-end px-6 pb-4 pt-8 sm:px-9">
-                <div className="flex w-full items-center gap-3.5 rounded-2xl border border-white/20 bg-white/95 p-2.5 shadow-lg backdrop-blur">
+                <div className="flex w-full items-center gap-3.5 rounded-2xl border border-white/20 bg-white/95 dark:bg-slate-900/95 p-2.5 shadow-lg backdrop-blur">
                   <img
                     src={STUDENT_PROMO_URL}
                     alt="HI-TECH College students collaborating on campus"
@@ -487,14 +498,14 @@ export default function StudentLoginPage({
                     className="h-20 w-28 shrink-0 rounded-xl object-cover object-top"
                   />
                   <div className="min-w-0 flex-1">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[#F5EBDD] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#102D50]">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#F5EBDD] dark:bg-slate-800 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#102D50] dark:text-slate-200">
                       <ShieldCheck className="h-3 w-3 text-[#B83232]" aria-hidden="true" />
                       TVETA · KNEC · CDACC
                     </span>
-                    <p className="mt-1 text-xs font-extrabold text-[#102D50]">
+                    <p className="mt-1 text-xs font-extrabold text-[#102D50] dark:text-white">
                       24/7 Student Self-Service
                     </p>
-                    <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
                       Exam timetables, verified transcripts &amp; M-Pesa fee ledger in one workspace.
                     </p>
                   </div>
@@ -504,28 +515,28 @@ export default function StudentLoginPage({
           </div>
 
           {/* Right Panel: Student Login Form (plus MFA & Onboarding States) */}
-          <div className="flex flex-col justify-center bg-white px-6 py-8 sm:px-10 sm:py-10">
+          <div className="flex flex-col justify-center bg-white dark:bg-slate-900 px-6 py-8 sm:px-10 sm:py-10">
             {/* Graduation Cap Header Badge */}
             <div className="flex items-center justify-center gap-3">
-              <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#0d2f66]/45" />
+              <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#0d2f66]/45 dark:to-slate-700" />
               <div
                 aria-hidden="true"
                 className="flex h-16 w-16 items-center justify-center rounded-full bg-[#0d2f66] text-white shadow-[0_8px_20px_rgba(13,47,102,0.28)]"
               >
                 <GraduationCap className="h-8 w-8" />
               </div>
-              <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#0d2f66]/45" />
+              <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#0d2f66]/45 dark:to-slate-700" />
             </div>
 
             <div className="mt-4 text-center">
-              <h2 className="text-2xl font-black tracking-tight text-[#0d2f66] sm:text-[28px]">
+              <h2 className="text-2xl font-black tracking-tight text-[#0d2f66] dark:text-white sm:text-[28px]">
                 {mfaChallenge
                   ? 'Two-Step Verification'
                   : onboardingStep
                   ? 'Finish Student Setup'
                   : 'Student Login'}
               </h2>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                 {mfaChallenge
                   ? `Confirm your identity${mfaChallenge.maskedEmail ? ` (${mfaChallenge.maskedEmail})` : ''}.`
                   : onboardingStep
@@ -537,7 +548,7 @@ export default function StudentLoginPage({
             {error && (
               <div
                 role="alert"
-                className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-[#B83232]"
+                className="mt-5 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs font-semibold text-[#B83232] dark:text-red-300"
               >
                 {error}
               </div>
@@ -546,7 +557,7 @@ export default function StudentLoginPage({
             {otpNotice && (
               <div
                 role="status"
-                className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900"
+                className="mt-4 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200"
               >
                 {otpNotice}
               </div>
@@ -563,8 +574,8 @@ export default function StudentLoginPage({
                     >
                       Registration Number
                     </label>
-                    <div className="flex min-h-[48px] items-center gap-2.5 rounded-xl border border-slate-300 bg-white px-3.5 transition focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
-                      <UserRound className="h-4 w-4 shrink-0 text-[#0d2f66]" aria-hidden="true" />
+                    <div className="flex min-h-[48px] items-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 transition focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
+                      <UserRound className="h-4 w-4 shrink-0 text-[#0d2f66] dark:text-blue-400" aria-hidden="true" />
                       <input
                         id="student-reg-number"
                         type="text"
@@ -572,8 +583,9 @@ export default function StudentLoginPage({
                         value={registrationNumber}
                         onChange={(e) => setRegistrationNumber(e.target.value)}
                         autoComplete="username"
+                        required
                         disabled={loading}
-                        className="w-full bg-transparent text-sm text-[#102D50] placeholder:text-slate-400 focus:outline-none"
+                        className="w-full bg-transparent text-sm text-[#102D50] dark:text-white placeholder:text-slate-400 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -583,8 +595,8 @@ export default function StudentLoginPage({
                     <label htmlFor="student-password" className="sr-only">
                       Password or PIN
                     </label>
-                    <div className="flex min-h-[48px] items-center gap-2.5 rounded-xl border border-slate-300 bg-white px-3.5 transition focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
-                      <LockKeyhole className="h-4 w-4 shrink-0 text-[#0d2f66]" aria-hidden="true" />
+                    <div className="flex min-h-[48px] items-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 transition focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
+                      <LockKeyhole className="h-4 w-4 shrink-0 text-[#0d2f66] dark:text-blue-400" aria-hidden="true" />
                       <input
                         id="student-password"
                         type={showPassword ? 'text' : 'password'}
@@ -592,14 +604,15 @@ export default function StudentLoginPage({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         autoComplete="current-password"
+                        required
                         disabled={loading}
-                        className="w-full bg-transparent text-sm text-[#102D50] placeholder:text-slate-400 focus:outline-none"
+                        className="w-full bg-transparent text-sm text-[#102D50] dark:text-white placeholder:text-slate-400 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-[#102D50] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-[#102D50] dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
                       >
                         {showPassword ? (
                           <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -631,9 +644,9 @@ export default function StudentLoginPage({
 
                 {/* Divider */}
                 <div className="my-5 flex items-center gap-3 text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
                   <span>OR</span>
-                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
                 </div>
 
                 {/* Google Sign-In */}
@@ -641,7 +654,7 @@ export default function StudentLoginPage({
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={loading}
-                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-[#102D50] transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] disabled:opacity-65"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-bold text-[#102D50] dark:text-white transition hover:border-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] disabled:opacity-65"
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -665,7 +678,7 @@ export default function StudentLoginPage({
                 </button>
 
                 {/* Secondary Action Links */}
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-xs font-bold text-[#1769AA]">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-xs font-bold text-[#1769AA] dark:text-blue-400">
                   <button
                     type="button"
                     onClick={onNavigateForgotPassword}
@@ -675,14 +688,14 @@ export default function StudentLoginPage({
                     <span>Forgot Password?</span>
                   </button>
 
-                  <span aria-hidden="true" className="text-slate-300">
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                     |
                   </span>
 
                   <button
                     type="button"
                     onClick={onNavigateActivate}
-                    className="inline-flex items-center gap-1.5 text-[#102D50] hover:text-[#1769AA] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
+                    className="inline-flex items-center gap-1.5 text-[#102D50] dark:text-slate-200 hover:text-[#1769AA] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
                   >
                     <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Activate Account</span>
@@ -691,12 +704,12 @@ export default function StudentLoginPage({
 
                 {/* Prospective Student Application Prompt */}
                 {onNavigateApply && (
-                  <div className="mt-5 rounded-xl border border-slate-200 bg-[#F4F7FB] px-4 py-2.5 text-center text-xs text-slate-600">
+                  <div className="mt-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FB] dark:bg-slate-800 px-4 py-2.5 text-center text-xs text-slate-600 dark:text-slate-300">
                     New or prospective student?{' '}
                     <button
                       type="button"
                       onClick={onNavigateApply}
-                      className="font-extrabold text-[#B83232] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
+                      className="font-extrabold text-[#B83232] dark:text-red-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
                     >
                       Apply Online →
                     </button>
@@ -723,7 +736,7 @@ export default function StudentLoginPage({
                       className={`min-h-[38px] rounded-xl border px-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] ${
                         mfaMethod === codeKey
                           ? 'border-[#102D50] bg-[#102D50] text-white'
-                          : 'border-slate-300 bg-white text-[#102D50] hover:bg-slate-50'
+                          : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#102D50] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
                       }`}
                     >
                       {label}
@@ -735,30 +748,30 @@ export default function StudentLoginPage({
                   <button
                     type="button"
                     onClick={handleRequestEmailOtp}
-                    className="min-h-[38px] w-full rounded-xl border border-[#1769AA] bg-blue-50 text-xs font-bold text-[#1769AA] hover:bg-blue-100"
+                    className="min-h-[38px] w-full rounded-xl border border-[#1769AA] bg-blue-50 dark:bg-blue-950/30 text-xs font-bold text-[#1769AA] dark:text-blue-300 hover:bg-blue-100"
                   >
                     Send One-Time Code to My Email
                   </button>
                 )}
 
                 <div>
-                  <label htmlFor="student-mfa-code" className="mb-1 block text-xs font-bold text-[#102D50]">
+                  <label htmlFor="student-mfa-code" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
                     Verification Code
                   </label>
-                  <div className="flex min-h-[48px] items-center gap-2 rounded-xl border border-slate-300 px-3.5 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
-                    <Smartphone className="h-4 w-4 text-[#0d2f66]" aria-hidden="true" />
+                  <div className="flex min-h-[48px] items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
+                    <Smartphone className="h-4 w-4 text-[#0d2f66] dark:text-blue-400" aria-hidden="true" />
                     <input
                       id="student-mfa-code"
                       type="text"
                       value={mfaCode}
                       onChange={(e) => setMfaCode(e.target.value)}
                       placeholder="Enter 6-digit code"
-                      className="w-full bg-transparent text-sm font-mono tracking-widest text-[#102D50] focus:outline-none"
+                      className="w-full bg-transparent text-sm font-mono tracking-widest text-[#102D50] dark:text-white focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-slate-600">
+                <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                   <input
                     type="checkbox"
                     checked={trustDevice}
@@ -772,7 +785,7 @@ export default function StudentLoginPage({
                   <button
                     type="button"
                     onClick={() => setMfaChallenge(null)}
-                    className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-xs font-bold text-[#102D50]"
+                    className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 px-4 text-xs font-bold text-[#102D50] dark:text-slate-200"
                   >
                     Back
                   </button>
@@ -793,7 +806,7 @@ export default function StudentLoginPage({
                 {onboardingStep.mustChangePassword && (
                   <>
                     <div>
-                      <label htmlFor="student-new-pass" className="mb-1 block text-xs font-bold text-[#102D50]">
+                      <label htmlFor="student-new-pass" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
                         New Portal Password
                       </label>
                       <input
@@ -803,11 +816,11 @@ export default function StudentLoginPage({
                         minLength={8}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-[#102D50]"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-sm text-[#102D50] dark:text-white"
                       />
                     </div>
                     <div>
-                      <label htmlFor="student-confirm-pass" className="mb-1 block text-xs font-bold text-[#102D50]">
+                      <label htmlFor="student-confirm-pass" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
                         Confirm Password
                       </label>
                       <input
@@ -817,7 +830,7 @@ export default function StudentLoginPage({
                         minLength={8}
                         value={confirmNewPassword}
                         onChange={(e) => setConfirmNewPassword(e.target.value)}
-                        className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-[#102D50]"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-sm text-[#102D50] dark:text-white"
                       />
                     </div>
                   </>
@@ -826,7 +839,7 @@ export default function StudentLoginPage({
                 {onboardingStep.requiresProfileCompletion && (
                   <>
                     <div>
-                      <label htmlFor="student-phone" className="mb-1 block text-xs font-bold text-[#102D50]">
+                      <label htmlFor="student-phone" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
                         Mobile Phone
                       </label>
                       <input
@@ -836,11 +849,11 @@ export default function StudentLoginPage({
                         placeholder="+254 7XX XXX XXX"
                         value={phoneNumber}
                         onChange={(e) => setPhoneNumber(e.target.value)}
-                        className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-[#102D50]"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-sm text-[#102D50] dark:text-white"
                       />
                     </div>
                     <div>
-                      <label htmlFor="student-address" className="mb-1 block text-xs font-bold text-[#102D50]">
+                      <label htmlFor="student-address" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
                         Residential / Campus Address
                       </label>
                       <input
@@ -850,7 +863,7 @@ export default function StudentLoginPage({
                         placeholder="Kitengela / Nairobi"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
-                        className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-[#102D50]"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-sm text-[#102D50] dark:text-white"
                       />
                     </div>
                   </>

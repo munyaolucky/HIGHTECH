@@ -1158,6 +1158,35 @@ export const secureExamService = {
   // REAL-TIME STUDENT <-> SUPERVISOR EXAM MESSAGING
   // =========================================================================
 
+  hasSession(sessionId: string): boolean {
+    const db = getDb();
+    return db.secureExamSessions.some((s) => s.id === sessionId);
+  },
+
+  recordMessagingAudit(input: {
+    sessionId?: string;
+    examId?: string;
+    actorId: string;
+    actorName: string;
+    action: string;
+    detail: string;
+  }): void {
+    const db = getDb();
+    let examId = input.examId;
+    if (!examId && input.sessionId) {
+      examId = db.secureExamSessions.find((s) => s.id === input.sessionId)?.examId;
+    }
+    appendAuditLog(
+      input.sessionId,
+      examId,
+      input.actorId,
+      input.actorName,
+      input.action,
+      input.detail
+    );
+    saveDb(db);
+  },
+
   assertStudentOwnsSession(sessionId: string, studentId: string): SecureExamSessionRecord {
     const db = getDb();
     const session = db.secureExamSessions.find(

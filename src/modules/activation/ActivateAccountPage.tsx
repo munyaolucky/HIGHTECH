@@ -223,10 +223,14 @@ export default function ActivateAccountPage({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="activation-manual-token"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     Single-Use Activation Token
                   </label>
                   <input
+                    id="activation-manual-token"
                     value={manualTokenInput}
                     onChange={(e) => setManualTokenInput(e.target.value)}
                     placeholder="e.g. HCA-ACT-..."
@@ -248,7 +252,10 @@ export default function ActivateAccountPage({
               state.status === 'USED' ||
               state.status === 'REVOKED') && (
               <div className="space-y-4">
-                <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-4 flex items-start gap-3 text-xs text-red-900 dark:text-red-200">
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-4 flex items-start gap-3 text-xs text-red-900 dark:text-red-200"
+                >
                   <AlertCircle size={18} className="shrink-0 mt-0.5 text-red-600" />
                   <div className="space-y-1">
                     <div className="font-bold">
@@ -302,17 +309,24 @@ export default function ActivateAccountPage({
                 </div>
 
                 {submitError && (
-                  <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs text-red-800 dark:text-red-200">
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs text-red-800 dark:text-red-200"
+                  >
                     {submitError}
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="activation-password"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     New Portal Password
                   </label>
                   <div className="relative">
                     <input
+                      id="activation-password"
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -333,10 +347,14 @@ export default function ActivateAccountPage({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="activation-confirm-password"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     Confirm Password
                   </label>
                   <input
+                    id="activation-confirm-password"
                     type={showPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}

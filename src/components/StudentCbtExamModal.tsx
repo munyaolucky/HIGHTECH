@@ -170,7 +170,7 @@ export default function StudentCbtExamModal({
         <div className="bg-[#092c60] text-white px-6 py-4 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true" />
               <h2 className="text-sm font-bold tracking-tight">HI-TECH CBT ONLINE EXAMINATION RUNNER</h2>
             </div>
             <p className="text-[11px] text-blue-200 mt-0.5 font-mono">
@@ -183,7 +183,7 @@ export default function StudentCbtExamModal({
               <div
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono font-bold text-xs ${
                   secondsRemaining < 120
-                    ? 'bg-rose-600 text-white animate-pulse'
+                    ? 'bg-rose-600 text-white'
                     : 'bg-white/10 text-emerald-300'
                 }`}
               >
@@ -214,12 +214,12 @@ export default function StudentCbtExamModal({
                   </span>
                   <span>{Math.round(((currentIdx + 1) / CBT_QUESTIONS.length) * 100)}% Completed</span>
                 </div>
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-[#0866d7] h-full transition-all duration-300"
-                    style={{ width: `${((currentIdx + 1) / CBT_QUESTIONS.length) * 100}%` }}
-                  />
-                </div>
+                <progress
+                  value={currentIdx + 1}
+                  max={CBT_QUESTIONS.length}
+                  aria-label="Examination question progress"
+                  className="ht-progress ht-progress--primary"
+                />
               </div>
 
               {/* QUESTION CARD */}

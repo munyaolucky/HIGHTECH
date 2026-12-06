@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
+import AppErrorBoundary from "./app/AppErrorBoundary";
 import StudentDashboard from "./modules/student/StudentDashboard";
 import StaffPortal from "./modules/staff/StaffPortal";
 import RegistrationGeneratorPortal from "./components/RegistrationGeneratorPortal";
@@ -823,9 +824,10 @@ export default function App() {
   };
 
   return (
-    <ThemeProvider>
-      <ToastProvider>
-        <AuthProvider>
+    <AppErrorBoundary>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
           <PortalShellProvider
             currentRole={route.role}
             onRoleChange={(role) => {
@@ -1123,5 +1125,6 @@ export default function App() {
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>
+    </AppErrorBoundary>
   );
 }

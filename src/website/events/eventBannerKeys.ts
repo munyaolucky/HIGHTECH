@@ -1,3 +1,5 @@
+import { resolveWebsiteMediaUrl } from '../../modules/website/website-media';
+
 export const EVENT_BANNER_PRESETS = [
   { key: 'local:ai-symposium', label: 'Computing & AI Lab', path: '/src/assets/images/hitech_computing_lab_1794981896260.jpg' },
   { key: 'local:open-day', label: 'Main Campus Panoramic', path: '/src/assets/images/campus_hero_banner_1794587290452.jpg' },
@@ -21,18 +23,18 @@ const KEY_TO_PATH: Record<string, string> = {
 export function mapEventBannerPath(bannerUrl: string | null | undefined, category?: string): string | null {
   const raw = String(bannerUrl ?? '').trim();
   if (raw) {
-    if (KEY_TO_PATH[raw]) return KEY_TO_PATH[raw];
-    if (raw.startsWith('/src/assets/')) return raw;
+    if (KEY_TO_PATH[raw]) return resolveWebsiteMediaUrl(KEY_TO_PATH[raw]);
+    if (raw.startsWith('/src/assets/')) return resolveWebsiteMediaUrl(raw);
     if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) {
       return raw;
     }
   }
   const cat = String(category ?? '').toLowerCase();
-  if (cat.includes('graduation')) return KEY_TO_PATH['local:graduation'];
-  if (cat.includes('open day')) return KEY_TO_PATH['local:open-day'];
+  if (cat.includes('graduation')) return resolveWebsiteMediaUrl(KEY_TO_PATH['local:graduation']);
+  if (cat.includes('open day')) return resolveWebsiteMediaUrl(KEY_TO_PATH['local:open-day']);
   if (cat.includes('workshop') || cat.includes('competition') || cat.includes('hackathon')) {
-    return KEY_TO_PATH['local:cyber-clinic'];
+    return resolveWebsiteMediaUrl(KEY_TO_PATH['local:cyber-clinic']);
   }
-  if (cat.includes('webinar')) return KEY_TO_PATH['local:assessment-webinar'];
+  if (cat.includes('webinar')) return resolveWebsiteMediaUrl(KEY_TO_PATH['local:assessment-webinar']);
   return null;
 }

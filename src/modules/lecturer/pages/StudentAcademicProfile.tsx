@@ -58,7 +58,7 @@ export default function StudentAcademicProfile({ studentId, onBack }: StudentAca
     <div className="space-y-6">
       <div className="page-heading">
         <div className="flex items-center gap-3">
-          <button onClick={onBack} className="secondary-button py-1.5 px-3">
+          <button type="button" onClick={onBack} className="secondary-button py-1.5 px-3">
             <ArrowLeft size={15} /> Back to Register
           </button>
           <div>

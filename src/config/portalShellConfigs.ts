@@ -19,6 +19,7 @@ import {
   FileCheck,
   FileCheck2,
   FileSignature,
+  FileSpreadsheet,
   FileText,
   GraduationCap,
   Hash,
@@ -325,6 +326,15 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
             icon: FileText,
             group: 'Admissions',
             gradientClass: 'bg-emerald-700',
+          },
+          {
+            id: 'bulk_upload',
+            label: 'Bulk CSV / Excel Upload',
+            description: 'Batch upload student registrations with pre-commit validation preview',
+            keywords: 'bulk csv excel xlsx upload import registration preview',
+            icon: FileSpreadsheet,
+            group: 'Admissions',
+            gradientClass: 'bg-[#1769AA]',
           },
           {
             id: 'admissions_docs',

@@ -15,9 +15,11 @@ import {
 } from '../../../src/db/schema.ts';
 import { getDb, saveDb } from '../../data/store.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
+import { canAccessCampus } from '../../lib/accessScope.ts';
 import { hashPasswordArgon2id } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requireAuth, requirePermission } from '../../middleware/auth.ts';
+import { commitBulkStudents, validateBulkStudents } from '../sis/sis.bulkImport.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import type {
   AdmissionApplicationRecord,
@@ -309,6 +311,99 @@ router.get(
         },
       },
     });
+  }
+);
+
+router.post(
+  '/bulk-registration/validate',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE, STAFF_PERMISSIONS.REGISTRATION_MANAGE),
+  async (req, res) => {
+    try {
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+      }
+      const staff = req.staffUser!;
+      const year = req.body?.year ? Number(req.body.year) : 2026;
+      const result = await validateBulkStudents(
+        {
+          csvText: typeof req.body?.csvText === 'string' ? req.body.csvText : undefined,
+          fileBase64: typeof req.body?.fileBase64 === 'string' ? req.body.fileBase64 : undefined,
+          fileName: typeof req.body?.fileName === 'string' ? req.body.fileName : undefined,
+          matrix: Array.isArray(req.body?.matrix) ? req.body.matrix : undefined,
+        },
+        year,
+        {
+          allowedCampusCheck: (campusId, campusName) =>
+            canAccessCampus(staff, campusId) || canAccessCampus(staff, campusName),
+        }
+      );
+
+      res.json({ success: true, data: result });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to validate student spreadsheet.',
+      });
+    }
+  }
+);
+
+router.post(
+  '/bulk-registration/commit',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE, STAFF_PERMISSIONS.REGISTRATION_MANAGE),
+  async (req, res) => {
+    try {
+      if (isPostgresConfigured()) {
+        await ensurePostgresSeeded();
+      }
+      const staff = req.staffUser!;
+      const year = req.body?.year ? Number(req.body.year) : 2026;
+      const commitValidOnly = Boolean(req.body?.commitValidOnly);
+
+      const result = await commitBulkStudents(
+        {
+          id: staff.id,
+          fullName: staff.fullName,
+          role: staff.role,
+          campusId: staff.campusId,
+        },
+        {
+          csvText: typeof req.body?.csvText === 'string' ? req.body.csvText : undefined,
+          fileBase64: typeof req.body?.fileBase64 === 'string' ? req.body.fileBase64 : undefined,
+          fileName: typeof req.body?.fileName === 'string' ? req.body.fileName : undefined,
+          matrix: Array.isArray(req.body?.matrix) ? req.body.matrix : undefined,
+        },
+        year,
+        commitValidOnly,
+        {
+          createAdmissionEntries: true,
+          sourceLabel: 'Admissions Bulk Registration Upload',
+          allowedCampusCheck: (campusId, campusName) =>
+            canAccessCampus(staff, campusId) || canAccessCampus(staff, campusName),
+        }
+      );
+
+      res.status(201).json({ success: true, data: result });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to commit bulk student registrations.';
+      const status =
+        message.includes('Validation found') ||
+        message.includes('No valid') ||
+        message.includes('Spreadsheet') ||
+        message.includes('Header row') ||
+        message.includes('Legacy binary') ||
+        message.includes('OpenXML') ||
+        message.includes('Maximum') ||
+        message.includes('Please upload')
+          ? 400
+          : 500;
+      res.status(status).json({
+        success: false,
+        error: message,
+      });
+    }
   }
 );
 

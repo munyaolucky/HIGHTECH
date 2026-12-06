@@ -1,0 +1,2323 @@
+# **HI-TECH College — Complete UI Redesign Code**
+
+I’m using your existing React 19, TypeScript, Vite and Lucide setup. The current project already has a public website, staff dashboard router, student modules, authentication and role-based navigation. I will preserve those modules and redesign their shared interface instead of replacing working features.&#x20;
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+The redesign uses your existing navy, blue, red and cream identity, with a consistent design system across the public website and authenticated portals.
+
+**This first code package establishes the global design system and reusable portal shell.** It is not a claim that every existing page has already been migrated or that all project errors have been fixed.
+
+## **1. Add the redesign stylesheet**
+
+Create:
+
+`src/styles/hitech-redesign.css`
+
+```
+
+/* =========================================================
+   HI-TECH COLLEGE — UNIFIED DESIGN SYSTEM
+   File: src/styles/hitech-redesign.css
+   ========================================================= */
+
+:root {
+  --ht-navy: #102d50;
+  --ht-navy-strong: #0b2039;
+  --ht-blue: #1769aa;
+  --ht-blue-soft: #eaf3fb;
+  --ht-red: #a92f3d;
+  --ht-red-soft: #fff0f1;
+  --ht-cream: #f5ebdd;
+  --ht-gold: #d8a441;
+
+  --ht-bg: #f4f6fa;
+  --ht-surface: #ffffff;
+  --ht-surface-muted: #f8fafc;
+  --ht-border: #e1e7ef;
+
+  --ht-text: #172b43;
+  --ht-text-secondary: #53657a;
+  --ht-text-muted: #718096;
+
+  --ht-success: #18794e;
+  --ht-success-bg: #eaf7ef;
+  --ht-warning: #9a6200;
+  --ht-warning-bg: #fff7e5;
+  --ht-danger: #b42332;
+  --ht-danger-bg: #fff0f1;
+  --ht-info: #1769aa;
+  --ht-info-bg: #eaf3fb;
+
+  --ht-radius-sm: 7px;
+  --ht-radius-md: 11px;
+  --ht-radius-lg: 16px;
+  --ht-radius-xl: 22px;
+
+  --ht-shadow-sm: 0 1px 3px rgb(16 45 80 / 5%);
+  --ht-shadow-md: 0 8px 24px rgb(16 45 80 / 7%);
+  --ht-shadow-lg: 0 18px 45px rgb(16 45 80 / 11%);
+
+  --ht-sidebar-width: 258px;
+  --ht-topbar-height: 70px;
+
+  font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --ht-bg: #0b1424;
+  --ht-surface: #111e32;
+  --ht-surface-muted: #17263d;
+  --ht-border: #283a54;
+
+  --ht-text: #edf3fa;
+  --ht-text-secondary: #bdcadd;
+  --ht-text-muted: #91a3ba;
+
+  --ht-blue-soft: #142f4c;
+  --ht-red-soft: #3b2029;
+  --ht-success-bg: #15372b;
+  --ht-warning-bg: #3b301b;
+  --ht-danger-bg: #3b2029;
+  --ht-info-bg: #142f4c;
+
+  --ht-shadow-sm: 0 1px 3px rgb(0 0 0 / 18%);
+  --ht-shadow-md: 0 8px 24px rgb(0 0 0 / 20%);
+  --ht-shadow-lg: 0 18px 45px rgb(0 0 0 / 28%);
+}
+
+/* Global foundations */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--ht-bg);
+  color: var(--ht-text);
+  font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ht-blue) !important;
+  outline-offset: 3px !important;
+}
+
+::selection {
+  background: var(--ht-blue);
+  color: #fff;
+}
+
+/* App shell */
+
+.portal-shell {
+  min-height: 100vh;
+  display: flex;
+  background: var(--ht-bg);
+  color: var(--ht-text);
+}
+
+.portal-sidebar {
+  position: fixed;
+  z-index: 50;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: var(--ht-sidebar-width);
+  flex-direction: column;
+  background: var(--ht-navy);
+  color: #fff;
+  transition: transform .22s ease, width .22s ease;
+}
+
+.portal-brand {
+  display: flex;
+  min-height: var(--ht-topbar-height);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 19px;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.portal-brand-mark {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ht-navy);
+  font-family: Georgia, serif;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.portal-brand-copy {
+  min-width: 0;
+}
+
+.portal-brand-copy strong {
+  display: block;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.portal-brand-copy span {
+  display: block;
+  margin-top: 2px;
+  color: #c4d2e1;
+  font-size: 9px;
+  letter-spacing: .1em;
+}
+
+.portal-sidebar-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 12px 24px;
+}
+
+.portal-nav-section {
+  margin: 15px 0 8px;
+  padding: 0 11px;
+  color: #9fb2c8;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.portal-nav-link {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 11px;
+  margin: 3px 0;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #d4deea;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background .16s ease, color .16s ease;
+}
+
+.portal-nav-link:hover {
+  background: rgb(255 255 255 / 9%);
+  color: #fff;
+}
+
+.portal-nav-link.active {
+  border-color: rgb(255 255 255 / 10%);
+  background: #fff;
+  color: var(--ht-navy);
+  font-weight: 800;
+}
+
+.portal-nav-link svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+}
+
+.portal-nav-badge {
+  min-width: 19px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: var(--ht-red);
+  color: #fff;
+  font-size: 10px;
+  text-align: center;
+}
+
+.portal-sidebar-footer {
+  padding: 13px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  color: #c4d2e1;
+  font-size: 10px;
+}
+
+.portal-main {
+  width: calc(100% - var(--ht-sidebar-width));
+  min-width: 0;
+  min-height: 100vh;
+  margin-left: var(--ht-sidebar-width);
+}
+
+.portal-topbar {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  display: flex;
+  min-height: var(--ht-topbar-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--ht-border);
+  background: var(--ht-surface);
+  box-shadow: var(--ht-shadow-sm);
+}
+
+.portal-topbar-left,
+.portal-topbar-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.portal-search {
+  display: flex;
+  width: min(350px, 34vw);
+  min-height: 39px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid var(--ht-border);
+  border-radius: 8px;
+  background: var(--ht-surface-muted);
+  color: var(--ht-text-muted);
+}
+
+.portal-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ht-text);
+  font-size: 12px;
+}
+
+.portal-search input:focus-visible {
+  outline: none !important;
+}
+
+.portal-icon-button {
+  position: relative;
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid var(--ht-border);
+  border-radius: 9px;
+  background: var(--ht-surface);
+  color: var(--ht-text-secondary);
+}
+
+.portal-icon-button:hover {
+  background: var(--ht-surface-muted);
+  color: var(--ht-navy);
+}
+
+.portal-user-menu {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0 4px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ht-text);
+  text-align: left;
+}
+
+.portal-avatar {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--ht-blue-soft);
+  color: var(--ht-blue);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.portal-user-copy strong {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-user-copy span {
+  display: block;
+  margin-top: 2px;
+  color: var(--ht-text-muted);
+  font-size: 10px;
+}
+
+.portal-content {
+  width: min(100%, 1600px);
+  margin: 0 auto;
+  padding: 27px 29px 44px;
+}
+
+.portal-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 23px;
+}
+
+.portal-page-heading h1 {
+  margin: 0;
+  color: var(--ht-text);
+  font-size: clamp(21px, 2.2vw, 27px);
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+
+.portal-page-heading p {
+  max-width: 680px;
+  margin: 6px 0 0;
+  color: var(--ht-text-secondary);
+  font-size: 12px;
+}
+
+/* Reusable cards and grids */
+
+.ht-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.ht-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ht-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ht-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ht-card {
+  min-width: 0;
+  border: 1px solid var(--ht-border);
+  border-radius: var(--ht-radius-lg);
+  background: var(--ht-surface);
+  box-shadow: var(--ht-shadow-sm);
+}
+
+.ht-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 18px;
+  border-bottom: 1px solid var(--ht-border);
+}
+
+.ht-card-header h2,
+.ht-card-header h3 {
+  margin: 0;
+  color: var(--ht-text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ht-card-body {
+  padding: 18px;
+}
+
+.ht-stat-card {
+  display: flex;
+  min-height: 112px;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid var(--ht-border);
+  border-radius: var(--ht-radius-lg);
+  background: var(--ht-surface);
+  box-shadow: var(--ht-shadow-sm);
+}
+
+.ht-stat-icon {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--ht-blue-soft);
+  color: var(--ht-blue);
+}
+
+.ht-stat-card[data-tone="red"] .ht-stat-icon {
+  background: var(--ht-red-soft);
+  color: var(--ht-red);
+}
+
+.ht-stat-card[data-tone="green"] .ht-stat-icon {
+  background: var(--ht-success-bg);
+  color: var(--ht-success);
+}
+
+.ht-stat-card[data-tone="gold"] .ht-stat-icon {
+  background: var(--ht-warning-bg);
+  color: var(--ht-warning);
+}
+
+.ht-stat-label {
+  color: var(--ht-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ht-stat-value {
+  display: block;
+  margin-top: 5px;
+  color: var(--ht-text);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ht-stat-helper {
+  display: block;
+  margin-top: 6px;
+  color: var(--ht-text-muted);
+  font-size: 10px;
+}
+
+/* Buttons */
+
+.ht-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  transition: background .16s ease, border-color .16s ease;
+}
+
+.ht-button-primary {
+  background: var(--ht-navy);
+  color: #fff;
+}
+
+.ht-button-primary:hover {
+  background: var(--ht-blue);
+}
+
+.ht-button-secondary {
+  border-color: var(--ht-border);
+  background: var(--ht-surface);
+  color: var(--ht-text);
+}
+
+.ht-button-secondary:hover {
+  background: var(--ht-surface-muted);
+}
+
+.ht-button-danger {
+  background: var(--ht-danger-bg);
+  color: var(--ht-danger);
+}
+
+.ht-button-danger:hover {
+  border-color: var(--ht-danger);
+}
+
+/* Forms */
+
+.ht-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ht-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ht-field-full {
+  grid-column: 1 / -1;
+}
+
+.ht-field label {
+  color: var(--ht-text);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ht-field input,
+.ht-field select,
+.ht-field textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--ht-border);
+  border-radius: 8px;
+  background: var(--ht-surface);
+  color: var(--ht-text);
+  font-size: 12px;
+}
+
+.ht-field textarea {
+  min-height: 105px;
+  resize: vertical;
+}
+
+.ht-field input:focus,
+.ht-field select:focus,
+.ht-field textarea:focus {
+  border-color: var(--ht-blue);
+  outline: 2px solid rgb(23 105 170 / 12%);
+}
+
+.ht-field-error {
+  color: var(--ht-danger);
+  font-size: 10px;
+}
+
+.ht-field-hint {
+  color: var(--ht-text-muted);
+  font-size: 10px;
+}
+
+/* Tables */
+
+.ht-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ht-border);
+  border-radius: var(--ht-radius-md);
+  background: var(--ht-surface);
+}
+
+.ht-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.ht-table th {
+  padding: 12px 14px;
+  background: var(--ht-surface-muted);
+  color: var(--ht-text-secondary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ht-table td {
+  padding: 13px 14px;
+  border-top: 1px solid var(--ht-border);
+  color: var(--ht-text);
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+.ht-table tbody tr:hover {
+  background: var(--ht-surface-muted);
+}
+
+/* Status badges */
+
+.ht-badge {
+  display: inline-flex;
+  min-height: 23px;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--ht-info-bg);
+  color: var(--ht-info);
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ht-badge-success {
+  background: var(--ht-success-bg);
+  color: var(--ht-success);
+}
+
+.ht-badge-warning {
+  background: var(--ht-warning-bg);
+  color: var(--ht-warning);
+}
+
+.ht-badge-danger {
+  background: var(--ht-danger-bg);
+  color: var(--ht-danger);
+}
+
+.ht-badge-neutral {
+  background: var(--ht-surface-muted);
+  color: var(--ht-text-secondary);
+  border: 1px solid var(--ht-border);
+}
+
+/* Alerts, empty states and loading states */
+
+.ht-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
+  border: 1px solid var(--ht-border);
+  border-radius: 10px;
+  background: var(--ht-surface-muted);
+  color: var(--ht-text-secondary);
+  font-size: 11px;
+}
+
+.ht-alert-success {
+  border-color: #b8e1c8;
+  background: var(--ht-success-bg);
+  color: var(--ht-success);
+}
+
+.ht-alert-warning {
+  border-color: #f0d99e;
+  background: var(--ht-warning-bg);
+  color: var(--ht-warning);
+}
+
+.ht-alert-danger {
+  border-color: #f0c1c6;
+  background: var(--ht-danger-bg);
+  color: var(--ht-danger);
+}
+
+.ht-empty-state {
+  display: grid;
+  min-height: 190px;
+  place-items: center;
+  padding: 25px;
+  color: var(--ht-text-secondary);
+  text-align: center;
+}
+
+.ht-empty-state h3 {
+  margin: 10px 0 4px;
+  color: var(--ht-text);
+  font-size: 13px;
+}
+
+.ht-empty-state p {
+  max-width: 390px;
+  margin: 0;
+  font-size: 11px;
+}
+
+.ht-skeleton {
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(
+    90deg,
+    var(--ht-surface-muted) 20%,
+    var(--ht-border) 50%,
+    var(--ht-surface-muted) 80%
+  );
+  background-size: 200% 100%;
+  animation: ht-shimmer 1.4s ease infinite;
+}
+
+@keyframes ht-shimmer {
+  to { background-position: -200% 0; }
+}
+
+/* Public website visual consistency */
+
+.public-site {
+  color: var(--ht-text);
+  background: #faf9f6;
+}
+
+.public-site a:focus-visible,
+.public-site button:focus-visible {
+  outline-color: var(--ht-gold) !important;
+}
+
+.public-site button {
+  font-family: inherit;
+}
+
+.public-site img {
+  display: block;
+  max-width: 100%;
+}
+
+/* Responsive behaviour */
+
+.portal-mobile-menu {
+  display: none;
+}
+
+.portal-sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .ht-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .portal-content {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --ht-topbar-height: 62px;
+  }
+
+  .portal-sidebar {
+    transform: translateX(-100%);
+  }
+
+  .portal-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .portal-sidebar-backdrop.is-visible {
+    position: fixed;
+    z-index: 45;
+    inset: 0;
+    display: block;
+    background: rgb(4 15 29 / 55%);
+  }
+
+  .portal-main {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .portal-topbar {
+    padding: 0 13px;
+  }
+
+  .portal-mobile-menu {
+    display: inline-grid;
+  }
+
+  .portal-search {
+    width: min(42vw, 230px);
+  }
+
+  .portal-user-copy {
+    display: none;
+  }
+
+  .portal-content {
+    padding: 18px 14px 32px;
+  }
+
+  .portal-page-heading {
+    flex-direction: column;
+  }
+
+  .ht-grid-3,
+  .ht-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ht-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ht-field-full {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .ht-grid-2,
+  .ht-grid-3,
+  .ht-grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-search {
+    width: 38px;
+    padding: 0 10px;
+  }
+
+  .portal-search input {
+    display: none;
+  }
+
+  .portal-page-heading h1 {
+    font-size: 21px;
+  }
+
+  .ht-stat-card {
+    min-height: 95px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+```
+
+## **2. Load the stylesheet**
+
+In `src/main.tsx`, keep the existing imports and add the redesign stylesheet after the current global stylesheet:
+
+```
+import './index.css';
+import './styles/hitech-redesign.css';
+```
+
+If `index.css` is already imported, do not import it a second time.
+
+## **3. Create the reusable portal shell**
+
+Create:
+
+`src/components/PortalShell.tsx`
+
+This shell supports different roles without creating a separate navigation implementation for each account. It filters menu items by permissions, supports mobile navigation, and allows the existing application to control page navigation.
+
+```
+
+import React, { useMemo, useState } from "react";
+import {
+  Menu,
+  X,
+  Search,
+  Bell,
+  Sun,
+  Moon,
+  ChevronRight,
+  LogOut,
+  UserCircle,
+  LayoutDashboard,
+  Settings,
+  LifeBuoy,
+  type LucideIcon,
+} from "lucide-react";
+
+export type PortalNavItem = {
+  label: string;
+  href: string;
+  permission: string;
+  icon: LucideIcon;
+  badge?: number;
+};
+
+export type PortalNavSection = {
+  label: string;
+  items: PortalNavItem[];
+};
+
+export type PortalUser = {
+  id: string;
+  fullName: string;
+  roleTitle: string;
+  email?: string;
+  avatarUrl?: string;
+  initials?: string;
+};
+
+type PortalShellProps = {
+  user: PortalUser;
+  sections: PortalNavSection[];
+  permissions: string[];
+  activePath: string;
+  children: React.ReactNode;
+  onNavigate?: (path: string) => void;
+  onSearch?: (query: string) => void;
+  onNotifications?: () => void;
+  onProfile?: () => void;
+  onSettings?: () => void;
+  onHelp?: () => void;
+  onLogout?: () => void;
+  onToggleTheme?: () => void;
+  isDark?: boolean;
+};
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function isActivePath(activePath: string, href: string): boolean {
+  if (href === "/portal/dashboard") {
+    return activePath === href || activePath === "/portal";
+  }
+
+  return activePath === href || activePath.startsWith(`${href}/`);
+}
+
+export default function PortalShell({
+  user,
+  sections,
+  permissions,
+  activePath,
+  children,
+  onNavigate,
+  onSearch,
+  onNotifications,
+  onProfile,
+  onSettings,
+  onHelp,
+  onLogout,
+  onToggleTheme,
+  isDark = false,
+}: PortalShellProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const visibleSections = useMemo(() => {
+    return sections
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) =>
+          permissions.includes(item.permission)
+        ),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [sections, permissions]);
+
+  const displayInitials = user.initials || getInitials(user.fullName);
+
+  function navigate(path: string) {
+    setMobileOpen(false);
+    onNavigate?.(path);
+  }
+
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = searchQuery.trim();
+
+    if (query) {
+      onSearch?.(query);
+    }
+  }
+
+  return (
+    <div className="portal-shell">
+      <div
+        className={`portal-sidebar-backdrop ${
+          mobileOpen ? "is-visible" : ""
+        }`}
+        aria-hidden="true"
+        onClick={() => setMobileOpen(false)}
+      />
+
+      <aside
+        className={`portal-sidebar ${mobileOpen ? "is-open" : ""}`}
+        aria-label="Portal navigation"
+      >
+        <div className="portal-brand">
+          <div className="portal-brand-mark" aria-hidden="true">
+            HT
+          </div>
+
+          <div className="portal-brand-copy">
+            <strong>HI-TECH COLLEGE</strong>
+            <span>INTEGRATED PORTAL</span>
+          </div>
+
+          <button
+            type="button"
+            className="portal-icon-button"
+            style={{ marginLeft: "auto", display: "none" }}
+            aria-label="Close navigation"
+            onClick={() => setMobileOpen(false)}
+          >
+            <X size={17} />
+          </button>
+        </div>
+
+        <div className="portal-sidebar-scroll">
+          <div className="portal-nav-section">Workspace</div>
+
+          <a
+            href="/portal/dashboard"
+            className={`portal-nav-link ${
+              isActivePath(activePath, "/portal/dashboard") ? "active" : ""
+            }`}
+            onClick={(event) => {
+              if (onNavigate) {
+                event.preventDefault();
+                navigate("/portal/dashboard");
+              }
+            }}
+          >
+            <LayoutDashboard size={17} />
+            <span>Dashboard</span>
+          </a>
+
+          {visibleSections.map((section) => (
+            <div key={section.label}>
+              <div className="portal-nav-section">{section.label}</div>
+
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const active = isActivePath(activePath, item.href);
+
+                return (
+                  <a
+                    key={`${item.permission}:${item.href}`}
+                    href={item.href}
+                    className={`portal-nav-link ${
+                      active ? "active" : ""
+                    }`}
+                    aria-current={active ? "page" : undefined}
+                    onClick={(event) => {
+                      if (onNavigate) {
+                        event.preventDefault();
+                        navigate(item.href);
+                      } else {
+                        setMobileOpen(false);
+                      }
+                    }}
+                  >
+                    <Icon size={17} />
+                    <span>{item.label}</span>
+
+                    {typeof item.badge === "number" &&
+                      item.badge > 0 && (
+                        <span className="portal-nav-badge">
+                          {item.badge > 99 ? "99+" : item.badge}
+                        </span>
+                      )}
+                  </a>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+        <div className="portal-sidebar-footer">
+          <div>{user.roleTitle}</div>
+          <div style={{ marginTop: 4, opacity: 0.75 }}>
+            HI-TECH College
+          </div>
+        </div>
+      </aside>
+
+      <main className="portal-main">
+        <header className="portal-topbar">
+          <div className="portal-topbar-left">
+            <button
+              type="button"
+              className="portal-icon-button portal-mobile-menu"
+              aria-label="Open navigation"
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen(true)}
+            >
+              <Menu size={18} />
+            </button>
+
+            <form className="portal-search" onSubmit={submitSearch}>
+              <Search size={16} aria-hidden="true" />
+
+              <input
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search accessible records..."
+                aria-label="Search accessible records"
+              />
+            </form>
+          </div>
+
+          <div className="portal-topbar-actions">
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="portal-icon-button"
+                onClick={onToggleTheme}
+                aria-label={
+                  isDark ? "Switch to light theme" : "Switch to dark theme"
+                }
+              >
+                {isDark ? <Sun size={17} /> : <Moon size={17} />}
+              </button>
+            )}
+
+            {onNotifications && (
+              <button
+                type="button"
+                className="portal-icon-button"
+                onClick={onNotifications}
+                aria-label="Open notifications"
+              >
+                <Bell size={17} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="portal-user-menu"
+              onClick={onProfile}
+              aria-label={`Open profile for ${user.fullName}`}
+            >
+              <span className="portal-avatar">
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt=""
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                    }}
+                  />
+                ) : (
+                  displayInitials
+                )}
+              </span>
+
+              <span className="portal-user-copy">
+                <strong>{user.fullName}</strong>
+                <span>{user.roleTitle}</span>
+              </span>
+
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </header>
+
+        <div className="portal-content">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+```
+
+## **4. Create shared dashboard components**
+
+Create:
+
+`src/components/ui/PortalUI.tsx`
+
+These components standardise headings, statistics, status labels, empty states, errors, loading indicators and tables.
+
+```
+
+import React from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Info,
+  AlertTriangle,
+  Inbox,
+  RefreshCw,
+} from "lucide-react";
+
+type PageHeaderProps = {
+  title: string;
+  description?: string;
+  eyebrow?: string;
+  actions?: React.ReactNode;
+};
+
+export function PageHeader({
+  title,
+  description,
+  eyebrow,
+  actions,
+}: PageHeaderProps) {
+  return (
+    <div className="portal-page-heading">
+      <div>
+        {eyebrow && (
+          <div
+            style={{
+              marginBottom: 6,
+              color: "var(--ht-text-muted)",
+              fontSize: 10,
+              fontWeight: 800,
+              letterSpacing: ".1em",
+              textTransform: "uppercase",
+            }}
+          >
+            {eyebrow}
+          </div>
+        )}
+
+        <h1>{title}</h1>
+
+        {description && <p>{description}</p>}
+      </div>
+
+      {actions && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+            alignItems: "center",
+          }}
+        >
+          {actions}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type StatCardProps = {
+  label: string;
+  value: string | number;
+  helper?: string;
+  icon: React.ReactNode;
+  tone?: "blue" | "red" | "green" | "gold";
+};
+
+export function StatCard({
+  label,
+  value,
+  helper,
+  icon,
+  tone = "blue",
+}: StatCardProps) {
+  return (
+    <article className="ht-stat-card" data-tone={tone}>
+      <div className="ht-stat-icon" aria-hidden="true">
+        {icon}
+      </div>
+
+      <div style={{ minWidth: 0 }}>
+        <div className="ht-stat-label">{label}</div>
+        <strong className="ht-stat-value">{value}</strong>
+
+        {helper && (
+          <span className="ht-stat-helper">{helper}</span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+type BadgeTone =
+  | "success"
+  | "warning"
+  | "danger"
+  | "neutral"
+  | "info";
+
+export function StatusBadge({
+  children,
+  tone = "info",
+}: {
+  children: React.ReactNode;
+  tone?: BadgeTone;
+}) {
+  const className =
+    tone === "success"
+      ? "ht-badge ht-badge-success"
+      : tone === "warning"
+        ? "ht-badge ht-badge-warning"
+        : tone === "danger"
+          ? "ht-badge ht-badge-danger"
+          : tone === "neutral"
+            ? "ht-badge ht-badge-neutral"
+            : "ht-badge";
+
+  return <span className={className}>{children}</span>;
+}
+
+type AlertProps = {
+  title?: string;
+  message: string;
+  tone?: "success" | "warning" | "danger" | "info";
+};
+
+export function PortalAlert({
+  title,
+  message,
+  tone = "info",
+}: AlertProps) {
+  const icon =
+    tone === "success" ? (
+      <CheckCircle2 size={17} />
+    ) : tone === "warning" ? (
+      <AlertTriangle size={17} />
+    ) : tone === "danger" ? (
+      <AlertCircle size={17} />
+    ) : (
+      <Info size={17} />
+    );
+
+  return (
+    <div
+      className={`ht-alert ht-alert-${tone}`}
+      role={tone === "danger" ? "alert" : "status"}
+    >
+      <span aria-hidden="true">{icon}</span>
+
+      <div>
+        {title && <strong>{title}</strong>}
+        <div>{message}</div>
+      </div>
+    </div>
+  );
+}
+
+export function EmptyState({
+  title = "No records found",
+  description = "There are no records to display at the moment.",
+  action,
+}: {
+  title?: string;
+  description?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="ht-empty-state">
+      <div>
+        <Inbox
+          size={30}
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+
+        <h3>{title}</h3>
+        <p>{description}</p>
+
+        {action && (
+          <div style={{ marginTop: 15 }}>{action}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function LoadingState({
+  label = "Loading records...",
+}: {
+  label?: string;
+}) {
+  return (
+    <div
+      className="ht-empty-state"
+      role="status"
+      aria-live="polite"
+    >
+      <div>
+        <RefreshCw
+          size={25}
+          className="ht-loading-icon"
+          aria-hidden="true"
+        />
+        <h3>{label}</h3>
+        <p>Please wait while the information is loaded.</p>
+      </div>
+    </div>
+  );
+}
+
+export function ErrorState({
+  title = "Unable to load this information",
+  message = "An unexpected error occurred. Please try again.",
+  onRetry,
+}: {
+  title?: string;
+  message?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="ht-empty-state" role="alert">
+      <div>
+        <AlertCircle
+          size={30}
+          color="var(--ht-danger)"
+          aria-hidden="true"
+        />
+
+        <h3>{title}</h3>
+        <p>{message}</p>
+
+        {onRetry && (
+          <button
+            type="button"
+            className="ht-button ht-button-secondary"
+            style={{ marginTop: 14 }}
+            onClick={onRetry}
+          >
+            <RefreshCw size={14} />
+            Try again
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export type TableColumn<T> = {
+  key: string;
+  title: string;
+  render: (row: T) => React.ReactNode;
+  align?: "left" | "center" | "right";
+};
+
+export function DataTable<T extends { id: string | number }>({
+  columns,
+  rows,
+  emptyTitle,
+  emptyDescription,
+}: {
+  columns: TableColumn<T>[];
+  rows: T[];
+  emptyTitle?: string;
+  emptyDescription?: string;
+}) {
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        title={emptyTitle}
+        description={emptyDescription}
+      />
+    );
+  }
+
+  return (
+    <div className="ht-table-wrap">
+      <table className="ht-table">
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th
+                key={column.key}
+                scope="col"
+                style={{ textAlign: column.align ?? "left" }}
+              >
+                {column.title}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              {columns.map((column) => (
+                <td
+                  key={`${row.id}:${column.key}`}
+                  style={{ textAlign: column.align ?? "left" }}
+                >
+                  {column.render(row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+```
+
+Add this small animation to the stylesheet:
+
+```
+.ht-loading-icon {
+  animation: ht-spin 1s linear infinite;
+}
+
+@keyframes ht-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+```
+
+## **5. Create navigation for the existing permission system**
+
+Your current backend already defines canonical permissions such as `students.view`, `admissions.manage`, `teaching.view`, `examinations.manage`, `finance.view` and `certificates.issue`. The UI must reuse these identifiers rather than inventing a second permission registry.&#x20;
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+Create:
+
+`src/config/portal-ui-navigation.ts`
+
+```
+
+import {
+  LayoutDashboard,
+  Users,
+  UserPlus,
+  GraduationCap,
+  BookOpen,
+  CalendarDays,
+  ClipboardCheck,
+  ShieldCheck,
+  Award,
+  Wallet,
+  BriefcaseBusiness,
+  Library,
+  FolderOpen,
+  BarChart3,
+  Settings,
+  Monitor,
+  Package,
+  HeartHandshake,
+  MessageSquare,
+  Calendar,
+  Building2,
+  type LucideIcon,
+} from "lucide-react";
+
+import type { PortalNavSection } from "../components/PortalShell";
+
+export const PORTAL_NAVIGATION: PortalNavSection[] = [
+  {
+    label: "Academic administration",
+    items: [
+      {
+        label: "Student records",
+        href: "/staff/module/students",
+        permission: "students.view",
+        icon: Users,
+      },
+      {
+        label: "Admissions",
+        href: "/staff/module/admissions",
+        permission: "admissions.manage",
+        icon: UserPlus,
+      },
+      {
+        label: "Academic management",
+        href: "/staff/module/academics",
+        permission: "academics.view",
+        icon: GraduationCap,
+      },
+      {
+        label: "Teaching and learning",
+        href: "/staff/module/teaching",
+        permission: "teaching.view",
+        icon: BookOpen,
+      },
+      {
+        label: "Attendance",
+        href: "/staff/module/attendance",
+        permission: "teaching.attendance.mark",
+        icon: CalendarDays,
+      },
+      {
+        label: "Academic registration",
+        href: "/staff/module/registration",
+        permission: "registration.manage",
+        icon: ClipboardCheck,
+      },
+    ],
+  },
+  {
+    label: "Examinations and certification",
+    items: [
+      {
+        label: "Examinations",
+        href: "/staff/module/examinations",
+        permission: "examinations.manage",
+        icon: ClipboardCheck,
+      },
+      {
+        label: "Invigilation",
+        href: "/staff/module/invigilation",
+        permission: "exams.invigilate",
+        icon: ShieldCheck,
+      },
+      {
+        label: "Results",
+        href: "/staff/module/results",
+        permission: "results.manage",
+        icon: BarChart3,
+      },
+      {
+        label: "Certification",
+        href: "/staff/module/certification",
+        permission: "certification.pathways.view",
+        icon: Award,
+      },
+    ],
+  },
+  {
+    label: "College operations",
+    items: [
+      {
+        label: "Finance",
+        href: "/staff/module/finance",
+        permission: "finance.view",
+        icon: Wallet,
+      },
+      {
+        label: "Human resources",
+        href: "/staff/module/hr",
+        permission: "hr.view",
+        icon: BriefcaseBusiness,
+      },
+      {
+        label: "Library",
+        href: "/staff/module/library",
+        permission: "library.manage",
+        icon: Library,
+      },
+      {
+        label: "Documents",
+        href: "/staff/module/documents",
+        permission: "staff.documents.read",
+        icon: FolderOpen,
+      },
+      {
+        label: "Assets and equipment",
+        href: "/staff/module/assets",
+        permission: "assets.manage",
+        icon: Package,
+      },
+      {
+        label: "ICT support",
+        href: "/staff/module/it-support",
+        permission: "it.support.manage",
+        icon: Monitor,
+      },
+    ],
+  },
+  {
+    label: "Institutional management",
+    items: [
+      {
+        label: "Users",
+        href: "/staff/admin/users",
+        permission: "users.view",
+        icon: Users,
+      },
+      {
+        label: "Reports and analytics",
+        href: "/staff/module/reports",
+        permission: "reports.view",
+        icon: BarChart3,
+      },
+      {
+        label: "Student welfare",
+        href: "/staff/module/student-affairs",
+        permission: "interventions.referral.review",
+        icon: HeartHandshake,
+      },
+      {
+        label: "Events",
+        href: "/staff/module/events",
+        permission: "event.view",
+        icon: Calendar,
+      },
+      {
+        label: "Communications",
+        href: "/staff/module/communications",
+        permission: "staff.activity.view",
+        icon: MessageSquare,
+      },
+      {
+        label: "Departments",
+        href: "/staff/module/departments",
+        permission: "academics.view",
+        icon: Building2,
+      },
+    ],
+  },
+];
+
+export const PERSONAL_NAVIGATION: PortalNavSection[] = [
+  {
+    label: "My account",
+    items: [
+      {
+        label: "My profile",
+        href: "/staff/profile",
+        permission: "staff.profile.view",
+        icon: Users,
+      },
+      {
+        label: "My tasks",
+        href: "/staff/tasks",
+        permission: "staff.tasks.view",
+        icon: ClipboardCheck,
+      },
+      {
+        label: "My documents",
+        href: "/staff/documents",
+        permission: "staff.documents.read",
+        icon: FolderOpen,
+      },
+      {
+        label: "Settings",
+        href: "/staff/settings",
+        permission: "staff.profile.view",
+        icon: Settings,
+      },
+    ],
+  },
+];
+
+export function getPortalNavigation(
+  permissions: string[]
+): PortalNavSection[] {
+  const allowed = new Set(permissions);
+
+  return [...PORTAL_NAVIGATION, ...PERSONAL_NAVIGATION]
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) =>
+        allowed.has(item.permission)
+      ),
+    }))
+    .filter((section) => section.items.length > 0);
+}
+
+```
+
+**Important:** Some existing routes may have different paths in your current `StaffDashboardRouter.tsx`. Before connecting these links, map each `href` to the actual existing route. Do not create duplicate pages just to match the example paths.
+
+## **6. Example redesigned staff dashboard**
+
+Create:
+
+`src/modules/staff/components/RedesignedStaffDashboard.tsx`
+
+```
+
+import React from "react";
+import {
+  Users,
+  GraduationCap,
+  ClipboardCheck,
+  Wallet,
+  CalendarDays,
+  FileText,
+  ArrowUpRight,
+  Clock3,
+} from "lucide-react";
+
+import {
+  PageHeader,
+  StatCard,
+  StatusBadge,
+  EmptyState,
+} from "../../../components/ui/PortalUI";
+
+type Activity = {
+  id: string;
+  title: string;
+  description: string;
+  time: string;
+  status: "success" | "warning" | "info";
+};
+
+type Task = {
+  id: string;
+  title: string;
+  dueDate: string;
+  priority: "High" | "Medium" | "Low";
+};
+
+type Props = {
+  fullName: string;
+  roleTitle: string;
+  campusName: string;
+  stats: {
+    students: number;
+    staff: number;
+    pendingApprovals: number;
+    outstandingTasks: number;
+  };
+  activities: Activity[];
+  tasks: Task[];
+  onOpenStudents: () => void;
+  onOpenApprovals: () => void;
+  onOpenTasks: () => void;
+};
+
+export default function RedesignedStaffDashboard({
+  fullName,
+  roleTitle,
+  campusName,
+  stats,
+  activities,
+  tasks,
+  onOpenStudents,
+  onOpenApprovals,
+  onOpenTasks,
+}: Props) {
+  const firstName = fullName.trim().split(/\s+/)[0] || "there";
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={campusName}
+        title={`Good day, ${firstName}`}
+        description={`${roleTitle} · Here is your institutional workspace overview.`}
+        actions={
+          <button
+            type="button"
+            className="ht-button ht-button-secondary"
+            onClick={onOpenTasks}
+          >
+            <Clock3 size={15} />
+            My tasks
+          </button>
+        }
+      />
+
+      <section
+        className="ht-grid ht-grid-4"
+        aria-label="Institutional summary"
+      >
+        <StatCard
+          label="Students"
+          value={stats.students.toLocaleString()}
+          helper="Accessible student records"
+          icon={<GraduationCap size={19} />}
+          tone="blue"
+        />
+
+        <StatCard
+          label="Staff"
+          value={stats.staff.toLocaleString()}
+          helper="Accessible staff records"
+          icon={<Users size={19} />}
+          tone="green"
+        />
+
+        <StatCard
+          label="Pending approvals"
+          value={stats.pendingApprovals.toLocaleString()}
+          helper="Items awaiting your action"
+          icon={<ClipboardCheck size={19} />}
+          tone="gold"
+        />
+
+        <StatCard
+          label="Outstanding tasks"
+          value={stats.outstandingTasks.toLocaleString()}
+          helper="Assigned to your account"
+          icon={<FileText size={19} />}
+          tone="red"
+        />
+      </section>
+
+      <div
+        className="ht-grid ht-grid-2"
+        style={{ marginTop: 20 }}
+      >
+        <section className="ht-card">
+          <div className="ht-card-header">
+            <div>
+              <h2>Quick access</h2>
+              <span
+                style={{
+                  color: "var(--ht-text-muted)",
+                  fontSize: 10,
+                }}
+              >
+                Frequently used workspaces
+              </span>
+            </div>
+          </div>
+
+          <div
+            className="ht-card-body"
+            style={{
+              display: "grid",
+              gap: 10,
+            }}
+          >
+            <button
+              type="button"
+              className="ht-button ht-button-secondary"
+              style={{ justifyContent: "space-between" }}
+              onClick={onOpenStudents}
+            >
+              <span>
+                <Users
+                  size={15}
+                  style={{ marginRight: 8, verticalAlign: "middle" }}
+                />
+                Student records
+              </span>
+              <ArrowUpRight size={15} />
+            </button>
+
+            <button
+              type="button"
+              className="ht-button ht-button-secondary"
+              style={{ justifyContent: "space-between" }}
+              onClick={onOpenApprovals}
+            >
+              <span>
+                <ClipboardCheck
+                  size={15}
+                  style={{ marginRight: 8, verticalAlign: "middle" }}
+                />
+                Pending approvals
+              </span>
+              <ArrowUpRight size={15} />
+            </button>
+
+            <button
+              type="button"
+              className="ht-button ht-button-secondary"
+              style={{ justifyContent: "space-between" }}
+              onClick={onOpenTasks}
+            >
+              <span>
+                <CalendarDays
+                  size={15}
+                  style={{ marginRight: 8, verticalAlign: "middle" }}
+                />
+                My tasks
+              </span>
+              <ArrowUpRight size={15} />
+            </button>
+          </div>
+        </section>
+
+        <section className="ht-card">
+          <div className="ht-card-header">
+            <h2>Recent activity</h2>
+          </div>
+
+          <div className="ht-card-body">
+            {activities.length === 0 ? (
+              <EmptyState
+                title="No recent activity"
+                description="Your authorised activities will appear here."
+              />
+            ) : (
+              <div style={{ display: "grid", gap: 15 }}>
+                {activities.map((activity) => (
+                  <div
+                    key={activity.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 10,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 8,
+                        height: 8,
+                        flex: "0 0 8px",
+                        marginTop: 5,
+                        borderRadius: "50%",
+                        background:
+                          activity.status === "success"
+                            ? "var(--ht-success)"
+                            : activity.status === "warning"
+                              ? "var(--ht-warning)"
+                              : "var(--ht-blue)",
+                      }}
+                    />
+
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <strong
+                        style={{
+                          display: "block",
+                          fontSize: 11,
+                        }}
+                      >
+                        {activity.title}
+                      </strong>
+
+                      <p
+                        style={{
+                          margin: "3px 0",
+                          color: "var(--ht-text-secondary)",
+                          fontSize: 10,
+                        }}
+                      >
+                        {activity.description}
+                      </p>
+
+                      <span
+                        style={{
+                          color: "var(--ht-text-muted)",
+                          fontSize: 9,
+                        }}
+                      >
+                        {activity.time}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <section className="ht-card" style={{ marginTop: 20 }}>
+        <div className="ht-card-header">
+          <div>
+            <h2>My outstanding tasks</h2>
+            <span
+              style={{
+                color: "var(--ht-text-muted)",
+                fontSize: 10,
+              }}
+            >
+              Work assigned to your account
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="ht-button ht-button-secondary"
+            onClick={onOpenTasks}
+          >
+            View all
+          </button>
+        </div>
+
+        {tasks.length === 0 ? (
+          <EmptyState
+            title="You are up to date"
+            description="There are no outstanding tasks assigned to you."
+          />
+        ) : (
+          <div className="ht-table-wrap" style={{ border: 0 }}>
+            <table className="ht-table">
+              <thead>
+                <tr>
+                  <th scope="col">Task</th>
+                  <th scope="col">Due date</th>
+                  <th scope="col">Priority</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {tasks.map((task) => (
+                  <tr key={task.id}>
+                    <td>{task.title}</td>
+                    <td>{task.dueDate}</td>
+                    <td>
+                      <StatusBadge
+                        tone={
+                          task.priority === "High"
+                            ? "danger"
+                            : task.priority === "Medium"
+                              ? "warning"
+                              : "neutral"
+                        }
+                      >
+                        {task.priority}
+                      </StatusBadge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+```
+
+This dashboard deliberately receives its data through props. It does not invent student totals, financial balances, staff records or activity events. Connect those props to your existing dashboard API and permission-scoped services.
+
+## **7. Connect the redesigned shell to the existing authenticated account**
+
+Use the actual authenticated user from your existing `AuthProvider`. Do not use the example users in `STAFF_ACCOUNTS` as live account information: the existing navigation export contains demonstration account records and example names.&#x20;
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+Example integration:
+
+```
+import PortalShell from "../../components/PortalShell";
+import { getPortalNavigation } from "../../config/portal-ui-navigation";
+
+// Obtain these from the existing authenticated session.
+const portalUser = {
+  id: authenticatedUser.id,
+  fullName: authenticatedUser.fullName,
+  roleTitle: authenticatedUser.roleTitle,
+  email: authenticatedUser.email,
+  avatarUrl: authenticatedUser.avatarUrl,
+};
+
+const permissions = authenticatedUser.permissions ?? [];
+
+const sections = getPortalNavigation(permissions);
+
+return (
+  <PortalShell
+    user={portalUser}
+    permissions={permissions}
+    sections={sections}
+    activePath={currentPath}
+    onNavigate={handleExistingNavigation}
+    onSearch={handleExistingSearch}
+    onNotifications={openNotifications}
+    onProfile={openProfile}
+    onSettings={openSettings}
+    onHelp={openHelp}
+    onLogout={logout}
+    isDark={isDark}
+    onToggleTheme={toggleTheme}
+  >
+    <ExistingStaffDashboard />
+  </PortalShell>
+);
+```
+
+`authenticatedUser`, `currentPath` and the callbacks above represent your existing application state. Connect them to the actual names in your `AuthProvider` and dashboard router; do not create a second authentication provider.
+
+Your existing `StaffDashboardRouter.tsx` already imports the individual staff modules and dashboard states. Keep its existing module routing and replace the visual shell around it, rather than deleting the module router.&#x20;
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+## **8. Required corrections before building**
+
+Make these small adjustments to the code above:
+
+- In `portal-ui-navigation.ts`, remove the unused `LayoutDashboard` import.
+- In `PortalShell.tsx`, add `disabled={!onSearch}` to the search input if no search callback is supplied.
+- Add `disabled={!onProfile}` to the profile button if the profile action is not connected.
+- Replace any example route that does not match your actual route registry.
+- Confirm each permission against `STAFF_PERMISSIONS` before displaying the corresponding navigation item.
+- Ensure backend endpoints enforce permissions independently of the navigation.
+
+## **9. Verify the redesign**
+
+Run from your project root:
+
+```
+# Install dependencies if required
+npm install
+
+# TypeScript checks
+npm run lint
+
+# Automated tests
+npm test
+
+# Production build
+npm run build
+```
+
+Test these screen widths:
+
+| Device       | Width  |
+| ------------ | ------ |
+| Desktop      | 1440px |
+| Laptop       | 1280px |
+| Tablet       | 768px  |
+| Mobile       | 390px  |
+| Small mobile | 320px  |
+
+Also check keyboard navigation, screen-reader labels, theme switching, sidebar behaviour, table overflow, loading states and permission-denied screens.
+
+Not yet verified against a fresh build
+
+The code above is a reusable redesign foundation. It has not been applied to your repository or compiled against its complete dependency tree, so I cannot claim that it has removed all existing errors.
+
+## **10. Remaining redesign packages**
+
+The shared design system is only the foundation. The full redesign must also migrate these existing screens:
+
+| Package | Screens                                                              |
+| ------- | -------------------------------------------------------------------- |
+| 2       | Public website, homepage, header, footer and admissions pages        |
+| 3       | Login, account activation, verification and password recovery        |
+| 4       | Super Admin, Admin, Principal and Deputy Principal                   |
+| 5       | Registrar, HOD, Admissions and academic management                   |
+| 6       | Lecturer, Trainer, attendance and teaching workspace                 |
+| 7       | Examination Officer, Supervisor, Moderator and examiner              |
+| 8       | Finance, Accountant, HR and payroll                                  |
+| 9       | Student, Parent, Student Affairs and Counselling                     |
+| 10      | Certification, Library, Documents and Events                         |
+| 11      | Reports, analytics, settings and notifications                       |
+| 12      | Mobile layouts, accessibility, regression tests and error correction |
+
+**The next implementation target is the complete public website redesign, followed by the individual authenticated dashboards.** All existing application functionality, Drizzle database models and Express APIs must remain intact.

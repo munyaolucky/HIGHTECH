@@ -586,17 +586,40 @@ export async function requireStaffPortalAuth(
   }
 }
 
+export type PermissionMode = 'ANY' | 'ALL';
+
+export interface PermissionOptions {
+  permissions: StaffPermission[];
+  mode?: PermissionMode;
+}
+
 export function requirePermission(...permissions: StaffPermission[]) {
+  return requirePermissions({ permissions, mode: 'ANY' });
+}
+
+export function requirePermissions({ permissions, mode = 'ANY' }: PermissionOptions) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const user = req.staffUser;
     if (!user) {
       res.status(401).json({ success: false, error: 'Authentication required.' });
       return;
     }
-    if (!permissions.some((permission) => user.permissions.includes(permission))) {
+    if (permissions.length === 0) {
       res.status(403).json({
         success: false,
-        error: `Access denied: requires ${permissions.join(' or ')} permission.`,
+        error: 'Access denied: no permissions configured for this route.',
+      });
+      return;
+    }
+    const allowed =
+      mode === 'ALL'
+        ? permissions.every((permission) => user.permissions.includes(permission))
+        : permissions.some((permission) => user.permissions.includes(permission));
+    if (!allowed) {
+      const joiner = mode === 'ALL' ? ' and ' : ' or ';
+      res.status(403).json({
+        success: false,
+        error: `Access denied: requires ${permissions.join(joiner)} permission.`,
       });
       return;
     }

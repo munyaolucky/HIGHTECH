@@ -281,7 +281,7 @@ export default function AIGovernancePortal() {
                 <span>Server-Side Credential Isolation</span>
               </span>
               {config.emergencyMode ? (
-                <span className="px-2.5 py-0.5 rounded text-xs font-black bg-rose-600 text-white animate-pulse">
+                <span className="px-2.5 py-0.5 rounded text-xs font-black bg-rose-600 text-white">
                   EMERGENCY SHUTDOWN ACTIVE
                 </span>
               ) : (
@@ -300,6 +300,7 @@ export default function AIGovernancePortal() {
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
+              type="button"
               onClick={loadAll}
               className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 border border-white/15 transition-colors"
             >
@@ -307,6 +308,7 @@ export default function AIGovernancePortal() {
               <span>Sync Telemetry</span>
             </button>
             <button
+              type="button"
               onClick={handleEmergencyToggle}
               className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md transition-colors ${
                 config.emergencyMode
@@ -323,6 +325,7 @@ export default function AIGovernancePortal() {
         {/* Navigation Tabs */}
         <div className="mt-7 flex flex-wrap gap-2 border-t border-white/15 pt-4">
           <button
+            type="button"
             onClick={() => setActiveTab('controls')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'controls'
@@ -335,6 +338,7 @@ export default function AIGovernancePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('prompts')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'prompts'
@@ -347,6 +351,7 @@ export default function AIGovernancePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('indexing')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'indexing'
@@ -361,6 +366,7 @@ export default function AIGovernancePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('performance')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'performance'
@@ -380,6 +386,7 @@ export default function AIGovernancePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('audit')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'audit'
@@ -593,6 +600,7 @@ export default function AIGovernancePortal() {
                         Chat: {prov.chatModel} · Embed: {prov.embeddingModel}
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleCheckProvider(prov.providerKey)}
                         disabled={checkingProviderKey === prov.providerKey}
                         className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-[#153B70] border border-slate-300 font-bold text-[11px] flex items-center gap-1"
@@ -682,14 +690,12 @@ export default function AIGovernancePortal() {
                           {q.usedTokensThisMonth.toLocaleString()} / {q.monthlyTokens.toLocaleString()} tokens ({tokenPct}%)
                         </span>
                       </div>
-                      <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            tokenPct >= 90 ? 'bg-rose-600' : 'bg-[#153B70]'
-                          }`}
-                          style={{ width: `${tokenPct}%` }}
-                        />
-                      </div>
+                      <progress
+                        value={Math.min(100, Math.max(0, tokenPct))}
+                        max={100}
+                        aria-label="Monthly AI token consumption"
+                        className={`ht-progress ${tokenPct >= 90 ? 'ht-progress--danger' : 'ht-progress--primary'}`}
+                      />
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -735,6 +741,7 @@ export default function AIGovernancePortal() {
 
                     <div className="flex justify-end">
                       <button
+                        type="button"
                         onClick={() => handleSaveQuota(q)}
                         className="px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-[#153B70] border border-slate-300 text-xs font-bold"
                       >
@@ -763,6 +770,7 @@ export default function AIGovernancePortal() {
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowPromptModal(true)}
                 className="px-3.5 py-2 rounded-xl bg-[#153B70] hover:bg-[#092c60] text-white text-xs font-bold flex items-center gap-1.5"
               >
@@ -811,6 +819,7 @@ export default function AIGovernancePortal() {
                     <div className="flex items-center gap-2">
                       {prm.status === 'DRAFT' && (
                         <button
+                          type="button"
                           onClick={() => handlePublishPrompt(prm.id, false)}
                           className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                         >
@@ -819,6 +828,7 @@ export default function AIGovernancePortal() {
                       )}
                       {prm.status === 'ARCHIVED' && (
                         <button
+                          type="button"
                           onClick={() => handlePublishPrompt(prm.id, true)}
                           className="px-3 py-1 rounded-lg bg-[#153B70] hover:bg-[#092c60] text-white font-bold flex items-center gap-1"
                         >
@@ -828,6 +838,7 @@ export default function AIGovernancePortal() {
                       )}
                       {prm.status === 'PUBLISHED' && (
                         <button
+                          type="button"
                           onClick={() => handleArchivePrompt(prm.id)}
                           className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
                         >
@@ -898,6 +909,7 @@ export default function AIGovernancePortal() {
             <div className="flex flex-wrap items-center gap-1.5">
               {(['ALL', 'PENDING', 'INDEXED', 'FAILED', 'CANCELLED'] as const).map((st) => (
                 <button
+                  type="button"
                   key={st}
                   onClick={() => setIndexStatusFilter(st)}
                   className={`px-3 py-1 rounded-lg text-xs font-bold ${
@@ -913,6 +925,7 @@ export default function AIGovernancePortal() {
 
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={handleProcessBatch}
                 className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
               >
@@ -920,6 +933,7 @@ export default function AIGovernancePortal() {
                 <span>Process Pending Batch</span>
               </button>
               <button
+                type="button"
                 onClick={handleBulkReindex}
                 className="px-3.5 py-2 rounded-xl bg-[#153B70] hover:bg-[#092c60] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
               >
@@ -983,6 +997,7 @@ export default function AIGovernancePortal() {
                   <div className="flex items-center gap-2">
                     {job.status === 'FAILED' && (
                       <button
+                        type="button"
                         onClick={() => handleRetryJob(job.id)}
                         className="px-3 py-1 rounded-lg bg-[#153B70] text-white font-bold hover:bg-[#092c60]"
                       >
@@ -991,6 +1006,7 @@ export default function AIGovernancePortal() {
                     )}
                     {job.status === 'PENDING' && (
                       <button
+                        type="button"
                         onClick={() => handleCancelJob(job.id)}
                         className="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200"
                       >
@@ -1225,6 +1241,7 @@ export default function AIGovernancePortal() {
                   <div className="flex items-center gap-2 shrink-0">
                     {al.status === 'OPEN' && (
                       <button
+                        type="button"
                         onClick={() => handleAlertAction(al.id, 'ACKNOWLEDGED')}
                         className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100"
                       >
@@ -1233,6 +1250,7 @@ export default function AIGovernancePortal() {
                     )}
                     {al.status !== 'RESOLVED' && (
                       <button
+                        type="button"
                         onClick={() => handleAlertAction(al.id, 'RESOLVED')}
                         className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
                       >
@@ -1382,7 +1400,7 @@ export default function AIGovernancePortal() {
                 <Layers size={18} className="text-amber-400" />
                 <h4 className="font-bold text-sm">Create New System Prompt Version</h4>
               </div>
-              <button onClick={() => setShowPromptModal(false)} className="text-white/70 hover:text-white">
+              <button type="button" aria-label="Close prompt modal" onClick={() => setShowPromptModal(false)} className="text-white/70 hover:text-white">
                 <X size={18} />
               </button>
             </div>

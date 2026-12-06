@@ -94,6 +94,7 @@ export default function LearningMaterials() {
         </div>
 
         <button
+          type="button"
           className="primary-button"
           onClick={() => setShowUploadModal(true)}
         >
@@ -113,6 +114,7 @@ export default function LearningMaterials() {
       <div className="flex items-center gap-2 border-b pb-3 text-xs">
         <span className="font-semibold text-slate-500 mr-2">Filter by Unit:</span>
         <button
+          type="button"
           onClick={() => setSelectedUnit("ALL")}
           className={`px-3 py-1.5 rounded-lg font-bold transition ${
             selectedUnit === "ALL" ? "bg-[#153b70] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -122,6 +124,7 @@ export default function LearningMaterials() {
         </button>
         {assignments.map((a) => (
           <button
+            type="button"
             key={a.id}
             onClick={() => setSelectedUnit(a.unitId)}
             className={`px-3 py-1.5 rounded-lg font-bold transition ${
@@ -182,6 +185,7 @@ export default function LearningMaterials() {
 
             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
               <button
+                type="button"
                 onClick={() => handleTogglePublish(item.id)}
                 className="secondary-button text-xs py-1"
               >
@@ -190,6 +194,7 @@ export default function LearningMaterials() {
               </button>
 
               <button
+                type="button"
                 onClick={() => simulateDownload(item)}
                 className="primary-button text-xs py-1"
               >
@@ -206,7 +211,7 @@ export default function LearningMaterials() {
           <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-slate-900">Upload Learning Material</h3>
-              <button onClick={() => setShowUploadModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" aria-label="Close upload modal" onClick={() => setShowUploadModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X size={18} />
               </button>
             </div>

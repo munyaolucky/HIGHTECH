@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   Filter,
+  Info,
   MoreHorizontal,
   Plus,
   RefreshCw,
@@ -11,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { SkeletonTable } from './StudentSkeletons';
+import { StatusBadge, type StatusTone } from './StatusBadge';
 
 export {
   Phase4ModuleSkeleton,
@@ -22,6 +24,17 @@ export {
   SkeletonText,
   SkeletonToolbar,
 } from './StudentSkeletons';
+export { Button, type ButtonProps, type ButtonSize } from './Button';
+export { Card, type CardProps } from './Card';
+export { PageHeader, type PageHeaderProps, type BreadcrumbItem } from './PageHeader';
+export { StatusBadge, type StatusTone, type StatusBadgeProps } from './StatusBadge';
+export { EmptyState, type EmptyStateProps } from './EmptyState';
+export { ErrorState, type ErrorStateProps } from './ErrorState';
+export { LoadingState, type LoadingStateProps } from './LoadingState';
+export { PermissionDenied, type PermissionDeniedProps } from './PermissionDenied';
+export { DataTable, type Column, type DataTableProps } from './DataTable';
+export { Field, type FieldProps } from './Field';
+export { Skeleton, type SkeletonProps } from './Skeleton';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'success' | 'danger' | 'ghost';
 
@@ -90,22 +103,22 @@ export function PortalPageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="pb-5 border-b border-slate-200/85 dark:border-slate-800 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+    <header className="pb-5 border-b border-[var(--ht-border)] flex flex-col md:flex-row md:items-end md:justify-between gap-4">
       <div className="min-w-0">
         <nav
           aria-label="Workspace breadcrumb"
-          className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+          className="flex items-center gap-1.5 text-xs font-medium text-[var(--ht-text-muted)] mb-1.5"
         >
           <span>HI-TECH College</span>
-          <ChevronRight size={13} aria-hidden="true" className="text-slate-400" />
-          <span className="text-[#1769AA] dark:text-blue-400 font-semibold">
+          <ChevronRight size={13} aria-hidden="true" className="text-[var(--ht-text-subtle)]" />
+          <span className="text-[var(--ht-accent)] font-semibold">
             {formatBreadcrumbText(breadcrumbSection)}
           </span>
         </nav>
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#102D50] dark:text-white tracking-tight text-balance leading-tight">
+        <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ht-text)] tracking-tight text-balance leading-tight">
           {title}
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 max-w-2xl leading-relaxed">
+        <p className="text-xs sm:text-sm text-[var(--ht-text-muted)] mt-1.5 max-w-2xl leading-relaxed">
           {description}
         </p>
       </div>
@@ -129,15 +142,15 @@ export function PortalCard({
 }) {
   return (
     <section
-      className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden ${className}`}
+      className={`bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl overflow-hidden shadow-[var(--ht-shadow-sm)] ${className}`}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-200/75 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[var(--ht-border)]">
         <div className="min-w-0">
-          <h2 className="font-semibold text-sm sm:text-base text-[#102D50] dark:text-slate-100 tracking-tight">
+          <h2 className="font-semibold text-sm sm:text-base text-[var(--ht-text)] tracking-tight">
             {title}
           </h2>
           {description && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+            <p className="text-xs text-[var(--ht-text-muted)] mt-0.5 leading-relaxed">
               {description}
             </p>
           )}
@@ -146,6 +159,69 @@ export function PortalCard({
       </div>
       <div className="p-5 sm:p-6">{children}</div>
     </section>
+  );
+}
+
+export function StatCard({
+  label,
+  value,
+  hint,
+  icon,
+}: {
+  label: string;
+  value: string | number;
+  hint?: string;
+  icon?: ReactNode;
+}) {
+  return (
+    <article className="ht-stat-card">
+      <div className="min-w-0">
+        <div className="ht-stat-card__label">{label}</div>
+        <div className="ht-stat-card__value">{value}</div>
+        {hint && <div className="ht-stat-card__hint">{hint}</div>}
+      </div>
+      {icon && (
+        <div className="ht-stat-card__icon" aria-hidden="true">
+          {icon}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function PortalAlert({
+  tone = 'info',
+  title,
+  description,
+  action,
+}: {
+  tone?: Exclude<StatusTone, 'neutral'>;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
+  const alertClass =
+    tone === 'success'
+      ? 'ht-alert ht-alert--success'
+      : tone === 'warning'
+        ? 'ht-alert ht-alert--warning'
+        : tone === 'danger'
+          ? 'ht-alert ht-alert--danger'
+          : 'ht-alert ht-alert--info';
+
+  return (
+    <div role={tone === 'danger' || tone === 'warning' ? 'alert' : 'status'} className={alertClass}>
+      <div className="flex items-start gap-3 min-w-0">
+        <Info size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="min-w-0">
+          <div className="text-sm font-bold text-[var(--ht-text)]">{title}</div>
+          {description && (
+            <p className="mt-0.5 text-xs text-[var(--ht-text-muted)] leading-relaxed">{description}</p>
+          )}
+        </div>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
   );
 }
 
@@ -174,14 +250,14 @@ export function PortalToolbar({
         <Search
           size={15}
           aria-hidden="true"
-          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ht-text-subtle)]"
         />
         <input
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg pl-9 pr-4 py-2 text-xs sm:text-sm focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]/20"
+          className="w-full bg-[var(--ht-surface)] border border-[var(--ht-border)] text-[var(--ht-text)] rounded-lg pl-9 pr-4 py-2 text-xs sm:text-sm focus:border-[var(--ht-accent)] focus:outline-none focus:ring-2 focus:ring-[#1769AA]/20"
         />
       </div>
 
@@ -224,30 +300,7 @@ export function PortalStatus({
     | 'SUSPENDED'
     | 'GRADUATED';
 }) {
-  const styles: Record<string, string> = {
-    Approved: 'text-emerald-700 dark:text-emerald-400',
-    VERIFIED: 'text-emerald-700 dark:text-emerald-400',
-    GRADUATED: 'text-emerald-700 dark:text-emerald-400',
-    Pending: 'text-amber-700 dark:text-amber-400',
-    PENDING: 'text-amber-700 dark:text-amber-400',
-    INCOMPLETE: 'text-amber-700 dark:text-amber-400',
-    Rejected: 'text-red-700 dark:text-red-400',
-    RETURNED: 'text-red-700 dark:text-red-400',
-    SUSPENDED: 'text-red-700 dark:text-red-400',
-    'Under Review': 'text-[#1769AA] dark:text-blue-400',
-    INVITED: 'text-[#1769AA] dark:text-blue-400',
-    SUBMITTED: 'text-[#1769AA] dark:text-blue-400',
-  };
-
-  return (
-    <span
-      className={`inline-flex items-center text-xs font-semibold whitespace-nowrap ${
-        styles[status] ?? styles.Pending
-      }`}
-    >
-      {status}
-    </span>
-  );
+  return <StatusBadge status={status} />;
 }
 
 export function PortalEmptyState({
@@ -263,11 +316,11 @@ export function PortalEmptyState({
 }) {
   return (
     <div className="py-12 text-center">
-      <div className="mx-auto w-12 h-12 rounded-2xl bg-[#eef4fd] dark:bg-slate-800 text-[#1769AA] dark:text-blue-400 flex items-center justify-center">
+      <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--ht-surface-subtle)] text-[var(--ht-accent)] flex items-center justify-center">
         <MoreHorizontal size={24} />
       </div>
-      <h3 className="font-bold text-sm mt-3.5 text-slate-800 dark:text-slate-100">{title}</h3>
-      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 max-w-sm mx-auto">
+      <h3 className="font-bold text-sm mt-3.5 text-[var(--ht-text)]">{title}</h3>
+      <p className="text-xs text-[var(--ht-text-muted)] mt-1.5 max-w-sm mx-auto">
         {description}
       </p>
       {onAction && (
@@ -336,7 +389,7 @@ export function PortalConfirmDialog({
       aria-modal="true"
       aria-labelledby="portal-confirm-dialog-title"
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <div className="bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div
@@ -350,7 +403,7 @@ export function PortalConfirmDialog({
             </div>
             <h3
               id="portal-confirm-dialog-title"
-              className="text-base font-bold text-slate-900 dark:text-slate-100"
+              className="text-base font-bold text-[var(--ht-text)]"
             >
               {title}
             </h3>
@@ -359,13 +412,13 @@ export function PortalConfirmDialog({
             type="button"
             onClick={onCancel}
             aria-label="Close dialog"
-            className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="p-1 rounded-lg text-[var(--ht-text-muted)] hover:bg-[var(--ht-surface-subtle)]"
           >
             <X size={18} />
           </button>
         </div>
 
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="text-xs sm:text-sm text-[var(--ht-text-muted)] leading-relaxed">
           {message}
         </p>
 

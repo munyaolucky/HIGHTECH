@@ -19,7 +19,7 @@ export default function LecturerTimetable({ onRequestChange }: LecturerTimetable
           <p>Institutional schedule of lectures, practical computing sessions, and student tutorials.</p>
         </div>
 
-        <button onClick={onRequestChange} className="primary-button">
+        <button type="button" onClick={onRequestChange} className="primary-button">
           <Calendar size={15} /> Request Timetable Adjustment
         </button>
       </div>

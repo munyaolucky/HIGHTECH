@@ -369,15 +369,25 @@ const SEVERITY_CONFIG: Record<
 
 function PortalLoading() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[300px] gap-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center">
-      <RefreshCw
-        size={26}
-        className="animate-spin text-[#1769AA] dark:text-blue-400"
-        aria-hidden="true"
-      />
-      <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-        Loading your college portal...
-      </p>
+    <div
+      className="space-y-5 rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-6"
+      aria-busy="true"
+      aria-label="Loading your college portal"
+    >
+      <div className="h-24 rounded-xl hitech-skeleton" />
+      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        {[1, 2, 3, 4].map((item) => (
+          <div key={item} className="h-24 rounded-xl hitech-skeleton" />
+        ))}
+      </div>
+      <div className="flex items-center justify-center gap-2 pt-2 text-xs font-medium text-[var(--ht-text-muted)]">
+        <RefreshCw
+          size={15}
+          className="animate-spin text-[var(--ht-accent)]"
+          aria-hidden="true"
+        />
+        <span>Loading your college portal...</span>
+      </div>
     </div>
   );
 }
@@ -394,18 +404,21 @@ function PortalError({
   onRetry: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[300px] gap-3.5 rounded-2xl border border-red-200 dark:border-red-800/80 bg-white dark:bg-slate-900 p-8 text-center">
-      <AlertCircle size={28} className="text-red-600 dark:text-red-400" aria-hidden="true" />
-      <h2 className="text-lg font-bold text-[#102D50] dark:text-white">
+    <div
+      role="alert"
+      className="flex flex-col items-center justify-center min-h-[300px] gap-3.5 rounded-2xl border border-[var(--ht-danger)] bg-[var(--ht-surface)] p-8 text-center"
+    >
+      <AlertCircle size={28} className="text-[var(--ht-danger)]" aria-hidden="true" />
+      <h2 className="text-lg font-bold text-[var(--ht-text)]">
         Portal information unavailable
       </h2>
-      <p className="max-w-md text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+      <p className="max-w-md text-xs sm:text-sm text-[var(--ht-text-muted)]">
         {message}
       </p>
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex items-center gap-2 rounded-lg bg-[#1769AA] hover:bg-[#102D50] px-4 py-2.5 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
+        className="ht-button ht-button--primary ht-button--sm"
       >
         <RefreshCw size={15} aria-hidden="true" />
         <span>Try again</span>
@@ -910,9 +923,9 @@ export default function CollegeRoleDashboard({
 
       {data.role === 'STUDENT' && <StudentSummary account={account} />}
 
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-        <div className="flex items-center gap-2.5 text-[#102D50] dark:text-white">
-          <LayoutDashboard size={20} className="text-[#1769AA] dark:text-blue-400 shrink-0" aria-hidden="true" />
+      <section className="rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 space-y-4 shadow-[var(--ht-shadow-sm)]">
+        <div className="flex items-center gap-2.5 text-[var(--ht-text)]">
+          <LayoutDashboard size={20} className="text-[var(--ht-accent)] shrink-0" aria-hidden="true" />
           <h2 className="text-base font-bold">Account overview</h2>
         </div>
 
@@ -947,9 +960,9 @@ export default function CollegeRoleDashboard({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-        <div className="flex items-start gap-2.5 text-[#102D50] dark:text-white">
-          <Building2 size={20} className="mt-0.5 text-[#1769AA] dark:text-blue-400 shrink-0" aria-hidden="true" />
+      <section className="rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 space-y-4 shadow-[var(--ht-shadow-sm)]">
+        <div className="flex items-start gap-2.5 text-[var(--ht-text)]">
+          <Building2 size={20} className="mt-0.5 text-[var(--ht-accent)] shrink-0" aria-hidden="true" />
           <div>
             <h2 className="text-base font-bold">My workspaces</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

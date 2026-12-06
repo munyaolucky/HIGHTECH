@@ -1,0 +1,229 @@
+import React, { useEffect, useState } from 'react';
+import { Bell, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { PortalNavGroup, filterNavByPermissions } from '../config/portal-ui-navigation';
+
+export interface PortalShellProps {
+  brandTitle?: string;
+  brandSubtitle?: string;
+  navGroups: PortalNavGroup[];
+  activePath: string;
+  onNavigate: (path: string) => void;
+  userName: string;
+  userRole: string;
+  permissions: readonly string[];
+  unreadCount?: number;
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
+  onSearch?: () => void;
+  onNotifications?: () => void;
+  onProfile?: () => void;
+  onSignOut: () => void;
+  children: React.ReactNode;
+}
+
+export function PortalShell({
+  brandTitle = 'HI-TECH COLLEGE',
+  brandSubtitle = 'Academic Portal',
+  navGroups,
+  activePath,
+  onNavigate,
+  userName,
+  userRole,
+  permissions,
+  unreadCount = 0,
+  theme = 'light',
+  onToggleTheme,
+  onSearch,
+  onNotifications,
+  onProfile,
+  onSignOut,
+  children,
+}: PortalShellProps) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const visibleGroups = filterNavByPermissions(navGroups, permissions);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [activePath]);
+
+  const initials =
+    userName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((s) => s[0]?.toUpperCase() ?? '')
+      .join('') || 'HT';
+
+  return (
+    <div className={`portal-shell ${sidebarCollapsed ? 'portal-shell--collapsed' : ''}`}>
+      {mobileMenuOpen && (
+        <button
+          type="button"
+          className="portal-sidebar__backdrop lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="Close navigation menu"
+        />
+      )}
+
+      <aside
+        className={`portal-sidebar ${mobileMenuOpen ? 'is-mobile-open' : ''}`}
+        aria-label="Primary navigation"
+      >
+        <div className="portal-sidebar__brand">
+          <span className="portal-sidebar__brand-mark" aria-hidden="true">
+            HT
+          </span>
+          {!sidebarCollapsed && (
+            <div className="min-w-0 flex-1">
+              <div className="portal-sidebar__brand-title truncate">{brandTitle}</div>
+              <div className="portal-sidebar__brand-subtitle truncate">{brandSubtitle}</div>
+            </div>
+          )}
+          {mobileMenuOpen && (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close sidebar"
+              className="lg:hidden ml-auto p-1.5 rounded-lg text-slate-200 hover:bg-white/10"
+            >
+              <X size={18} />
+            </button>
+          )}
+        </div>
+
+        <nav className="portal-sidebar__nav">
+          {visibleGroups.map((group) => (
+            <div key={group.id}>
+              {!sidebarCollapsed && (
+                <div className="portal-sidebar__group-label">{group.label}</div>
+              )}
+              <ul className="list-none m-0 p-0 space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    activePath === item.path || activePath.startsWith(`${item.path}/`);
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(item.path)}
+                        aria-current={isActive ? 'page' : undefined}
+                        title={sidebarCollapsed ? item.label : undefined}
+                        className={`portal-sidebar__item ${isActive ? 'is-active' : ''}`}
+                      >
+                        <Icon size={18} aria-hidden />
+                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                        {!sidebarCollapsed && item.badge !== undefined && (
+                          <span className="portal-sidebar__badge">{item.badge}</span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <div className="portal-sidebar__footer">
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="portal-sidebar__item"
+            title={sidebarCollapsed ? 'Sign out' : undefined}
+          >
+            <LogOut size={18} aria-hidden />
+            {!sidebarCollapsed && <span>Sign out</span>}
+          </button>
+        </div>
+      </aside>
+
+      <div className="portal-main">
+        <header className="portal-topbar">
+          <div className="portal-topbar__left">
+            <button
+              type="button"
+              className="portal-icon-btn lg:hidden"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <Menu size={18} />
+            </button>
+            <button
+              type="button"
+              className="portal-icon-btn hidden lg:inline-flex"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              <Menu size={18} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onSearch}
+              disabled={!onSearch}
+              className="portal-topbar__search-trigger hidden sm:inline-flex"
+              aria-label="Quick search"
+            >
+              <Search size={15} aria-hidden="true" />
+              <span>Search portals, students, classes...</span>
+              <kbd className="portal-topbar__kbd">Ctrl K</kbd>
+            </button>
+          </div>
+
+          <div className="portal-topbar__right">
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="portal-icon-btn"
+                onClick={onToggleTheme}
+                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              >
+                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="portal-icon-btn relative"
+              onClick={onNotifications}
+              disabled={!onNotifications}
+              aria-label={
+                unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'
+              }
+            >
+              <Bell size={18} />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-md bg-[#b91c1c] px-1 text-[10px] font-bold text-white tabular-nums">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onProfile}
+              disabled={!onProfile}
+              className="portal-user-chip"
+              aria-label={`Profile menu for ${userName}`}
+            >
+              <span className="portal-user-chip__avatar" aria-hidden="true">
+                {initials}
+              </span>
+              <span className="hidden sm:block">
+                <span className="portal-user-chip__name">{userName}</span>
+                <span className="portal-user-chip__role">{userRole}</span>
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <main className="portal-content">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+export default PortalShell;

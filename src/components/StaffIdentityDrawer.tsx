@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useContext, useEffect } from 'react';
 import {
   X,
   ShieldCheck,
@@ -16,6 +16,7 @@ import {
   STAFF_CHANNEL_REGISTRY,
   StaffChannelAssignment,
 } from '../services/institutionalEventBus';
+import { AuthContext } from '../auth/AuthProvider';
 import { PortalRole } from '../types';
 
 interface StaffIdentityDrawerProps {
@@ -33,6 +34,9 @@ export default function StaffIdentityDrawer({
   onSwitchPortal,
   onLogout,
 }: StaffIdentityDrawerProps) {
+  const authCtx = useContext(AuthContext);
+  const authUser = authCtx?.user ?? null;
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) onClose();
@@ -53,14 +57,23 @@ export default function StaffIdentityDrawer({
     onClose();
   };
 
-  const initials = currentAssignment?.staffName
-    ? currentAssignment.staffName
-        .split(' ')
-        .filter((w) => !w.endsWith('.'))
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase() ?? '')
-        .join('')
-    : 'HT';
+  const activeName = authUser?.fullName?.trim() || 'Signed-in user';
+  const activeRegNo = authUser?.registrationNumber?.trim() || 'Registration number not assigned';
+  const activeRoleTitle =
+    authUser?.roleTitle?.trim() ||
+    String(authUser?.primaryRole ?? currentRole)
+      .replaceAll('_', ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (character) => character.toUpperCase());
+  const activeDepartment = authUser?.department?.trim() || 'Department not assigned';
+  const activeCampus = authUser?.campus?.trim() || 'Campus not assigned';
+
+  const initials = activeName
+    .split(' ')
+    .filter((w) => !w.endsWith('.'))
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('');
 
   return (
     <div
@@ -74,14 +87,14 @@ export default function StaffIdentityDrawer({
         <div className="bg-gradient-to-r from-[#061d40] to-[#0d346c] text-white p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-amber-400 text-[#092c60] font-black text-sm flex items-center justify-center shadow-md">
-              {initials}
+              {initials || 'HT'}
             </div>
             <div>
               <h3 className="font-extrabold text-base text-white leading-tight">
                 Staff Identity &amp; Channel Hub
               </h3>
               <span className="text-xs text-blue-200 font-mono">
-                {currentAssignment?.staffRegNo || 'Authenticated Session'}
+                {activeRegNo}
               </span>
             </div>
           </div>
@@ -97,31 +110,31 @@ export default function StaffIdentityDrawer({
         </div>
 
         {/* ACTIVE PROFILE OVERVIEW */}
-        <div className="p-5 bg-[#f8fafc] border-b border-slate-200 space-y-3">
+        <div className="p-5 bg-[var(--ht-bg)] border-b border-[var(--ht-border)] space-y-3">
           <div>
-            <span className="text-[10px] font-extrabold tracking-widest text-[#0866d7] uppercase font-mono">
+            <span className="text-[10px] font-extrabold tracking-widest text-[#0866d7] dark:text-blue-400 uppercase font-mono">
               Active Institutional Official
             </span>
-            <h4 className="text-lg font-black text-[#092c60]">
-              {currentAssignment?.staffName || 'College Administrator'}
+            <h4 className="text-lg font-black text-[#092c60] dark:text-white">
+              {activeName}
             </h4>
-            <p className="text-xs font-semibold text-slate-700">
-              {currentAssignment?.staffTitle || 'Platform Authority'}
+            <p className="text-xs font-semibold text-[var(--ht-text-muted)]">
+              {activeRoleTitle}
             </p>
           </div>
 
-          <div className="space-y-1.5 text-xs text-slate-600 bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+          <div className="space-y-1.5 text-xs text-[var(--ht-text-muted)] bg-[var(--ht-surface)] p-3 rounded-xl border border-[var(--ht-border)] shadow-2xs">
             <div className="flex items-center gap-2">
-              <Building2 size={14} className="text-blue-600 shrink-0" />
-              <span>{currentAssignment?.department || 'Central Directorate'}</span>
+              <Building2 size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>{activeDepartment}</span>
             </div>
             <div className="flex items-center gap-2">
-              <MapPin size={14} className="text-emerald-600 shrink-0" />
-              <span>Nairobi Main Campus · Executive Academic Wing</span>
+              <MapPin size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{activeCampus}</span>
             </div>
             <div className="flex items-center gap-2">
-              <ShieldCheck size={14} className="text-purple-600 shrink-0" />
-              <span>Designated Channel: <code className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">{currentAssignment?.channel}</code></span>
+              <ShieldCheck size={14} className="text-purple-600 dark:text-purple-400 shrink-0" />
+              <span>Designated Channel: <code className="font-mono font-bold text-[var(--ht-text)] bg-[var(--ht-surface-subtle)] px-1.5 py-0.5 rounded">{currentAssignment?.channel ?? 'PORTAL'}</code></span>
             </div>
           </div>
         </div>
@@ -130,10 +143,10 @@ export default function StaffIdentityDrawer({
         <div className="flex-1 overflow-y-auto p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <strong className="text-xs font-bold text-[#092c60] block">
+              <strong className="text-xs font-bold text-[#092c60] dark:text-white block">
                 Institutional Staff Personas
               </strong>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-[var(--ht-text-muted)]">
                 Switch perspective to operate another officer&apos;s workspace
               </span>
             </div>
@@ -150,29 +163,29 @@ export default function StaffIdentityDrawer({
                   onClick={() => handleSelectStaff(st.role)}
                   className={`w-full p-3 rounded-xl border text-left transition flex items-center justify-between gap-3 ${
                     isCurrent
-                      ? 'bg-blue-50 border-[#0866d7] ring-2 ring-blue-100 shadow-xs'
-                      : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300'
+                      ? 'bg-blue-50 dark:bg-blue-950/40 border-[#0866d7] ring-2 ring-blue-100 dark:ring-blue-900/50 shadow-xs'
+                      : 'bg-[var(--ht-surface)] hover:bg-[var(--ht-surface-subtle)] border-[var(--ht-border)]'
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <strong className="text-xs font-bold text-slate-900 truncate">
+                      <strong className="text-xs font-bold text-[var(--ht-text)] truncate">
                         {st.staffName}
                       </strong>
                       {isCurrent && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-blue-600 text-white flex items-center gap-0.5">
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-600 text-white flex items-center gap-0.5">
                           <CheckCircle2 size={9} /> Current
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-slate-600 block truncate">
+                    <span className="text-[11px] text-[var(--ht-text-muted)] block truncate">
                       {st.staffTitle}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
+                    <span className="text-[10px] text-[var(--ht-text-subtle)] font-mono block mt-0.5">
                       {st.staffRegNo} · Channel: {st.channel}
                     </span>
                   </div>
-                  <ArrowRight size={14} className="text-slate-400 shrink-0" />
+                  <ArrowRight size={14} className="text-[var(--ht-text-subtle)] shrink-0" />
                 </button>
               );
             })}
@@ -180,11 +193,11 @@ export default function StaffIdentityDrawer({
         </div>
 
         {/* FOOTER ACTIONS */}
-        <div className="p-4 bg-slate-100 border-t border-slate-200 flex items-center justify-between gap-2">
+        <div className="p-4 bg-[var(--ht-surface-subtle)] border-t border-[var(--ht-border)] flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+            className="px-3.5 py-2 text-xs font-semibold text-[var(--ht-text)] bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-lg hover:bg-[var(--ht-bg)]"
           >
             Close
           </button>

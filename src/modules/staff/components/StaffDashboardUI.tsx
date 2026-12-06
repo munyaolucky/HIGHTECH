@@ -24,17 +24,17 @@ export function StaffPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:flex-row sm:items-center">
+    <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)] sm:flex-row sm:items-center">
       <div className="min-w-0">
-        <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[var(--ht-text-muted)]">
           <span>HI-TECH College</span>
           <ChevronRight size={13} />
           <span className="truncate">{breadcrumb}</span>
         </div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#102D50] dark:text-white text-balance">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ht-text)] text-balance">
           {title}
         </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+        <p className="mt-1 text-sm text-[var(--ht-text-muted)]">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
@@ -139,28 +139,28 @@ export function StaffStatCard({
   onClick?: () => void;
 }) {
   const baseClass =
-    'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-left transition-colors';
+    'rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 text-left shadow-[var(--ht-shadow-sm)] transition-colors';
   const interactiveClass = onClick
-    ? 'hover:border-[#1769AA]/60 dark:hover:border-blue-500/50 cursor-pointer w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769AA]'
+    ? 'hover:border-[var(--ht-accent)] cursor-pointer w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769AA]'
     : '';
 
   const content = (
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+          <p className="text-xs sm:text-sm font-medium text-[var(--ht-text-muted)]">
             {label}
           </p>
-          <p className="mt-2.5 text-2xl sm:text-3xl font-bold tracking-tight text-[#102D50] dark:text-white font-mono tabular-nums">
+          <p className="mt-2.5 text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ht-text)] font-mono tabular-nums">
             {value}
           </p>
         </div>
-        <div className="rounded-xl bg-[#eef4fd] dark:bg-slate-800 p-2.5 text-[#1769AA] dark:text-blue-400 shrink-0">
+        <div className="rounded-xl bg-[var(--ht-surface-subtle)] p-2.5 text-[var(--ht-accent)] shrink-0">
           <Icon size={20} />
         </div>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
-        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{description}</p>
+        <p className="text-xs text-[var(--ht-text-subtle)] truncate">{description}</p>
         {trend && (
           <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
             {trend}
@@ -200,9 +200,9 @@ export function StaffTaskList({
   onQuickCreate?: () => void;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+    <section className="rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-[#102D50] dark:text-white">My tasks</h2>
+        <h2 className="text-base font-bold text-[var(--ht-text)]">My tasks</h2>
         <div className="flex items-center gap-3">
           {onQuickCreate && (
             <button
@@ -293,10 +293,10 @@ export function StaffActivityPanel({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-      <h2 className="mb-4 text-base font-bold text-[#102D50] dark:text-white">Recent activity</h2>
+    <section className="rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
+      <h2 className="mb-4 text-base font-bold text-[var(--ht-text)]">Recent activity</h2>
       {items.length === 0 ? (
-        <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div className="py-8 text-center text-sm text-[var(--ht-text-muted)]">
           No recent activity recorded in this session.
         </div>
       ) : (
@@ -305,12 +305,12 @@ export function StaffActivityPanel({
             const Icon = icons[item.type];
             return (
               <div key={item.id} className="flex items-start gap-3">
-                <div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 shrink-0">
+                <div className="rounded-lg bg-[var(--ht-surface-subtle)] p-2 text-[var(--ht-text-muted)] shrink-0">
                   <Icon size={16} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm text-slate-800 dark:text-slate-200">{item.title}</p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  <p className="text-sm text-[var(--ht-text)]">{item.title}</p>
+                  <p className="mt-1 text-xs text-[var(--ht-text-subtle)] font-mono tabular-nums">
                     {item.time}
                   </p>
                 </div>
@@ -333,18 +333,18 @@ export function StaffPermissionNotice({
   restrictedFrom: string[];
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+    <section className="rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#1769AA] dark:text-blue-400">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ht-accent)]">
             <Lock size={14} />
             <span>Role Scope &amp; Record Access Boundary</span>
           </div>
-          <p className="text-sm font-semibold text-[#102D50] dark:text-white">{roleTitle}</p>
-          <p className="text-xs text-slate-600 dark:text-slate-300">{dataScopeSummary}</p>
+          <p className="text-sm font-semibold text-[var(--ht-text)]">{roleTitle}</p>
+          <p className="text-xs text-[var(--ht-text-muted)]">{dataScopeSummary}</p>
         </div>
-        <div className="text-xs text-slate-500 dark:text-slate-400 sm:max-w-md">
-          <span className="font-semibold text-slate-700 dark:text-slate-200">
+        <div className="text-xs text-[var(--ht-text-subtle)] sm:max-w-md">
+          <span className="font-semibold text-[var(--ht-text)]">
             Restricted scopes:{' '}
           </span>
           <span>{restrictedFrom.join(' · ')}</span>

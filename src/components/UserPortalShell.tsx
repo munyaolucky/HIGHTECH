@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,6 +28,7 @@ import StaffIdentityDrawer from './StaffIdentityDrawer';
 import AccountRoleWorkspace from './portal/AccountRoleWorkspace';
 import { resolveCatalogRoleForPortalShell } from '../config/roleDutyCatalog';
 import { usePortalShellContext } from '../context/PortalShellContext';
+import { AuthContext } from '../auth/AuthProvider';
 import { useTheme } from '../context/ThemeContext';
 import { institutionalEventBus } from '../services/institutionalEventBus';
 import { PortalRole } from '../types';
@@ -88,7 +89,22 @@ export default function UserPortalShell({
   children,
 }: UserPortalShellProps) {
   const ctx = usePortalShellContext();
+  const authCtx = useContext(AuthContext);
+  const user = authCtx?.user ?? null;
   const { theme, toggleTheme } = useTheme();
+
+  // Identity must come from the authenticated account, never from demo role fixtures.
+  const displayName = user?.fullName?.trim() || 'Signed-in user';
+  const displayRegistrationNumber =
+    user?.registrationNumber?.trim() || 'Registration number not assigned';
+  const displayRoleTitle =
+    user?.roleTitle?.trim() ||
+    String(user?.primaryRole ?? config.role)
+      .replaceAll('_', ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (character) => character.toUpperCase());
+  const displayDepartment = user?.department?.trim() || 'Department not assigned';
+  const displayCampus = user?.campus?.trim() || 'Campus not assigned';
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarSearch, setSidebarSearch] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -233,7 +249,7 @@ export default function UserPortalShell({
     return items;
   }, [config.navItems, config.portalTitle, favorites, recentTabIds, theme]);
 
-  const initials = config.userName
+  const initials = displayName
     .split(' ')
     .filter((w) => !w.endsWith('.'))
     .slice(0, 2)
@@ -241,9 +257,9 @@ export default function UserPortalShell({
     .join('');
 
   return (
-    <div className="min-h-screen bg-[#f5f8fd] dark:bg-[#0b1424] text-[#102b55] dark:text-slate-100 font-sans flex flex-col transition-colors">
+    <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] font-sans flex flex-col transition-colors">
       {/* TOP USER WORKSPACE BAR */}
-      <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -437,10 +453,10 @@ export default function UserPortalShell({
             </div>
             <div className="text-left leading-tight">
               <strong className="text-xs font-bold text-slate-900 dark:text-white block">
-                {config.userName}
+                {displayName}
               </strong>
               <span className="text-[10px] font-mono text-slate-600 dark:text-slate-300">
-                {config.userRegNo}
+                {displayRegistrationNumber}
               </span>
             </div>
           </button>
@@ -717,9 +733,9 @@ export default function UserPortalShell({
           <div className="mt-auto pt-4 space-y-2">
             {!sidebarCollapsed && (
               <div className="p-3 rounded-xl bg-white/10 border border-white/15 space-y-0.5 text-[11px]">
-                <strong className="text-white block truncate">{config.userName}</strong>
-                <span className="text-amber-300 font-mono block">{config.userRegNo}</span>
-                <span className="text-blue-100 block truncate">{config.userTitle}</span>
+                <strong className="text-white block truncate">{displayName}</strong>
+                <span className="text-amber-300 font-mono block">{displayRegistrationNumber}</span>
+                <span className="text-blue-100 block truncate">{displayRoleTitle}</span>
               </div>
             )}
 
@@ -753,13 +769,13 @@ export default function UserPortalShell({
                 <section className="bg-gradient-to-r from-[#092c60] via-[#0c3a7a] to-[#114a96] text-white rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                   <div className="space-y-2 max-w-2xl">
                     <span className="text-[11px] font-bold tracking-wide text-amber-300 font-mono">
-                      {config.userRegNo} · {config.department}
+                      {displayRegistrationNumber} · {displayDepartment}
                     </span>
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-balance">
-                      Welcome back, {config.userName}
+                      Welcome back, {displayName}
                     </h1>
                     <p className="text-sm text-blue-100">
-                      {config.userTitle} · {config.campus} — Use the sidebar menu or tiles below to operate your workspace modules.
+                      {displayRoleTitle} · {displayCampus} — Use the sidebar menu or tiles below to operate your workspace modules.
                     </p>
                     <div className="pt-2 flex flex-wrap gap-2.5">
                       <button
@@ -790,9 +806,9 @@ export default function UserPortalShell({
                   {config.quickStats.map((st) => (
                     <div
                       key={st.label}
-                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between"
+                      className="bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-4 flex flex-col justify-between shadow-[var(--ht-shadow-sm)]"
                     >
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <span className="text-xs font-semibold text-[var(--ht-text-muted)]">
                         {st.label}
                       </span>
                       <strong
@@ -805,13 +821,13 @@ export default function UserPortalShell({
                 </section>
 
                 {/* QUICK ACCESS MODULES GRID */}
-                <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+                <section className="bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-2xl p-5 space-y-4 shadow-[var(--ht-shadow-sm)]">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-sm font-extrabold text-[#092c60] dark:text-white">
+                      <h2 className="text-sm font-extrabold text-[var(--ht-text)]">
                         {config.portalTitle} — Quick Access Actions
                       </h2>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                      <p className="text-xs text-[var(--ht-text-muted)]">
                         Select any module below or use the sidebar menu to open it directly.
                       </p>
                     </div>
@@ -864,7 +880,7 @@ export default function UserPortalShell({
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 flex items-center gap-2">
+                <div className="bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-2 flex items-center gap-2 shadow-[var(--ht-shadow-sm)]">
                   <button
                     type="button"
                     onClick={openOverview}
@@ -952,7 +968,7 @@ export default function UserPortalShell({
               </button>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Return from {config.userName}&apos;s workspace ({config.userRegNo}) back to the HI-TECH College Public Website? All changes remain saved.
+              Return from {displayName}&apos;s workspace ({displayRegistrationNumber}) back to the HI-TECH College Public Website? All changes remain saved.
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -1003,15 +1019,15 @@ export default function UserPortalShell({
             role="dialog"
             aria-modal="true"
             aria-label="Portal Role Duties, Events & Permissions"
-            className="w-full max-w-4xl h-full bg-[#f5f8fd] dark:bg-[#0b1424] border-l border-slate-200 dark:border-slate-800 flex flex-col shadow-2xl overflow-hidden"
+            className="w-full max-w-4xl h-full bg-[var(--ht-bg)] border-l border-[var(--ht-border)] flex flex-col shadow-2xl overflow-hidden"
           >
-            <div className="px-5 py-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="px-5 py-4 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-[#092c60] dark:text-white truncate">
                   {config.portalTitle} — User Duties, Events, Properties &amp; Permissions
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
-                  {config.userName} ({config.userRegNo}) · {config.userTitle}
+                  {displayName} ({displayRegistrationNumber}) · {displayRoleTitle}
                 </p>
               </div>
               <button

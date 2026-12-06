@@ -712,6 +712,8 @@ export interface UserRegistrationRecord {
   collegeRecordStatus: 'UNENROLLED' | 'PENDING_VERIFICATION' | 'ENROLLED' | 'SUSPENDED' | 'ARCHIVED';
   // Stage 3: Portal Access (strictly separated)
   portalAccessStatus: 'INACTIVE' | 'INVITED' | 'ACTIVATED' | 'SUSPENDED' | 'REVOKED';
+  preSuspensionPortalAccessStatus?: 'INACTIVE' | 'INVITED' | 'ACTIVATED' | 'SUSPENDED' | 'REVOKED';
+  preSuspensionStatus?: RegistrationStatus;
   proposedRole: string;
   assignedRole: string | null;
   assignedPermissions: string[];

@@ -91,7 +91,7 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
           <span className="text-xs font-bold uppercase tracking-wider text-[#d92332]">
             Simple 4-Step Pathway
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100">
             How to Apply & Join HI-TECH College
           </h2>
         </div>
@@ -100,30 +100,30 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
           {steps.map((step, idx) => (
             <div
               key={idx}
-              className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3 relative overflow-hidden"
+              className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 relative overflow-hidden"
             >
-              <div className="text-3xl font-black text-slate-200">{step.num}</div>
-              <h3 className="font-bold text-sm text-slate-900">{step.title}</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">{step.description}</p>
+              <div className="text-3xl font-black text-slate-200 dark:text-slate-700">{step.num}</div>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">{step.title}</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{step.description}</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* Entry Requirements Matrix */}
-      <div className="bg-slate-50 py-12 border-y border-slate-200">
+      <div className="bg-slate-50 dark:bg-slate-950/60 py-12 border-y border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#d92332]">
               Eligibility Criteria
             </span>
-            <h2 className="text-2xl font-bold text-slate-900">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
               Minimum Academic Entry Requirements
             </h2>
           </div>
 
-          <div className="overflow-x-auto bg-white rounded-xl border border-slate-200 shadow-sm">
-            <table className="w-full text-left text-xs text-slate-700">
+          <div className="overflow-x-auto bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <table className="w-full text-left text-xs text-slate-700 dark:text-slate-200">
               <thead className="bg-[#153b70] text-white font-bold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-3 px-4">Qualification Level</th>
@@ -132,14 +132,14 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
                   <th className="py-3 px-4">Examining Board</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {requirementsList.map((req, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/80">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">{req.level}</td>
-                    <td className="py-3.5 px-4 font-semibold text-blue-900">{req.grades}</td>
-                    <td className="py-3.5 px-4 text-slate-600">{req.duration}</td>
+                  <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50">
+                    <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-slate-100">{req.level}</td>
+                    <td className="py-3.5 px-4 font-semibold text-blue-900 dark:text-blue-300">{req.grades}</td>
+                    <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{req.duration}</td>
                     <td className="py-3.5 px-4">
-                      <span className="bg-blue-100 text-blue-800 font-semibold px-2 py-0.5 rounded text-[10px]">
+                      <span className="bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 font-semibold px-2 py-0.5 rounded text-[10px]">
                         {req.examBody}
                       </span>
                     </td>
@@ -154,36 +154,36 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
       {/* Intake Calendar & Required Documents */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Intakes */}
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center gap-3">
-            <Calendar className="w-6 h-6 text-red-600" />
-            <h3 className="text-lg font-bold text-slate-900">2026 Intake Schedule</h3>
+            <Calendar className="w-6 h-6 text-red-600 dark:text-red-400" />
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">2026 Intake Schedule</h3>
           </div>
           <div className="space-y-3 pt-2 text-xs">
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-between">
               <div>
-                <span className="font-bold text-slate-900 block">January Intake</span>
-                <span className="text-slate-500 text-[11px]">Reporting: First week of January</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100 block">January Intake</span>
+                <span className="text-slate-500 dark:text-slate-400 text-[11px]">Reporting: First week of January</span>
               </div>
-              <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded text-[10px]">
+              <span className="bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold px-2 py-0.5 rounded text-[10px]">
                 ONGOING
               </span>
             </div>
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-between">
               <div>
-                <span className="font-bold text-slate-900 block">May Intake</span>
-                <span className="text-slate-500 text-[11px]">Reporting: First week of May</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100 block">May Intake</span>
+                <span className="text-slate-500 dark:text-slate-400 text-[11px]">Reporting: First week of May</span>
               </div>
-              <span className="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded text-[10px]">
+              <span className="bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-bold px-2 py-0.5 rounded text-[10px]">
                 OPEN FOR APPLICATION
               </span>
             </div>
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-between">
               <div>
-                <span className="font-bold text-slate-900 block">September Intake</span>
-                <span className="text-slate-500 text-[11px]">Reporting: First week of September</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100 block">September Intake</span>
+                <span className="text-slate-500 dark:text-slate-400 text-[11px]">Reporting: First week of September</span>
               </div>
-              <span className="bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded text-[10px]">
+              <span className="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 font-bold px-2 py-0.5 rounded text-[10px]">
                 EARLY REGISTRATION
               </span>
             </div>
@@ -191,30 +191,30 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
         </div>
 
         {/* Required Documents */}
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center gap-3">
-            <FileText className="w-6 h-6 text-blue-700" />
-            <h3 className="text-lg font-bold text-slate-900">Required Documents Checklist</h3>
+            <FileText className="w-6 h-6 text-blue-700 dark:text-blue-400" />
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Required Documents Checklist</h3>
           </div>
-          <ul className="space-y-2.5 pt-2 text-xs text-slate-700">
+          <ul className="space-y-2.5 pt-2 text-xs text-slate-700 dark:text-slate-200">
             <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Copy of KCSE Result Slip / Certificate</span>
             </li>
             <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Copy of National ID Card or Birth Certificate</span>
             </li>
             <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Two (2) recent passport-sized color photographs</span>
             </li>
             <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Copy of School Leaving Certificate from secondary school</span>
             </li>
             <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Any prior certificates / transcripts for credit transfer</span>
             </li>
           </ul>
@@ -231,8 +231,9 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
             </p>
           </div>
           <button
+            type="button"
             onClick={() => onNavigate("apply")}
-            className="bg-[#d92332] hover:bg-[#b81d2a] text-white px-6 py-3 rounded-lg font-bold text-xs tracking-wide transition shadow-md flex items-center gap-2"
+            className="bg-[#d92332] hover:bg-[#b81d2a] text-white px-6 py-3 rounded-lg font-bold text-xs tracking-wide transition shadow-md flex items-center gap-2 cursor-pointer"
           >
             <span>Proceed to Online Application</span>
             <ArrowRight className="w-4 h-4" />

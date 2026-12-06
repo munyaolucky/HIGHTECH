@@ -328,9 +328,9 @@ export default function WebsiteHeader({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white border-b-4 border-[#193968] shadow-[0_2px_12px_rgba(10,32,65,0.07)]">
+    <header className="sticky top-0 z-40 w-full bg-white dark:bg-slate-900 border-b border-[var(--ht-border)] dark:border-slate-800 shadow-[0_2px_12px_rgba(10,32,65,0.07)] transition-colors">
       {/* Top Institutional Utility Bar */}
-      <div className="bg-[#0f274a] text-white text-xs py-2 px-4 sm:px-6 border-b border-blue-900/40">
+      <div className="bg-[#0f274a] dark:bg-[#071529] text-white text-xs py-2 px-4 sm:px-6 border-b border-blue-900/40 dark:border-slate-800">
         <div className="max-w-[1510px] mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-slate-300">
             <a
@@ -396,12 +396,12 @@ export default function WebsiteHeader({
 
               {portalDropdownOpen && (
                 <div
-                  className="absolute right-0 mt-1.5 w-72 max-h-[80vh] overflow-y-auto bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 py-2 z-50 text-xs font-medium"
+                  className="absolute right-0 mt-1.5 w-72 max-h-[80vh] overflow-y-auto bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-50 text-xs font-medium"
                   onMouseLeave={() => setPortalDropdownOpen(false)}
                 >
-                  <div className="px-3 py-1.5 text-[10px] uppercase font-black text-[#092c60] tracking-wider border-b border-slate-100 flex items-center justify-between">
+                  <div className="px-3 py-1.5 text-[10px] uppercase font-black text-[#092c60] dark:text-blue-300 tracking-wider border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                     <span>HI-TECH ERP Portals</span>
-                    <span className="bg-blue-100 text-[#092c60] px-1.5 py-0.5 rounded text-[9px] font-black">20 Workspaces</span>
+                    <span className="bg-blue-100 dark:bg-blue-950/60 text-[#092c60] dark:text-blue-200 px-1.5 py-0.5 rounded text-[9px] font-black">20 Workspaces</span>
                   </div>
 
                   <button
@@ -516,103 +516,50 @@ export default function WebsiteHeader({
                     </div>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       onSwitchToERP("library");
                       setPortalDropdownOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
                   >
                     <BookOpen className="w-4 h-4 text-teal-600 shrink-0" />
                     <div>
                       <div>Central Library Management</div>
-                      <div className="text-[10px] text-slate-500">Circulation, Barcodes &amp; E-Books</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Module 22 Circulation, Barcodes &amp; E-Books</div>
                     </div>
                   </button>
 
                   {/* Admissions & Registry */}
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-indigo-700 bg-indigo-50/60 border-t border-slate-100">
+                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-indigo-700 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/30 border-t border-slate-100 dark:border-slate-800">
                     Admissions &amp; Registry
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       onSwitchToERP("admissions");
                       setPortalDropdownOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
                   >
                     <Users className="w-4 h-4 text-blue-600 shrink-0" />
                     <div>
                       <div>Admissions &amp; Enrolment</div>
-                      <div className="text-[10px] text-slate-500">Applications, Offers &amp; Enrolment</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Module 24 Applications, Offers &amp; Intake</div>
                     </div>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       onSwitchToERP("registrar");
                       setPortalDropdownOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
                   >
-                    <Building2 className="w-4 h-4 text-slate-700 shrink-0" />
+                    <Building2 className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
                     <div>
                       <div>Academic Registrar Dashboard</div>
-                      <div className="text-[10px] text-slate-500">Module 19 Transcripts (TRX), Roll &amp; Deferments</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("finance");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <CreditCard className="w-4 h-4 text-emerald-700" />
-                    <div>
-                      <div>Finance &amp; Accounts</div>
-                      <div className="text-[10px] text-slate-500">Module 20 M-Pesa &amp; Receipts</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("admissions");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <Users className="w-4 h-4 text-blue-600" />
-                    <div>
-                      <div>Admissions &amp; Enrolment</div>
-                      <div className="text-[10px] text-slate-500">Module 24 Offers &amp; Intake</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("library");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <BookOpen className="w-4 h-4 text-amber-700" />
-                    <div>
-                      <div>Library Management</div>
-                      <div className="text-[10px] text-slate-500">Module 22 Physical &amp; E-Books</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("examination");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <FileCheck2 className="w-4 h-4 text-indigo-700" />
-                    <div>
-                      <div>Examinations &amp; CBT</div>
-                      <div className="text-[10px] text-slate-500">Module 23 Question Bank &amp; Tests</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Module 19 Transcripts (TRX), Roll &amp; Deferments</div>
                     </div>
                   </button>
                   <button
@@ -662,24 +609,26 @@ export default function WebsiteHeader({
                     </div>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       onSwitchToERP("staff-users");
                       setPortalDropdownOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
                   >
                     <KeyRound className="w-4 h-4 text-indigo-700 shrink-0" />
                     <div>
                       <div>Staff User Management</div>
-                      <div className="text-[10px] text-slate-500">Platform Accounts, RBAC &amp; Invitations</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Platform Accounts, RBAC &amp; Invitations</div>
                     </div>
                   </button>
 
                   {/* Campus Ops & Student Welfare */}
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-amber-800 bg-amber-50/60 border-t border-slate-100">
+                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 border-t border-slate-100 dark:border-slate-800">
                     Campus Life &amp; Compliance
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       onSwitchToERP("hostels");
                       setPortalDropdownOpen(false);
@@ -750,64 +699,54 @@ export default function WebsiteHeader({
                   </button>
 
                   {/* AI & Governance */}
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-purple-800 bg-purple-50/60 border-t border-slate-100">
+                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-purple-800 dark:text-purple-300 bg-purple-50/60 dark:bg-purple-950/30 border-t border-slate-100 dark:border-slate-800">
                     AI &amp; Support Systems
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       onSwitchToERP("chatbot-admin");
                       setPortalDropdownOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
                   >
                     <Headphones className="w-4 h-4 text-blue-600 shrink-0" />
                     <div>
                       <div>Chatbot &amp; AI Service Desk</div>
-                      <div className="text-[10px] text-slate-500">Modules 36-39 KB &amp; Escalations</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Modules 36-39 KB &amp; Escalations</div>
                     </div>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       onSwitchToERP("ai-governance");
                       setPortalDropdownOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
                   >
                     <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
                     <div>
                       <div>AI Governance Centre</div>
-                      <div className="text-[10px] text-slate-500">Modules 40-42 Quotas &amp; Indexing</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Modules 40-42 Quotas &amp; Indexing</div>
                     </div>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       onSwitchToERP("ai-support");
                       setPortalDropdownOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
                   >
                     <LifeBuoy className="w-4 h-4 text-[#d92332] shrink-0" />
                     <div>
                       <div>AI Support &amp; Help Centre</div>
-                      <div className="text-[10px] text-slate-500">Module 43 Assistants &amp; Tickets</div>
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => {
-                      onSwitchToERP("catalogue");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-amber-50 flex items-center gap-2.5 text-amber-900 font-bold border-t border-slate-100"
-                  >
-                    <FileCheck2 className="w-4 h-4 text-amber-600 shrink-0" />
-                    <div>
-                      <div className="text-amber-900">Master Feature Blueprint</div>
-                      <div className="text-[10px] text-amber-700 font-normal">47 Modules Specification &amp; PDF</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Module 43 Assistants &amp; Tickets</div>
                     </div>
                   </button>
 
                   {/* ALL PORTALS LAUNCHER BUTTON */}
-                  <div className="p-2 border-t border-slate-200 bg-slate-50">
+                  <div className="p-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
                     <button
                       type="button"
                       onClick={() => {
@@ -839,12 +778,9 @@ export default function WebsiteHeader({
             <GraduationCap className="w-6 h-6" strokeWidth={2} />
           </div>
           <div className="min-w-[162px]">
-            <div className="text-[17px] leading-tight font-black tracking-tight text-[#193968] whitespace-nowrap">
+            <div className="text-[17px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
               HI-TECH <span className="text-[#e31c32]">COLLEGE</span>
             </div>
-            <p className="mt-0.5 text-[9px] font-semibold tracking-wider text-[#536783] uppercase">
-              Technology &amp; Applied Sciences · Kenya
-            </p>
           </div>
         </a>
 
@@ -865,8 +801,8 @@ export default function WebsiteHeader({
                   aria-current={active ? "page" : undefined}
                   onClick={(e) => navigateTarget(item.target, e)}
                   className={`relative h-full flex items-center gap-1 text-[12px] whitespace-nowrap shrink-0 transition-colors ${active
-                    ? "text-[#193968] font-bold"
-                    : "text-[#3d4e69] hover:text-[#193968] font-medium"
+                    ? "text-[#193968] dark:text-white font-bold"
+                    : "text-[#3d4e69] dark:text-slate-300 hover:text-[#193968] dark:hover:text-white font-medium"
                     }`}
                 >
                   <span>{item.label}</span>
@@ -877,7 +813,7 @@ export default function WebsiteHeader({
                     />
                   )}
                   <span
-                    className={`absolute left-0 right-0 bottom-3.5 h-[3px] rounded-full bg-[#214b88] transition-opacity duration-150 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                    className={`absolute left-0 right-0 bottom-3.5 h-[3px] rounded-full bg-[#214b88] dark:bg-blue-400 transition-opacity duration-150 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                       }`}
                   />
                 </a>
@@ -885,9 +821,9 @@ export default function WebsiteHeader({
                 {hasChildren && item.children && (
                   <div
                     className={`absolute top-[calc(100%-2px)] left-0 ${isCombinedMenu ? "min-w-[280px] max-h-[75vh] overflow-y-auto" : "min-w-[235px]"
-                      } p-2.5 bg-white border border-[#e6ebf2] border-t-[3px] border-t-[#e31c32] rounded-b-lg shadow-[0_12px_30px_rgba(12,35,70,0.15)] opacity-0 invisible translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-150 z-50`}
+                      } p-2.5 bg-white dark:bg-slate-900 border border-[#e6ebf2] dark:border-slate-700 border-t-[3px] border-t-[#e31c32] rounded-b-lg shadow-[0_12px_30px_rgba(12,35,70,0.15)] opacity-0 invisible translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-150 z-50`}
                   >
-                    <div className="px-2.5 py-2 text-xs font-extrabold text-[#193968] border-b border-[#edf0f5] mb-1">
+                    <div className="px-2.5 py-2 text-xs font-extrabold text-[#193968] dark:text-white border-b border-[#edf0f5] dark:border-slate-800 mb-1">
                       {item.label}
                     </div>
                     <div className="space-y-0.5">
@@ -897,7 +833,7 @@ export default function WebsiteHeader({
                             key={`${child.label}-${idx}`}
                             href={child.href}
                             onClick={(e) => navigateTarget(child.target, e)}
-                            className="mt-1.5 first:mt-0 block px-3 py-2 rounded text-[11px] font-black uppercase tracking-wider text-[#193968] bg-[#f0f4fa] border-l-[3px] border-l-[#e31c32] hover:bg-[#e4ecf7] transition-colors"
+                            className="mt-1.5 first:mt-0 block px-3 py-2 rounded text-[11px] font-black uppercase tracking-wider text-[#193968] dark:text-blue-200 bg-[#f0f4fa] dark:bg-slate-800 border-b border-[#e4ecf7] dark:border-slate-700 hover:bg-[#e4ecf7] dark:hover:bg-slate-700 transition-colors"
                           >
                             {child.label}
                           </a>
@@ -906,7 +842,7 @@ export default function WebsiteHeader({
                             key={`${child.label}-${idx}`}
                             href={child.href}
                             onClick={(e) => navigateTarget(child.target, e)}
-                            className="group/link flex items-center justify-between gap-3 px-3 py-2 rounded text-xs text-[#465671] hover:bg-[#f0f4fa] hover:text-[#193968] hover:pl-3.5 transition-all"
+                            className="group/link flex items-center justify-between gap-3 px-3 py-2 rounded text-xs text-[#465671] dark:text-slate-300 hover:bg-[#f0f4fa] dark:hover:bg-slate-800 hover:text-[#193968] dark:hover:text-white hover:pl-3.5 transition-all"
                           >
                             <span>{child.label}</span>
                             <ArrowRight
@@ -951,7 +887,7 @@ export default function WebsiteHeader({
             aria-controls="ht-mobile-navigation"
             aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#f0f3f8] text-[#193968] flex items-center justify-center hover:bg-slate-200 transition-colors"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#f0f3f8] dark:bg-slate-800 text-[#193968] dark:text-slate-100 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
           >
             {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -962,13 +898,13 @@ export default function WebsiteHeader({
       <div
         id="ht-mobile-navigation"
         aria-hidden={!mobileMenuOpen}
-        className={`xl:hidden border-t border-[#e9edf3] bg-white px-5 pb-6 pt-3 max-h-[calc(100dvh-120px)] overflow-y-auto shadow-lg ${mobileMenuOpen ? "block" : "hidden"
+        className={`xl:hidden border-t border-[#e9edf3] dark:border-slate-800 bg-white dark:bg-slate-900 px-5 pb-6 pt-3 max-h-[calc(100dvh-120px)] overflow-y-auto shadow-lg ${mobileMenuOpen ? "block" : "hidden"
           }`}
       >
-        <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 mb-3 flex items-center justify-between">
+        <div className="p-3 bg-blue-50 dark:bg-slate-800 rounded-lg border border-blue-100 dark:border-slate-700 mb-3 flex items-center justify-between">
           <div>
-            <div className="text-xs font-bold text-[#193968]">Student Portal Fast Access</div>
-            <div className="text-[11px] text-[#536783]">Login with HCA/STU/2026/001</div>
+            <div className="text-xs font-bold text-[#193968] dark:text-white">Student Portal Fast Access</div>
+            <div className="text-[11px] text-[#536783] dark:text-slate-300">Login with HCA/STU/2026/001</div>
           </div>
           <button
             type="button"
@@ -983,7 +919,7 @@ export default function WebsiteHeader({
           </button>
         </div>
 
-        <nav aria-label="Mobile college navigation" className="divide-y divide-[#edf0f5]">
+        <nav aria-label="Mobile college navigation" className="divide-y divide-[#edf0f5] dark:divide-slate-800">
           {NAVIGATION_ITEMS.map((item) => {
             const active = isNavItemActive(item);
             const hasChildren = Boolean(item.children && item.children.length > 0);
@@ -997,7 +933,7 @@ export default function WebsiteHeader({
                     tabIndex={mobileMenuOpen ? 0 : -1}
                     aria-current={active ? "page" : undefined}
                     onClick={(e) => navigateTarget(item.target, e)}
-                    className={`flex-1 py-3 px-1 text-sm font-semibold ${active ? "text-[#e31c32]" : "text-[#344966]"
+                    className={`flex-1 py-3 px-1 text-sm font-semibold ${active ? "text-[#e31c32]" : "text-[#344966] dark:text-slate-200"
                       }`}
                   >
                     {item.label}
@@ -1009,7 +945,7 @@ export default function WebsiteHeader({
                       aria-label={`Toggle ${item.label} submenu`}
                       aria-expanded={isExpanded}
                       onClick={() => toggleSubmenu(item.id)}
-                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#193968]"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#193968] dark:text-slate-200"
                     >
                       <ChevronDown
                         size={18}
@@ -1029,8 +965,8 @@ export default function WebsiteHeader({
                         tabIndex={mobileMenuOpen ? 0 : -1}
                         onClick={(e) => navigateTarget(child.target, e)}
                         className={`py-2 px-3 text-xs border-l-2 ${child.isSectionHeader
-                          ? "border-[#193968] bg-[#f0f4fa] text-[#193968] font-black uppercase tracking-wider mt-1.5"
-                          : "border-[#e31c32] text-[#536783] hover:text-[#193968] hover:bg-slate-50 font-medium"
+                          ? "border-[#193968] bg-[#f0f4fa] dark:bg-slate-800 text-[#193968] dark:text-blue-200 font-black uppercase tracking-wider mt-1.5"
+                          : "border-[#e31c32] text-[#536783] dark:text-slate-300 hover:text-[#193968] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 font-medium"
                           }`}
                       >
                         {child.label}
@@ -1061,7 +997,7 @@ export default function WebsiteHeader({
               onOpenPortalModal();
               closeMenus();
             }}
-            className="flex items-center justify-center w-full py-3 rounded-lg bg-[#edf2fa] border border-[#dce5f1] text-[#193968] text-xs font-extrabold"
+            className="flex items-center justify-center w-full py-3 rounded-lg bg-[#edf2fa] dark:bg-slate-800 border border-[#dce5f1] dark:border-slate-700 text-[#193968] dark:text-white text-xs font-extrabold"
           >
             Student Portal Login
           </button>

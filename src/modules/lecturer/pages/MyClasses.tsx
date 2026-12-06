@@ -57,6 +57,7 @@ export default function MyClasses({ onViewClassStudents }: MyClassesProps) {
             </div>
 
             <button
+              type="button"
               onClick={() => onViewClassStudents(assignment.id)}
               className="w-full primary-button justify-center py-2.5"
             >

@@ -359,7 +359,7 @@ export default function StaffLayout({
   ]);
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] dark:bg-[#0b1424] text-slate-900 dark:text-slate-100 flex">
+    <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] flex">
       <StaffSidebar
         role={role}
         actualRole={actualRole}
@@ -434,7 +434,7 @@ export default function StaffLayout({
           />
         </main>
 
-        <footer className="no-print border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 text-center text-xs text-slate-600 dark:text-slate-300">
+        <footer className="no-print border-t border-[var(--ht-border)] bg-[var(--ht-surface)] px-5 py-4 text-center text-xs text-[var(--ht-text-muted)]">
           © {new Date().getFullYear()} HI-TECH College · Staff Portal
         </footer>
       </div>
@@ -442,7 +442,7 @@ export default function StaffLayout({
       {/* MOBILE STAFF BOTTOM NAVIGATION BAR */}
       <nav
         aria-label="Mobile staff quick navigation"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 grid grid-cols-5 items-center gap-1"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 h-16 bg-[var(--ht-surface)]/95 backdrop-blur-md border-t border-[var(--ht-border)] px-2 grid grid-cols-5 items-center gap-1"
       >
         <button
           type="button"

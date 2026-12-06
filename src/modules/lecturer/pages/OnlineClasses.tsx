@@ -55,6 +55,7 @@ export default function OnlineClasses() {
         </div>
 
         <button
+          type="button"
           className="primary-button"
           onClick={() => setShowModal(true)}
         >
@@ -129,7 +130,7 @@ export default function OnlineClasses() {
           <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-slate-900">Schedule Virtual Classroom</h3>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" aria-label="Close virtual class modal" onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X size={18} />
               </button>
             </div>

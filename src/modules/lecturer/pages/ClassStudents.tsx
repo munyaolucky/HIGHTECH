@@ -43,7 +43,7 @@ export default function ClassStudents({ assignmentId, onBack, onSelectStudent }:
     <div className="space-y-6">
       <div className="page-heading">
         <div className="flex items-center gap-3">
-          <button onClick={onBack} className="secondary-button py-1.5 px-3">
+          <button type="button" onClick={onBack} className="secondary-button py-1.5 px-3">
             <ArrowLeft size={15} /> Back
           </button>
           <div>
@@ -53,7 +53,7 @@ export default function ClassStudents({ assignmentId, onBack, onSelectStudent }:
           </div>
         </div>
 
-        <button onClick={handleExportCSV} className="primary-button">
+        <button type="button" onClick={handleExportCSV} className="primary-button">
           <FileDown size={15} /> Export Class List (CSV)
         </button>
       </div>
@@ -118,6 +118,7 @@ export default function ClassStudents({ assignmentId, onBack, onSelectStudent }:
                   </td>
                   <td className="text-right">
                     <button
+                      type="button"
                       onClick={() => onSelectStudent(student.id)}
                       className="secondary-button text-[11px] py-1 px-2.5 ml-auto"
                     >

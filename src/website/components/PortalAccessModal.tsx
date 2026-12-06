@@ -104,7 +104,7 @@ export default function PortalAccessModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-xl w-full overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Header */}
         <div className="bg-[#0f274a] text-white p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -113,10 +113,12 @@ export default function PortalAccessModal({
             </div>
             <div>
               <h3 className="font-bold text-base text-white">HI-TECH College Student Portal</h3>
-              <p className="text-xs text-blue-200">Integrated Digital Academic & Certification Platform</p>
+              <p className="text-xs text-blue-200">Integrated Digital Academic &amp; Certification Platform</p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close student portal modal"
             onClick={onClose}
             className="text-slate-300 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition"
           >
@@ -125,24 +127,26 @@ export default function PortalAccessModal({
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex border-b border-slate-200 bg-slate-50 text-xs font-semibold">
+        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-semibold">
           <button
+            type="button"
             onClick={() => setActiveTab("signin")}
             className={`flex-1 py-3 px-4 text-center border-b-2 transition flex items-center justify-center gap-2 ${
               activeTab === "signin"
-                ? "border-[#153b70] text-[#153b70] bg-white font-bold"
-                : "border-transparent text-slate-600 hover:text-slate-900"
+                ? "border-[#153b70] dark:border-blue-400 text-[#153b70] dark:text-blue-300 bg-white dark:bg-slate-900 font-bold"
+                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
             }`}
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Student Sign-In</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("guide")}
             className={`flex-1 py-3 px-4 text-center border-b-2 transition flex items-center justify-center gap-2 ${
               activeTab === "guide"
-                ? "border-[#153b70] text-[#153b70] bg-white font-bold"
-                : "border-transparent text-slate-600 hover:text-slate-900"
+                ? "border-[#153b70] dark:border-blue-400 text-[#153b70] dark:text-blue-300 bg-white dark:bg-slate-900 font-bold"
+                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
             }`}
           >
             <HelpCircle className="w-3.5 h-3.5 text-amber-500" />
@@ -151,11 +155,11 @@ export default function PortalAccessModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="p-6 overflow-y-auto space-y-5 text-slate-800 dark:text-slate-100">
           {activeTab === "signin" ? (
             <div className="space-y-4">
               {/* Notice Banner */}
-              <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-900 flex items-start gap-2.5">
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-lg text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
                 <div>
                   <strong>Official Student Authentication</strong>: Access your real-time academic records, registered units, exam transcripts, and M-Pesa fee receipts using your official registration number.
@@ -163,39 +167,41 @@ export default function PortalAccessModal({
               </div>
 
               {loginError && (
-                <div className="p-2.5 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200">
+                <div role="alert" className="p-2.5 bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs rounded-lg border border-red-200 dark:border-red-800">
                   {loginError}
                 </div>
               )}
 
               <form onSubmit={handleLogin} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="portal-modal-regno" className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Student Registration Number
                   </label>
                   <input
+                    id="portal-modal-regno"
                     type="text"
                     value={regNumber}
                     onChange={(e) => setRegNumber(e.target.value)}
                     placeholder="e.g. HCA/STU/2026/001"
-                    className="w-full text-xs font-mono px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase"
+                    className="w-full text-xs font-mono px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase"
                     required
                   />
-                  <span className="text-[10px] text-slate-500 mt-0.5 block">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 block">
                     Issued on your official admission letter (Format: HCA/STU/YYYY/SEQ)
                   </span>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="portal-modal-password" className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Password / Student PIN
                   </label>
                   <input
+                    id="portal-modal-password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter portal password"
-                    className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
                 </div>
@@ -243,13 +249,14 @@ export default function PortalAccessModal({
                   </button>
                 </div>
                 <button
+                  type="button"
                   onClick={handleDemoLogin}
                   disabled={isLoggingIn}
-                  className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 py-2.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-between"
+                  className="w-full bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 py-2.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-between"
                 >
                   <div className="text-left">
                     <div>Student Preview Mode: Amina Wanjiku</div>
-                    <div className="text-[10px] font-mono text-emerald-700 font-normal">
+                    <div className="text-[10px] font-mono text-emerald-700 dark:text-emerald-300 font-normal">
                       Sample Record: HCA/STU/2026/001 • Diploma in Computer Science
                     </div>
                   </div>
@@ -260,19 +267,21 @@ export default function PortalAccessModal({
               </div>
 
               {/* Need Account / Alternative Portals */}
-              <div className="pt-2 flex items-center justify-between text-xs text-slate-500">
+              <div className="pt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onNavigateToApply();
                   }}
-                  className="text-blue-600 hover:underline font-semibold"
+                  className="text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
-                  Don't have a Reg No? Apply Online →
+                  Don&apos;t have a Reg No? Apply Online →
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveTab("guide")}
-                  className="text-slate-600 hover:underline"
+                  className="text-slate-600 dark:text-slate-300 hover:underline"
                 >
                   Read Student Access Guide
                 </button>
@@ -338,6 +347,7 @@ export default function PortalAccessModal({
               {/* Action Buttons */}
               <div className="pt-2 flex flex-col sm:flex-row items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onNavigateToApply();
@@ -347,6 +357,7 @@ export default function PortalAccessModal({
                   Apply Online Now (Get Reg No)
                 </button>
                 <button
+                  type="button"
                   onClick={handleDemoLogin}
                   className="w-full sm:flex-1 bg-emerald-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-emerald-700 transition text-center"
                 >
@@ -358,10 +369,9 @@ export default function PortalAccessModal({
         </div>
 
         {/* Modal Footer with Staff & Administration Links */}
-        {/* Modal Footer with Staff & Administration Links */}
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-col gap-2.5 text-[11px] text-slate-600">
+        <div className="bg-slate-50 dark:bg-slate-950 px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2.5 text-[11px] text-slate-600 dark:text-slate-300">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-[#092c60]">Quick Launch Institutional Role Dashboards:</span>
+            <span className="font-bold text-[#092c60] dark:text-slate-100">Quick Launch Institutional Role Dashboards:</span>
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-slate-400">20 Portals Connected</span>
               <button

@@ -138,54 +138,54 @@ export default function Apply({
       <div className="max-w-4xl mx-auto px-4 sm:px-6">
         {submittedAppRef ? (
           /* Submission Success State */
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl p-8 sm:p-10 space-y-6 animate-fadeIn">
-            <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-8 sm:p-10 space-y-6 animate-fadeIn">
+            <div className="w-14 h-14 bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-8 h-8" />
             </div>
 
             <div className="text-center space-y-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                 Application Successfully Submitted!
               </span>
-              <h2 className="text-2xl font-black text-slate-900">
+              <h2 className="text-2xl font-black text-slate-900 dark:text-slate-100">
                 Congratulations, {fullName}!
               </h2>
-              <p className="text-xs text-slate-600 max-w-md mx-auto">
-                Your admission request has been queued in the HI-TECH Admissions & Registrar ERP system.
+              <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+                Your admission request has been queued in the HI-TECH Admissions &amp; Registrar ERP system.
               </p>
             </div>
 
             {/* Generated Application Reference */}
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 text-center space-y-1.5 max-w-md mx-auto">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
+            <div className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-xl p-5 text-center space-y-1.5 max-w-md mx-auto">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800 dark:text-blue-200">
                 Official Application Reference Number
               </span>
-              <div className="font-mono text-xl sm:text-2xl font-black text-[#153b70]">
+              <div className="font-mono text-xl sm:text-2xl font-black text-[#153b70] dark:text-blue-300">
                 {submittedAppRef}
               </div>
-              <p className="text-[11px] text-blue-700">
+              <p className="text-[11px] text-blue-700 dark:text-blue-300">
                 Programme: <strong>{currentCourse?.title}</strong> ({campus})
               </p>
             </div>
 
             {/* How Student Gets Portal Explanation */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3 text-xs text-slate-700">
-              <h3 className="font-bold text-slate-900 flex items-center gap-2">
+            <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-5 space-y-3 text-xs text-slate-700 dark:text-slate-200">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-500" />
                 <span>Next Step: How You Get Your Student Portal</span>
               </h3>
-              <ol className="list-decimal list-inside space-y-2 text-slate-600 pl-1 leading-relaxed">
+              <ol className="list-decimal list-inside space-y-2 text-slate-600 dark:text-slate-300 pl-1 leading-relaxed">
                 <li>
                   Our Admissions Office verifies your KCSE results ({kcseIndex || "KCSE-2025"}) within 24 business hours.
                 </li>
                 <li>
-                  The <strong>Central Registration Generator</strong> automatically creates your official student identity: <strong className="text-blue-900">HCA/STU/2026/001</strong>.
+                  The <strong>Central Registration Generator</strong> automatically creates your official student identity: <strong className="text-blue-900 dark:text-blue-300">HCA/STU/2026/001</strong>.
                 </li>
                 <li>
                   You receive your official Letter of Admission and initial password via SMS and to <code>{email}</code>.
                 </li>
                 <li>
-                  Click <strong>"Student Portal"</strong> on the website to sign in, pick units, and access digital learning materials!
+                  Click <strong>&quot;Student Portal&quot;</strong> on the website to sign in, pick units, and access digital learning materials!
                 </li>
               </ol>
             </div>
@@ -193,16 +193,18 @@ export default function Apply({
             {/* Action Buttons */}
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
               <button
+                type="button"
                 onClick={onLaunchStudentDashboard}
-                className="w-full sm:w-auto bg-[#153b70] hover:bg-[#0f274a] text-white px-6 py-3 rounded-xl font-bold text-xs tracking-wide transition shadow-md flex items-center justify-center gap-2"
+                className="w-full sm:w-auto bg-[#153b70] hover:bg-[#0f274a] text-white px-6 py-3 rounded-xl font-bold text-xs tracking-wide transition shadow-md flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Lock className="w-4 h-4" />
                 <span>Try Demo Student Portal Access Now</span>
               </button>
 
               <button
+                type="button"
                 onClick={onNavigateToPortalGuide}
-                className="w-full sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 px-5 py-3 rounded-xl font-semibold text-xs transition"
+                className="w-full sm:w-auto bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-5 py-3 rounded-xl font-semibold text-xs transition cursor-pointer"
               >
                 Read Portal Access Guide
               </button>
@@ -212,70 +214,74 @@ export default function Apply({
           /* Application Form */
           <form
             onSubmit={handleSubmit}
-            className="bg-white rounded-2xl border border-slate-200 shadow-lg p-6 sm:p-10 space-y-8"
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-lg p-6 sm:p-10 space-y-8"
           >
             {/* Step 1: Personal Details */}
             <div className="space-y-4">
-              <div className="border-b border-slate-100 pb-2">
-                <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider">
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                   1. Applicant Personal Details
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-full-name" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Full Legal Name (as on KCSE Certificate) *
                   </label>
                   <input
+                    id="apply-full-name"
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Kelvin Kipchumba"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-national-id" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     National ID / Birth Certificate Number *
                   </label>
                   <input
+                    id="apply-national-id"
                     type="text"
                     required
                     value={nationalId}
                     onChange={(e) => setNationalId(e.target.value)}
                     placeholder="e.g. 38491024"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-email" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Email Address *
                   </label>
                   <input
+                    id="apply-email"
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="e.g. kelvin@example.com"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-phone" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Active Mobile Phone Number (SMS Alerts) *
                   </label>
                   <input
+                    id="apply-phone"
                     type="tel"
                     required
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     placeholder="e.g. 0712 345 678"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
               </div>
@@ -283,21 +289,22 @@ export default function Apply({
 
             {/* Step 2: Academic Qualifications */}
             <div className="space-y-4">
-              <div className="border-b border-slate-100 pb-2">
-                <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider">
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                   2. Academic Qualifications
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-kcse-year" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     KCSE Year *
                   </label>
                   <select
+                    id="apply-kcse-year"
                     value={kcseYear}
                     onChange={(e) => setKcseYear(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   >
                     <option value="2025">2025</option>
                     <option value="2024">2024</option>
@@ -308,27 +315,29 @@ export default function Apply({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-kcse-index" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     KCSE Index Number *
                   </label>
                   <input
+                    id="apply-kcse-index"
                     type="text"
                     required
                     value={kcseIndex}
                     onChange={(e) => setKcseIndex(e.target.value)}
                     placeholder="e.g. 2040182001"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-mean-grade" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     KCSE Mean Grade *
                   </label>
                   <select
+                    id="apply-mean-grade"
                     value={meanGrade}
                     onChange={(e) => setMeanGrade(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white font-semibold"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
                   >
                     {["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "E"].map(
                       (g) => (
@@ -344,18 +353,19 @@ export default function Apply({
 
             {/* Step 3: Programme Selection */}
             <div className="space-y-4">
-              <div className="border-b border-slate-100 pb-2">
-                <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider">
-                  3. Course & Campus Choice
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                  3. Course &amp; Campus Choice
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="sm:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-programme" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Selected Academic Programme *
                   </label>
                   <select
+                    id="apply-programme"
                     value={customProgramme && !COURSES_CATALOGUE.some((c) => c.title === customProgramme) ? "__custom__" : courseId}
                     onChange={(e) => {
                       if (e.target.value !== "__custom__") {
@@ -363,7 +373,7 @@ export default function Apply({
                         setCourseId(e.target.value);
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white font-medium"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
                   >
                     {customProgramme && !COURSES_CATALOGUE.some((c) => c.title === customProgramme) && (
                       <option value="__custom__">{customProgramme} (Department Selection)</option>
@@ -377,13 +387,14 @@ export default function Apply({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-campus" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Preferred Campus *
                   </label>
                   <select
+                    id="apply-campus"
                     value={campus}
                     onChange={(e) => setCampus(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   >
                     {COLLEGE_INFO.campuses.map((camp) => (
                       <option key={camp.name} value={camp.name}>
@@ -394,13 +405,14 @@ export default function Apply({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-intake" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Intake Period *
                   </label>
                   <select
+                    id="apply-intake"
                     value={intake}
                     onChange={(e) => setIntake(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   >
                     <option value="May 2026">May 2026 Intake</option>
                     <option value="September 2026">September 2026 Intake</option>
@@ -409,13 +421,14 @@ export default function Apply({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label htmlFor="apply-mode" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Study Mode *
                   </label>
                   <select
+                    id="apply-mode"
                     value={mode}
                     onChange={(e) => setMode(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   >
                     <option value="Full-time">Full-time (Day Classes)</option>
                     <option value="Evening">Evening (5:30 PM - 8:00 PM)</option>
@@ -427,8 +440,8 @@ export default function Apply({
             </div>
 
             {/* Declaration & Submit */}
-            <div className="pt-2 border-t border-slate-100 space-y-4">
-              <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-4">
+              <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                 <input type="checkbox" required className="mt-0.5 rounded text-blue-600" />
                 <span>
                   I certify that all details provided are accurate and understand that falsification will lead to automatic disqualification. I consent to receive official admission notifications via SMS and email.

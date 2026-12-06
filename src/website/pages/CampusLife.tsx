@@ -70,11 +70,11 @@ export default function CampusLife() {
       {/* Clubs & Societies */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-[#d92332]">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#d92332] dark:text-red-400">
             Extracurricular Excellence
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Student Clubs & Innovation Societies
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            Student Clubs &amp; Innovation Societies
           </h2>
         </div>
 
@@ -84,16 +84,16 @@ export default function CampusLife() {
             return (
               <div
                 key={idx}
-                className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3 hover:shadow-md transition"
+                className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 hover:shadow-md transition"
               >
-                <div className="w-11 h-11 rounded-lg bg-blue-50 text-[#153b70] flex items-center justify-center font-bold">
-                  <Icon className="w-6 h-6 text-blue-700" />
+                <div className="w-11 h-11 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-[#153b70] dark:text-blue-300 flex items-center justify-center font-bold">
+                  <Icon className="w-6 h-6 text-blue-700 dark:text-blue-400" />
                 </div>
-                <h3 className="font-bold text-sm text-slate-900">{club.name}</h3>
-                <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded inline-block">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white">{club.name}</h3>
+                <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded inline-block">
                   {club.members}
                 </span>
-                <p className="text-xs text-slate-600 leading-relaxed">{club.focus}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{club.focus}</p>
               </div>
             );
           })}
@@ -101,51 +101,51 @@ export default function CampusLife() {
       </div>
 
       {/* Hostel Accommodation & Living */}
-      <div className="bg-slate-50 py-12 border-y border-slate-200">
+      <div className="bg-slate-50 dark:bg-slate-900/60 py-12 border-y border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-6 space-y-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#d92332]">
-                Secure Living & Accommodation
+              <span className="text-xs font-bold uppercase tracking-wider text-[#d92332] dark:text-red-400">
+                Secure Living &amp; Accommodation
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                Hostels & Residential Services
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+                Hostels &amp; Residential Services
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 We provide affordable, clean, and fully-equipped on-campus and partnered private hostels. Located within walking distance of academic lecture rooms and digital laboratories.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
                 {hostelFeatures.map((feat, idx) => (
-                  <div key={idx} className="flex items-start gap-2 text-xs text-slate-700">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div key={idx} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <span>{feat}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="lg:col-span-6 bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-              <h3 className="font-bold text-sm text-slate-900 border-b border-slate-100 pb-2">
+            <div className="lg:col-span-6 bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-2">
                 Hostel Booking Through Student Portal
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 Admitted students can reserve hostel rooms, select room types (Executive Single, 2-Sharing, or 4-Sharing), and pay hostel deposits directly through their <strong>Student Portal</strong>.
               </p>
               <div className="grid grid-cols-3 gap-3 text-center text-xs">
-                <div className="p-3 bg-blue-50/70 rounded-lg border border-blue-100">
-                  <span className="text-[10px] text-slate-500 block">Single Room</span>
-                  <strong className="text-[#153b70] text-sm">KES 14,000</strong>
+                <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-lg border border-blue-100 dark:border-blue-900/50">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Single Room</span>
+                  <strong className="text-[#153b70] dark:text-blue-200 text-sm">KES 14,000</strong>
                   <span className="text-[10px] text-slate-400 block">/ term</span>
                 </div>
-                <div className="p-3 bg-blue-50/70 rounded-lg border border-blue-100">
-                  <span className="text-[10px] text-slate-500 block">2-Sharing</span>
-                  <strong className="text-[#153b70] text-sm">KES 9,500</strong>
+                <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-lg border border-blue-100 dark:border-blue-900/50">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">2-Sharing</span>
+                  <strong className="text-[#153b70] dark:text-blue-200 text-sm">KES 9,500</strong>
                   <span className="text-[10px] text-slate-400 block">/ term</span>
                 </div>
-                <div className="p-3 bg-blue-50/70 rounded-lg border border-blue-100">
-                  <span className="text-[10px] text-slate-500 block">4-Sharing</span>
-                  <strong className="text-[#153b70] text-sm">KES 6,500</strong>
+                <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-lg border border-blue-100 dark:border-blue-900/50">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">4-Sharing</span>
+                  <strong className="text-[#153b70] dark:text-blue-200 text-sm">KES 6,500</strong>
                   <span className="text-[10px] text-slate-400 block">/ term</span>
                 </div>
               </div>

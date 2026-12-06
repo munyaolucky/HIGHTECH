@@ -28,7 +28,7 @@ export default function QuestionBank({ onCreateQuestion }: QuestionBankProps) {
           <p>Repository of reusable examination and CAT questions with automated grading keys.</p>
         </div>
 
-        <button onClick={onCreateQuestion} className="primary-button">
+        <button type="button" onClick={onCreateQuestion} className="primary-button">
           <Plus size={15} /> Create Question
         </button>
       </div>

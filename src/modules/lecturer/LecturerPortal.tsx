@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
   UserCheck,
@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { PortalRole } from "../../types";
 import { usePortalShellContext } from "../../context/PortalShellContext";
+import { AuthContext } from "../../auth/AuthProvider";
 import { useTheme } from "../../context/ThemeContext";
 import { PortalConfirmDialog } from "../../components/ui/PortalUI";
 import StaffEventFeedPane from "../../components/StaffEventFeedPane";
@@ -120,6 +121,11 @@ const LECTURER_SEARCH_ITEMS: { id: LecturerTab; label: string; group: string }[]
 export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPortalProps) {
   const { theme, toggleTheme } = useTheme();
   const ctx = usePortalShellContext();
+  const authCtx = useContext(AuthContext);
+  const authUser = authCtx?.user ?? null;
+  const lecturerName = authUser?.fullName?.trim() || "Signed-in lecturer";
+  const lecturerRegNo = authUser?.registrationNumber?.trim() || "Registration number not assigned";
+  const lecturerTitle = authUser?.roleTitle?.trim() || "Lecturer Workspace";
   const [activeTab, setActiveTab] = useState<LecturerTab>("dashboard");
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>("asg-csc301");
   const [selectedStudentId, setSelectedStudentId] = useState<string>("stu-001");
@@ -511,9 +517,9 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
             <div className="min-w-0">
               <strong className="truncate">HI-TECH College Faculty Workspace</strong>
               <small className="truncate">
-                Senior Lecturer &amp; Computing Director · Staff Reg:{" "}
+                {lecturerTitle} · Staff Reg:{" "}
                 <code className="font-mono text-[#102e57] dark:text-amber-300 font-bold">
-                  HCA/STAFF/2026/001
+                  {lecturerRegNo}
                 </code>
               </small>
             </div>
@@ -617,7 +623,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
               title="Officer Identity &amp; Channels"
             >
               <UserCheck size={14} />
-              <span>Dr. Otieno</span>
+              <span>{lecturerName}</span>
             </button>
 
             <button

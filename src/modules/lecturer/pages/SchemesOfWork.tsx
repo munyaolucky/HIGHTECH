@@ -98,6 +98,7 @@ export default function SchemesOfWork() {
         </div>
 
         <button
+          type="button"
           className="primary-button"
           onClick={() => setShowForm(!showForm)}
         >
@@ -287,8 +288,10 @@ export default function SchemesOfWork() {
               key={scheme.id}
               className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"
             >
-              <div
-                className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:bg-slate-50 transition"
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                className="w-full text-left p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                 onClick={() => setExpandedScheme(isExpanded ? null : scheme.id)}
               >
                 <div>
@@ -296,34 +299,34 @@ export default function SchemesOfWork() {
                     <span className="font-mono font-bold text-xs bg-blue-100 text-blue-900 px-2 py-0.5 rounded">
                       {scheme.unitCode}
                     </span>
-                    <h3 className="text-sm font-bold text-slate-900">{scheme.title}</h3>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{scheme.title}</h3>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     {scheme.academicYear} · {scheme.semester} · {scheme.weeks.length} Weeks Planned
                   </p>
                 </div>
 
                 <div className="flex items-center gap-4">
                   <div className="w-32">
-                    <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                    <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                       <span>Progress</span>
-                      <span>{progressPercent}%</span>
+                      <span className="tabular-nums">{progressPercent}%</span>
                     </div>
-                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div
-                        className="bg-emerald-600 h-full rounded-full transition-all"
-                        style={{ width: `${progressPercent}%` }}
-                      ></div>
-                    </div>
+                    <progress
+                      value={progressPercent}
+                      max={100}
+                      aria-label={`${scheme.title} syllabus completion`}
+                      className="ht-progress ht-progress--success"
+                    />
                   </div>
 
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                  <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800">
                     {scheme.status}
                   </span>
 
                   {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                 </div>
-              </div>
+              </button>
 
               {isExpanded && (
                 <div className="p-5 border-t border-slate-100 bg-slate-50/50 space-y-3">

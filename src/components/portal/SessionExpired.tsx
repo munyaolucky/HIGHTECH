@@ -10,23 +10,24 @@ export function SessionExpired({
   onNavigateHome?: () => void;
 }) {
   return (
-    <div className="min-h-screen bg-[#F4F7FB] dark:bg-[#0b1424] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-[var(--ht-bg)] flex items-center justify-center p-6">
       <section
-        className="w-full max-w-lg rounded-2xl border border-[#dce4ef] dark:border-slate-800 bg-white dark:bg-slate-900 p-7 text-center shadow-sm space-y-4"
+        role="alert"
+        className="w-full max-w-lg rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-7 text-center shadow-[var(--ht-shadow-md)] space-y-4"
         aria-labelledby="portal-session-expired-title"
       >
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F5EBDD] dark:bg-amber-950/40 text-[#102D50] dark:text-amber-300">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--ht-warning-soft)] text-[var(--ht-warning)]">
           <Clock3 size={28} aria-hidden="true" />
         </div>
 
         <h1
           id="portal-session-expired-title"
-          className="text-xl font-extrabold text-[#102D50] dark:text-white tracking-tight"
+          className="text-xl font-extrabold text-[var(--ht-text)] tracking-tight"
         >
           Session expired
         </h1>
 
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="text-sm text-[var(--ht-text-muted)] leading-relaxed">
           {message}
         </p>
 

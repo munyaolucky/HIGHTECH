@@ -1,0 +1,957 @@
+# **HI-TECH College — Complete UI Implementation Plan and Code**
+
+I’ll treat **“write all”** as a request for the complete college portal UI implementation, covering the public website, every user dashboard, navigation, permissions, shared components and all major modules.
+
+The implementation must preserve the existing HI-TECH College architecture:
+
+- Frontend: React, Vite and TypeScript.
+- Backend: Express and TypeScript.
+- Database: PostgreSQL with the existing ORM and schema preserved.
+- Mobile: Expo / React Native.
+- Authentication: JWT access tokens and rotating refresh sessions.
+- API: port `4000`.
+- Web: port `5173`.
+
+The following is the implementation specification and starter code. It is not yet a verified replacement for your repository.
+
+## **1. Complete portal structure**
+
+```
+apps/
+├── web/
+│   └── src/
+│       ├── app/
+│       │   ├── App.tsx
+│       │   ├── router.tsx
+│       │   ├── providers.tsx
+│       │   └── permissions.ts
+│       ├── components/
+│       │   ├── ui/
+│       │   │   ├── Button.tsx
+│       │   │   ├── Input.tsx
+│       │   │   ├── Select.tsx
+│       │   │   ├── Modal.tsx
+│       │   │   ├── DataTable.tsx
+│       │   │   ├── StatusBadge.tsx
+│       │   │   ├── ConfirmDialog.tsx
+│       │   │   ├── FileUploader.tsx
+│       │   │   ├── Pagination.tsx
+│       │   │   ├── SearchInput.tsx
+│       │   │   ├── EmptyState.tsx
+│       │   │   └── ErrorState.tsx
+│       │   └── layout/
+│       │       ├── PortalLayout.tsx
+│       │       ├── Sidebar.tsx
+│       │       ├── Header.tsx
+│       │       ├── MobileNavigation.tsx
+│       │       └── Breadcrumbs.tsx
+│       ├── features/
+│       │   ├── dashboard/
+│       │   ├── admissions/
+│       │   ├── students/
+│       │   ├── academics/
+│       │   ├── departments/
+│       │   ├── attendance/
+│       │   ├── timetable/
+│       │   ├── examinations/
+│       │   ├── results/
+│       │   ├── certification/
+│       │   ├── finance/
+│       │   ├── hr/
+│       │   ├── library/
+│       │   ├── elearning/
+│       │   ├── documents/
+│       │   ├── events/
+│       │   ├── hostel/
+│       │   ├── welfare/
+│       │   ├── counselling/
+│       │   ├── communication/
+│       │   ├── reports/
+│       │   ├── procurement/
+│       │   ├── inventory/
+│       │   ├── ict/
+│       │   ├── quality-assurance/
+│       │   ├── graduation/
+│       │   └── alumni/
+│       ├── styles/
+│       │   ├── tokens.css
+│       │   ├── global.css
+│       │   ├── layout.css
+│       │   └── responsive.css
+│       └── main.tsx
+```
+
+## **2. Shared design system**
+
+**HI-TECH College visual identity**
+
+Navy blue · Red · Cream · White · Charcoal
+
+- Typography: Inter.
+- Layout: responsive, collapsible sidebar.
+- Components: consistent forms, tables, cards and dialogs.
+- Accessibility: keyboard navigation, visible focus, labels and contrast.
+
+### `apps/web/src/styles/tokens.css`
+
+```
+:root {
+  --brand-primary: #173b69;
+  --brand-primary-dark: #102c50;
+  --brand-secondary: #b52632;
+  --brand-cream: #f3ebdd;
+
+  --background: #f6f8fb;
+  --surface: #ffffff;
+  --surface-muted: #f0f3f7;
+
+  --text-primary: #202938;
+  --text-secondary: #64748b;
+  --border: #e2e8f0;
+
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+  --info: #0369a1;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --sidebar-width: 270px;
+  --header-height: 70px;
+
+  --shadow-card:
+    0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font-family: Inter, Arial, sans-serif;
+}
+```
+
+### `apps/web/src/styles/global.css`
+
+```
+body {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+a {
+  color: var(--brand-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.page-container {
+  width: 100%;
+  max-width: 1600px;
+  margin: auto;
+  padding: 24px;
+}
+
+.page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.page-heading h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.card {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.grid {
+  display: grid;
+  gap: 18px;
+}
+
+.grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+```
+
+## **3. Role and permission system**
+
+Every page and API operation must enforce permissions independently. Hiding a menu item is not sufficient security.
+
+### `apps/web/src/app/permissions.ts`
+
+```
+export type Permission =
+  | "dashboard.view"
+  | "students.view"
+  | "students.create"
+  | "students.update"
+  | "students.archive"
+  | "admissions.view"
+  | "admissions.review"
+  | "admissions.approve"
+  | "academics.view"
+  | "academics.manage"
+  | "attendance.view"
+  | "attendance.record"
+  | "exams.view"
+  | "exams.create"
+  | "exams.manage"
+  | "exams.mark"
+  | "results.approve"
+  | "certification.view"
+  | "certification.issue"
+  | "finance.view"
+  | "finance.manage"
+  | "hr.view"
+  | "hr.manage"
+  | "documents.view"
+  | "documents.upload"
+  | "documents.approve"
+  | "reports.view"
+  | "settings.manage";
+
+export type UserRole =
+  | "SUPER_ADMIN"
+  | "ADMIN"
+  | "PRINCIPAL"
+  | "DEPUTY_PRINCIPAL"
+  | "REGISTRAR"
+  | "FINANCE_OFFICER"
+  | "HR"
+  | "HOD"
+  | "LECTURER"
+  | "EXAMINATION_OFFICER"
+  | "EXAMINATION_SUPERVISOR"
+  | "INTERNAL_MODERATOR"
+  | "CERTIFICATION_OFFICER"
+  | "LIBRARIAN"
+  | "ICT_ADMIN"
+  | "ADMISSIONS_OFFICER"
+  | "STUDENT_AFFAIRS"
+  | "COUNSELLOR"
+  | "PROCUREMENT_OFFICER"
+  | "STOREKEEPER"
+  | "STUDENT"
+  | "PARENT"
+  | "ALUMNI"
+  | "GUEST";
+
+export const rolePermissions: Record<
+  UserRole,
+  Permission[]
+> = {
+  SUPER_ADMIN: [
+    "dashboard.view",
+    "settings.manage"
+  ],
+
+  ADMIN: [
+    "dashboard.view",
+    "students.view",
+    "students.create",
+    "students.update",
+    "admissions.view",
+    "admissions.review",
+    "academics.view",
+    "reports.view"
+  ],
+
+  PRINCIPAL: [
+    "dashboard.view",
+    "students.view",
+    "admissions.view",
+    "academics.view",
+    "attendance.view",
+    "exams.view",
+    "results.approve",
+    "reports.view"
+  ],
+
+  DEPUTY_PRINCIPAL: [
+    "dashboard.view",
+    "academics.view",
+    "attendance.view",
+    "exams.view",
+    "reports.view"
+  ],
+
+  REGISTRAR: [
+    "dashboard.view",
+    "students.view",
+    "students.create",
+    "students.update",
+    "admissions.view",
+    "admissions.review",
+    "admissions.approve",
+    "academics.view",
+    "documents.view",
+    "documents.approve"
+  ],
+
+  FINANCE_OFFICER: [
+    "dashboard.view",
+    "finance.view",
+    "finance.manage",
+    "reports.view"
+  ],
+
+  HR: [
+    "dashboard.view",
+    "hr.view",
+    "hr.manage"
+  ],
+
+  HOD: [
+    "dashboard.view",
+    "academics.view",
+    "academics.manage",
+    "attendance.view",
+    "attendance.record",
+    "exams.view",
+    "reports.view"
+  ],
+
+  LECTURER: [
+    "dashboard.view",
+    "academics.view",
+    "attendance.view",
+    "attendance.record",
+    "exams.view",
+    "exams.mark",
+    "documents.upload"
+  ],
+
+  EXAMINATION_OFFICER: [
+    "dashboard.view",
+    "exams.view",
+    "exams.create",
+    "exams.manage",
+    "documents.view",
+    "reports.view"
+  ],
+
+  EXAMINATION_SUPERVISOR: [
+    "dashboard.view",
+    "exams.view",
+    "exams.manage",
+    "reports.view"
+  ],
+
+  INTERNAL_MODERATOR: [
+    "dashboard.view",
+    "exams.view",
+    "exams.mark",
+    "documents.view"
+  ],
+
+  CERTIFICATION_OFFICER: [
+    "dashboard.view",
+    "certification.view",
+    "certification.issue",
+    "documents.view"
+  ],
+
+  LIBRARIAN: [
+    "dashboard.view",
+    "documents.view",
+    "documents.upload"
+  ],
+
+  ICT_ADMIN: [
+    "dashboard.view",
+    "documents.view",
+    "documents.upload"
+  ],
+
+  ADMISSIONS_OFFICER: [
+    "dashboard.view",
+    "admissions.view",
+    "admissions.review",
+    "students.view"
+  ],
+
+  STUDENT_AFFAIRS: [
+    "dashboard.view",
+    "students.view",
+    "documents.view"
+  ],
+
+  COUNSELLOR: [
+    "dashboard.view"
+  ],
+
+  PROCUREMENT_OFFICER: [
+    "dashboard.view",
+    "reports.view"
+  ],
+
+  STOREKEEPER: [
+    "dashboard.view"
+  ],
+
+  STUDENT: [
+    "dashboard.view",
+    "academics.view",
+    "attendance.view",
+    "exams.view",
+    "certification.view",
+    "documents.view",
+    "documents.upload"
+  ],
+
+  PARENT: [
+    "dashboard.view",
+    "academics.view",
+    "attendance.view"
+  ],
+
+  ALUMNI: [
+    "dashboard.view",
+    "certification.view",
+    "documents.view"
+  ],
+
+  GUEST: [
+    "dashboard.view"
+  ]
+};
+
+export function hasPermission(
+  role: UserRole,
+  permission: Permission
+): boolean {
+  return rolePermissions[role]?.includes(permission) ?? false;
+}
+```
+
+**Security requirement:** This is a starter frontend permission catalogue. The backend must maintain its own authoritative permission checks. Super Admin should not automatically gain access to confidential counselling, HR or financial records.
+
+## **4. Shared UI components**
+
+### `apps/web/src/components/ui/Button.tsx`
+
+```
+import type {
+  ButtonHTMLAttributes,
+  ReactNode
+} from "react";
+
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "danger" | "outline";
+  children: ReactNode;
+};
+
+export function Button({
+  variant = "primary",
+  children,
+  className = "",
+  ...props
+}: Props) {
+  return (
+    <button
+      className={`button button-${variant} ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+```
+
+### `apps/web/src/components/ui/StatusBadge.tsx`
+
+```
+type Status =
+  | "ACTIVE"
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "INACTIVE"
+  | "COMPLETED"
+  | "OVERDUE";
+
+const styles: Record<Status, string> = {
+  ACTIVE: "success",
+  PENDING: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+  INACTIVE: "muted",
+  COMPLETED: "success",
+  OVERDUE: "danger"
+};
+
+export function StatusBadge({
+  status
+}: {
+  status: Status;
+}) {
+  return (
+    <span className={`status-badge ${styles[status]}`}>
+      {status.replace("_", " ")}
+    </span>
+  );
+}
+```
+
+### `apps/web/src/components/ui/EmptyState.tsx`
+
+```
+type Props = {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+};
+
+export function EmptyState({
+  title,
+  description,
+  action
+}: Props) {
+  return (
+    <div className="empty-state">
+      <div className="empty-state-icon">◇</div>
+      <h3>{title}</h3>
+      <p>{description}</p>
+      {action}
+    </div>
+  );
+}
+```
+
+## **5. Portal layout**
+
+### `apps/web/src/components/layout/PortalLayout.tsx`
+
+```
+import { useState } from "react";
+import { Outlet } from "react-router-dom";
+import { Sidebar } from "./Sidebar";
+import { Header } from "./Header";
+
+export function PortalLayout() {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  return (
+    <div className="portal-layout">
+      <Sidebar
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      <div className="portal-main">
+        <Header
+          onMenuClick={() => setSidebarOpen(!sidebarOpen)}
+        />
+
+        <main className="portal-content">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+```
+
+### `apps/web/src/components/layout/Sidebar.tsx`
+
+```
+import { NavLink } from "react-router-dom";
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+};
+
+const navigation = [
+  { label: "Dashboard", path: "/portal/dashboard" },
+  { label: "Admissions", path: "/portal/admissions" },
+  { label: "Students", path: "/portal/students" },
+  { label: "Academics", path: "/portal/academics" },
+  { label: "Attendance", path: "/portal/attendance" },
+  { label: "Timetable", path: "/portal/timetable" },
+  { label: "Examinations", path: "/portal/examinations" },
+  { label: "Results", path: "/portal/results" },
+  { label: "Certification", path: "/portal/certification" },
+  { label: "Finance", path: "/portal/finance" },
+  { label: "Documents", path: "/portal/documents" },
+  { label: "Library", path: "/portal/library" },
+  { label: "Reports", path: "/portal/reports" },
+  { label: "Settings", path: "/portal/settings" }
+];
+
+export function Sidebar({ open, onClose }: Props) {
+  return (
+    <aside className={`sidebar ${open ? "open" : "closed"}`}>
+      <div className="sidebar-brand">
+        <strong>HI-TECH COLLEGE</strong>
+        <small>Integrated Portal</small>
+      </div>
+
+      <nav aria-label="Main navigation">
+        {navigation.map(item => (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            onClick={onClose}
+            className={({ isActive }) =>
+              isActive ? "nav-link active" : "nav-link"
+            }
+          >
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+    </aside>
+  );
+}
+```
+
+This navigation is illustrative. In the integrated version, it must be generated from the authenticated user's permitted modules rather than showing every menu to every role.
+
+## **6. Dashboard for every user**
+
+| User                   | Dashboard information and primary actions                       |
+| ---------------------- | --------------------------------------------------------------- |
+| Super Admin            | System health, configuration, security, integration status      |
+| Admin                  | Institutional overview, users, workflows, operational reports   |
+| Principal              | Enrolment, performance, attendance, institutional KPIs          |
+| Deputy Principal       | Academic progress, teaching, attendance, departmental issues    |
+| Registrar              | Admissions, student registration, records, graduations          |
+| Finance Officer        | Fee balances, payments, receipts, reconciliation                |
+| HR                     | Staff records, leave, contracts, payroll workflow               |
+| HOD                    | Department enrolment, units, lecturers, attendance, performance |
+| Lecturer               | Classes, lesson plans, attendance, assignments, marking         |
+| Examination Officer    | Examination schedules, papers, moderation, results              |
+| Examination Supervisor | Live sessions, incidents, candidate status, intervention logs   |
+| Internal Moderator     | Assessment quality, moderation, marking discrepancies           |
+| Certification Officer  | Competencies, assessments, verification, certificates           |
+| Librarian              | Books, loans, returns, reservations, overdue items              |
+| ICT Admin              | Devices, support tickets, networks, software, access requests   |
+| Admissions Officer     | Applications, missing documents, interviews, offers             |
+| Student Affairs        | Student activities, welfare referrals, events                   |
+| Counsellor             | Restricted counselling appointments and case records            |
+| Procurement Officer    | Requests, quotations, orders, supplier workflow                 |
+| Storekeeper            | Stock, receipts, issues, stock counts                           |
+| Student                | Units, fees, attendance, timetable, exams, documents            |
+| Parent                 | Linked student's attendance, results, notices and fees          |
+| Alumni                 | Certificates, verification, alumni profile and services         |
+| Guest                  | Public information and authorised application tracking          |
+
+Each dashboard should have:
+
+- Role-specific statistics.
+- Pending tasks.
+- Recent notifications.
+- Upcoming events.
+- Quick actions.
+- Relevant charts and reports.
+- Search and filtering.
+- A responsive mobile layout.
+
+## **7. Complete module implementation catalogue**
+
+The following modules form the full platform scope.
+
+| Module                | Main functionality                                               |
+| --------------------- | ---------------------------------------------------------------- |
+| Public website        | Home, About, courses, admissions, campus, contacts               |
+| Authentication        | Invitations, email verification, password changes, sessions      |
+| User management       | Accounts, roles, permissions, account lifecycle                  |
+| Admissions            | Applications, review, interviews, offers, enrolment              |
+| Student information   | Profiles, biodata, guardians, academic history                   |
+| Academic registration | Programmes, units, semester registration, changes                |
+| Departments           | Departments, HODs, staff, courses, workloads                     |
+| Curriculum            | Units, outcomes, competency mapping, prerequisites               |
+| Timetable             | Lessons, rooms, trainers, clashes                                |
+| Attendance            | QR, manual, approved biometric integration, absence explanations |
+| Teaching              | Schemes, lesson plans, records of work, notes                    |
+| Assignments           | Submission, deadlines, grading, feedback                         |
+| Examinations          | Scheduling, papers, question bank, invigilation                  |
+| Assessment            | MCQ, essays, practicals, audio, language, software tasks         |
+| Marking               | Automated objective marking, rubrics, examiner approval          |
+| Moderation            | Second marking, sampling, moderation records                     |
+| Results               | Approval, transcripts, appeals, release                          |
+| Certification         | Competency pathways, assessments, award verification             |
+| Finance               | Invoices, fees, payments, refunds, reconciliation                |
+| M-Pesa                | STK Push, C2B, callbacks, payment verification                   |
+| HR                    | Recruitment, staff profiles, leave, contracts, payroll           |
+| E-learning            | Courses, learning materials, activities                          |
+| Library               | Catalogue, circulation, reservations, fines                      |
+| Document management   | Uploads, versions, approvals, sharing, archiving                 |
+| Communication         | Notices, SMS, email, portal notifications                        |
+| Events                | Calendar, registration, attendance, certificates                 |
+| Student welfare       | Referrals, support requests, controlled records                  |
+| Counselling           | Restricted appointments and confidential records                 |
+| Hostel                | Rooms, allocations, occupancy, maintenance                       |
+| Procurement           | Requisitions, quotations, purchase orders                        |
+| Inventory             | Assets, stock, issues, returns, stock audits                     |
+| ICT helpdesk          | Tickets, incidents, SLA, asset support                           |
+| Quality assurance     | Audits, inspections, corrective actions                          |
+| Reports               | Academic, finance, admissions, HR and operations                 |
+| Graduation            | Clearance, eligibility, graduation lists                         |
+| Alumni                | Graduate profiles, verification, engagement                      |
+| Research              | Projects, supervision, submissions                               |
+| Clubs and elections   | Membership, nominations, voting, results                         |
+| Multi-campus          | Campus configuration and data segregation                        |
+| Audit and security    | Logs, access history, session monitoring                         |
+
+## **8. Examination interface and marking**
+
+**Assessment marking preview**
+
+Illustrative
+
+**QUESTION 01 · MULTIPLE CHOICE**
+
+**Which component temporarily stores data for CPU processing?**
+
+A. RAM
+
+Correct · 2 marks
+
+B. Monitor
+
+C. Printer
+
+Incorrect
+
+Correct answer: A. RAM
+
+Awarded marks
+
+**2 / 2**
+
+Essay, long-answer and practical questions require rubrics, examiner comments and human approval. Colour indicators must be accompanied by text and symbols.
+
+The examination module must provide:
+
+1. Question bank and question categorisation.
+2. Multiple-choice, multiple-response and true/false.
+3. Matching, fill-in-the-blank and short answer.
+4. Long answer and essay.
+5. Numerical and calculation questions.
+6. Images, diagrams and file-based tasks.
+7. Listening, pronunciation and spelling.
+8. Practical software assessments.
+9. Candidate examination paper PDF.
+10. Examiner marking paper PDF.
+11. Marking scheme and model answers.
+12. Green correct and red incorrect indicators.
+13. Correct answers and awarded marks.
+14. Human marking and moderation.
+15. Results approval and publication.
+16. Examination incident reporting.
+17. Candidate session recovery and audit logs.
+
+## **9. Document management**
+
+Every module must use the central Document Management System instead of creating disconnected upload folders.
+
+Document categories include:
+
+- Admission and identification documents.
+- Academic certificates and transcripts.
+- Student registration documents.
+- Fee payment evidence.
+- Attendance explanations.
+- Assignments and practical submissions.
+- Lesson plans and schemes of work.
+- Examination papers and marking schemes.
+- Results and transcripts.
+- HR and staff documents.
+- Finance and procurement documents.
+- Library and e-learning resources.
+- Event and communication documents.
+
+Document statuses:
+
+`DRAFT → SUBMITTED → UNDER_REVIEW → APPROVED / REJECTED → ARCHIVED`
+
+Each document should retain its owner, category, linked record, version, access policy, uploader, approval history, expiry date and audit trail.
+
+## **10. Responsive styling**
+
+### `apps/web/src/styles/responsive.css`
+
+```
+.portal-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  background: var(--brand-primary);
+  color: white;
+  transition: transform 0.2s ease;
+}
+
+.sidebar-brand {
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+}
+
+.nav-link {
+  padding: 12px 14px;
+  margin-bottom: 4px;
+  color: white;
+  border-radius: 8px;
+}
+
+.nav-link.active,
+.nav-link:hover {
+  background: rgba(255,255,255,.15);
+}
+
+.portal-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.portal-content {
+  padding: 24px;
+}
+
+@media (max-width: 1024px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    z-index: 100;
+    inset: 0 auto 0 0;
+    height: 100vh;
+  }
+
+  .sidebar.closed {
+    transform: translateX(-100%);
+  }
+
+  .portal-content,
+  .page-container {
+    padding: 14px;
+  }
+
+  .grid-4,
+  .grid-3,
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+```
+
+## **11. Implementation and quality requirements**
+
+The integrated application must pass these checks before a module is declared complete:
+
+| Area          | Required verification                        |
+| ------------- | -------------------------------------------- |
+| TypeScript    | No new type errors                           |
+| React         | No broken imports or invalid hooks           |
+| Routing       | Protected routes and correct role access     |
+| API           | Validated request and response contracts     |
+| Database      | Compatible migrations and constraints        |
+| Security      | Server-side permission enforcement           |
+| Uploads       | File type, size, ownership and access checks |
+| Finance       | Verified callbacks and duplicate protection  |
+| Examinations  | Marking, moderation and approval workflows   |
+| Mobile        | Responsive screens and navigation            |
+| Accessibility | Keyboard, focus and semantic controls        |
+| Testing       | Unit, integration and end-to-end tests       |
+
+## **12. Implementation sequence**
+
+1. **Phase 1 — Foundation and UI redesign**
+
+   Shared components, design tokens, authentication shell, layouts, routing and navigation.
+2. **Phase 2 — All role dashboards**
+
+   Dashboard widgets, task queues, role-specific navigation and permission enforcement.
+3. **Phase 3 — Admissions and student information**
+
+   Applications, registration, student records, guardian accounts and academic lifecycle.
+4. **Phase 4 — Academic management**
+
+   Departments, curriculum, units, timetables, teaching records and attendance.
+5. **Phase 5 — Examination and assessment**
+
+   Question bank, exam delivery, marking, PDFs, moderation and results.
+6. **Phase 6 — Certification**
+
+   Competency pathways, assessment, verification, QR certificates and renewals.
+7. **Phase 7 — Finance and HR**
+
+   Fees, M-Pesa, accounting workflows, staff records, leave and payroll.
+8. **Phase 8 — Documents and communication**
+
+   Central DMS, approvals, notifications, events and messaging.
+9. **Phase 9 — Student services and institutional operations**
+
+   Library, e-learning, welfare, counselling, hostel, procurement and inventory.
+10. **Phase 10 — Reporting, security and final verification**
+
+    Analytics, audit, multi-campus controls, performance and end-to-end tests.
+
+**Important:** The code above establishes the UI foundation and module specification. It does not implement every backend endpoint or connect every screen to your existing database. I will not label those features as implemented until they have been integrated and tested.
+
+**Next required input:** Upload your latest `HIGHTECH-main.zip` so the full implementation can be written against your actual files, with exact paths and corrected code.

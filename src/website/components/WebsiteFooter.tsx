@@ -26,6 +26,10 @@ import {
 } from "lucide-react";
 import { COLLEGE_INFO } from "../../data/college";
 import { websiteApi } from "../../modules/website/website-api";
+const hitechCampusImg = new URL(
+  "../../assets/images/hitech_innovation_campus_1794981896251.jpg",
+  import.meta.url
+).href;
 
 export interface FooterNavTarget {
   page: string;
@@ -320,7 +324,8 @@ export default function WebsiteFooter({
 
           {/* Column 2: Quick Links */}
           <section className="xl:col-span-2">
-            <h3 className="min-h-[46px] border-b border-white/25 border-l-4 border-l-[#e30620] pl-3.5 pb-2.5 mb-5 flex items-center gap-2.5 text-lg font-extrabold">
+            <h3 className="min-h-[46px] border-b border-white/25 pb-2.5 mb-5 flex items-center gap-2.5 text-lg font-extrabold">
+              <span aria-hidden="true" className="w-1 h-5 rounded-full bg-[#e30620] shrink-0" />
               <GraduationCap className="w-5 h-5 text-white shrink-0" />
               <span>Quick Links</span>
             </h3>
@@ -349,7 +354,8 @@ export default function WebsiteFooter({
 
           {/* Column 3: Our Services */}
           <section className="xl:col-span-2">
-            <h3 className="min-h-[46px] border-b border-white/25 border-l-4 border-l-[#e30620] pl-3.5 pb-2.5 mb-5 flex items-center gap-2.5 text-lg font-extrabold">
+            <h3 className="min-h-[46px] border-b border-white/25 pb-2.5 mb-5 flex items-center gap-2.5 text-lg font-extrabold">
+              <span aria-hidden="true" className="w-1 h-5 rounded-full bg-[#e30620] shrink-0" />
               <Settings className="w-5 h-5 text-white shrink-0" />
               <span>Our Services</span>
             </h3>
@@ -375,7 +381,8 @@ export default function WebsiteFooter({
 
           {/* Column 4: Contact Us, Campus Card & Newsletter */}
           <section className="xl:col-span-4 space-y-6">
-            <h3 className="min-h-[46px] border-b border-white/25 border-l-4 border-l-[#e30620] pl-3.5 pb-2.5 flex items-center gap-2.5 text-lg font-extrabold">
+            <h3 className="min-h-[46px] border-b border-white/25 pb-2.5 flex items-center gap-2.5 text-lg font-extrabold">
+              <span aria-hidden="true" className="w-1 h-5 rounded-full bg-[#e30620] shrink-0" />
               <Phone className="w-5 h-5 text-white shrink-0" />
               <span>Contact Us</span>
             </h3>
@@ -454,7 +461,7 @@ export default function WebsiteFooter({
                 >
                   {!campusImageError ? (
                     <img
-                      src="/src/assets/images/hitech_innovation_campus_1794981896251.jpg"
+                      src={hitechCampusImg}
                       alt="HI-TECH College campus and students"
                       referrerPolicy="no-referrer"
                       loading="lazy"

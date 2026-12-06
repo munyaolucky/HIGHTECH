@@ -55,6 +55,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
               </p>
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <button
+                  type="button"
                   onClick={onOpenPortalModal}
                   className="bg-[#d92332] hover:bg-[#b81d2a] text-white px-5 py-2.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
                 >
@@ -62,6 +63,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
                   <span>Launch Student Portal Now</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => onNavigate("portal-guide")}
                   className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
@@ -102,26 +104,26 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-[#d92332] mb-1">
+            <p className="text-xs font-semibold text-[#d92332] dark:text-red-400 mb-1">
               Accredited TVET Qualifications
             </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight text-balance">
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight text-balance">
               Featured Academic Programmes
             </h2>
-            <p className="text-slate-600 text-sm mt-1 max-w-xl">
+            <p className="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xl">
               Curricula designed in consultation with industry leaders, examined by TVET CDACC, KNEC, and KASNEB.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
-            <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200 text-xs">
+            <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
               <button
                 type="button"
                 onClick={() => setCourseLayout("scroll")}
                 className={`px-3 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   courseLayout === "scroll"
-                    ? "bg-white text-[#153b70] shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white dark:bg-slate-900 text-[#153b70] dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 ScrollView Carousel
@@ -131,8 +133,8 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
                 onClick={() => setCourseLayout("grid")}
                 className={`px-3 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   courseLayout === "grid"
-                    ? "bg-white text-[#153b70] shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white dark:bg-slate-900 text-[#153b70] dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 Grid View
@@ -140,8 +142,9 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
             </div>
 
             <button
+              type="button"
               onClick={() => onNavigate("academics")}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#153b70] hover:text-[#0f274a] transition whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#153b70] dark:text-blue-300 hover:text-[#0f274a] dark:hover:text-white transition whitespace-nowrap shrink-0"
             >
               <span>View All {COURSES_CATALOGUE.length} Programmes</span>
               <ArrowRight className="w-4 h-4" />
@@ -155,7 +158,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
             direction="horizontal"
             snap
             showArrows
-            fadeColor="from-slate-50"
+            fadeColor="from-slate-50 dark:from-[#0b1424]"
             ariaLabel="Academic programmes horizontal showcase"
           >
             <div className="flex gap-5 pb-3 px-1">
@@ -191,57 +194,57 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
       </section>
 
       {/* Why Choose HI-TECH College */}
-      <section className="bg-slate-100 py-16 border-y border-slate-200">
+      <section className="bg-slate-100 dark:bg-slate-900/60 py-16 border-y border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
-            <span className="text-xs font-semibold text-[#d92332]">
+            <span className="text-xs font-semibold text-[#d92332] dark:text-red-400">
               Institutional Advantages
             </span>
-            <h2 className="text-3xl font-bold text-slate-900 tracking-tight text-balance">
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight text-balance">
               Why Choose HI-TECH College?
             </h2>
-            <p className="text-slate-600 text-sm">
+            <p className="text-slate-600 dark:text-slate-300 text-sm">
               We bridge the gap between classroom theory and enterprise technology readiness through high-standard TVET training.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#153b70] flex items-center justify-center font-bold">
-                <ShieldCheck className="w-6 h-6 text-blue-700" />
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="w-12 h-12 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-[#153b70] dark:text-blue-300 flex items-center justify-center font-bold">
+                <ShieldCheck className="w-6 h-6 text-blue-700 dark:text-blue-400" />
               </div>
-              <h3 className="font-bold text-slate-900 text-base">TVETA & CDACC Accredited</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Fully registered by the Ministry of Education & TVETA. Nationally recognized certifications accepted across public and private sectors.
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">TVETA &amp; CDACC Accredited</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Fully registered by the Ministry of Education &amp; TVETA. Nationally recognized certifications accepted across public and private sectors.
               </p>
             </div>
 
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-lg bg-red-50 text-red-600 flex items-center justify-center font-bold">
-                <Cpu className="w-6 h-6 text-[#d92332]" />
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="w-12 h-12 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-600 flex items-center justify-center font-bold">
+                <Cpu className="w-6 h-6 text-[#d92332] dark:text-red-400" />
               </div>
-              <h3 className="font-bold text-slate-900 text-base">38+ Modern Computing Labs</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">38+ Modern Computing Labs</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 Equipped with high-performance workstations, Cisco networking racks, AI GPU environments, and hardware diagnostics bays.
               </p>
             </div>
 
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                <Lock className="w-6 h-6 text-emerald-600" />
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="w-12 h-12 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center font-bold">
+                <Lock className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
               </div>
-              <h3 className="font-bold text-slate-900 text-base">Integrated Digital ERP</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">Integrated Digital ERP</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 Real-time Student Portal for online unit registration, M-Pesa STK payments, e-transcripts, CBT exam practice, and library reservations.
               </p>
             </div>
 
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
-                <Award className="w-6 h-6 text-purple-600" />
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="w-12 h-12 rounded-lg bg-purple-50 dark:bg-purple-950/50 text-purple-600 flex items-center justify-center font-bold">
+                <Award className="w-6 h-6 text-purple-600 dark:text-purple-400" />
               </div>
-              <h3 className="font-bold text-slate-900 text-base">100% Industry Attachment</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">100% Industry Attachment</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 Active partnerships with over 180 leading technology firms, telecom providers, banks, and public corporations for guaranteed attachment.
               </p>
             </div>
@@ -253,16 +256,17 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-[#d92332] mb-1">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#d92332] dark:text-red-400 mb-1">
               Campus Updates
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              News & Academic Notices
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              News &amp; Academic Notices
             </h2>
           </div>
           <button
+            type="button"
             onClick={() => onNavigate("news")}
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#153b70] hover:text-[#0f274a] transition self-start"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#153b70] dark:text-blue-300 hover:text-[#0f274a] dark:hover:text-white transition self-start"
           >
             <span>Read All News</span>
             <ArrowRight className="w-4 h-4" />
@@ -271,14 +275,15 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {latestNews.map((article) => (
-            <div
+            <button
+              type="button"
               key={article.id}
               onClick={() => onNavigate("news")}
-              className="bg-white border border-slate-200 rounded-xl p-5 hover:border-blue-400 hover:shadow-md transition cursor-pointer flex flex-col justify-between"
+              className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md transition cursor-pointer flex flex-col justify-between"
             >
-              <div className="space-y-3">
+              <div className="space-y-3 w-full">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                  <span className="font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded">
                     {article.category}
                   </span>
                   <span className="text-slate-400 flex items-center gap-1">
@@ -286,46 +291,46 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
                     {article.publishedDate}
                   </span>
                 </div>
-                <h3 className="font-bold text-slate-900 text-sm hover:text-[#153b70] transition leading-snug">
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm hover:text-[#153b70] dark:hover:text-blue-300 transition leading-snug">
                   {article.title}
                 </h3>
-                <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-3 leading-relaxed">
                   {article.summary}
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#153b70]">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-[#153b70] dark:text-blue-300 w-full mt-4">
                 <span>Read Full Notice</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </section>
 
       {/* Frequently Asked Questions Preview */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 space-y-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-10 space-y-6">
           <div className="text-center max-w-xl mx-auto space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#d92332]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#d92332] dark:text-red-400">
               Student Enquiries
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
               Frequently Asked Questions
             </h2>
-            <p className="text-slate-600 text-xs">
+            <p className="text-slate-600 dark:text-slate-300 text-xs">
               Quick answers to the most common questions regarding admissions, registration numbers, and portal access.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
             {FAQS_LIST.slice(0, 4).map((faq, idx) => (
-              <div key={idx} className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                <h4 className="font-bold text-xs sm:text-sm text-slate-900 flex items-start gap-2">
-                  <HelpCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <div key={idx} className="bg-slate-50 dark:bg-slate-800/70 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white flex items-start gap-2">
+                  <HelpCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                   <span>{faq.question}</span>
                 </h4>
-                <p className="text-xs text-slate-600 pl-6 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-300 pl-6 leading-relaxed">
                   {faq.answer}
                 </p>
               </div>
@@ -334,10 +339,11 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
 
           <div className="text-center pt-2">
             <button
+              type="button"
               onClick={() => onNavigate("resources")}
-              className="text-xs font-bold text-[#153b70] hover:underline"
+              className="text-xs font-bold text-[#153b70] dark:text-blue-300 hover:underline"
             >
-              View More FAQs & Downloadable Resources →
+              View More FAQs &amp; Downloadable Resources →
             </button>
           </div>
         </div>
@@ -357,6 +363,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
 
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button
+              type="button"
               onClick={() => onNavigate("apply")}
               className="bg-[#d92332] hover:bg-[#b81d2a] text-white px-7 py-3 rounded-lg font-bold text-sm tracking-wide transition shadow-lg flex items-center gap-2"
             >
@@ -364,6 +371,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={onOpenPortalModal}
               className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3 rounded-lg font-semibold text-sm transition"
             >

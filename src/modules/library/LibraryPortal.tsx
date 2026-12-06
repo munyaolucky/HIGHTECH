@@ -202,6 +202,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
             </button>
           )}
           <button
+            type="button"
             onClick={() => setShowIssueModal(true)}
             className="px-4 py-2 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] text-xs font-bold rounded-xl flex items-center gap-2 shadow"
           >
@@ -222,6 +223,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
       {/* TABS */}
       <div className="flex items-center gap-2 border-b border-slate-200">
         <button
+          type="button"
           onClick={() => setActiveTab("catalogue")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "catalogue"
@@ -232,6 +234,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
           <BookMarked size={16} /> Physical Books Catalogue ({books.length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("circulation")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "circulation"
@@ -242,6 +245,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
           <Clock size={16} /> Borrowing &amp; Returns Circulation ({loans.filter((l) => l.status === "BORROWED").length} Active)
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("digital")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "digital"
@@ -374,6 +378,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                   <td className="p-4 text-right">
                     {loan.status === "BORROWED" && (
                       <button
+                        type="button"
                         onClick={() => handleReturnBook(loan.id)}
                         className="px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded"
                       >
@@ -412,6 +417,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-between">
                   <span className="text-[11px] text-slate-500">{res.downloadsCount} reads</span>
                   <button
+                    type="button"
                     onClick={() => setReadingResource(res)}
                     className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
                   >
@@ -441,7 +447,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 <Barcode size={20} className="text-blue-600" />
                 Issue Book at Circulation Desk
               </h3>
-              <button onClick={() => setShowIssueModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" aria-label="Close modal" onClick={() => setShowIssueModal(false)} className="text-slate-400 hover:text-slate-600">
                 ✕
               </button>
             </div>
@@ -522,7 +528,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 <h3 className="text-base font-bold text-slate-900">{readingResource.title}</h3>
                 <p className="text-xs text-slate-500">Author: {readingResource.author}</p>
               </div>
-              <button onClick={() => setReadingResource(null)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" aria-label="Close reader" onClick={() => setReadingResource(null)} className="text-slate-400 hover:text-slate-600">
                 ✕
               </button>
             </div>
@@ -542,6 +548,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
 
             <div className="flex justify-end gap-3 pt-2">
               <button
+                type="button"
                 onClick={() => {
                   setReadingResource(null);
                   setLibraryBanner(`Downloaded verified PDF resource: "${readingResource.title}"`);
@@ -551,6 +558,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 <Download size={15} /> Download PDF ({readingResource.fileSize})
               </button>
               <button
+                type="button"
                 onClick={() => setReadingResource(null)}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold"
               >

@@ -72,7 +72,10 @@ export default function ResetPasswordPage({
         </div>
 
         {error && (
-          <div className="rounded-xl border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs text-red-800 dark:text-red-200 flex items-center gap-2">
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs text-red-800 dark:text-red-200 flex items-center gap-2"
+          >
             <ShieldAlert size={15} className="shrink-0" />
             <span>{error}</span>
           </div>
@@ -97,10 +100,14 @@ export default function ResetPasswordPage({
           <form onSubmit={handleSubmit} className="space-y-4">
             {!initialToken && (
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <label
+                  htmlFor="reset-token"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
                   Recovery Token
                 </label>
                 <input
+                  id="reset-token"
                   type="text"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
@@ -112,11 +119,15 @@ export default function ResetPasswordPage({
             )}
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <label
+                htmlFor="reset-new-password"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+              >
                 New Password
               </label>
               <div className="relative">
                 <input
+                  id="reset-new-password"
                   type={showPasswords ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -137,10 +148,14 @@ export default function ResetPasswordPage({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <label
+                htmlFor="reset-confirm-password"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+              >
                 Confirm Password
               </label>
               <input
+                id="reset-confirm-password"
                 type={showPasswords ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

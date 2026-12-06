@@ -318,6 +318,7 @@ export default function ChatbotAdminPortal() {
 
           <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={refreshData}
               className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 border border-white/10 transition-colors"
             >
@@ -325,6 +326,7 @@ export default function ChatbotAdminPortal() {
               <span>Refresh Desk</span>
             </button>
             <button
+              type="button"
               onClick={handleOpenNewArticle}
               className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#092c60] text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors"
             >
@@ -337,6 +339,7 @@ export default function ChatbotAdminPortal() {
         {/* Tab Navigation Navigation Bar */}
         <div className="mt-8 flex flex-wrap gap-2 border-t border-white/10 pt-4">
           <button
+            type="button"
             onClick={() => setActiveTab('knowledge')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'knowledge'
@@ -349,6 +352,7 @@ export default function ChatbotAdminPortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('escalations')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'escalations'
@@ -361,6 +365,7 @@ export default function ChatbotAdminPortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('analytics')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'analytics'
@@ -373,6 +378,7 @@ export default function ChatbotAdminPortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('settings')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               activeTab === 'settings'
@@ -408,6 +414,7 @@ export default function ChatbotAdminPortal() {
               </span>
               {(['ALL', 'PUBLISHED', 'DRAFT', 'ARCHIVED'] as const).map((st) => (
                 <button
+                  type="button"
                   key={st}
                   onClick={() => setKbStatusFilter(st)}
                   className={`px-2.5 py-1 text-xs rounded-lg font-bold transition-colors ${
@@ -483,12 +490,14 @@ export default function ChatbotAdminPortal() {
 
                   <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => handleToggleArticleStatus(art.id, art.status)}
                       className="px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"
                     >
                       {art.status === 'PUBLISHED' ? 'Unpublish' : 'Publish'}
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleEditArticle(art)}
                       className="p-1.5 rounded text-blue-700 hover:bg-blue-50"
                       title="Edit Article"
@@ -551,6 +560,7 @@ export default function ChatbotAdminPortal() {
                 const count = escalations.filter((e) => e.status === st).length;
                 return (
                   <button
+                    type="button"
                     key={st}
                     onClick={() => setEscStatusFilter(escStatusFilter === st ? 'ALL' : st)}
                     className={`p-2 rounded-lg text-center transition-all ${
@@ -570,6 +580,7 @@ export default function ChatbotAdminPortal() {
             <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 overflow-x-auto text-xs">
               <span className="text-[11px] font-bold text-slate-500 shrink-0">Dept:</span>
               <button
+                type="button"
                 onClick={() => setEscDeptFilter('ALL')}
                 className={`px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${
                   escDeptFilter === 'ALL'
@@ -582,6 +593,7 @@ export default function ChatbotAdminPortal() {
               {(['ADMISSIONS', 'FINANCE', 'ACADEMICS', 'EXAMINATIONS', 'ICT_SUPPORT', 'GENERAL'] as const).map(
                 (dep) => (
                   <button
+                    type="button"
                     key={dep}
                     onClick={() => setEscDeptFilter(dep)}
                     className={`px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${
@@ -617,7 +629,7 @@ export default function ChatbotAdminPortal() {
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-black ${
                           esc.status === 'PENDING'
-                            ? 'bg-amber-100 text-amber-800 animate-pulse'
+                            ? 'bg-amber-100 text-amber-800'
                             : esc.status === 'ASSIGNED'
                             ? 'bg-blue-100 text-blue-800'
                             : esc.status === 'RESOLVED'
@@ -692,6 +704,7 @@ export default function ChatbotAdminPortal() {
                   <div className="flex items-center gap-2 shrink-0">
                     {selectedEscalation.status !== 'RESOLVED' && (
                       <button
+                        type="button"
                         onClick={() => handleAssignToMe(selectedEscalation)}
                         className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#153B70] text-white hover:bg-[#092c60] flex items-center gap-1 shadow-xs"
                       >
@@ -790,18 +803,21 @@ export default function ChatbotAdminPortal() {
 
                   <div className="flex items-center justify-end gap-2">
                     <button
+                      type="button"
                       onClick={() => handleUpdateEscalationStatus('REJECTED')}
                       className="px-3.5 py-2 rounded-lg text-xs font-bold text-rose-700 hover:bg-rose-50 border border-rose-200 transition-colors"
                     >
                       Reject / Invalid
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleUpdateEscalationStatus('ASSIGNED')}
                       className="px-3.5 py-2 rounded-lg text-xs font-bold text-blue-800 hover:bg-blue-50 border border-blue-200 transition-colors"
                     >
                       Keep In Review
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleUpdateEscalationStatus('RESOLVED')}
                       className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center gap-1 shadow-xs"
                     >
@@ -928,12 +944,12 @@ export default function ChatbotAdminPortal() {
                           {count} tickets ({pct}%)
                         </span>
                       </div>
-                      <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-[#153B70] to-blue-500 rounded-full transition-all duration-500"
-                          style={{ width: `${Math.max(pct, count > 0 ? 8 : 0)}%` }}
-                        />
-                      </div>
+                      <progress
+                        value={Math.max(pct, count > 0 ? 8 : 0)}
+                        max={100}
+                        aria-label={`${dept.replace('_', ' ')} escalation share`}
+                        className="ht-progress ht-progress--primary"
+                      />
                     </div>
                   );
                 })}
@@ -987,6 +1003,7 @@ export default function ChatbotAdminPortal() {
                     <div className="shrink-0 flex items-center gap-1.5">
                       {!fb.resolved ? (
                         <button
+                          type="button"
                           onClick={() => handleConvertFallback(fb)}
                           className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#153B70] text-white hover:bg-[#092c60] flex items-center gap-1 shadow-2xs"
                         >
@@ -1156,6 +1173,8 @@ export default function ChatbotAdminPortal() {
                 </h4>
               </div>
               <button
+                type="button"
+                aria-label="Close article modal"
                 onClick={() => setIsArticleModalOpen(false)}
                 className="text-white/70 hover:text-white"
               >

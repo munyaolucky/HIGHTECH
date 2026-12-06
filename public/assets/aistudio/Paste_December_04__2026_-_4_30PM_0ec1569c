@@ -1,0 +1,1051 @@
+# HI-TECH College --- Complete UI Redesign Codebase
+
+## 10,000+ line Markdown implementation pack
+
+**Project:** HI-TECH College Integrated Digital Academic & Certification
+Platform\
+**Frontend baseline:** React 19, TypeScript, Vite, Lucide React\
+**Backend/database preservation:** Existing Express APIs and Drizzle
+ORM/PostgreSQL\
+**Design identity:** Navy, blue, red and cream; Inter typography;
+responsive desktop/tablet/mobile.
+
+> Integration notice: This is a source-code implementation pack and
+> migration blueprint. It is not a verified patch against the latest
+> repository archive. Preserve existing routes, API contracts,
+> authentication providers, Drizzle schema and business rules. Reconcile
+> names and imports with the current repository before replacing
+> existing files. Do not treat placeholder API adapters as production
+> endpoints.
+
+## Table of contents
+
+1.  Integration and safety rules
+2.  Design tokens and global styles
+3.  Shared UI primitives
+4.  Permission-aware portal shell
+5.  Navigation registry
+6.  API client and query-state helpers
+7.  Form validation and accessible fields
+8.  Dashboard and data-table patterns
+9.  Authentication and account activation UI
+10. Public website UI
+11. Role-based dashboard modules
+12. Academic and admissions UI
+13. Examinations and certification UI
+14. Finance, HR and operations UI
+15. Student, parent and welfare UI
+16. Documents, library, events and communications
+17. Reports, settings and notifications
+18. Error boundaries and empty/loading states
+19. Responsive and accessibility checks
+20. Integration, build and regression checklist
+
+## Suggested destination structure
+
+``` text
+src/
+  app/
+    AppProviders.tsx
+    AppErrorBoundary.tsx
+    routeRegistry.ts
+  components/
+    PortalShell.tsx
+    ui/
+      Button.tsx
+      Card.tsx
+      DataTable.tsx
+      Dialog.tsx
+      EmptyState.tsx
+      ErrorState.tsx
+      Field.tsx
+      PageHeader.tsx
+      Skeleton.tsx
+      StatusBadge.tsx
+  config/
+    designTokens.ts
+    navigation.ts
+  features/
+    auth/
+    admissions/
+    students/
+    academics/
+    registration/
+    teaching/
+    attendance/
+    examinations/
+    certification/
+    finance/
+    hr/
+    library/
+    documents/
+    welfare/
+    events/
+    reports/
+    settings/
+  lib/
+    apiClient.ts
+    permissions.ts
+    validation.ts
+  styles/
+    hitech.css
+```
+
+## 1. Integration and safety rules
+
+-   Use the existing authenticated session. Do not create a second
+    authentication provider.
+-   Use canonical backend permission strings. UI visibility is not
+    authorization.
+-   Every protected API route must enforce authorization on the server.
+-   Use the existing Drizzle models and migrations. Do not introduce
+    Prisma.
+-   Keep financial, HR, counselling and disciplinary records separately
+    permissioned.
+-   Do not hardcode staff, student, campus, financial or examination
+    data.
+-   Never put access tokens, passwords, secrets or private records in
+    browser logs.
+-   Every destructive operation requires confirmation and server-side
+    authorization.
+-   Use the existing route registry; do not silently invent new route
+    paths.
+-   Display real loading, empty, error and permission-denied states.
+-   All user-facing dates and currency must be formatted using
+    institution configuration.
+-   All tables must have stable row keys and keyboard-accessible
+    actions.
+-   Forms must show field-level validation and server errors.
+-   API mutations must prevent duplicate submission.
+-   Keep audit history for official student, finance, HR and examination
+    changes.
+
+## 2. Design tokens
+
+### `src/config/designTokens.ts`
+
+``` ts
+export const designTokens = {
+  color: {
+    navy: "#102D50",
+    navyStrong: "#0B2039",
+    blue: "#1769AA",
+    red: "#A92F3D",
+    cream: "#F5EBDD",
+    gold: "#D8A441",
+    success: "#18794E",
+    warning: "#9A6200",
+    danger: "#B42332",
+    info: "#1769AA",
+  },
+  radius: {
+    small: "7px",
+    medium: "11px",
+    large: "16px",
+    extraLarge: "22px",
+  },
+  sidebarWidth: "258px",
+  topbarHeight: "70px",
+  contentMaxWidth: "1600px",
+  fontFamily: 'Inter, "Plus Jakarta Sans", system-ui, sans-serif',
+} as const;
+
+export type DesignTokens = typeof designTokens;
+```
+
+### `src/styles/hitech.css`
+
+``` css
+:root {
+  --ht-navy: #102d50;
+  --ht-navy-strong: #0b2039;
+  --ht-blue: #1769aa;
+  --ht-blue-soft: #eaf3fb;
+  --ht-red: #a92f3d;
+  --ht-red-soft: #fff0f1;
+  --ht-cream: #f5ebdd;
+  --ht-gold: #d8a441;
+  --ht-bg: #f4f6fa;
+  --ht-surface: #fff;
+  --ht-surface-muted: #f8fafc;
+  --ht-border: #e1e7ef;
+  --ht-text: #172b43;
+  --ht-text-secondary: #53657a;
+  --ht-text-muted: #718096;
+  --ht-success: #18794e;
+  --ht-success-bg: #eaf7ef;
+  --ht-warning: #9a6200;
+  --ht-warning-bg: #fff7e5;
+  --ht-danger: #b42332;
+  --ht-danger-bg: #fff0f1;
+  --ht-info: #1769aa;
+  --ht-info-bg: #eaf3fb;
+  --ht-radius-sm: 7px;
+  --ht-radius-md: 11px;
+  --ht-radius-lg: 16px;
+  --ht-radius-xl: 22px;
+  --ht-shadow-sm: 0 1px 3px rgb(16 45 80 / 5%);
+  --ht-shadow-md: 0 8px 24px rgb(16 45 80 / 7%);
+  --ht-sidebar-width: 258px;
+  --ht-topbar-height: 70px;
+  font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+  --ht-bg: #0b1424;
+  --ht-surface: #111e32;
+  --ht-surface-muted: #17263d;
+  --ht-border: #283a54;
+  --ht-text: #edf3fa;
+  --ht-text-secondary: #bdcadd;
+  --ht-text-muted: #91a3ba;
+  --ht-blue-soft: #142f4c;
+  --ht-red-soft: #3b2029;
+  --ht-success-bg: #15372b;
+  --ht-warning-bg: #3b301b;
+  --ht-danger-bg: #3b2029;
+  --ht-info-bg: #142f4c;
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--ht-bg);
+  color: var(--ht-text);
+  font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .58; }
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; }
+:focus-visible { outline: 3px solid var(--ht-blue); outline-offset: 3px; }
+::selection { background: var(--ht-blue); color: #fff; }
+.portal-shell { min-height: 100vh; display: flex; background: var(--ht-bg); }
+.portal-sidebar {
+  position: fixed; z-index: 50; inset: 0 auto 0 0;
+  display: flex; width: var(--ht-sidebar-width); flex-direction: column;
+  background: var(--ht-navy); color: #fff;
+}
+.portal-brand {
+  min-height: var(--ht-topbar-height); display: flex; align-items: center;
+  gap: 12px; padding: 14px 19px; border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+.portal-brand-mark {
+  display: grid; width: 39px; height: 39px; flex: 0 0 39px;
+  place-items: center; border-radius: 10px; background: #fff;
+  color: var(--ht-navy); font-family: Georgia, serif; font-weight: 800;
+}
+.portal-brand-copy strong { display: block; font-size: 12px; letter-spacing: .08em; }
+.portal-brand-copy span { display: block; color: #c4d2e1; font-size: 9px; letter-spacing: .1em; }
+.portal-sidebar-scroll { flex: 1; overflow-y: auto; padding: 16px 12px 24px; }
+.portal-nav-section {
+  margin: 15px 0 8px; padding: 0 11px; color: #9fb2c8;
+  font-size: 9px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase;
+}
+.portal-nav-link {
+  display: flex; min-height: 42px; align-items: center; gap: 11px;
+  margin: 3px 0; padding: 9px 11px; border: 1px solid transparent;
+  border-radius: 8px; color: #d4deea; font-size: 12px; font-weight: 600;
+}
+.portal-nav-link:hover { background: rgb(255 255 255 / 9%); color: #fff; }
+.portal-nav-link.active { background: #fff; color: var(--ht-navy); font-weight: 800; }
+.portal-main { width: calc(100% - var(--ht-sidebar-width)); min-width: 0; margin-left: var(--ht-sidebar-width); }
+.portal-topbar {
+  position: sticky; z-index: 40; top: 0; display: flex; min-height: var(--ht-topbar-height);
+  align-items: center; justify-content: space-between; gap: 16px; padding: 0 28px;
+  border-bottom: 1px solid var(--ht-border); background: var(--ht-surface);
+}
+.portal-content { width: min(100%, 1600px); margin: 0 auto; padding: 27px 29px 44px; }
+.portal-page-heading { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 23px; }
+.portal-page-heading h1 { margin: 0; font-size: clamp(21px, 2.2vw, 27px); font-weight: 800; letter-spacing: -.04em; }
+.portal-page-heading p { margin: 6px 0 0; color: var(--ht-text-secondary); font-size: 12px; }
+.ht-grid { display: grid; gap: 16px; }
+.ht-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ht-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ht-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ht-card { min-width: 0; border: 1px solid var(--ht-border); border-radius: var(--ht-radius-lg); background: var(--ht-surface); box-shadow: var(--ht-shadow-sm); }
+.ht-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 18px; border-bottom: 1px solid var(--ht-border); }
+.ht-card-header h2 { margin: 0; font-size: 13px; font-weight: 800; }
+.ht-card-body { padding: 18px; }
+.ht-stat-card { display: flex; min-height: 112px; gap: 13px; padding: 17px; border: 1px solid var(--ht-border); border-radius: var(--ht-radius-lg); background: var(--ht-surface); }
+.ht-stat-icon { display: grid; width: 39px; height: 39px; flex: 0 0 39px; place-items: center; border-radius: 10px; background: var(--ht-blue-soft); color: var(--ht-blue); }
+.ht-stat-label { color: var(--ht-text-secondary); font-size: 11px; font-weight: 600; }
+.ht-stat-value { display: block; margin-top: 5px; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ht-button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; border: 1px solid transparent; border-radius: 8px; font-size: 11px; font-weight: 800; }
+.ht-button-primary { background: var(--ht-navy); color: #fff; }
+.ht-button-primary:hover { background: var(--ht-blue); }
+.ht-button-secondary { border-color: var(--ht-border); background: var(--ht-surface); color: var(--ht-text); }
+.ht-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ht-field { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+.ht-field label { font-size: 11px; font-weight: 800; }
+.ht-field input, .ht-field select, .ht-field textarea {
+  width: 100%; min-height: 40px; padding: 9px 11px; border: 1px solid var(--ht-border);
+  border-radius: 8px; background: var(--ht-surface); color: var(--ht-text); font-size: 12px;
+}
+.ht-field textarea { min-height: 105px; resize: vertical; }
+.ht-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--ht-border); border-radius: var(--ht-radius-md); background: var(--ht-surface); }
+.ht-table { width: 100%; border-collapse: collapse; text-align: left; }
+.ht-table th { padding: 12px 14px; background: var(--ht-surface-muted); color: var(--ht-text-secondary); font-size: 10px; text-transform: uppercase; }
+.ht-table td { padding: 13px 14px; border-top: 1px solid var(--ht-border); font-size: 11px; }
+.ht-badge { display: inline-flex; min-height: 23px; align-items: center; padding: 3px 8px; border-radius: 99px; background: var(--ht-info-bg); color: var(--ht-info); font-size: 9px; font-weight: 800; }
+.ht-badge-success { background: var(--ht-success-bg); color: var(--ht-success); }
+.ht-badge-warning { background: var(--ht-warning-bg); color: var(--ht-warning); }
+.ht-badge-danger { background: var(--ht-danger-bg); color: var(--ht-danger); }
+.ht-empty-state { display: grid; min-height: 190px; place-items: center; padding: 25px; color: var(--ht-text-secondary); text-align: center; }
+.ht-alert { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; border: 1px solid var(--ht-border); border-radius: 10px; background: var(--ht-surface-muted); font-size: 11px; }
+@media (max-width: 1100px) { .ht-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .portal-content { padding: 22px; } }
+@media (max-width: 760px) {
+  .portal-sidebar { transform: translateX(-100%); transition: transform .2s ease; }
+  .portal-sidebar.is-open { transform: translateX(0); }
+  .portal-main { width: 100%; margin-left: 0; }
+  .portal-content { padding: 18px 14px 32px; }
+  .portal-page-heading { flex-direction: column; }
+  .ht-grid-3, .ht-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ht-form-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .ht-grid-2, .ht-grid-3, .ht-grid-4 { grid-template-columns: 1fr; }
+  .portal-page-heading h1 { font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+```
+
+### `src/components/ui/Button.tsx`
+
+``` tsx
+import React from "react";
+import { Loader2 } from "lucide-react";
+
+type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "danger" | "ghost";
+  loading?: boolean;
+  icon?: React.ReactNode;
+};
+
+export function Button({ variant = "primary", loading = false, icon, children, disabled, ...props }: Props) {
+  const className = variant === "primary" ? "ht-button ht-button-primary"
+    : variant === "danger" ? "ht-button ht-button-danger"
+    : variant === "ghost" ? "ht-button ht-button-ghost"
+    : "ht-button ht-button-secondary";
+  return (
+    <button {...props} className={`${className} ${props.className ?? ""}`} disabled={disabled || loading}>
+      {loading ? <Loader2 size={15} className="ht-spin" /> : icon}
+      {children}
+    </button>
+  );
+}
+```
+
+### `src/components/ui/PageHeader.tsx`
+
+``` tsx
+import React from "react";
+export function PageHeader({ title, description, eyebrow, actions }: {
+  title: string; description?: string; eyebrow?: string; actions?: React.ReactNode;
+}) {
+  return <header className="portal-page-heading">
+    <div>{eyebrow && <div className="ht-eyebrow">{eyebrow}</div>}
+      <h1>{title}</h1>{description && <p>{description}</p>}</div>
+    {actions && <div className="ht-page-actions">{actions}</div>}
+  </header>;
+}
+```
+
+### `src/components/ui/Card.tsx`
+
+``` tsx
+import React from "react";
+export function Card({ title, description, action, children, className = "" }: {
+  title?: string; description?: string; action?: React.ReactNode; children: React.ReactNode; className?: string;
+}) {
+  return <section className={`ht-card ${className}`}>
+    {(title || action) && <header className="ht-card-header"><div>{title && <h2>{title}</h2>}
+      {description && <p className="ht-muted">{description}</p>}</div>{action}</header>}
+    <div className="ht-card-body">{children}</div>
+  </section>;
+}
+```
+
+### `src/components/ui/StatusBadge.tsx`
+
+``` tsx
+import React from "react";
+type Tone = "success" | "warning" | "danger" | "neutral" | "info";
+export function StatusBadge({ children, tone = "info" }: { children: React.ReactNode; tone?: Tone }) {
+  const className = tone === "success" ? "ht-badge ht-badge-success"
+    : tone === "warning" ? "ht-badge ht-badge-warning"
+    : tone === "danger" ? "ht-badge ht-badge-danger"
+    : tone === "neutral" ? "ht-badge ht-badge-neutral" : "ht-badge";
+  return <span className={className}>{children}</span>;
+}
+```
+
+### `src/components/ui/EmptyState.tsx`
+
+``` tsx
+import React from "react";
+import { Inbox } from "lucide-react";
+export function EmptyState({ title = "No records found", description = "There is no information to display.", action }: {
+  title?: string; description?: string; action?: React.ReactNode;
+}) {
+  return <div className="ht-empty-state"><div><Inbox size={30} aria-hidden="true" />
+    <h3>{title}</h3><p>{description}</p>{action && <div className="ht-empty-action">{action}</div>}</div></div>;
+}
+```
+
+### `src/components/ui/ErrorState.tsx`
+
+``` tsx
+import React from "react";
+import { AlertCircle, RefreshCw } from "lucide-react";
+export function ErrorState({ title = "Unable to load information", message = "Please try again.", onRetry }: {
+  title?: string; message?: string; onRetry?: () => void;
+}) {
+  return <div className="ht-empty-state" role="alert"><div><AlertCircle size={30} />
+    <h3>{title}</h3><p>{message}</p>{onRetry && <button className="ht-button ht-button-secondary" onClick={onRetry}><RefreshCw size={14} />Try again</button>}</div></div>;
+}
+```
+
+### `src/components/ui/Skeleton.tsx`
+
+``` tsx
+import React from "react";
+export function Skeleton({ width = "100%", height = 16, rounded = 7 }: {
+  width?: string | number; height?: number; rounded?: number;
+}) {
+  return <div aria-hidden="true" className="ht-skeleton" style={{ width, height, borderRadius: rounded }} />;
+}
+```
+
+### `src/components/ui/Field.tsx`
+
+``` tsx
+import React from "react";
+type Props = React.InputHTMLAttributes<HTMLInputElement> & {
+  label: string; error?: string; hint?: string; id: string;
+};
+export function Field({ label, error, hint, id, ...props }: Props) {
+  return <div className="ht-field"><label htmlFor={id}>{label}{props.required ? " *" : ""}</label>
+    <input id={id} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} {...props} />
+    {error && <span id={`${id}-error`} className="ht-field-error" role="alert">{error}</span>}
+    {!error && hint && <span id={`${id}-hint`} className="ht-field-hint">{hint}</span>}</div>;
+}
+```
+
+### `src/components/ui/DataTable.tsx`
+
+``` tsx
+import React from "react";
+import { EmptyState } from "./EmptyState";
+export type Column<T> = { key: string; title: string; render: (row: T) => React.ReactNode; align?: "left" | "center" | "right" };
+export function DataTable<T extends { id: string | number }>({ columns, rows, emptyTitle = "No records found" }: {
+  columns: Column<T>[]; rows: T[]; emptyTitle?: string;
+}) {
+  if (!rows.length) return <EmptyState title={emptyTitle} />;
+  return <div className="ht-table-wrap"><table className="ht-table"><thead><tr>
+    {columns.map(c => <th key={c.key} scope="col" style={{ textAlign: c.align ?? "left" }}>{c.title}</th>)}
+  </tr></thead><tbody>{rows.map(row => <tr key={row.id}>
+    {columns.map(c => <td key={`${row.id}-${c.key}`} style={{ textAlign: c.align ?? "left" }}>{c.render(row)}</td>)}
+  </tr>)}</tbody></table></div>;
+}
+```
+
+### `src/components/ui/LoadingState.tsx`
+
+``` tsx
+import React from "react";
+import { LoaderCircle } from "lucide-react";
+export function LoadingState({ label = "Loading..." }: { label?: string }) {
+  return <div className="ht-empty-state" role="status" aria-live="polite">
+    <div><LoaderCircle className="ht-spin" size={26} /><h3>{label}</h3><p>Please wait.</p></div></div>;
+}
+```
+
+### `src/components/ui/PermissionDenied.tsx`
+
+``` tsx
+import React from "react";
+import { ShieldAlert } from "lucide-react";
+export function PermissionDenied() {
+  return <div className="ht-empty-state" role="alert"><div><ShieldAlert size={30} />
+    <h3>Access restricted</h3><p>Your account does not have permission to view this section. Contact an authorised administrator if you believe this is incorrect.</p></div></div>;
+}
+```
+
+## 3. Permission utilities
+
+### `src/lib/permissions.ts`
+
+``` ts
+export type Permission = string;
+export type AuthenticatedPrincipal = {
+  id: string;
+  displayName: string;
+  roleNames: string[];
+  permissions: Permission[];
+};
+
+export function can(principal: AuthenticatedPrincipal | null, permission: Permission): boolean {
+  return Boolean(principal?.permissions.includes(permission));
+}
+
+export function canAny(principal: AuthenticatedPrincipal | null, permissions: Permission[]): boolean {
+  return permissions.some(permission => can(principal, permission));
+}
+
+export function canAll(principal: AuthenticatedPrincipal | null, permissions: Permission[]): boolean {
+  return permissions.every(permission => can(principal, permission));
+}
+
+export function filterByPermission<T extends { permission: Permission }>(
+  items: T[], permissions: Permission[]
+): T[] {
+  const allowed = new Set(permissions);
+  return items.filter(item => allowed.has(item.permission));
+}
+```
+
+## 4. Permission-aware portal shell
+
+### `src/components/PortalShell.tsx`
+
+``` tsx
+import React, { useMemo, useState } from "react";
+import { Menu, Search, Bell, Sun, Moon, ChevronRight } from "lucide-react";
+import { filterByPermission } from "../lib/permissions";
+
+export type NavItem = {
+  label: string;
+  href: string;
+  permission: string;
+  icon: React.ComponentType<{ size?: number }>;
+  badge?: number;
+};
+export type NavSection = { label: string; items: NavItem[] };
+export type PortalUser = {
+  id: string;
+  fullName: string;
+  roleTitle: string;
+  avatarUrl?: string | null;
+};
+
+type Props = {
+  user: PortalUser;
+  sections: NavSection[];
+  permissions: string[];
+  activePath: string;
+  children: React.ReactNode;
+  onNavigate: (path: string) => void;
+  onSearch?: (query: string) => void;
+  onNotifications?: () => void;
+  onProfile?: () => void;
+  onThemeToggle?: () => void;
+  isDark?: boolean;
+};
+
+function initials(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("");
+}
+
+export default function PortalShell(props: Props) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const sections = useMemo(() => props.sections.map(section => ({
+    ...section, items: filterByPermission(section.items, props.permissions)
+  })).filter(section => section.items.length > 0), [props.sections, props.permissions]);
+
+  function navigate(path: string) {
+    props.onNavigate(path);
+    setMobileOpen(false);
+  }
+
+  function submitSearch(event: React.FormEvent) {
+    event.preventDefault();
+    if (query.trim()) props.onSearch?.(query.trim());
+  }
+
+  return <div className="portal-shell">
+    {mobileOpen && <button className="ht-mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
+    <aside className={`portal-sidebar ${mobileOpen ? "is-open" : ""}`} aria-label="Main navigation">
+      <div className="portal-brand"><span className="portal-brand-mark">HT</span>
+        <div className="portal-brand-copy"><strong>HI-TECH COLLEGE</strong><span>INTEGRATED PORTAL</span></div>
+      </div>
+      <nav className="portal-sidebar-scroll">
+        <button className={`portal-nav-link ${props.activePath === "/portal/dashboard" ? "active" : ""}`}
+          onClick={() => navigate("/portal/dashboard")}>Dashboard</button>
+        {sections.map(section => <section key={section.label}>
+          <div className="portal-nav-section">{section.label}</div>
+          {section.items.map(item => {
+            const Icon = item.icon;
+            const active = props.activePath === item.href || props.activePath.startsWith(`${item.href}/`);
+            return <button key={item.href} className={`portal-nav-link ${active ? "active" : ""}`}
+              aria-current={active ? "page" : undefined} onClick={() => navigate(item.href)}>
+              <Icon size={17} /><span>{item.label}</span>
+              {!!item.badge && <span className="portal-nav-badge">{item.badge > 99 ? "99+" : item.badge}</span>}
+            </button>;
+          })}
+        </section>)}
+      </nav>
+      <footer className="portal-sidebar-footer">{props.user.roleTitle}<br />HI-TECH College</footer>
+    </aside>
+    <main className="portal-main">
+      <header className="portal-topbar">
+        <div className="portal-topbar-left">
+          <button className="portal-icon-button portal-mobile-menu" aria-label="Open navigation"
+            aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={18} /></button>
+          <form className="portal-search" onSubmit={submitSearch}>
+            <Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)}
+              placeholder="Search accessible records" aria-label="Search accessible records" />
+          </form>
+        </div>
+        <div className="portal-topbar-actions">
+          {props.onThemeToggle && <button className="portal-icon-button" onClick={props.onThemeToggle}
+            aria-label={props.isDark ? "Switch to light theme" : "Switch to dark theme"}>
+            {props.isDark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>}
+          {props.onNotifications && <button className="portal-icon-button" onClick={props.onNotifications} aria-label="Notifications"><Bell size={17} /></button>}
+          <button className="portal-user-menu" onClick={props.onProfile} aria-label="Open profile">
+            <span className="portal-avatar">{props.user.avatarUrl
+              ? <img src={props.user.avatarUrl} alt="" /> : initials(props.user.fullName)}</span>
+            <span className="portal-user-copy"><strong>{props.user.fullName}</strong><span>{props.user.roleTitle}</span></span>
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      </header>
+      <div className="portal-content">{props.children}</div>
+    </main>
+  </div>;
+}
+```
+
+## 5. API client and state handling
+
+### `src/lib/apiClient.ts`
+
+``` ts
+export type ApiErrorBody = {
+  code?: string;
+  message?: string;
+  fieldErrors?: Record<string, string>;
+  requestId?: string;
+};
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly fieldErrors?: Record<string, string>;
+  readonly requestId?: string;
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message || "The request could not be completed.");
+    this.name = "ApiError";
+    this.status = status;
+    this.code = body.code;
+    this.fieldErrors = body.fieldErrors;
+    this.requestId = body.requestId;
+  }
+}
+
+type RequestOptions = Omit<RequestInit, "body"> & {
+  body?: unknown;
+};
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
+
+async function parseResponse<T>(response: Response): Promise<T> {
+  const contentType = response.headers.get("content-type") ?? "";
+  const payload = contentType.includes("application/json")
+    ? await response.json().catch(() => null)
+    : await response.text().catch(() => "");
+
+  if (!response.ok) {
+    const body = typeof payload === "object" && payload !== null
+      ? payload as ApiErrorBody
+      : { message: String(payload || response.statusText) };
+    throw new ApiError(response.status, body);
+  }
+  return payload as T;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body !== undefined && !(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+  headers.set("Accept", "application/json");
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+    body: options.body === undefined
+      ? undefined
+      : options.body instanceof FormData
+        ? options.body
+        : JSON.stringify(options.body),
+  });
+  return parseResponse<T>(response);
+}
+
+export const api = {
+  get: <T>(path: string) => apiRequest<T>(path, { method: "GET" }),
+  post: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "POST", body }),
+  patch: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PATCH", body }),
+  put: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PUT", body }),
+  delete: <T>(path: string) => apiRequest<T>(path, { method: "DELETE" }),
+};
+```
+
+### `src/lib/asyncState.ts`
+
+``` ts
+export type AsyncState<T> =
+  | { status: "idle"; data: null; error: null }
+  | { status: "loading"; data: T | null; error: null }
+  | { status: "success"; data: T; error: null }
+  | { status: "error"; data: T | null; error: Error };
+
+export const idleState = <T,>(): AsyncState<T> => ({
+  status: "idle", data: null, error: null
+});
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return "An unexpected error occurred.";
+}
+```
+
+### `src/lib/useAsyncResource.ts`
+
+``` tsx
+import { useCallback, useEffect, useState } from "react";
+import type { AsyncState } from "./asyncState";
+import { errorMessage } from "./asyncState";
+
+export function useAsyncResource<T>(loader: () => Promise<T>, deps: React.DependencyList = []) {
+  const [state, setState] = useState<AsyncState<T>>({ status: "idle", data: null, error: null });
+  const [version, setVersion] = useState(0);
+
+  const reload = useCallback(() => setVersion(value => value + 1), []);
+
+  useEffect(() => {
+    let active = true;
+    setState(previous => ({ status: "loading", data: previous.data, error: null }));
+    loader().then(data => {
+      if (active) setState({ status: "success", data, error: null });
+    }).catch(error => {
+      if (active) setState(previous => ({
+        status: "error", data: previous.data, error: new Error(errorMessage(error))
+      }));
+    });
+    return () => { active = false; };
+    // Loader identity is intentionally controlled by caller dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, version]);
+
+  return { ...state, reload };
+}
+```
+
+## Feature module: Admissions
+
+### `src/features/admissions/AdmissionsPage.tsx`
+
+``` tsx
+import React, { useMemo, useState } from "react";
+import { Plus, Search, RefreshCw } from "lucide-react";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Card } from "../../components/ui/Card";
+import { Button } from "../../components/ui/Button";
+import { DataTable, type Column } from "../../components/ui/DataTable";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PermissionDenied } from "../../components/ui/PermissionDenied";
+import { useAsyncResource } from "../../lib/useAsyncResource";
+import { api } from "../../lib/apiClient";
+
+type AdmissionsRecord = {
+  id: string;
+  name: string;
+  reference?: string;
+  status: string;
+  updatedAt?: string;
+};
+
+const endpoint = "/applications";
+const requiredPermission = "admissions.manage";
+
+export default function AdmissionsPage({ permissions, onCreate, onOpen }: {
+  permissions: string[];
+  onCreate?: () => void;
+  onOpen?: (id: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const allowed = permissions.includes(requiredPermission);
+  const resource = useAsyncResource(
+    () => api.get<AdmissionsRecord[]>(endpoint),
+    []
+  );
+
+  const rows = useMemo(() => {
+    const data = resource.data ?? [];
+    const term = search.trim().toLowerCase();
+    if (!term) return data;
+    return data.filter(item =>
+      item.name.toLowerCase().includes(term) ||
+      (item.reference ?? "").toLowerCase().includes(term) ||
+      item.status.toLowerCase().includes(term)
+    );
+  }, [resource.data, search]);
+
+  const columns: Column<AdmissionsRecord>[] = [
+    { key: "name", title: "Application", render: row => <strong>{row.name}</strong> },
+    { key: "reference", title: "Reference", render: row => row.reference ?? "—" },
+    { key: "status", title: "Status", render: row => <span className="ht-badge">{row.status}</span> },
+    { key: "updated", title: "Last updated", render: row => row.updatedAt ? new Date(row.updatedAt).toLocaleDateString() : "—" },
+    { key: "actions", title: "Action", align: "right", render: row =>
+      <Button variant="secondary" onClick={() => onOpen?.(row.id)}>Open</Button>
+    },
+  ];
+
+  if (!allowed) return <PermissionDenied />;
+
+  return <div>
+    <PageHeader
+      eyebrow="HI-TECH COLLEGE"
+      title="Admissions"
+      description="Review applicant records, verify documents and manage admission decisions."
+      actions={<Button onClick={onCreate} icon={<Plus size={15} />}>New Application</Button>}
+    />
+    <Card title="Admissions register" description="Records available to your account">
+      <div className="ht-toolbar">
+        <label className="ht-search-field">
+          <Search size={15} />
+          <input value={search} onChange={event => setSearch(event.target.value)}
+            placeholder="Search records" aria-label="Search records" />
+        </label>
+        <Button variant="secondary" onClick={resource.reload} icon={<RefreshCw size={14} />}>Refresh</Button>
+      </div>
+      {resource.status === "loading" && <LoadingState label="Loading admissions..." />}
+      {resource.status === "error" && <ErrorState message={resource.error.message} onRetry={resource.reload} />}
+      {resource.status === "success" && <DataTable columns={columns} rows={rows} />}
+    </Card>
+  </div>;
+}
+```
+
+### Integration contract
+
+-   The endpoint `/applications` is an example contract, not
+    confirmation that the route exists.
+-   Map it to the existing Express route before enabling the page.
+-   Return only records the signed-in user is authorised to see.
+-   Implement create, update, archive and delete actions only where the
+    backend supports them.
+-   Use server pagination for large datasets.
+-   Use the module's actual domain-specific form and validation schema.
+-   Do not expose confidential fields through a generic list endpoint.
+
+## Feature module: Student Records
+
+### `src/features/students/StudentsPage.tsx`
+
+``` tsx
+import React, { useMemo, useState } from "react";
+import { Plus, Search, RefreshCw } from "lucide-react";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Card } from "../../components/ui/Card";
+import { Button } from "../../components/ui/Button";
+import { DataTable, type Column } from "../../components/ui/DataTable";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PermissionDenied } from "../../components/ui/PermissionDenied";
+import { useAsyncResource } from "../../lib/useAsyncResource";
+import { api } from "../../lib/apiClient";
+
+type StudentsRecord = {
+  id: string;
+  name: string;
+  reference?: string;
+  status: string;
+  updatedAt?: string;
+};
+
+const endpoint = "/students";
+const requiredPermission = "students.view";
+
+export default function StudentsPage({ permissions, onCreate, onOpen }: {
+  permissions: string[];
+  onCreate?: () => void;
+  onOpen?: (id: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const allowed = permissions.includes(requiredPermission);
+  const resource = useAsyncResource(
+    () => api.get<StudentsRecord[]>(endpoint),
+    []
+  );
+
+  const rows = useMemo(() => {
+    const data = resource.data ?? [];
+    const term = search.trim().toLowerCase();
+    if (!term) return data;
+    return data.filter(item =>
+      item.name.toLowerCase().includes(term) ||
+      (item.reference ?? "").toLowerCase().includes(term) ||
+      item.status.toLowerCase().includes(term)
+    );
+  }, [resource.data, search]);
+
+  const columns: Column<StudentsRecord>[] = [
+    { key: "name", title: "Student", render: row => <strong>{row.name}</strong> },
+    { key: "reference", title: "Reference", render: row => row.reference ?? "—" },
+    { key: "status", title: "Status", render: row => <span className="ht-badge">{row.status}</span> },
+    { key: "updated", title: "Last updated", render: row => row.updatedAt ? new Date(row.updatedAt).toLocaleDateString() : "—" },
+    { key: "actions", title: "Action", align: "right", render: row =>
+      <Button variant="secondary" onClick={() => onOpen?.(row.id)}>Open</Button>
+    },
+  ];
+
+  if (!allowed) return <PermissionDenied />;
+
+  return <div>
+    <PageHeader
+      eyebrow="HI-TECH COLLEGE"
+      title="Student Records"
+      description="Maintain official student profiles, lifecycle events and student history."
+      actions={<Button onClick={onCreate} icon={<Plus size={15} />}>New Student</Button>}
+    />
+    <Card title="Student Records register" description="Records available to your account">
+      <div className="ht-toolbar">
+        <label className="ht-search-field">
+          <Search size={15} />
+          <input value={search} onChange={event => setSearch(event.target.value)}
+            placeholder="Search records" aria-label="Search records" />
+        </label>
+        <Button variant="secondary" onClick={resource.reload} icon={<RefreshCw size={14} />}>Refresh</Button>
+      </div>
+      {resource.status === "loading" && <LoadingState label="Loading student records..." />}
+      {resource.status === "error" && <ErrorState message={resource.error.message} onRetry={resource.reload} />}
+      {resource.status === "success" && <DataTable columns={columns} rows={rows} />}
+    </Card>
+  </div>;
+}
+```
+
+### Integration contract
+
+-   The endpoint `/students` is an example contract, not confirmation
+    that the route exists.
+-   Map it to the existing Express route before enabling the page.
+-   Return only records the signed-in user is authorised to see.
+-   Implement create, update, archive and delete actions only where the
+    backend supports them.
+-   Use server pagination for large datasets.
+-   Use the module's actual domain-specific form and validation schema.
+-   Do not expose confidential fields through a generic list endpoint.
+
+## Feature module: Academic Management
+
+### `src/features/academics/AcademicsPage.tsx`
+
+``` tsx
+import React, { useMemo, useState } from "react";
+import { Plus, Search, RefreshCw } from "lucide-react";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Card } from "../../components/ui/Card";
+import { Button } from "../../components/ui/Button";
+import { DataTable, type Column } from "../../components/ui/DataTable";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PermissionDenied } from "../../components/ui/PermissionDenied";
+import { useAsyncResource } from "../../lib/useAsyncResource";
+import { api } from "../../lib/apiClient";
+
+type AcademicsRecord = {
+  id: string;
+  name: string;
+  reference?: string;
+  status: string;
+  updatedAt?: string;
+};
+
+const endpoint = "/programmes";
+const requiredPermission = "academics.view";
+
+export default function AcademicsPage({ permissions, onCreate, onOpen }: {
+  permissions: string[];
+  onCreate?: () => void;
+  onOpen?: (id: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const allowed = permissions.includes(requiredPermission);
+  const resource = useAsyncResource(
+    () => api.get<AcademicsRecord[]>(endpoint),
+    []
+  );
+
+  const rows = useMemo(() => {
+    const data = resource.data ?? [];
+    const term = search.trim().toLowerCase();
+    if (!term) return data;
+    return data.filter(item =>
+      item.name.toLowerCase().includes(term) ||
+      (item.reference ?? "").toLowerCase().includes(term) ||
+      item.status.toLowerCase().includes(term)
+    );
+  }, [resource.data, search]);
+
+  const columns: Column<AcademicsRecord>[] = [
+    { key: "name", title: "Programme", render: row => <strong>{row.name}</strong> },
+    { key: "reference", title: "Reference", render: row => row.reference ?? "—" },
+    { key: "status", title: "Status", render: row => <span className="ht-badge">{row.status}</span> },
+    { key: "updated", title: "Last updated", render: row => row.updatedAt ? new Date(row.updatedAt).toLocaleDateString() : "—" },
+    { key: "actions", title: "Action", align: "right", render: row =>
+      <Button variant="secondary" onClick={() => onOpen?.(row.id)}>Open</Button>
+    },
+  ];
+
+  if (!allowed) return <PermissionDenied />;
+
+  return <div>
+    <PageHeader
+      eyebrow="HI-TECH COLLEGE"
+      title="Academic Management"
+      description="Manage academic structures, programmes, units and curriculum information."
+      actions={<Button onClick={onCreate} icon={<Plus size={15} />}>New Programme</Button>}
+    />
+    <Card title="Academic Management register" description="Records available to your account">
+      <div className="ht-toolbar">
+        <label className="ht-search-field">
+          <Search size={15} />
+          <input value={search} onChange={event => setSearch(event.target.value)}
+            placeholder="Search records" aria-label="Search records" />
+        </label>
+        <Button variant="secondary" onClick={resource.reload} icon={<RefreshCw size={14} />}>Refresh</Button>
+      </div>
+      {resource.status === "loading" && <LoadingState label="Loading academic management..." />}
+      {resource.status === "error" && <ErrorState message={resource.error.message} onRetry={resource.reload} />}
+      {resource.status === "success" && <DataTable columns={columns} rows={rows} />}
+    </Card>
+  </div>;
+}
+```
+
+### Integration contract
+
+-   The endpoint `/programmes` is an example contract, not confirmation
+    that the route exists.
+-   Map it to the existing Express route before enabling the page.
+-   Return only records the signed-in user is authorised to see.
+-   Implement create, update, archive and delete actions only where the
+    backend supports them.
+-   Use server pagination for large datasets.
+-   Use the module's actual domain-specific form and val

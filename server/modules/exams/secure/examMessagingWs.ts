@@ -62,6 +62,18 @@ class ExamMessagingHub {
 
       if (authCtx.role === 'SUPERVISOR') {
         client.rooms.add('supervisor:all');
+        if (authCtx.initialSessionId && secureExamService.hasSession(authCtx.initialSessionId)) {
+          client.rooms.add(`session:${authCtx.initialSessionId}`);
+        }
+        secureExamService.recordMessagingAudit({
+          sessionId: authCtx.initialSessionId,
+          actorId: authCtx.userId,
+          actorName: authCtx.userName,
+          action: 'SUPERVISOR_WS_CONNECTED',
+          detail: `Supervisor ${authCtx.userName} connected to exam messaging WebSocket${
+            authCtx.initialSessionId ? ` (session ${authCtx.initialSessionId})` : ''
+          }.`,
+        });
         const initial = secureExamService.listAllSupervisorMessages(authCtx.initialSessionId);
         this.sendJson(ws, {
           type: 'exam:messages:init',
@@ -162,6 +174,12 @@ class ExamMessagingHub {
         return;
       }
 
+      if (portalUser && portalUser.accountStatus !== 'ACTIVE') {
+        socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+
       const requestedRole = parsed.searchParams.get('role');
       const initialSessionId = parsed.searchParams.get('sessionId') || undefined;
       const isSupervisorCapable = Boolean(
@@ -187,6 +205,16 @@ class ExamMessagingHub {
         socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
         socket.destroy();
         return;
+      }
+
+      if (role === 'STUDENT' && initialSessionId) {
+        try {
+          secureExamService.assertStudentOwnsSession(initialSessionId, identity.id);
+        } catch {
+          socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+          socket.destroy();
+          return;
+        }
       }
 
       wss.handleUpgrade(req, socket, head, (ws) => {
@@ -225,8 +253,24 @@ class ExamMessagingHub {
             : undefined;
 
         if (client.role === 'SUPERVISOR') {
+          if (sessionId && !secureExamService.hasSession(sessionId)) {
+            this.sendJson(client.ws, {
+              type: 'exam:messages:error',
+              error: 'Exam session not found.',
+            });
+            return;
+          }
           client.rooms.add('supervisor:all');
-          if (sessionId) client.rooms.add(`session:${sessionId}`);
+          if (sessionId) {
+            client.rooms.add(`session:${sessionId}`);
+            secureExamService.recordMessagingAudit({
+              sessionId,
+              actorId: client.userId,
+              actorName: client.userName,
+              action: 'SUPERVISOR_WS_SUBSCRIBED',
+              detail: `Supervisor ${client.userName} subscribed to session ${sessionId}.`,
+            });
+          }
           const snapshot = secureExamService.listAllSupervisorMessages(sessionId);
           this.sendJson(client.ws, {
             type: 'exam:messages:init',

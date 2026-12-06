@@ -25,7 +25,7 @@ export default function MyAssessments({ onCreateNew, onSelectAssessment }: MyAss
           <p>Continuous Assessment Tests (CATs), laboratory practical tasks, assignments, and exams.</p>
         </div>
 
-        <button onClick={onCreateNew} className="primary-button">
+        <button type="button" onClick={onCreateNew} className="primary-button">
           <Plus size={15} /> Create Assessment
         </button>
       </div>
@@ -35,6 +35,7 @@ export default function MyAssessments({ onCreateNew, onSelectAssessment }: MyAss
         <span className="font-semibold text-slate-500 mr-2">Filter Category:</span>
         {["ALL", "CAT", "ASSIGNMENT", "PRACTICAL_EXAM", "THEORY_EXAM"].map((type) => (
           <button
+            type="button"
             key={type}
             onClick={() => setFilterType(type)}
             className={`px-3 py-1.5 rounded-lg font-bold transition ${
@@ -100,6 +101,7 @@ export default function MyAssessments({ onCreateNew, onSelectAssessment }: MyAss
                 {item.questionsCount} Questions Attached
               </span>
               <button
+                type="button"
                 onClick={() => onSelectAssessment(item.id)}
                 className="secondary-button text-xs py-1.5"
               >

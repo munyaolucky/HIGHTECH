@@ -78,6 +78,7 @@ export default function LessonPlans() {
         </div>
 
         <button
+          type="button"
           className="primary-button"
           onClick={() => setShowForm(!showForm)}
         >

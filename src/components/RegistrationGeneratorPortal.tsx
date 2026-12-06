@@ -444,6 +444,7 @@ export default function RegistrationGeneratorPortal() {
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => handleCopy(lastGenerated.registrationNumber, lastGenerated.id)}
                   className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold flex items-center gap-1.5"
                 >
@@ -515,6 +516,7 @@ export default function RegistrationGeneratorPortal() {
                 className="w-full text-xs font-mono font-bold p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
               />
               <button
+                type="button"
                 onClick={handleVerify}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shrink-0 flex items-center gap-1.5"
               >
@@ -651,12 +653,14 @@ export default function RegistrationGeneratorPortal() {
                   </td>
                   <td className="p-4 text-right space-x-2">
                     <button
+                      type="button"
                       onClick={() => handleCopy(item.registrationNumber, item.id)}
                       className="px-2.5 py-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded"
                     >
                       {copiedId === item.id ? "Copied" : "Copy"}
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         setVerifyInput(item.registrationNumber);
                         handleVerify();

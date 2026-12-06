@@ -152,6 +152,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
       {/* TABS */}
       <div className="flex items-center gap-2 border-b border-slate-200">
         <button
+          type="button"
           onClick={() => setActiveTab("students")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "students"
@@ -162,6 +163,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           <Users size={16} /> Enrolled Registry ({enrolledStudents.length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("academic_reg")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "academic_reg"
@@ -172,6 +174,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           <BookOpen size={16} /> Semester Unit Registrations
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("requests")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "requests"
@@ -182,6 +185,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           <ClipboardCheck size={16} /> Student Requests ({studentState.unitChanges.length + studentState.defermentRequests.length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("transcripts")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "transcripts"
@@ -192,6 +196,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           <FileText size={16} /> Transcript Issuance Register (TRX-xxxx)
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("certificates")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "certificates"
@@ -202,6 +207,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           <Award size={16} /> Certificate Management (HCA/CERT/...)
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("verification")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "verification"
@@ -212,6 +218,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           <FileCheck size={16} /> Document Verification Desk
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("student_records")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
             activeTab === "student_records"
@@ -382,6 +389,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
               <p className="text-xs text-slate-500">Each official transcript creates an immutable ledger entry</p>
             </div>
             <button
+              type="button"
               onClick={() => window.print()}
               className="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg flex items-center gap-1.5"
             >
@@ -507,6 +515,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
               className="w-full text-xs font-mono font-bold p-2.5 border border-slate-300 rounded-lg"
             />
             <button
+              type="button"
               onClick={handleVerifyDoc}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shrink-0 flex items-center gap-1.5"
             >

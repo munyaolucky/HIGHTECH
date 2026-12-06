@@ -1,14 +1,14 @@
-import campusHeroBanner from '../../assets/images/campus_hero_banner_1794587290452.jpg';
-import hitechComputingLab from '../../assets/images/hitech_computing_lab_1794981896260.jpg';
-import hitechInnovationCampus from '../../assets/images/hitech_innovation_campus_1794981896251.jpg';
-import studentLibraryPromo from '../../assets/images/student_library_promo_1794587291004.jpg';
-import studentProfilePortrait from '../../assets/images/student_profile_portrait_1794587291385.jpg';
-import staffPrincipalPortrait from '../../assets/images/staff_principal_portrait_1795068915341.jpg';
-import staffHodComputing from '../../assets/images/staff_hod_computing_1795068915093.jpg';
-import staffLecturerEngineering from '../../assets/images/staff_lecturer_engineering_1795068915515.jpg';
-import staffRegistrarDirector from '../../assets/images/staff_registrar_director_1795068915251.jpg';
-import deptBusinessFinance from '../../assets/images/dept_business_finance_1795068915149.jpg';
-import deptEngineeringLab from '../../assets/images/dept_engineering_lab_1795068915130.jpg';
+const campusHeroBanner = new URL('../../assets/images/campus_hero_banner_1794587290452.jpg', import.meta.url).href;
+const hitechComputingLab = new URL('../../assets/images/hitech_computing_lab_1794981896260.jpg', import.meta.url).href;
+const hitechInnovationCampus = new URL('../../assets/images/hitech_innovation_campus_1794981896251.jpg', import.meta.url).href;
+const studentLibraryPromo = new URL('../../assets/images/student_library_promo_1794587291004.jpg', import.meta.url).href;
+const studentProfilePortrait = new URL('../../assets/images/student_profile_portrait_1794587291385.jpg', import.meta.url).href;
+const staffPrincipalPortrait = new URL('../../assets/images/staff_principal_portrait_1795068915341.jpg', import.meta.url).href;
+const staffHodComputing = new URL('../../assets/images/staff_hod_computing_1795068915093.jpg', import.meta.url).href;
+const staffLecturerEngineering = new URL('../../assets/images/staff_lecturer_engineering_1795068915515.jpg', import.meta.url).href;
+const staffRegistrarDirector = new URL('../../assets/images/staff_registrar_director_1795068915251.jpg', import.meta.url).href;
+const deptBusinessFinance = new URL('../../assets/images/dept_business_finance_1795068915149.jpg', import.meta.url).href;
+const deptEngineeringLab = new URL('../../assets/images/dept_engineering_lab_1795068915130.jpg', import.meta.url).href;
 
 const MEDIA_MAP: Record<string, string> = {
   '/src/assets/images/campus_hero_banner_1794587290452.jpg': campusHeroBanner,

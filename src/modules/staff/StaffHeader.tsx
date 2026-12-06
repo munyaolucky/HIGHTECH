@@ -239,7 +239,7 @@ export default function StaffHeader({
         </div>
       )}
 
-      <header className="flex h-16 items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-4 backdrop-blur md:px-6">
+      <header className="flex h-16 items-center justify-between gap-3 border-b border-[var(--ht-border)] bg-[var(--ht-surface)]/95 px-4 backdrop-blur md:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
@@ -344,7 +344,7 @@ export default function StaffHeader({
           </label>
 
           {searchQuery.trim().length > 0 && (
-            <div className="absolute left-0 right-0 top-11 z-40 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 shadow-xl">
+            <div className="absolute left-0 right-0 top-11 z-40 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-2 shadow-[var(--ht-shadow-md)]">
               {searchResults.length === 0 ? (
                 <div className="px-3 py-4 text-center text-xs text-slate-600 dark:text-slate-300">
                   No permitted modules or tasks match &ldquo;{searchQuery}&rdquo;.
@@ -402,7 +402,7 @@ export default function StaffHeader({
             </button>
 
             {quickCreateOpen && (
-              <div className="absolute right-0 top-11 z-40 w-56 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-xl">
+              <div className="absolute right-0 top-11 z-40 w-56 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-1.5 shadow-[var(--ht-shadow-md)]">
                 <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Authorized Actions
                 </div>
@@ -513,7 +513,7 @@ export default function StaffHeader({
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-12 z-40 w-80 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-xl">
+              <div className="absolute right-0 top-12 z-40 w-80 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-3 shadow-[var(--ht-shadow-md)]">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-bold text-[#102D50] dark:text-white">
                     Institutional Notices
@@ -598,7 +598,7 @@ export default function StaffHeader({
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-12 z-40 w-60 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 shadow-xl">
+              <div className="absolute right-0 top-12 z-40 w-60 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-2 shadow-[var(--ht-shadow-md)]">
                 <button
                   type="button"
                   onClick={() => {

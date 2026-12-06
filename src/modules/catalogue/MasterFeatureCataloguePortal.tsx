@@ -154,6 +154,7 @@ export default function MasterFeatureCataloguePortal() {
           {/* Action Hub & Print to PDF */}
           <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full lg:w-auto shrink-0">
             <button
+              type="button"
               onClick={handlePrint}
               className="inline-flex items-center justify-center gap-2 bg-[#d92332] hover:bg-[#b81d2a] text-white px-5 py-3 rounded-xl font-bold text-sm shadow-lg transition transform hover:-translate-y-0.5"
             >
@@ -162,6 +163,7 @@ export default function MasterFeatureCataloguePortal() {
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab("print_view")}
               className="inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/20 px-5 py-2.5 rounded-xl font-bold text-xs shadow transition"
             >
@@ -219,6 +221,7 @@ export default function MasterFeatureCataloguePortal() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 no-print">
         <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => setActiveTab("register")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "register"
@@ -231,6 +234,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("checklist")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "checklist"
@@ -243,6 +247,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("sprint1")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "sprint1"
@@ -255,6 +260,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("domains")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "domains"
@@ -267,6 +273,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("modules")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "modules"
@@ -279,6 +286,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("questions63")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "questions63"
@@ -291,6 +299,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("rbac")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "rbac"
@@ -303,6 +312,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("phases")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "phases"
@@ -315,6 +325,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("budget")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "budget"
@@ -327,6 +338,7 @@ export default function MasterFeatureCataloguePortal() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("print_view")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
               activeTab === "print_view"
@@ -387,6 +399,7 @@ export default function MasterFeatureCataloguePortal() {
             </span>
             {partsList.map((p) => (
               <button
+                type="button"
                 key={p.id}
                 onClick={() => setSelectedPart(p.id)}
                 className={`px-2.5 py-1 rounded-lg font-medium transition ${
@@ -588,6 +601,7 @@ export default function MasterFeatureCataloguePortal() {
                 "Vocational & CBET",
               ].map((cat) => (
                 <button
+                  type="button"
                   key={cat}
                   onClick={() => setQuestionCategory(cat)}
                   className={`px-2.5 py-1 rounded-lg font-medium transition ${
@@ -700,6 +714,7 @@ export default function MasterFeatureCataloguePortal() {
                 "Student & Public",
               ].map((grp) => (
                 <button
+                  type="button"
                   key={grp}
                   onClick={() => setRoleCategory(grp)}
                   className={`px-2.5 py-1 rounded-lg font-medium transition ${
@@ -971,6 +986,7 @@ export default function MasterFeatureCataloguePortal() {
             </div>
 
             <button
+              type="button"
               onClick={handlePrint}
               className="inline-flex items-center gap-2 bg-[#d92332] hover:bg-[#b81d2a] text-white px-5 py-2.5 rounded-lg font-bold text-xs shadow transition"
             >

@@ -31,6 +31,7 @@ export default function ClassroomManagement() {
           { label: "Tutorial Rooms", value: "CLASSROOM" },
         ].map((btn) => (
           <button
+            type="button"
             key={btn.value}
             onClick={() => setFilterType(btn.value)}
             className={`px-3 py-1.5 rounded-lg font-bold transition ${

@@ -1,13 +1,28 @@
 .user-management {
   --um-navy: #102d50;
   --um-blue: #1769aa;
+  --um-surface: #ffffff;
+  --um-surface-muted: #f7f9fc;
+  --um-bg: #f4f7fb;
   --um-border: #e2e8f0;
+  --um-text: #172b43;
   --um-muted: #64748b;
-  color: #172b43;
+  color: var(--um-text);
   padding: 28px;
   min-height: 100%;
-  background: #f4f7fb;
-  font-family: Inter, system-ui, sans-serif;
+  background: var(--um-bg);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+.dark .user-management {
+  --um-navy: #f8fafc;
+  --um-blue: #60a5fa;
+  --um-surface: #111c31;
+  --um-surface-muted: #18253e;
+  --um-bg: #0b1424;
+  --um-border: #25334d;
+  --um-text: #e2e8f0;
+  --um-muted: #94a3b8;
 }
 
 .user-management__header,
@@ -89,7 +104,7 @@
 
 .um-button--secondary {
   color: var(--um-navy);
-  background: white;
+  background: var(--um-surface);
   border-color: var(--um-border);
 }
 
@@ -97,6 +112,12 @@
   color: #a61b1b;
   background: #fff1f1;
   border-color: #fecaca;
+}
+
+.dark .um-button--danger {
+  color: #fecaca;
+  background: rgba(220, 38, 38, 0.2);
+  border-color: rgba(248, 113, 113, 0.35);
 }
 
 .um-stat-grid {
@@ -108,7 +129,7 @@
 
 .um-stat-card,
 .um-panel {
-  background: white;
+  background: var(--um-surface);
   border: 1px solid var(--um-border);
   border-radius: 14px;
   box-shadow: 0 3px 14px rgb(16 45 80 / 4%);
@@ -145,6 +166,7 @@
   margin-top: 15px;
   color: var(--um-navy);
   font-size: 28px;
+  font-variant-numeric: tabular-nums;
 }
 
 .um-panel { padding: 20px; }
@@ -168,7 +190,7 @@
   padding: 0 12px;
   border: 1px solid var(--um-border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--um-surface);
   color: var(--um-muted);
 }
 
@@ -179,7 +201,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #243b53;
+  color: var(--um-text);
   font: inherit;
   font-size: 13px;
 }
@@ -192,19 +214,20 @@
   text-align: left;
   white-space: nowrap;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .um-table th {
   padding: 13px 12px;
-  color: #61748a;
-  background: #f7f9fc;
+  color: var(--um-muted);
+  background: var(--um-surface-muted);
   font-weight: 700;
 }
 
 .um-table td {
   padding: 13px 12px;
-  border-bottom: 1px solid #edf1f5;
-  color: #334b65;
+  border-bottom: 1px solid var(--um-border);
+  color: var(--um-text);
 }
 
 .um-account {
@@ -233,12 +256,16 @@
   font-weight: 800;
 }
 
+.dark .um-avatar {
+  background: rgba(56, 189, 248, 0.16);
+}
+
 .user-status {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 5px 9px;
-  border-radius: 30px;
+  border-radius: 8px;
   font-size: 11px;
   font-weight: 700;
 }
@@ -256,6 +283,12 @@
 .user-status--suspended,
 .user-status--disabled { color: #b42323; background: #fff0f0; }
 
+.dark .user-status--active { color: #4ade80; background: rgba(22, 163, 74, 0.2); }
+.dark .user-status--pending_activation,
+.dark .user-status--invitation_expired { color: #fbbf24; background: rgba(217, 119, 6, 0.2); }
+.dark .user-status--suspended,
+.dark .user-status--disabled { color: #f87171; background: rgba(220, 38, 38, 0.2); }
+
 .um-icon-button {
   width: 34px;
   height: 34px;
@@ -264,14 +297,14 @@
   margin-right: 3px;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: #52677f;
+  color: var(--um-muted);
   background: transparent;
   cursor: pointer;
 }
 
 .um-icon-button:hover {
   color: var(--um-blue);
-  background: #edf5fc;
+  background: var(--um-surface-muted);
 }
 
 .um-empty {
@@ -302,11 +335,14 @@
   margin-left: auto;
   border: 0;
   background: transparent;
+  color: inherit;
   cursor: pointer;
 }
 
 .um-alert--error { color: #a61b1b; background: #fff0f0; }
 .um-alert--success { color: #087b55; background: #e8f7f0; }
+.dark .um-alert--error { color: #fecaca; background: rgba(220, 38, 38, 0.2); }
+.dark .um-alert--success { color: #bbf7d0; background: rgba(22, 163, 74, 0.2); }
 
 .um-modal-backdrop {
   position: fixed;
@@ -324,7 +360,9 @@
   overflow-y: auto;
   padding: 23px;
   border-radius: 16px;
-  background: white;
+  background: var(--um-surface);
+  color: var(--um-text);
+  border: 1px solid var(--um-border);
   box-shadow: 0 20px 70px rgb(0 0 0 / 20%);
 }
 

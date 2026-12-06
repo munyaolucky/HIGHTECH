@@ -691,7 +691,7 @@ export default function DocumentDesigner({
               </div>
 
               <h1
-                className={`border-l-4 ${accentBorder} pl-3 text-base font-extrabold uppercase tracking-wide ${accentText}`}
+                className={`border-b-2 ${accentBorder} pb-2 text-base font-extrabold uppercase tracking-wide ${accentText}`}
               >
                 {subjectLine}
               </h1>

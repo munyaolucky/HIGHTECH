@@ -254,8 +254,8 @@ export default function SupervisorMessagingPanel({
                     }}
                     className={`w-full text-left p-3.5 transition-colors space-y-1 ${
                       isSelected
-                        ? 'bg-blue-50/90 border-l-4 border-l-[#1769AA]'
-                        : 'bg-white hover:bg-slate-50'
+                        ? 'bg-blue-50/90 dark:bg-blue-950/40 ring-1 ring-inset ring-[#1769AA]'
+                        : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">

@@ -80,7 +80,7 @@ export default function MpesaStkPromptModal({
         {/* STATUS BAR */}
         <div className="flex items-center justify-between text-[11px] font-mono text-emerald-400 mb-4 px-1">
           <span className="font-bold flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true" />
             SAFARICOM 4G
           </span>
           <span>STK PUSH SIMULATOR</span>
