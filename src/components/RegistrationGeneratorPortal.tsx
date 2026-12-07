@@ -501,7 +501,9 @@ export default function RegistrationGeneratorPortal() {
                       {s.type}
                     </span>
                     <div>
-                      <strong className="text-slate-800 block text-[11px]">{s.label}</strong>
+                      <strong className="text-slate-800 block text-[11px]">
+                        {VALID_RECORD_TYPES.find((item) => item.type === s.type)?.label ?? s.type}
+                      </strong>
                       <span className="text-[10px] text-slate-500 font-mono">Next: {s.nextRegistrationNumber}</span>
                     </div>
                   </div>

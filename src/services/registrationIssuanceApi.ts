@@ -9,6 +9,7 @@ interface ApiEnvelope<T> {
 
 export interface RegistrationSequenceSummary {
   type: RegistrationRecordType;
+  label: string;
   year: number;
   currentSequence: number;
   nextSequence: number;

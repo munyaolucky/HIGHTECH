@@ -1539,7 +1539,11 @@ export default function StaffUserManagementPage() {
                     disabled={registerSubmitting}
                   >
                     <UserPlus size={16} />
-                    {registerSubmitting ? "Provisioning…" : "Create & Send Invite"}
+                    {registerSubmitting
+                      ? "Provisioning…"
+                      : registerForm.role === "ADMIN"
+                        ? "Create Super Administrator"
+                        : "Create & Send Invite"}
                   </button>
                 </div>
               </div>

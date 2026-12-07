@@ -24,6 +24,20 @@ const VALID_RECORD_TYPES = new Set<RegistrationRecordType>([
   'LIB',
 ]);
 
+const RECORD_TYPE_LABELS: Record<RegistrationRecordType, string> = {
+  STAFF: 'Staff',
+  STU: 'Students',
+  LECT: 'Lecturers & Trainers',
+  ADMIN: 'Administrators',
+  PARENT: 'Parents / Guardians',
+  APP: 'Applicants',
+  DEPT: 'Departments',
+  CAMP: 'Campuses',
+  EXAM: 'Examination Candidates',
+  CERT: 'Certificates',
+  LIB: 'Library Items',
+};
+
 export interface RegistrationIssuanceInput {
   recordType: RegistrationRecordType;
   year: number;

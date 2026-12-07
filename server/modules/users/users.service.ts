@@ -18,6 +18,7 @@ import { hashPasswordArgon2id, validatePasswordStrength } from '../../lib/crypto
 import type { AuthenticatedSessionUser } from '../../middleware/auth.ts';
 import { authService } from '../auth/auth.service.ts';
 import { ROLE_DOCUMENT_PERMISSIONS } from '../documents/documents.permissions.ts';
+import { ROLE_TO_STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import { STAFF_PERMISSIONS, type StaffRoleCode } from '../staff/staff.permissions.ts';
 import {
   REGISTRATION_NUMBER_PREFIX,
@@ -466,6 +467,24 @@ export const usersService = {
     const email = input.email.trim().toLowerCase();
     const phone = (input.phone ?? '').trim();
     const tempPassword = input.temporaryPassword?.trim() || '';
+    const category = input.category;
+    const roleUpper = (input.role?.trim() || (category === 'STAFF' ? 'LECTURER' : category)).toUpperCase();
+    if (roleUpper === 'ADMIN') {
+      if (!options.superAdminWorkflow || actor.role !== 'ADMIN') {
+        throw new UsersHttpError(
+          403,
+          'Super Administrator accounts can only be created through the authorized Super Admin workflow.'
+        );
+      }
+      if (!tempPassword) {
+        throw new UsersHttpError(
+          400,
+          'A temporary password is required for a Super Administrator account.'
+        );
+      }
+    } else if (options.superAdminWorkflow) {
+      throw new UsersHttpError(400, 'The privileged workflow only provisions Super Administrator accounts.');
+    }
     if (!fullName || fullName.length < 3) {
       throw new UsersHttpError(400, 'Full name (at least 3 characters) is required.');
     }
@@ -507,24 +526,6 @@ export const usersService = {
     const department =
       store.departments.find((d) => d.id === input.departmentId) ?? store.departments[0];
 
-    const category = input.category;
-    const roleUpper = (input.role?.trim() || (category === 'STAFF' ? 'LECTURER' : category)).toUpperCase();
-    if (roleUpper === 'ADMIN') {
-      if (!options.superAdminWorkflow || actor.role !== 'ADMIN') {
-        throw new UsersHttpError(
-          403,
-          'Super Administrator accounts can only be created through the authorized Super Admin workflow.'
-        );
-      }
-      if (!tempPassword) {
-        throw new UsersHttpError(
-          400,
-          'A temporary password is required for a Super Administrator account.'
-        );
-      }
-    } else if (options.superAdminWorkflow) {
-      throw new UsersHttpError(400, 'The privileged workflow only provisions Super Administrator accounts.');
-    }
     if (!validateAccountRole(category, roleUpper)) {
       throw new UsersHttpError(
         400,
