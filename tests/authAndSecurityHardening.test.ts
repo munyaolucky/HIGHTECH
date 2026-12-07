@@ -247,8 +247,8 @@ test('registration issuance uses persistent server data and refuses non-admin is
     permissions: [],
   });
   const year = 2099;
-  const sequenceBefore = registrationIssuancesService
-    .getSequenceSummary(adminActor, year, 'HCA')
+  const sequenceBefore = (await registrationIssuancesService
+    .getSequenceSummary(adminActor, year, 'HCA'))
     .find((entry) => entry.type === 'ADMIN')!.nextSequence;
   let issuedId: string | null = null;
   try {
@@ -266,11 +266,11 @@ test('registration issuance uses persistent server data and refuses non-admin is
 
     assert.equal(issued.registrationNumber, `HCA/ADMIN/${year}/${String(sequenceBefore).padStart(3, '0')}`);
     assert.equal(
-      registrationIssuancesService.verify(adminActor, issued.registrationNumber).foundInLedger,
+      (await registrationIssuancesService.verify(adminActor, issued.registrationNumber)).foundInLedger,
       true
     );
     assert.equal(
-      registrationIssuancesService.getSequenceSummary(adminActor, year, 'HCA')
+      (await registrationIssuancesService.getSequenceSummary(adminActor, year, 'HCA'))
         .find((entry) => entry.type === 'ADMIN')?.nextSequence,
       sequenceBefore + 1
     );
@@ -293,6 +293,93 @@ test('registration issuance uses persistent server data and refuses non-admin is
       );
       saveDb(store);
     }
+  }
+});
+
+test('Registrar certificate issuance uses the shared ledger with scope-limited visibility', async () => {
+  const registrarActor = makeStaffActor({
+    id: 'usr-registrar-certificate-test',
+    role: 'REGISTRAR',
+    permissions: [STAFF_PERMISSIONS.CERTIFICATES_ISSUE],
+    registrationPermissions: [],
+  });
+  const suffix = Date.now();
+  let issuedId: string | null = null;
+  try {
+    const issued = await registrationIssuancesService.issue(registrarActor, {
+      recordType: 'CERT',
+      year: 2098,
+      institutionCode: 'HCA',
+      recipientName: 'Test Graduand',
+      identifierReference: `HCA/STU/2098/${suffix}`,
+      programmeOrRole: 'Diploma Test Award',
+    });
+    issuedId = issued.id;
+
+    const visibleCertificates = await registrationIssuancesService.list(registrarActor, 'CERT');
+    const listed = visibleCertificates.find((record) => record.id === issued.id);
+    assert.ok(listed);
+    assert.equal(listed.identifierReference, 'REDACTED');
+    assert.equal(
+      (await registrationIssuancesService.verify(registrarActor, issued.registrationNumber))
+        .foundInLedger,
+      true
+    );
+    await assert.rejects(
+      () =>
+        registrationIssuancesService.issue(registrarActor, {
+          recordType: 'STAFF',
+          year: 2098,
+          institutionCode: 'HCA',
+          recipientName: 'Unauthorized Staff Record',
+          identifierReference: 'TEST-STAFF',
+        }),
+      (err: unknown) => err instanceof Error && 'statusCode' in err && err.statusCode === 403
+    );
+  } finally {
+    if (issuedId) {
+      const store = getDb();
+      store.registrationIssuances = (store.registrationIssuances ?? []).filter(
+        (record) => record.id !== issuedId
+      );
+      saveDb(store);
+    }
+  }
+});
+
+test('concurrent registration number requests receive distinct sequence numbers', async () => {
+  const adminActor = makeStaffActor();
+  const year = 2097;
+  const sequenceBefore = (await registrationIssuancesService
+    .getSequenceSummary(adminActor, year, 'HCA'))
+    .find((entry) => entry.type === 'ADMIN')!.nextSequence;
+  const issuedIds: string[] = [];
+
+  try {
+    const records = await Promise.all(
+      ['Concurrent First', 'Concurrent Second'].map((recipientName) =>
+        registrationIssuancesService.issue(adminActor, {
+          recordType: 'ADMIN',
+          year,
+          institutionCode: 'HCA',
+          recipientName,
+          identifierReference: `TEST-${recipientName.replaceAll(' ', '-')}`,
+        })
+      )
+    );
+    issuedIds.push(...records.map((record) => record.id));
+
+    assert.deepEqual(
+      records.map((record) => record.sequenceNumber).sort((a, b) => a - b),
+      [sequenceBefore, sequenceBefore + 1]
+    );
+    assert.equal(new Set(records.map((record) => record.registrationNumber)).size, 2);
+  } finally {
+    const store = getDb();
+    store.registrationIssuances = (store.registrationIssuances ?? []).filter(
+      (record) => !issuedIds.includes(record.id)
+    );
+    saveDb(store);
   }
 });
 

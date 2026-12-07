@@ -1263,7 +1263,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
           },
           {
             label: 'Total Issued IDs',
-            value: String(issuances.length),
+            value: '—',
             toneClass: 'text-emerald-700',
           },
           {

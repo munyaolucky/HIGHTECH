@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { db, isPostgresConfigured } from '../../../src/db/index.ts';
-import { registrationNumberSequences } from '../../../src/db/schema.ts';
+import { registrationNumberSequences, studentProfiles } from '../../../src/db/schema.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import {
   getDb,
@@ -139,6 +139,22 @@ function getNextSequence(
   );
 }
 
+let issuanceQueue: Promise<void> = Promise.resolve();
+
+async function serializeIssuance<T>(operation: () => Promise<T>): Promise<T> {
+  const previous = issuanceQueue;
+  let release!: () => void;
+  issuanceQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    release();
+  }
+}
+
 function buildRegistrationNumber(
   institutionCode: string,
   recordType: RegistrationRecordType,
@@ -169,14 +185,14 @@ function parseRegistrationNumber(registrationNumber: string) {
   return { institutionCode, recordType, year, sequenceNumber };
 }
 
-function hydrateIssuancesFromAccounts(): RegistrationIssuanceRecord[] {
-  const db = getDb();
-  const records = (db.registrationIssuances ??= []);
+async function hydrateIssuancesFromAccounts(): Promise<RegistrationIssuanceRecord[]> {
+  const store = getDb();
+  const records = (store.registrationIssuances ??= []);
   const knownNumbers = new Set(
     records.map((record) => record.registrationNumber.toUpperCase())
   );
   const candidates = [
-    ...db.staffAccounts.map((account) => ({
+    ...store.staffAccounts.map((account) => ({
       id: account.id,
       registrationNumber: account.employeeNumber,
       recipientName: account.fullName,
@@ -187,7 +203,7 @@ function hydrateIssuancesFromAccounts(): RegistrationIssuanceRecord[] {
       issuedBy: account.roleTitle,
       issuedAt: account.updatedAt,
     })),
-    ...db.studentAccounts.map((account) => ({
+    ...store.studentAccounts.map((account) => ({
       id: account.id,
       registrationNumber: account.admissionNumber,
       recipientName: account.fullName,
@@ -198,7 +214,7 @@ function hydrateIssuancesFromAccounts(): RegistrationIssuanceRecord[] {
       issuedBy: account.createdById,
       issuedAt: account.createdAt,
     })),
-    ...db.registrations
+    ...store.registrations
       .filter((record) => record.status === 'ACTIVATED' || record.status === 'APPROVED')
       .map((record) => ({
         id: record.id,
@@ -211,7 +227,38 @@ function hydrateIssuancesFromAccounts(): RegistrationIssuanceRecord[] {
         issuedBy: record.approvedByName ?? record.createdByName,
         issuedAt: record.approvedAt ?? record.createdAt,
       })),
+    ...store.admissionApplications
+      .filter((record) => record.status === 'REGISTERED' && record.generatedStudentRegNo)
+      .map((record) => ({
+        id: record.id,
+        registrationNumber: record.generatedStudentRegNo ?? '',
+        recipientName: record.applicantName,
+        identifierReference: record.email,
+        department: record.departmentName ?? '',
+        programmeOrRole: record.programmeName,
+        campus: record.campusName,
+        issuedBy: record.approvedByName ?? record.reviewedByName ?? 'Admissions',
+        issuedAt: record.updatedAt,
+      })),
   ];
+
+  if (isPostgresConfigured()) {
+    await ensurePostgresSeeded();
+    const profiles = await db.select().from(studentProfiles);
+    candidates.push(
+      ...profiles.map((profile) => ({
+        id: profile.id,
+        registrationNumber: profile.registrationNumber,
+        recipientName: profile.fullName,
+        identifierReference: profile.email,
+        department: profile.departmentName ?? '',
+        programmeOrRole: profile.programmeName ?? '',
+        campus: profile.campusName ?? '',
+        issuedBy: 'Student Information System',
+        issuedAt: profile.createdAt.toISOString(),
+      }))
+    );
+  }
 
   let changed = false;
   for (const candidate of candidates) {
@@ -233,7 +280,7 @@ function hydrateIssuancesFromAccounts(): RegistrationIssuanceRecord[] {
     knownNumbers.add(candidate.registrationNumber.toUpperCase());
     changed = true;
   }
-  if (changed) saveDb(db);
+  if (changed) saveDb(store);
   return records;
 }
 
@@ -258,11 +305,11 @@ function redactIdentifier(
 }
 
 export const registrationIssuancesService = {
-  list(
+  async list(
     actor: AuthenticatedSessionUser,
     recordType?: RegistrationRecordType
-  ): RegistrationIssuanceRecord[] {
-    const records = hydrateIssuancesFromAccounts();
+  ): Promise<RegistrationIssuanceRecord[]> {
+    const records = await hydrateIssuancesFromAccounts();
     const filtered = records.filter(
       (record) =>
         (!recordType || record.recordType === recordType) &&
@@ -281,13 +328,13 @@ export const registrationIssuancesService = {
       .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
   },
 
-  getSequenceSummary(
+  async getSequenceSummary(
     actor: AuthenticatedSessionUser,
     year: number,
     institutionCode: string
   ) {
     requireSuperAdmin(actor);
-    const records = hydrateIssuancesFromAccounts();
+    const records = await hydrateIssuancesFromAccounts();
     return Array.from(VALID_RECORD_TYPES, (type) => {
       const currentSequence = records
         .filter(
@@ -332,72 +379,74 @@ export const registrationIssuancesService = {
           : 'Only an authorized Super Administrator can issue this registration number.'
       );
     }
-    const store = getDb();
-    const records = (store.registrationIssuances ??= []);
-    const sequenceFloor = getNextSequence(
-      hydrateIssuancesFromAccounts(),
-      input.recordType,
-      input.year,
-      input.institutionCode
-    ) - 1;
-    let sequenceNumber: number;
-    if (isPostgresConfigured() && !isTestRunnerEnvironment()) {
-      await ensurePostgresSeeded();
-      const sequenceKey = `ISSUANCE:${input.institutionCode}:${input.recordType}`;
-      const [sequence] = await db.transaction(async (tx) =>
-        tx
-          .insert(registrationNumberSequences)
-          .values({
-            category: sequenceKey,
-            academicYear: input.year,
-            lastSequence: sequenceFloor + 1,
-          })
-          .onConflictDoUpdate({
-            target: [
-              registrationNumberSequences.category,
-              registrationNumberSequences.academicYear,
-            ],
-            set: {
-              lastSequence: sql`greatest(${registrationNumberSequences.lastSequence}, ${sequenceFloor}) + 1`,
-              updatedAt: new Date(),
-            },
-          })
-          .returning({ lastSequence: registrationNumberSequences.lastSequence })
-      );
-      sequenceNumber = sequence.lastSequence;
-    } else {
-      sequenceNumber = sequenceFloor + 1;
-    }
-    const now = new Date().toISOString();
-    const issued: RegistrationIssuanceRecord = {
-      id: `iss-${crypto.randomUUID()}`,
-      registrationNumber: buildRegistrationNumber(
-        input.institutionCode,
+    return serializeIssuance(async () => {
+      const store = getDb();
+      const records = (store.registrationIssuances ??= []);
+      const sequenceFloor = getNextSequence(
+        await hydrateIssuancesFromAccounts(),
         input.recordType,
         input.year,
-        sequenceNumber
-      ),
-      institutionCode: input.institutionCode,
-      recordType: input.recordType,
-      year: input.year,
-      sequenceNumber,
-      recipientName: input.recipientName,
-      identifierReference: input.identifierReference,
-      department: String(rawInput.department ?? '').trim(),
-      programmeOrRole: String(rawInput.programmeOrRole ?? '').trim(),
-      campus: String(rawInput.campus ?? '').trim(),
-      issuedBy: actor.fullName,
-      issuedAt: now,
-      status: 'ACTIVE',
-    };
-    records.unshift(issued);
-    saveDb(store);
-    return issued;
+        input.institutionCode
+      ) - 1;
+      let sequenceNumber: number;
+      if (isPostgresConfigured() && !isTestRunnerEnvironment()) {
+        await ensurePostgresSeeded();
+        const sequenceKey = `ISSUANCE:${input.institutionCode}:${input.recordType}`;
+        const [sequence] = await db.transaction(async (tx) =>
+          tx
+            .insert(registrationNumberSequences)
+            .values({
+              category: sequenceKey,
+              academicYear: input.year,
+              lastSequence: sequenceFloor + 1,
+            })
+            .onConflictDoUpdate({
+              target: [
+                registrationNumberSequences.category,
+                registrationNumberSequences.academicYear,
+              ],
+              set: {
+                lastSequence: sql`greatest(${registrationNumberSequences.lastSequence}, ${sequenceFloor}) + 1`,
+                updatedAt: new Date(),
+              },
+            })
+            .returning({ lastSequence: registrationNumberSequences.lastSequence })
+        );
+        sequenceNumber = sequence.lastSequence;
+      } else {
+        sequenceNumber = sequenceFloor + 1;
+      }
+      const now = new Date().toISOString();
+      const issued: RegistrationIssuanceRecord = {
+        id: `iss-${crypto.randomUUID()}`,
+        registrationNumber: buildRegistrationNumber(
+          input.institutionCode,
+          input.recordType,
+          input.year,
+          sequenceNumber
+        ),
+        institutionCode: input.institutionCode,
+        recordType: input.recordType,
+        year: input.year,
+        sequenceNumber,
+        recipientName: input.recipientName,
+        identifierReference: input.identifierReference,
+        department: String(rawInput.department ?? '').trim(),
+        programmeOrRole: String(rawInput.programmeOrRole ?? '').trim(),
+        campus: String(rawInput.campus ?? '').trim(),
+        issuedBy: actor.fullName,
+        issuedAt: now,
+        status: 'ACTIVE',
+      };
+      records.unshift(issued);
+      saveDb(store);
+      return issued;
+    });
   },
 
-  verify(actor: AuthenticatedSessionUser, registrationNumber: string) {
+  async verify(actor: AuthenticatedSessionUser, registrationNumber: string) {
     const parsed = parseRegistrationNumber(registrationNumber);
-    const record = this.list(actor).find(
+    const record = (await this.list(actor)).find(
       (item) => item.registrationNumber.toUpperCase() === registrationNumber.trim().toUpperCase()
     );
     return {

@@ -23,7 +23,7 @@ function handleError(res: Response, error: unknown): void {
   });
 }
 
-router.get('/', (req: Request, res: Response) => {
+router.get('/', async (req: Request, res: Response) => {
   try {
     const rawType = typeof req.query.recordType === 'string' ? req.query.recordType.toUpperCase() : '';
     if (rawType && !REGISTRATION_RECORD_TYPES.some((item) => item.type === rawType)) {
@@ -32,14 +32,14 @@ router.get('/', (req: Request, res: Response) => {
     const recordType = rawType ? (rawType as RegistrationRecordType) : undefined;
     res.json({
       success: true,
-      data: registrationIssuancesService.list(req.staffUser!, recordType),
+      data: await registrationIssuancesService.list(req.staffUser!, recordType),
     });
   } catch (error) {
     handleError(res, error);
   }
 });
 
-router.get('/sequence-summary', (req: Request, res: Response) => {
+router.get('/sequence-summary', async (req: Request, res: Response) => {
   try {
     const year = Number(req.query.year);
     const institutionCode = String(req.query.institutionCode ?? 'HCA').trim().toUpperCase();
@@ -51,7 +51,7 @@ router.get('/sequence-summary', (req: Request, res: Response) => {
     }
     res.json({
       success: true,
-      data: registrationIssuancesService.getSequenceSummary(
+      data: await registrationIssuancesService.getSequenceSummary(
         req.staffUser!,
         year,
         institutionCode
@@ -83,13 +83,13 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/verify', (req: Request, res: Response) => {
+router.post('/verify', async (req: Request, res: Response) => {
   try {
     const registrationNumber =
       typeof req.body?.registrationNumber === 'string' ? req.body.registrationNumber : '';
     res.json({
       success: true,
-      data: registrationIssuancesService.verify(req.staffUser!, registrationNumber),
+      data: await registrationIssuancesService.verify(req.staffUser!, registrationNumber),
     });
   } catch (error) {
     handleError(res, error);

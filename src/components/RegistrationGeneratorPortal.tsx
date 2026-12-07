@@ -54,6 +54,7 @@ export default function RegistrationGeneratorPortal() {
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
   const [formError, setFormError] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
+  const [isIssuing, setIsIssuing] = useState(false);
 
   // Verification tool state
   const [verifyInput, setVerifyInput] = useState<string>("HCA/STAFF/2026/001");
@@ -104,6 +105,7 @@ export default function RegistrationGeneratorPortal() {
       return;
     }
     setFormError(null);
+    setIsIssuing(true);
 
     try {
       const newIssuance = await registrationIssuanceApi.issue({
@@ -121,6 +123,8 @@ export default function RegistrationGeneratorPortal() {
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Unable to issue the registration number.");
       return;
+    } finally {
+      setIsIssuing(false);
     }
 
     try {
@@ -432,11 +436,11 @@ export default function RegistrationGeneratorPortal() {
 
               <button
                 type="submit"
-                disabled={dataLoading}
+                disabled={dataLoading || isIssuing}
                 className="w-full sm:w-auto px-6 py-3 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] font-black text-xs rounded-xl shadow-lg transition flex items-center justify-center gap-2 transform active:scale-95"
               >
                 <Sparkles size={16} />
-                Generate &amp; Issue Number
+                {isIssuing ? "Issuing…" : "Generate &amp; Issue Number"}
               </button>
             </div>
           </form>

@@ -107,23 +107,23 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
   const handleVerifyDoc = async () => {
     setRegError(null);
     try {
-    const outcome = await collegeErpService.verifyCredentialAnywhere(docVerifyInput);
-    if (outcome.valid) {
-      setVerifyOutcome({
-        valid: true,
-        type: outcome.type,
-        holder: outcome.holder,
-        reference: outcome.reference,
-        detail: outcome.detail,
-        status: outcome.status,
-      });
-      return;
-    }
+      const outcome = await collegeErpService.verifyCredentialAnywhere(docVerifyInput);
+      if (outcome.valid) {
+        setVerifyOutcome({
+          valid: true,
+          type: outcome.type,
+          holder: outcome.holder,
+          reference: outcome.reference,
+          detail: outcome.detail,
+          status: outcome.status,
+        });
+        return;
+      }
 
-    setVerifyOutcome({
-      valid: false,
-      error: `No official record matching identifier '${docVerifyInput}' was found in the Registrar archive.`,
-    });
+      setVerifyOutcome({
+        valid: false,
+        error: `No official record matching identifier '${docVerifyInput}' was found in the Registrar archive.`,
+      });
     } catch (error) {
       setRegError(error instanceof Error ? error.message : "Unable to verify this credential.");
     }

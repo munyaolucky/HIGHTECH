@@ -493,8 +493,8 @@ export const staffPortalService = {
             },
             {
               label: 'HCA Registrations',
-              value: hasStaffPermission(permissions, 'erp.generator.access') ? issuances.length : '—',
-              description: 'Atomic central registry entries',
+              value: '—',
+              description: 'Live registration ledger not loaded in this summary',
               iconKey: 'GraduationCap',
               targetPath: '/staff/module/generator',
             },
