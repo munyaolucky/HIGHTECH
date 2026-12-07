@@ -17,6 +17,7 @@ import {
 import { hashPasswordArgon2id, validatePasswordStrength } from '../../lib/crypto.ts';
 import type { AuthenticatedSessionUser } from '../../middleware/auth.ts';
 import { authService } from '../auth/auth.service.ts';
+import { ROLE_DOCUMENT_PERMISSIONS } from '../documents/documents.permissions.ts';
 import { STAFF_PERMISSIONS, type StaffRoleCode } from '../staff/staff.permissions.ts';
 import {
   REGISTRATION_NUMBER_PREFIX,
@@ -172,6 +173,7 @@ function resolveActorUiPermissions(actor: AuthenticatedSessionUser): string[] {
   const canUpdate = actor.permissions.includes(STAFF_PERMISSIONS.USERS_UPDATE);
 
   if (canCreate) perms.add('users.registration.create');
+  if (actor.role === 'ADMIN') perms.add('users.registration.super_admin_create');
   if (actor.registrationPermissions.includes(REGISTRATION_PERMISSIONS.APPROVE)) {
     perms.add('users.registration.approve');
   }
@@ -453,7 +455,8 @@ export const usersService = {
       campusId?: string;
       departmentId?: string;
       temporaryPassword?: string;
-    }
+    },
+    options: { superAdminWorkflow?: boolean } = {}
   ): Promise<PortalAccountDto> {
     if (!canCreateUserAccount(actor)) {
       throw new UsersHttpError(403, 'Access denied: requires users.create permission.');
@@ -506,6 +509,22 @@ export const usersService = {
 
     const category = input.category;
     const roleUpper = (input.role?.trim() || (category === 'STAFF' ? 'LECTURER' : category)).toUpperCase();
+    if (roleUpper === 'ADMIN') {
+      if (!options.superAdminWorkflow || actor.role !== 'ADMIN') {
+        throw new UsersHttpError(
+          403,
+          'Super Administrator accounts can only be created through the authorized Super Admin workflow.'
+        );
+      }
+      if (!tempPassword) {
+        throw new UsersHttpError(
+          400,
+          'A temporary password is required for a Super Administrator account.'
+        );
+      }
+    } else if (options.superAdminWorkflow) {
+      throw new UsersHttpError(400, 'The privileged workflow only provisions Super Administrator accounts.');
+    }
     if (!validateAccountRole(category, roleUpper)) {
       throw new UsersHttpError(
         400,
@@ -546,8 +565,8 @@ export const usersService = {
       userAccountId: uid,
       accountStatus: 'CREATED',
       accountCreatedAt: now,
-      collegeRecordId: null,
-      collegeRecordStatus: 'PENDING_VERIFICATION',
+      collegeRecordId: options.superAdminWorkflow ? uid : null,
+      collegeRecordStatus: options.superAdminWorkflow ? 'ENROLLED' : 'PENDING_VERIFICATION',
       portalAccessStatus: hasTempPassword ? 'ACTIVATED' : 'INVITED',
       proposedRole: roleUpper,
       assignedRole: roleUpper,
@@ -575,6 +594,34 @@ export const usersService = {
       createdAt: now,
       updatedAt: now,
     };
+
+    if (options.superAdminWorkflow) {
+      store.staffAccounts.push({
+        id: uid,
+        employeeNumber: regNo,
+        fullName,
+        email,
+        phone: phone || '+254700000000',
+        officeLocation: `${campus?.name ?? 'Nairobi Main Campus'} · Administration`,
+        bio: 'Platform identity administrator.',
+        role: 'ADMIN',
+        roleTitle: 'Super Administrator',
+        departmentId: department?.id ?? 'dept-governance',
+        department: department?.name ?? 'Institutional Operations & Governance',
+        campusId: campus?.id ?? 'cmp-nairobi',
+        campus: campus?.name ?? 'Nairobi Main Campus',
+        allowedCampuses: [campus?.name ?? 'Nairobi Main Campus'],
+        permissions: [...ROLE_TO_STAFF_PERMISSIONS.ADMIN],
+        documentPermissions: [...ROLE_DOCUMENT_PERMISSIONS.ADMIN],
+        restrictedFrom: [
+          'Confidential student welfare and counselling records',
+          'Restricted medical records',
+          'Confidential HR compensation and personnel records',
+        ],
+        status: hasTempPassword ? 'ACTIVE' : 'INVITED',
+        updatedAt: now,
+      });
+    }
 
     store.registrations.unshift(regRecord);
     saveDb(store);
