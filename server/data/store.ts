@@ -886,6 +886,7 @@ export interface PortalDatabase {
   documentRetentionPolicies: DocumentRetentionPolicyRecord[];
   documentRequests: DocumentRequestRecord[];
   registrations: UserRegistrationRecord[];
+  registrationIssuances?: RegistrationIssuanceRecord[];
   activationInvitations: ActivationInvitationRecord[];
   registrationAuditLogs: RegistrationAuditLogRecord[];
   websiteDepartments: WebsiteDepartmentRecord[];
@@ -967,6 +968,23 @@ export interface PortalDatabase {
   navigationAuditLogs?: NavigationAuditRecord[];
   userUiPreferences?: Record<string, UserUiPreferences>;
   platformSystemConfig?: PlatformSystemConfig;
+}
+
+export interface RegistrationIssuanceRecord {
+  id: string;
+  registrationNumber: string;
+  institutionCode: string;
+  recordType: string;
+  year: number;
+  sequenceNumber: number;
+  recipientName: string;
+  identifierReference: string;
+  department: string;
+  programmeOrRole: string;
+  campus: string;
+  issuedBy: string;
+  issuedAt: string;
+  status: 'ACTIVE' | 'REVOKED' | 'SUPERSEDED';
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -2669,6 +2687,9 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     programmes: Array.isArray(loaded.programmes) ? loaded.programmes : seed.programmes,
     intakes: Array.isArray(loaded.intakes) ? loaded.intakes : seed.intakes,
     registrations: Array.isArray(loaded.registrations) ? loaded.registrations : seed.registrations,
+    registrationIssuances: Array.isArray(loaded.registrationIssuances)
+      ? loaded.registrationIssuances
+      : [],
     activationInvitations: Array.isArray(loaded.activationInvitations)
       ? loaded.activationInvitations
       : seed.activationInvitations,
