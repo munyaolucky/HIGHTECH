@@ -1,4 +1,8 @@
 import crypto from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+import { db, isPostgresConfigured } from '../../../src/db/index.ts';
+import { registrationNumberSequences } from '../../../src/db/schema.ts';
+import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import {
   getDb,
   saveDb,
@@ -59,6 +63,21 @@ function requireSuperAdmin(actor: AuthenticatedSessionUser): void {
       'Only an authorized Super Administrator can manage the central issuance register.'
     );
   }
+}
+
+function canManageFullLedger(actor: AuthenticatedSessionUser): boolean {
+  return (
+    actor.role === 'ADMIN' &&
+    actor.permissions.includes(STAFF_PERMISSIONS.USERS_CREATE)
+  );
+}
+
+function canViewStudentLedger(actor: AuthenticatedSessionUser): boolean {
+  return actor.registrationPermissions.includes(REGISTRATION_PERMISSIONS.VIEW);
+}
+
+function canIssueCertificate(actor: AuthenticatedSessionUser): boolean {
+  return actor.permissions.includes(STAFF_PERMISSIONS.CERTIFICATES_ISSUE);
 }
 
 function validateInput(input: RegistrationIssuanceInput): {
@@ -141,12 +160,116 @@ function parseRegistrationNumber(registrationNumber: string) {
   return { institutionCode, recordType, year, sequenceNumber };
 }
 
+function hydrateIssuancesFromAccounts(): RegistrationIssuanceRecord[] {
+  const db = getDb();
+  const records = (db.registrationIssuances ??= []);
+  const knownNumbers = new Set(
+    records.map((record) => record.registrationNumber.toUpperCase())
+  );
+  const candidates = [
+    ...db.staffAccounts.map((account) => ({
+      id: account.id,
+      registrationNumber: account.employeeNumber,
+      recipientName: account.fullName,
+      identifierReference: account.email,
+      department: account.department,
+      programmeOrRole: account.roleTitle,
+      campus: account.campus,
+      issuedBy: account.roleTitle,
+      issuedAt: account.updatedAt,
+    })),
+    ...db.studentAccounts.map((account) => ({
+      id: account.id,
+      registrationNumber: account.admissionNumber,
+      recipientName: account.fullName,
+      identifierReference: account.email,
+      department: '',
+      programmeOrRole: account.programme,
+      campus: account.campusName,
+      issuedBy: account.createdById,
+      issuedAt: account.createdAt,
+    })),
+    ...db.registrations
+      .filter((record) => record.status === 'ACTIVATED' || record.status === 'APPROVED')
+      .map((record) => ({
+        id: record.id,
+        registrationNumber: record.registrationNumber ?? '',
+        recipientName: record.fullName,
+        identifierReference: record.email,
+        department: record.departmentName ?? '',
+        programmeOrRole: record.studentDetails?.programme ?? record.assignedRole ?? record.proposedRole,
+        campus: record.campusName,
+        issuedBy: record.approvedByName ?? record.createdByName,
+        issuedAt: record.approvedAt ?? record.createdAt,
+      })),
+  ];
+
+  let changed = false;
+  for (const candidate of candidates) {
+    const parsed = parseRegistrationNumber(candidate.registrationNumber);
+    if (!parsed || knownNumbers.has(candidate.registrationNumber.toUpperCase())) continue;
+    records.push({
+      id: `account-${candidate.id}`,
+      ...parsed,
+      registrationNumber: candidate.registrationNumber,
+      recipientName: candidate.recipientName,
+      identifierReference: candidate.identifierReference,
+      department: candidate.department,
+      programmeOrRole: candidate.programmeOrRole,
+      campus: candidate.campus,
+      issuedBy: candidate.issuedBy,
+      issuedAt: candidate.issuedAt,
+      status: 'ACTIVE',
+    });
+    knownNumbers.add(candidate.registrationNumber.toUpperCase());
+    changed = true;
+  }
+  if (changed) saveDb(db);
+  return records;
+}
+
+function recordVisibleToActor(
+  actor: AuthenticatedSessionUser,
+  record: RegistrationIssuanceRecord
+): boolean {
+  if (canManageFullLedger(actor)) return true;
+  if (canViewStudentLedger(actor)) {
+    return record.recordType === 'STU' || record.recordType === 'CERT';
+  }
+  return canIssueCertificate(actor) && record.recordType === 'CERT';
+}
+
+function redactIdentifier(
+  actor: AuthenticatedSessionUser,
+  record: RegistrationIssuanceRecord
+): RegistrationIssuanceRecord {
+  return canManageFullLedger(actor)
+    ? record
+    : { ...record, identifierReference: 'REDACTED' };
+}
+
 export const registrationIssuancesService = {
-  list(actor: AuthenticatedSessionUser): RegistrationIssuanceRecord[] {
-    requireSuperAdmin(actor);
-    return [...(getDb().registrationIssuances ?? [])].sort((a, b) =>
-      b.issuedAt.localeCompare(a.issuedAt)
+  list(
+    actor: AuthenticatedSessionUser,
+    recordType?: RegistrationRecordType
+  ): RegistrationIssuanceRecord[] {
+    const records = hydrateIssuancesFromAccounts();
+    const filtered = records.filter(
+      (record) =>
+        (!recordType || record.recordType === recordType) &&
+        recordVisibleToActor(actor, record)
     );
+    if (
+      filtered.length === 0 &&
+      !canManageFullLedger(actor) &&
+      !canViewStudentLedger(actor) &&
+      !canIssueCertificate(actor)
+    ) {
+      throw new RegistrationHttpError(403, 'Access denied to the central issuance register.');
+    }
+    return filtered
+      .map((record) => redactIdentifier(actor, record))
+      .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
   },
 
   getSequenceSummary(
@@ -155,7 +278,7 @@ export const registrationIssuancesService = {
     institutionCode: string
   ) {
     requireSuperAdmin(actor);
-    const records = getDb().registrationIssuances ?? [];
+    const records = hydrateIssuancesFromAccounts();
     return Array.from(VALID_RECORD_TYPES, (type) => {
       const currentSequence = records
         .filter(
@@ -186,17 +309,56 @@ export const registrationIssuancesService = {
     });
   },
 
-  issue(actor: AuthenticatedSessionUser, rawInput: RegistrationIssuanceInput) {
-    requireSuperAdmin(actor);
+  async issue(actor: AuthenticatedSessionUser, rawInput: RegistrationIssuanceInput) {
     const input = validateInput(rawInput);
-    const db = getDb();
-    const records = (db.registrationIssuances ??= []);
-    const sequenceNumber = getNextSequence(
-      records,
+    if (
+      input.recordType === 'CERT'
+        ? !canIssueCertificate(actor)
+        : !canManageFullLedger(actor)
+    ) {
+      throw new RegistrationHttpError(
+        403,
+        input.recordType === 'CERT'
+          ? 'Certificate issuance permission is required.'
+          : 'Only an authorized Super Administrator can issue this registration number.'
+      );
+    }
+    const store = getDb();
+    const records = (store.registrationIssuances ??= []);
+    const sequenceFloor = getNextSequence(
+      hydrateIssuancesFromAccounts(),
       input.recordType,
       input.year,
       input.institutionCode
-    );
+    ) - 1;
+    let sequenceNumber: number;
+    if (isPostgresConfigured()) {
+      await ensurePostgresSeeded();
+      const sequenceKey = `ISSUANCE:${input.institutionCode}:${input.recordType}`;
+      const [sequence] = await db.transaction(async (tx) =>
+        tx
+          .insert(registrationNumberSequences)
+          .values({
+            category: sequenceKey,
+            academicYear: input.year,
+            lastSequence: sequenceFloor + 1,
+          })
+          .onConflictDoUpdate({
+            target: [
+              registrationNumberSequences.category,
+              registrationNumberSequences.academicYear,
+            ],
+            set: {
+              lastSequence: sql`greatest(${registrationNumberSequences.lastSequence}, ${sequenceFloor}) + 1`,
+              updatedAt: new Date(),
+            },
+          })
+          .returning({ lastSequence: registrationNumberSequences.lastSequence })
+      );
+      sequenceNumber = sequence.lastSequence;
+    } else {
+      sequenceNumber = sequenceFloor + 1;
+    }
     const now = new Date().toISOString();
     const issued: RegistrationIssuanceRecord = {
       id: `iss-${crypto.randomUUID()}`,
@@ -220,16 +382,14 @@ export const registrationIssuancesService = {
       status: 'ACTIVE',
     };
     records.unshift(issued);
-    saveDb(db);
+    saveDb(store);
     return issued;
   },
 
   verify(actor: AuthenticatedSessionUser, registrationNumber: string) {
-    requireSuperAdmin(actor);
     const parsed = parseRegistrationNumber(registrationNumber);
-    const record = (getDb().registrationIssuances ?? []).find(
-      (item) =>
-        item.registrationNumber.toUpperCase() === registrationNumber.trim().toUpperCase()
+    const record = this.list(actor).find(
+      (item) => item.registrationNumber.toUpperCase() === registrationNumber.trim().toUpperCase()
     );
     return {
       isValid: Boolean(parsed),
@@ -255,7 +415,8 @@ export const registrationIssuancesService = {
   ) {
     if (
       actor.role !== 'ADMIN' &&
-      !actor.registrationPermissions.includes(REGISTRATION_PERMISSIONS.IMPORT)
+      !actor.registrationPermissions.includes(REGISTRATION_PERMISSIONS.IMPORT) &&
+      !actor.permissions.includes(STAFF_PERMISSIONS.REGISTRATION_MANAGE)
     ) {
       throw new RegistrationHttpError(
         403,

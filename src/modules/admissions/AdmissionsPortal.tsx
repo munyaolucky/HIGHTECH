@@ -23,7 +23,6 @@ import {
   Users,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { collegeErpService } from "../../services/collegeErpService";
 import { AdmissionApplication, PortalRole } from "../../types";
 import { useSyncedPortalTab } from "../../context/PortalShellContext";
 import { institutionalEventBus } from "../../services/institutionalEventBus";
@@ -384,17 +383,6 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
     e.preventDefault();
     try {
       const created = await submitFormPayload(false);
-      collegeErpService.submitOnlineApplication({
-        applicantName,
-        email: applicantEmail,
-        phoneNumber: applicantPhone,
-        nationalIdOrIndex,
-        targetProgramme,
-        targetCampus,
-        intake,
-        meanGrade,
-      });
-
       setApplicationSuccess(
         `Application ${created.applicationNumber} created and persisted in the Admissions Registry.`
       );

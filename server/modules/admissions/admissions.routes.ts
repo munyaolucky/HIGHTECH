@@ -21,6 +21,7 @@ import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requireAuth, requirePermission } from '../../middleware/auth.ts';
 import { commitBulkStudents, validateBulkStudents } from '../sis/sis.bulkImport.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
+import { registrationIssuancesService } from '../registration/registration-issuances.service.ts';
 import type {
   AdmissionApplicationRecord,
   AdmissionCategoryCode,
@@ -1650,8 +1651,12 @@ router.post(
         });
       } else {
         linkedStudentId = `stu-${crypto.randomBytes(4).toString('hex')}`;
+      }
+
+      const studentRecordId = linkedStudentId ?? `stu-${crypto.randomBytes(4).toString('hex')}`;
+      if (!store.studentAccounts.some((student) => student.admissionNumber === registrationNumber)) {
         store.studentAccounts.push({
-          id: linkedStudentId,
+          id: studentRecordId,
           admissionNumber: registrationNumber,
           fullName: app.applicantName,
           email: app.email,
@@ -1689,6 +1694,16 @@ router.post(
         campusId: req.staffUser!.campusId,
       });
       saveDb(store);
+      registrationIssuancesService.recordCommittedStudents(req.staffUser!, [{
+        id: studentRecordId,
+        registrationNumber,
+        fullName: app.applicantName,
+        email: app.email,
+        programmeName: app.programmeName,
+        campusName: app.campusName,
+        intakeName: app.intakeName,
+        issuedAt: app.updatedAt,
+      }]);
 
       res.json({ success: true, data: app });
     } catch (err) {

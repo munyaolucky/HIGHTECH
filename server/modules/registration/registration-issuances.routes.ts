@@ -24,7 +24,12 @@ function handleError(res: Response, error: unknown): void {
 
 router.get('/', (req: Request, res: Response) => {
   try {
-    res.json({ success: true, data: registrationIssuancesService.list(req.staffUser!) });
+    const rawType = typeof req.query.recordType === 'string' ? req.query.recordType.toUpperCase() : '';
+    const recordType = rawType ? (rawType as RegistrationRecordType) : undefined;
+    res.json({
+      success: true,
+      data: registrationIssuancesService.list(req.staffUser!, recordType),
+    });
   } catch (error) {
     handleError(res, error);
   }
@@ -53,7 +58,7 @@ router.get('/sequence-summary', (req: Request, res: Response) => {
   }
 });
 
-router.post('/', (req: Request, res: Response) => {
+router.post('/', async (req: Request, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const input: RegistrationIssuanceInput = {
@@ -67,7 +72,7 @@ router.post('/', (req: Request, res: Response) => {
         typeof body.programmeOrRole === 'string' ? body.programmeOrRole : undefined,
       campus: typeof body.campus === 'string' ? body.campus : undefined,
     };
-    const data = registrationIssuancesService.issue(req.staffUser!, input);
+    const data = await registrationIssuancesService.issue(req.staffUser!, input);
     res.status(201).json({ success: true, data });
   } catch (error) {
     handleError(res, error);

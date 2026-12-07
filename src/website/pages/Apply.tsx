@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import confetti from "canvas-confetti";
 import { COURSES_CATALOGUE, COLLEGE_INFO } from "../../data/college";
-import { collegeErpService } from "../../services/collegeErpService";
 import { CourseProgramme } from "../../types";
 import {
   CheckCircle2,
@@ -168,17 +167,6 @@ export default function Apply({
       if (!res.ok || !json?.success) {
         throw new Error(json?.error || "Unable to submit online application.");
       }
-
-      collegeErpService.submitOnlineApplication({
-        applicantName: fullName,
-        email,
-        phoneNumber,
-        nationalIdOrIndex: kcseIndex || nationalId || `KCSE-${kcseYear}`,
-        targetProgramme: resolvedCourseTitle,
-        targetCampus: campus,
-        intake: `${intake} Intake`,
-        meanGrade,
-      });
 
       setSubmittedAppRef(json.data.applicationNumber);
       try {

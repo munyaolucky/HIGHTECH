@@ -13,7 +13,7 @@ import {
   LibraryBook,
   TranscriptRecord,
 } from '../types';
-import { registrationService } from './registrationService';
+import { registrationIssuanceApi } from './registrationIssuanceApi';
 
 const STORAGE_KEY = 'hitech_erp_shared_ledger_v1';
 const SYNC_EVENT = 'hitech-erp-sync';
@@ -74,52 +74,6 @@ export const collegeErpService = {
     return loadState();
   },
 
-  // --------------------------------------------------------------------------
-  // UNIFIED ADMISSIONS -> CENTRAL REGISTRATION PIPELINE
-  // --------------------------------------------------------------------------
-  submitOnlineApplication(input: {
-    applicantName: string;
-    email: string;
-    phoneNumber: string;
-    nationalIdOrIndex: string;
-    targetProgramme: string;
-    targetCampus: string;
-    intake: string;
-    meanGrade: string;
-  }): AdmissionApplication {
-    const state = loadState();
-    const issuance = registrationService.generateNextRegistrationNumber({
-      recordType: 'APP',
-      year: 2026,
-      recipientName: input.applicantName,
-      identifierReference: input.nationalIdOrIndex,
-      department: 'Admissions & Registry',
-      programmeOrRole: input.targetProgramme,
-      campus: input.targetCampus,
-      issuedBy: 'Online Admissions Portal',
-    });
-
-    const newApp: AdmissionApplication = {
-      id: `app-${Date.now()}`,
-      applicationReference: issuance.registrationNumber,
-      applicantName: input.applicantName.trim(),
-      email: input.email.trim(),
-      phoneNumber: input.phoneNumber.trim(),
-      nationalIdOrIndex: input.nationalIdOrIndex.trim(),
-      targetProgramme: input.targetProgramme,
-      targetCampus: input.targetCampus,
-      intake: input.intake,
-      meanGrade: input.meanGrade,
-      submittedAt: new Date().toISOString(),
-      applicationFeePaid: true,
-      status: 'UNDER_REVIEW',
-    };
-
-    state.applications.unshift(newApp);
-    saveState(state);
-    return newApp;
-  },
-
   makeAdmissionOffer(appId: string): { ok: boolean; offerRef?: string; error?: string } {
     const state = loadState();
     const target = state.applications.find((a) => a.id === appId);
@@ -138,31 +92,6 @@ export const collegeErpService = {
     target.status = 'ACCEPTED';
     saveState(state);
     return { ok: true };
-  },
-
-  convertApplicationToStudent(appId: string): { ok: boolean; studentRegNo?: string; error?: string } {
-    const state = loadState();
-    const target = state.applications.find((a) => a.id === appId);
-    if (!target) return { ok: false, error: 'Application not found.' };
-    if (target.generatedStudentRegNo) {
-      return { ok: true, studentRegNo: target.generatedStudentRegNo };
-    }
-
-    const issuance = registrationService.generateNextRegistrationNumber({
-      recordType: 'STU',
-      year: 2026,
-      recipientName: target.applicantName,
-      identifierReference: target.nationalIdOrIndex,
-      department: 'School of Computing & Informatics',
-      programmeOrRole: target.targetProgramme,
-      campus: target.targetCampus,
-      issuedBy: 'Admissions-to-Registration Converter',
-    });
-
-    target.status = 'REGISTERED';
-    target.generatedStudentRegNo = issuance.registrationNumber;
-    saveState(state);
-    return { ok: true, studentRegNo: issuance.registrationNumber };
   },
 
   // --------------------------------------------------------------------------
@@ -306,14 +235,14 @@ export const collegeErpService = {
     return trx;
   },
 
-  verifyCredentialAnywhere(queryRaw: string): {
+  async verifyCredentialAnywhere(queryRaw: string): Promise<{
     valid: boolean;
     type?: string;
     holder?: string;
     reference?: string;
     detail?: string;
     status?: string;
-  } {
+  }> {
     const clean = queryRaw.trim().toUpperCase();
     if (!clean) return { valid: false };
 
@@ -350,8 +279,9 @@ export const collegeErpService = {
       };
     }
 
-    const reg = registrationService.lookupIssuance(clean);
-    if (reg) {
+    const verification = await registrationIssuanceApi.verify(clean);
+    if (verification.foundInLedger && verification.record) {
+      const reg = verification.record;
       return {
         valid: true,
         type: `${reg.recordType} Registration Credential`,
