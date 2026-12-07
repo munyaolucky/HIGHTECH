@@ -140,15 +140,7 @@ export const registrationIssuancesService = {
     year: number,
     institutionCode: string
   ) {
-    if (
-      actor.role !== 'ADMIN' &&
-      !actor.registrationPermissions.includes(REGISTRATION_PERMISSIONS.IMPORT)
-    ) {
-      throw new RegistrationHttpError(
-        403,
-        'Registration import permission is required to record committed student numbers.'
-      );
-    }
+    requireSuperAdmin(actor);
     const records = getDb().registrationIssuances ?? [];
     return Array.from(VALID_RECORD_TYPES, (type) => {
       const currentSequence = records
@@ -247,7 +239,15 @@ export const registrationIssuancesService = {
       issuedAt: string;
     }>
   ) {
-    requireSuperAdmin(actor);
+    if (
+      actor.role !== 'ADMIN' &&
+      !actor.registrationPermissions.includes(REGISTRATION_PERMISSIONS.IMPORT)
+    ) {
+      throw new RegistrationHttpError(
+        403,
+        'Registration import permission is required to record committed student numbers.'
+      );
+    }
     const db = getDb();
     const records = (db.registrationIssuances ??= []);
     const added: RegistrationIssuanceRecord[] = [];

@@ -1489,6 +1489,7 @@ export default function StaffUserManagementPage() {
                   type="password"
                   value={registerForm.temporaryPassword}
                   required={registerForm.role === "ADMIN"}
+                  minLength={registerForm.role === "ADMIN" ? 12 : undefined}
                   onChange={(e) =>
                     setRegisterForm((prev) => ({ ...prev, temporaryPassword: e.target.value }))
                   }
