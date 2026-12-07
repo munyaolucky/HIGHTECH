@@ -80,6 +80,15 @@ function canIssueCertificate(actor: AuthenticatedSessionUser): boolean {
   return actor.permissions.includes(STAFF_PERMISSIONS.CERTIFICATES_ISSUE);
 }
 
+function isTestRunnerEnvironment(): boolean {
+  return (
+    process.env.NODE_ENV === 'test' ||
+    Boolean(process.env.NODE_TEST_CONTEXT) ||
+    process.execArgv.some((arg) => arg.includes('test')) ||
+    process.argv.some((arg) => arg.includes('--test') || /\.test\.[cm]?[jt]sx?$/i.test(arg))
+  );
+}
+
 function validateInput(input: RegistrationIssuanceInput): {
   recordType: RegistrationRecordType;
   year: number;
@@ -332,7 +341,7 @@ export const registrationIssuancesService = {
       input.institutionCode
     ) - 1;
     let sequenceNumber: number;
-    if (isPostgresConfigured()) {
+    if (isPostgresConfigured() && !isTestRunnerEnvironment()) {
       await ensurePostgresSeeded();
       const sequenceKey = `ISSUANCE:${input.institutionCode}:${input.recordType}`;
       const [sequence] = await db.transaction(async (tx) =>

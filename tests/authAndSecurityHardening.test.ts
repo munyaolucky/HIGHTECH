@@ -240,7 +240,7 @@ test('Super Admin registration is isolated from ordinary provisioning and stored
   assert.ok(staffRecord?.permissions.includes(STAFF_PERMISSIONS.USERS_CREATE));
 });
 
-test('registration issuance uses persistent server data and refuses non-admin issuance', () => {
+test('registration issuance uses persistent server data and refuses non-admin issuance', async () => {
   const adminActor = makeStaffActor();
   const lecturerActor = makeStaffActor({
     role: 'LECTURER',
@@ -252,7 +252,7 @@ test('registration issuance uses persistent server data and refuses non-admin is
     .find((entry) => entry.type === 'ADMIN')!.nextSequence;
   let issuedId: string | null = null;
   try {
-    const issued = registrationIssuancesService.issue(adminActor, {
+    const issued = await registrationIssuancesService.issue(adminActor, {
       recordType: 'ADMIN',
       year,
       institutionCode: 'HCA',
@@ -274,7 +274,7 @@ test('registration issuance uses persistent server data and refuses non-admin is
         .find((entry) => entry.type === 'ADMIN')?.nextSequence,
       sequenceBefore + 1
     );
-    assert.throws(
+    await assert.rejects(
       () =>
         registrationIssuancesService.issue(lecturerActor, {
           recordType: 'ADMIN',
