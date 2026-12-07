@@ -20,7 +20,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { VALID_RECORD_TYPES } from "../services/registrationService";
+import { REGISTRATION_RECORD_TYPES } from "../config/registration-record-types";
 import {
   registrationIssuanceApi,
   type RegistrationSequenceSummary,
@@ -290,7 +290,7 @@ export default function RegistrationGeneratorPortal() {
                 Record Type Category (<code className="text-blue-600 font-mono font-bold">&lt;TYPE&gt;</code>)
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {VALID_RECORD_TYPES.map((t) => (
+                {REGISTRATION_RECORD_TYPES.map((t) => (
                   <button
                     type="button"
                     key={t.type}
@@ -502,7 +502,7 @@ export default function RegistrationGeneratorPortal() {
                     </span>
                     <div>
                       <strong className="text-slate-800 block text-[11px]">
-                        {VALID_RECORD_TYPES.find((item) => item.type === s.type)?.label ?? s.type}
+                        {REGISTRATION_RECORD_TYPES.find((item) => item.type === s.type)?.label ?? s.type}
                       </strong>
                       <span className="text-[10px] text-slate-500 font-mono">Next: {s.nextRegistrationNumber}</span>
                     </div>
@@ -626,7 +626,7 @@ export default function RegistrationGeneratorPortal() {
               className="text-xs p-2 border border-slate-300 rounded-lg bg-white"
             >
               <option value="ALL">All Record Types</option>
-              {VALID_RECORD_TYPES.map((t) => (
+              {REGISTRATION_RECORD_TYPES.map((t) => (
                 <option key={t.type} value={t.type}>
                   {t.type} - {t.label}
                 </option>

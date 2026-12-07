@@ -23,9 +23,11 @@ export interface RegistrationNumberPreview {
 }
 
 export const registrationIssuanceApi = {
-  async list(): Promise<RegistrationIssuance[]> {
+  async list(recordType?: RegistrationRecordType): Promise<RegistrationIssuance[]> {
+    const params = new URLSearchParams();
+    if (recordType) params.set('recordType', recordType);
     const response = await apiRequest<ApiEnvelope<RegistrationIssuance[]>>(
-      '/api/registration-issuances'
+      `/api/registration-issuances${params.size ? `?${params}` : ''}`
     );
     return response.data;
   },

@@ -13,9 +13,9 @@ import {
   BookOpen,
 } from "lucide-react";
 import { collegeErpService, subscribeErpSync } from "../../services/collegeErpService";
-import { registrationService } from "../../services/registrationService";
+import { registrationIssuanceApi } from "../../services/registrationIssuanceApi";
 import { studentPortalService } from "../../services/studentPortalService";
-import { PortalRole, TranscriptRecord } from "../../types";
+import { PortalRole, RegistrationIssuance, TranscriptRecord } from "../../types";
 import { useSyncedPortalTab } from "../../context/PortalShellContext";
 import SemesterRegistrationTab from "./SemesterRegistrationTab";
 import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
@@ -33,6 +33,10 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
   );
   const [, setSyncTick] = useState(0);
   const [regNotice, setRegNotice] = useState<string | null>(null);
+  const [regError, setRegError] = useState<string | null>(null);
+  const [enrolledStudents, setEnrolledStudents] = useState<RegistrationIssuance[]>([]);
+  const [studentRegistryLoading, setStudentRegistryLoading] = useState(true);
+  const [issuingCertificate, setIssuingCertificate] = useState(false);
 
   useEffect(() => {
     return subscribeErpSync(() => {
@@ -41,39 +45,69 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
     });
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    setStudentRegistryLoading(true);
+    registrationIssuanceApi
+      .list("STU")
+      .then((records) => {
+        if (active) setEnrolledStudents(records);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setRegError(error instanceof Error ? error.message : "Unable to load enrolled students.");
+        }
+      })
+      .finally(() => {
+        if (active) setStudentRegistryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const studentState = studentPortalService.getState();
-  const enrolledStudents = registrationService.getAllIssuances({ recordType: "STU" });
 
   // Certificate Issuance State
-  const [certRecipient, setCertRecipient] = useState("Faith Chebet");
-  const [certProgramme, setCertProgramme] = useState("Diploma in Information Communication Technology");
-  const [certRefStudent, setCertRefStudent] = useState("HCA/STU/2024/089");
+  const [certRecipient, setCertRecipient] = useState("");
+  const [certProgramme, setCertProgramme] = useState("");
+  const [certRefStudent, setCertRefStudent] = useState("");
   const [certSuccess, setCertSuccess] = useState<string | null>(null);
 
   // Verification Desk State
   const [docVerifyInput, setDocVerifyInput] = useState("TRX-2026-0001");
   const [verifyOutcome, setVerifyOutcome] = useState<any>(null);
 
-  const handleIssueCertificate = (e: React.FormEvent) => {
+  const handleIssueCertificate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const issuance = registrationService.generateNextRegistrationNumber({
-      recordType: "CERT",
-      year: 2026,
-      recipientName: certRecipient,
-      identifierReference: certRefStudent,
-      department: "Information Technology",
-      programmeOrRole: certProgramme,
-      issuedBy: "Academic Senate Clearance & Registrar",
-    });
-
-    setCertSuccess(`Official Certificate Issued! Number: ${issuance.registrationNumber}`);
-    setTimeout(() => {
-      setCertSuccess(null);
-    }, 4000);
+    setIssuingCertificate(true);
+    setRegError(null);
+    try {
+      const issuance = await registrationIssuanceApi.issue({
+        recordType: "CERT",
+        year: new Date().getFullYear(),
+        institutionCode: "HCA",
+        recipientName: certRecipient,
+        identifierReference: certRefStudent,
+        department: "Academic Registry",
+        programmeOrRole: certProgramme,
+      });
+      setCertSuccess(`Official Certificate Issued! Number: ${issuance.registrationNumber}`);
+      setCertRecipient("");
+      setCertProgramme("");
+      setCertRefStudent("");
+      window.setTimeout(() => setCertSuccess(null), 4000);
+    } catch (error) {
+      setRegError(error instanceof Error ? error.message : "Unable to issue certificate.");
+    } finally {
+      setIssuingCertificate(false);
+    }
   };
 
-  const handleVerifyDoc = () => {
-    const outcome = collegeErpService.verifyCredentialAnywhere(docVerifyInput);
+  const handleVerifyDoc = async () => {
+    setRegError(null);
+    try {
+    const outcome = await collegeErpService.verifyCredentialAnywhere(docVerifyInput);
     if (outcome.valid) {
       setVerifyOutcome({
         valid: true,
@@ -90,6 +124,9 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
       valid: false,
       error: `No official record matching identifier '${docVerifyInput}' was found in the Registrar archive.`,
     });
+    } catch (error) {
+      setRegError(error instanceof Error ? error.message : "Unable to verify this credential.");
+    }
   };
 
   return (
@@ -148,6 +185,11 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           </button>
         </div>
       )}
+      {regError && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold">
+          {regError}
+        </div>
+      )}
 
       {/* TABS */}
       <div className="flex items-center gap-2 border-b border-slate-200">
@@ -160,7 +202,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
-          <Users size={16} /> Enrolled Registry ({enrolledStudents.length})
+          <Users size={16} /> Enrolled Registry ({studentRegistryLoading ? "…" : enrolledStudents.length})
         </button>
         <button
           type="button"
@@ -253,10 +295,11 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
-              {enrolledStudents.map((stu) => {
-                const isPrimary =
-                  stu.registrationNumber.toUpperCase() ===
-                  studentState.profile.registrationNumber.toUpperCase();
+              {studentRegistryLoading ? (
+                <tr><td className="p-4 text-slate-500" colSpan={6}>Loading registered students…</td></tr>
+              ) : enrolledStudents.length === 0 ? (
+                <tr><td className="p-4 text-slate-500" colSpan={6}>No registered students are recorded.</td></tr>
+              ) : enrolledStudents.map((stu) => {
                 return (
                   <tr key={stu.id} className="hover:bg-slate-50">
                     <td className="p-4 font-mono font-bold text-blue-900">{stu.registrationNumber}</td>
@@ -264,13 +307,11 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
                     <td className="p-4 text-slate-800">{stu.programmeOrRole}</td>
                     <td className="p-4 text-slate-600">{stu.campus}</td>
                     <td className="p-4 font-mono text-slate-700">
-                      {isPrimary
-                        ? `${studentState.units.length} Units · ${studentState.profile.attendanceRate}% Att. · GPA ${studentState.profile.gpa.toFixed(2)}`
-                        : `${stu.issuedBy}`}
+                      {stu.issuedBy}
                     </td>
                     <td className="p-4">
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                        {isPrimary ? studentState.profile.status : stu.status}
+                        {stu.status}
                       </span>
                     </td>
                   </tr>
@@ -484,9 +525,10 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
 
               <button
                 type="submit"
+                disabled={issuingCertificate}
                 className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow"
               >
-                Confer &amp; Generate Official Certificate (HCA/CERT/...)
+                {issuingCertificate ? "Issuing certificate…" : "Confer &amp; Generate Official Certificate (HCA/CERT/...)"}
               </button>
             </form>
           )}
