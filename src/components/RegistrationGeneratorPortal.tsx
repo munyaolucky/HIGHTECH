@@ -440,7 +440,7 @@ export default function RegistrationGeneratorPortal() {
                 className="w-full sm:w-auto px-6 py-3 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] font-black text-xs rounded-xl shadow-lg transition flex items-center justify-center gap-2 transform active:scale-95"
               >
                 <Sparkles size={16} />
-                {isIssuing ? "Issuing…" : "Generate &amp; Issue Number"}
+                {isIssuing ? "Issuing…" : "Generate & Issue Number"}
               </button>
             </div>
           </form>

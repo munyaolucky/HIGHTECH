@@ -328,7 +328,7 @@ export default function WebsiteHeader({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white dark:bg-slate-900 border-b border-[var(--ht-border)] dark:border-slate-800 shadow-[0_2px_12px_rgba(10,32,65,0.07)] transition-colors">
+    <header className="sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] bg-white dark:bg-slate-900 border-b border-[var(--ht-border)] dark:border-slate-800 shadow-[0_2px_12px_rgba(10,32,65,0.07)] transition-colors">
       {/* Top Institutional Utility Bar */}
       <div className="bg-[#0f274a] dark:bg-[#071529] text-white text-xs py-2 px-4 sm:px-6 border-b border-blue-900/40 dark:border-slate-800">
         <div className="max-w-[1510px] mx-auto flex flex-wrap items-center justify-between gap-3">

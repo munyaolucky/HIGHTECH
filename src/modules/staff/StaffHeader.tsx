@@ -226,7 +226,7 @@ export default function StaffHeader({
   }, [navCatalog, staffRole, language]);
 
   return (
-    <div className="sticky top-0 z-30">
+    <div className="sticky top-0 z-30 bg-[var(--ht-surface)] pt-[env(safe-area-inset-top)]">
       {maintenanceMode && (
         <div className="flex items-center justify-center gap-2 bg-amber-600 px-4 py-1.5 text-xs font-semibold text-white">
           <AlertTriangle size={14} className="shrink-0" />

@@ -271,7 +271,7 @@ export default function UserPortalShell({
   return (
     <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] font-sans flex flex-col transition-colors">
       {/* TOP USER WORKSPACE BAR */}
-      <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-4 sm:px-6 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -568,7 +568,7 @@ export default function UserPortalShell({
       <div className="flex flex-1 min-h-0">
         {/* DARK NAVY SIDEBAR MENU */}
         <aside
-          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col overflow-y-auto scrollview-dark transition-all duration-200 ${
+          className={`fixed lg:sticky top-[calc(4rem+env(safe-area-inset-top))] left-0 z-30 h-[calc(100dvh-4rem-env(safe-area-inset-top))] bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col overflow-y-auto scrollview-dark transition-all duration-200 ${
             sidebarCollapsed ? 'lg:w-20 w-64' : 'w-64'
           } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         >
