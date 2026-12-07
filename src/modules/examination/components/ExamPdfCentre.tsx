@@ -82,6 +82,7 @@ export default function ExamPdfCentre({ mode = 'both', onNotify }: Props) {
   const [examId, setExamId] = useState('');
   const [sessionId, setSessionId] = useState('');
   const [papers, setPapers] = useState<DownloadablePaper[]>([]);
+  const [staffExams, setStaffExams] = useState<Array<{ id: string; code: string; title: string; isPublished: boolean }>>([]);
   const [loadingPapers, setLoadingPapers] = useState(false);
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -121,6 +122,18 @@ export default function ExamPdfCentre({ mode = 'both', onNotify }: Props) {
   useEffect(() => {
     if (canShowStudent) void loadStudentPapers();
   }, [canShowStudent, loadStudentPapers]);
+
+  useEffect(() => {
+    if (!canShowStaff) return;
+    void fetch('/api/exams/supervisor/studio/exams', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (Array.isArray(body?.data?.exams)) {
+          setStaffExams(body.data.exams);
+        }
+      })
+      .catch(() => undefined);
+  }, [canShowStaff]);
 
   const staffActions = useMemo(() => Object.entries(actionMeta) as [DocumentAction, typeof actionMeta[DocumentAction]][], []);
 
@@ -234,14 +247,38 @@ export default function ExamPdfCentre({ mode = 'both', onNotify }: Props) {
             <h3 className="font-semibold text-slate-900">Staff document generation</h3>
             <p className="mt-1 text-sm text-slate-600">The API checks the signed-in staff member’s examination permission before returning each PDF.</p>
           </div>
-          <label className="block text-sm font-medium text-slate-700" htmlFor="pdf-exam-id">Examination ID</label>
-          <input
-            id="pdf-exam-id"
-            value={examId}
-            onChange={(event) => setExamId(event.target.value)}
-            placeholder="Enter the secure examination ID"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="pdf-exam-select">
+                Select Examination
+              </label>
+              <select
+                id="pdf-exam-select"
+                value={examId}
+                onChange={(event) => setExamId(event.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              >
+                <option value="">-- Choose an exam --</option>
+                {staffExams.map((ex) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.code} — {ex.title} ({ex.isPublished ? 'Published' : 'Draft'})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="pdf-exam-id">
+                Or Enter Examination ID
+              </label>
+              <input
+                id="pdf-exam-id"
+                value={examId}
+                onChange={(event) => setExamId(event.target.value)}
+                placeholder="Enter the secure examination ID"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+          </div>
           <div className="grid gap-3 md:grid-cols-2">
             {staffActions.map(([action, meta]) => {
               const Icon = meta.icon;

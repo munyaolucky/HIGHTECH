@@ -11,6 +11,7 @@ import {
 } from '../../../middleware/auth.ts';
 import { STAFF_PERMISSIONS } from '../../staff/staff.permissions.ts';
 import { SecureExamHttpError, secureExamService } from './secureExam.service.ts';
+import { parseExamDocumentUpload } from './examPdfParser.service.ts';
 import { examMessagingHub } from './examMessagingWs.ts';
 import { examEventsStream } from './examEventsStream.ts';
 import type {
@@ -565,6 +566,128 @@ supervisorSecureExamRoutes.post(
       });
       examMessagingHub.broadcastMessages(messages);
       res.status(201).json({ success: true, data: { messages, count: messages.length } });
+    } catch (err) {
+      handleSecureExamError(res, err);
+    }
+  }
+);
+
+supervisorSecureExamRoutes.post(
+  '/studio/extract',
+  requirePermission(
+    STAFF_PERMISSIONS.EXAMINATIONS_MANAGE,
+    STAFF_PERMISSIONS.EXAM_AI_GENERATE,
+    STAFF_PERMISSIONS.TEACHING_MANAGE
+  ),
+  async (req, res) => {
+    try {
+      const result = await parseExamDocumentUpload({
+        fileName: String(req.body?.fileName ?? ''),
+        mimeType: req.body?.mimeType ? String(req.body.mimeType) : undefined,
+        base64Content: String(req.body?.base64Content ?? ''),
+        useAi: Boolean(req.body?.useAi),
+      });
+      res.json({ success: true, data: result });
+    } catch (err) {
+      handleSecureExamError(res, err);
+    }
+  }
+);
+
+supervisorSecureExamRoutes.get(
+  '/studio/exams',
+  requirePermission(
+    STAFF_PERMISSIONS.EXAMINATIONS_MANAGE,
+    STAFF_PERMISSIONS.EXAM_AI_GENERATE,
+    STAFF_PERMISSIONS.TEACHING_MANAGE
+  ),
+  (_req, res) => {
+    try {
+      const exams = secureExamService.listStudioExams();
+      res.json({ success: true, data: { exams } });
+    } catch (err) {
+      handleSecureExamError(res, err);
+    }
+  }
+);
+
+supervisorSecureExamRoutes.get(
+  '/studio/exams/:examId',
+  requirePermission(
+    STAFF_PERMISSIONS.EXAMINATIONS_MANAGE,
+    STAFF_PERMISSIONS.EXAM_AI_GENERATE,
+    STAFF_PERMISSIONS.TEACHING_MANAGE
+  ),
+  (req, res) => {
+    try {
+      const exam = secureExamService.getStudioExam(String(req.params.examId));
+      res.json({ success: true, data: { exam } });
+    } catch (err) {
+      handleSecureExamError(res, err);
+    }
+  }
+);
+
+supervisorSecureExamRoutes.post(
+  '/studio/exams',
+  requirePermission(
+    STAFF_PERMISSIONS.EXAMINATIONS_MANAGE,
+    STAFF_PERMISSIONS.EXAM_AI_GENERATE,
+    STAFF_PERMISSIONS.TEACHING_MANAGE
+  ),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const exam = secureExamService.createStudioDraftExam(
+        {
+          code: String(req.body?.code ?? ''),
+          title: String(req.body?.title ?? ''),
+          subject: req.body?.subject ? String(req.body.subject) : undefined,
+          unitCode: String(req.body?.unitCode ?? ''),
+          durationMinutes:
+            req.body?.durationMinutes !== undefined ? Number(req.body.durationMinutes) : undefined,
+          deliveryMode: req.body?.deliveryMode,
+          sourceDocumentName: req.body?.sourceDocumentName
+            ? String(req.body.sourceDocumentName)
+            : undefined,
+          instructions: Array.isArray(req.body?.instructions) ? req.body.instructions : undefined,
+          questions: Array.isArray(req.body?.questions) ? req.body.questions : [],
+        },
+        { id: actor.id, name: actor.fullName }
+      );
+      res.status(201).json({ success: true, data: { exam } });
+    } catch (err) {
+      handleSecureExamError(res, err);
+    }
+  }
+);
+
+supervisorSecureExamRoutes.put(
+  '/studio/exams/:examId',
+  requirePermission(
+    STAFF_PERMISSIONS.EXAMINATIONS_MANAGE,
+    STAFF_PERMISSIONS.EXAM_AI_GENERATE,
+    STAFF_PERMISSIONS.TEACHING_MANAGE
+  ),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const exam = secureExamService.updateStudioDraftExam(
+        String(req.params.examId),
+        {
+          code: req.body?.code,
+          title: req.body?.title,
+          subject: req.body?.subject,
+          unitCode: req.body?.unitCode,
+          durationMinutes:
+            req.body?.durationMinutes !== undefined ? Number(req.body.durationMinutes) : undefined,
+          deliveryMode: req.body?.deliveryMode,
+          instructions: req.body?.instructions,
+          questions: req.body?.questions,
+        },
+        { id: actor.id, name: actor.fullName }
+      );
+      res.json({ success: true, data: { exam } });
     } catch (err) {
       handleSecureExamError(res, err);
     }

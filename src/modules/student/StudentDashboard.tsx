@@ -333,13 +333,13 @@ const QUICK_ACTIONS: {
     page: 'course-registration',
   },
   {
-    title: 'Exams & Results',
+    title: 'View examination',
     description: 'CATs, CBT & grades',
     icon: ClipboardList,
     page: 'examinations',
   },
   {
-    title: 'Pay Fees',
+    title: 'Make payment',
     description: 'Lipa na M-Pesa STK',
     icon: CreditCard,
     page: 'fees-pay',
@@ -763,7 +763,7 @@ export default function StudentDashboard({
                   }
                   if (e.key === 'Escape') setSearchValue('');
                 }}
-                placeholder="Search sections, units, receipts..."
+                placeholder="Search anything..."
                 aria-label="Search student portal"
                 className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
               />
@@ -964,6 +964,50 @@ export default function StudentDashboard({
         </div>
       </header>
 
+      {/* DESKTOP TOP NAVIGATION BAR */}
+      <nav
+        aria-label="Student primary top navigation"
+        className="hidden md:flex items-center gap-1 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 overflow-x-auto"
+      >
+        {[
+          { label: 'Home', page: 'dashboard' as StudentPortalSection, active: activePage === 'dashboard' },
+          {
+            label: 'My Learning',
+            page: 'elearning' as StudentPortalSection,
+            active: ['elearning', 'timetable', 'course-registration', 'programme', 'attendance'].includes(activePage),
+          },
+          {
+            label: 'Exams',
+            page: 'examinations' as StudentPortalSection,
+            active: activePage.startsWith('exam') || ['results', 'clearance', 'appeals', 'academic-progress', 'certification-hub'].includes(activePage),
+          },
+          {
+            label: 'Finance',
+            page: 'fees-overview' as StudentPortalSection,
+            active: activePage.startsWith('fees') || activePage === 'finance' || activePage === 'receipts',
+          },
+          {
+            label: 'Services',
+            page: 'library' as StudentPortalSection,
+            active: ['library', 'support', 'events', 'campus-life', 'student-id', 'documents', 'attachment', 'settings'].includes(activePage),
+          },
+        ].map((navItem) => (
+          <button
+            key={navItem.label}
+            type="button"
+            onClick={() => navigate(navItem.page)}
+            aria-current={navItem.active ? 'page' : undefined}
+            className={`px-3 py-2 text-xs whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+              navItem.active
+                ? 'border-[#1769AA] text-[#102D50] dark:text-blue-300 font-bold'
+                : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-[#102D50] dark:hover:text-white font-medium'
+            }`}
+          >
+            {navItem.label}
+          </button>
+        ))}
+      </nav>
+
       {/* EXPANDABLE MOBILE GLOBAL SEARCH BAR */}
       {mobileSearchOpen && (
         <div className="md:hidden px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 z-30 space-y-2">
@@ -982,7 +1026,7 @@ export default function StudentDashboard({
                 }
               }}
               autoFocus
-              placeholder="Search sections, units, receipts..."
+              placeholder="Search anything..."
               aria-label="Search student portal on mobile"
               className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
             />

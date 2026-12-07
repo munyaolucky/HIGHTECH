@@ -152,6 +152,16 @@ export interface WebsiteAuditLogRecord {
   createdAt: string;
 }
 
+export type AdmissionCategoryCode =
+  | 'REGULAR_FULL_TIME'
+  | 'MATURE_ENTRY'
+  | 'TRANSFER_STUDENT'
+  | 'CONTINUING_PART_TIME'
+  | 'SHORT_COURSE'
+  | 'INTERNATIONAL'
+  | 'SCHOLARSHIP_SPONSORED'
+  | 'GOVERNMENT_PLACEMENT';
+
 export type AdmissionWorkflowStatus =
   | 'DRAFT'
   | 'SUBMITTED'
@@ -163,6 +173,81 @@ export type AdmissionWorkflowStatus =
   | 'REJECTED'
   | 'WITHDRAWN'
   | 'REGISTERED';
+
+export interface AdmissionScreeningResult {
+  eligible: boolean;
+  recommendedStatus: 'ELIGIBLE' | 'CONDITIONAL' | 'NOT_ELIGIBLE';
+  minimumGradeRequired: string;
+  applicantMeanGrade: string;
+  ruleSummary: string;
+  checkedAt: string;
+  checkedByName: string;
+}
+
+export interface AdmissionFeeVerification {
+  status: 'NOT_APPLICABLE' | 'PENDING' | 'PAID' | 'WAIVED';
+  blocking: false;
+  reference?: string | null;
+  amountKes?: number;
+  receiptNumber?: string | null;
+  verifiedAt?: string | null;
+  verifiedByName?: string | null;
+  note?: string | null;
+}
+
+export interface AdmissionIntakeConfigRecord {
+  id: string;
+  code: string;
+  name: string;
+  academicYear: number;
+  opensAt: string;
+  closesAt: string;
+  reportingDate: string;
+  capacity: number;
+  enrolledCount: number;
+  waitlistCount: number;
+  status: 'OPEN' | 'WAITLIST_ONLY' | 'CLOSED';
+  campuses: string[];
+  updatedAt: string;
+}
+
+export interface AdmissionInterviewRecord {
+  id: string;
+  applicationId: string;
+  applicationNumber: string;
+  applicantName: string;
+  programmeName: string;
+  campusName: string;
+  scheduledAt: string;
+  mode: 'IN_PERSON' | 'ONLINE' | 'PRACTICAL_SCREENING';
+  venueOrLink: string;
+  panelLead: string;
+  status: 'SCHEDULED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
+  score?: number | null;
+  maxScore: number;
+  recommendation?: 'RECOMMEND_ADMISSION' | 'CONDITIONAL' | 'NOT_RECOMMENDED' | null;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdmissionPostOfferRequestRecord {
+  id: string;
+  applicationId: string;
+  applicationNumber: string;
+  applicantName: string;
+  requestType: 'DEFERRAL' | 'COURSE_CHANGE' | 'APPEAL';
+  currentProgramme: string;
+  requestedProgramme?: string | null;
+  currentIntake: string;
+  requestedIntake?: string | null;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  decidedByName?: string | null;
+  decisionNote?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface AdmissionApplicationRecord {
   id: string;
@@ -179,6 +264,22 @@ export interface AdmissionApplicationRecord {
   intakeName: string;
   studyMode: string;
   meanGrade: string;
+  category?: AdmissionCategoryCode | string;
+  draftToken?: string | null;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  nationality?: string | null;
+  county?: string | null;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
+  guardianRelationship?: string | null;
+  previousSchool?: string | null;
+  kcseYear?: string | null;
+  sponsorshipType?: string | null;
+  conditionalTerms?: string | null;
+  tuitionSummaryKes?: number | null;
+  screeningResult?: AdmissionScreeningResult | null;
+  feeVerification?: AdmissionFeeVerification;
   status: AdmissionWorkflowStatus;
   missingDocumentsNote?: string | null;
   documents: { name: string; status: 'VERIFIED' | 'PENDING' | 'MISSING' }[];

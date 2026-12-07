@@ -34,6 +34,7 @@ export interface ExamPdfOptions {
   includeExplanations?: boolean;
   includeMarkerDetails?: boolean;
   watermark?: string;
+  allowDraft?: boolean;
 }
 
 interface PdfQuestionResult {
@@ -118,11 +119,39 @@ function percent(score: number, maximum: number): number {
 }
 
 export function answerMatches(question: SecureExamQuestionRecord, answer?: SecureExamAnswerRecord): boolean | null {
-  if (!question.correctOptionIds?.length) return null;
-  if (!answer) return false;
-  const selected = normalizeAnswer(answer.value).sort();
-  const expected = [...question.correctOptionIds].sort();
-  return selected.length === expected.length && selected.every((item, index) => item === expected[index]);
+  if (question.correctOptionIds?.length) {
+    if (!answer) return false;
+    const selected = normalizeAnswer(answer.value).sort();
+    const expected = [...question.correctOptionIds].sort();
+    return selected.length === expected.length && selected.every((item, index) => item === expected[index]);
+  }
+  if (
+    question.type === 'FILL_IN_THE_BLANK' ||
+    question.type === 'SPELLING' ||
+    question.type === 'NUMERIC'
+  ) {
+    if (!answer) return false;
+    const rawStr = safeText(answer.value).trim();
+    if (!rawStr) return false;
+    if (question.type === 'NUMERIC') {
+      const expectedNum = Number(question.correctAnswer ?? question.expectedAnswer);
+      const gotNum = Number(rawStr);
+      if (!Number.isNaN(expectedNum) && !Number.isNaN(gotNum)) {
+        return Math.abs(expectedNum - gotNum) < 1e-4;
+      }
+      return null;
+    }
+    const pool = [
+      ...(question.acceptedAnswers ?? []),
+      ...(typeof question.correctAnswer === 'string' ? [question.correctAnswer] : []),
+      ...(typeof question.expectedAnswer === 'string' ? [question.expectedAnswer] : []),
+    ]
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (pool.length === 0) return null;
+    return pool.includes(rawStr.toLowerCase());
+  }
+  return null;
 }
 
 function expectedAnswer(question: SecureExamQuestionRecord): string {
@@ -139,7 +168,12 @@ function expectedAnswer(question: SecureExamQuestionRecord): string {
     answerKey?: unknown;
     explanation?: unknown;
   };
-  return safeText(raw.correctAnswer ?? raw.expectedAnswer ?? raw.answerKey ?? raw.acceptedAnswers, 'Refer to approved marking scheme.');
+  const explicit = raw.correctAnswer ?? raw.expectedAnswer ?? raw.answerKey ?? raw.acceptedAnswers;
+  const resolved = safeText(explicit, '').trim();
+  if (resolved) return resolved;
+  return question.needsAnswerReview
+    ? 'Pending lecturer marking scheme verification (not supplied in source key).'
+    : 'Refer to approved marking scheme.';
 }
 
 function addText(
@@ -667,8 +701,17 @@ function buildExaminationPack(exam: SecureExamDefinitionRecord): Uint8Array {
 export const examPdfService = {
   questionPaper(examId: string, actor: ExamPdfActor, options: ExamPdfOptions = {}) {
     const exam = findExam(examId);
-    if (!exam.isPublished) throw new SecureExamHttpError(403, 'Only published examinations can produce a candidate question paper.');
-    return { filename: `${exam.code}-question-paper.pdf`, bytes: buildQuestionPaper(exam, actor, options) };
+    if (!exam.isPublished && !options.allowDraft) {
+      throw new SecureExamHttpError(403, 'Only published examinations can produce a candidate question paper.');
+    }
+    const effectiveOptions: ExamPdfOptions =
+      !exam.isPublished && options.allowDraft
+        ? { ...options, watermark: options.watermark ?? 'DRAFT - UNPUBLISHED' }
+        : options;
+    return {
+      filename: `${exam.code}-question-paper.pdf`,
+      bytes: buildQuestionPaper(exam, actor, effectiveOptions),
+    };
   },
 
   answerKey(examId: string, actor: ExamPdfActor) {

@@ -23,6 +23,9 @@ import {
   Moon,
   ArrowRight,
   Bell,
+  ChevronDown,
+  ChevronRight,
+  UploadCloud,
 } from "lucide-react";
 import { PortalRole } from "../../types";
 import { usePortalShellContext } from "../../context/PortalShellContext";
@@ -61,6 +64,7 @@ import RecordLessonDeliveryPage from "./components/RecordLessonDeliveryPage";
 import AbsenceCasesReviewPage from "./components/AbsenceCasesReviewPage";
 import SchemeCoveragePage from "./components/SchemeCoveragePage";
 import TeachingReportsPage from "./components/TeachingReportsPage";
+import ExaminationStudioWorkspace from "../examination/components/ExaminationStudioWorkspace";
 import { teachingModuleApi } from "../../services/teachingModuleApi";
 
 export type LecturerTab =
@@ -88,7 +92,8 @@ export type LecturerTab =
   | "create_assessment"
   | "assessment_details"
   | "questions"
-  | "create_question";
+  | "create_question"
+  | "exam_studio";
 
 interface LecturerPortalProps {
   onLogout?: () => void;
@@ -97,6 +102,7 @@ interface LecturerPortalProps {
 
 const LECTURER_SEARCH_ITEMS: { id: LecturerTab; label: string; group: string }[] = [
   { id: "dashboard", label: "My Teaching & Documents", group: "Overview" },
+  { id: "exam_studio", label: "PDF-to-Exam Studio & Marking Keys", group: "Assessment & Exams" },
   { id: "record_lesson", label: "Record Today's Lesson & History", group: "Teaching Operations" },
   { id: "teaching_documents", label: "Upload Teaching Documents (17 Categories)", group: "Teaching Operations" },
   { id: "absence_review", label: "Student Absence Reasons & Explanations", group: "Classroom & Academic" },
@@ -126,7 +132,22 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
   const lecturerName = authUser?.fullName?.trim() || "Signed-in lecturer";
   const lecturerRegNo = authUser?.registrationNumber?.trim() || "Registration number not assigned";
   const lecturerTitle = authUser?.roleTitle?.trim() || "Lecturer Workspace";
+  const lecturerInitials =
+    lecturerName
+      .split(/\s+/)
+      .filter((w) => w && !w.endsWith("."))
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "LT";
   const [activeTab, setActiveTab] = useState<LecturerTab>("dashboard");
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+    teaching: true,
+    classroom: false,
+    exams: true,
+    facilities: false,
+  });
+  const toggleSection = (key: string) =>
+    setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>("asg-csc301");
   const [selectedStudentId, setSelectedStudentId] = useState<string>("stu-001");
   const [selectedAssessmentId, setSelectedAssessmentId] = useState<string>("ass-001");
@@ -266,166 +287,223 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
             <span>Faculty Profile &amp; HR</span>
           </button>
 
-          <div className="nav-section">Teaching Operations</div>
           <button
             type="button"
-            onClick={() => handleNavigate("record_lesson")}
-            aria-current={activeTab === "record_lesson" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "record_lesson" ? "active" : ""}`}
+            onClick={() => toggleSection("teaching")}
+            aria-expanded={expandedSections.teaching}
+            className="nav-section flex w-full items-center justify-between text-left hover:text-white"
           >
-            <FileText size={16} />
-            <span>Record Today&apos;s Lesson</span>
+            <span>Teaching &amp; Docs</span>
+            {expandedSections.teaching ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("teaching_documents")}
-            aria-current={activeTab === "teaching_documents" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "teaching_documents" ? "active" : ""}`}
-          >
-            <BookOpen size={16} />
-            <span>Teaching Documents</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("scheme_coverage")}
-            aria-current={activeTab === "scheme_coverage" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "scheme_coverage" ? "active" : ""}`}
-          >
-            <Layers size={16} />
-            <span>Schemes &amp; Catch-Ups</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("teaching_reports")}
-            aria-current={activeTab === "teaching_reports" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "teaching_reports" ? "active" : ""}`}
-          >
-            <Award size={16} />
-            <span>Reports &amp; Exports (14)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("courses")}
-            aria-current={activeTab === "courses" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "courses" ? "active" : ""}`}
-          >
-            <BookOpen size={16} />
-            <span>My Courses &amp; Units</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("lessons")}
-            aria-current={activeTab === "lessons" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "lessons" ? "active" : ""}`}
-          >
-            <FileText size={16} />
-            <span>Lesson Plans</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("schemes")}
-            aria-current={activeTab === "schemes" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "schemes" ? "active" : ""}`}
-          >
-            <Layers size={16} />
-            <span>Schemes of Work</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("materials")}
-            aria-current={activeTab === "materials" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "materials" ? "active" : ""}`}
-          >
-            <GraduationCap size={16} />
-            <span>Learning Materials</span>
-          </button>
+          {(expandedSections.teaching || ["record_lesson", "teaching_documents", "scheme_coverage", "teaching_reports", "courses", "lessons", "schemes", "materials"].includes(activeTab)) && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleNavigate("record_lesson")}
+                aria-current={activeTab === "record_lesson" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "record_lesson" ? "active" : ""}`}
+              >
+                <FileText size={16} />
+                <span>Record Today&apos;s Lesson</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("teaching_documents")}
+                aria-current={activeTab === "teaching_documents" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "teaching_documents" ? "active" : ""}`}
+              >
+                <BookOpen size={16} />
+                <span>Teaching Documents</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("courses")}
+                aria-current={activeTab === "courses" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "courses" ? "active" : ""}`}
+              >
+                <BookOpen size={16} />
+                <span>My Courses &amp; Units</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("lessons")}
+                aria-current={activeTab === "lessons" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "lessons" ? "active" : ""}`}
+              >
+                <FileText size={16} />
+                <span>Lesson Plans</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("schemes")}
+                aria-current={activeTab === "schemes" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "schemes" ? "active" : ""}`}
+              >
+                <Layers size={16} />
+                <span>Schemes &amp; Coverage</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("scheme_coverage")}
+                aria-current={activeTab === "scheme_coverage" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "scheme_coverage" ? "active" : ""}`}
+              >
+                <Layers size={16} />
+                <span>Catch-Up Logs</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("materials")}
+                aria-current={activeTab === "materials" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "materials" ? "active" : ""}`}
+              >
+                <GraduationCap size={16} />
+                <span>Learning Materials</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("teaching_reports")}
+                aria-current={activeTab === "teaching_reports" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "teaching_reports" ? "active" : ""}`}
+              >
+                <Award size={16} />
+                <span>Reports &amp; Exports (14)</span>
+              </button>
+            </>
+          )}
 
-          <div className="nav-section">Classroom &amp; Academic</div>
           <button
             type="button"
-            onClick={() => handleNavigate("absence_review")}
-            aria-current={activeTab === "absence_review" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "absence_review" ? "active" : ""}`}
+            onClick={() => toggleSection("classroom")}
+            aria-expanded={expandedSections.classroom}
+            className="nav-section flex w-full items-center justify-between text-left hover:text-white"
           >
-            <Users size={16} />
-            <span>Student Absence Reasons</span>
+            <span>Classroom &amp; Academic</span>
+            {expandedSections.classroom ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("classes")}
-            aria-current={classesActive ? "page" : undefined}
-            className={`lecturer-nav-link ${classesActive ? "active" : ""}`}
-          >
-            <Users size={16} />
-            <span>Classes &amp; Students</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("attendance")}
-            aria-current={activeTab === "attendance" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "attendance" ? "active" : ""}`}
-          >
-            <ClipboardCheck size={16} />
-            <span>Attendance Register</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("timetable")}
-            aria-current={timetableActive ? "page" : undefined}
-            className={`lecturer-nav-link ${timetableActive ? "active" : ""}`}
-          >
-            <CalendarDays size={16} />
-            <span>Weekly Timetable</span>
-          </button>
+          {(expandedSections.classroom || classesActive || timetableActive || activeTab === "attendance" || activeTab === "absence_review") && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleNavigate("attendance")}
+                aria-current={activeTab === "attendance" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "attendance" ? "active" : ""}`}
+              >
+                <ClipboardCheck size={16} />
+                <span>Attendance Register</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("absence_review")}
+                aria-current={activeTab === "absence_review" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "absence_review" ? "active" : ""}`}
+              >
+                <Users size={16} />
+                <span>Student Absence Reasons</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("classes")}
+                aria-current={classesActive ? "page" : undefined}
+                className={`lecturer-nav-link ${classesActive ? "active" : ""}`}
+              >
+                <Users size={16} />
+                <span>Classes &amp; Students</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("timetable")}
+                aria-current={timetableActive ? "page" : undefined}
+                className={`lecturer-nav-link ${timetableActive ? "active" : ""}`}
+              >
+                <CalendarDays size={16} />
+                <span>Weekly Timetable</span>
+              </button>
+            </>
+          )}
 
-          <div className="nav-section">Assessment &amp; Exams</div>
           <button
             type="button"
-            onClick={() => handleNavigate("assessments")}
-            aria-current={assessmentsActive ? "page" : undefined}
-            className={`lecturer-nav-link ${assessmentsActive ? "active" : ""}`}
+            onClick={() => toggleSection("exams")}
+            aria-expanded={expandedSections.exams}
+            className="nav-section flex w-full items-center justify-between text-left hover:text-white"
           >
-            <Award size={16} />
-            <span>Assessments &amp; CATs</span>
+            <span>Exams &amp; PDF Studio</span>
+            {expandedSections.exams ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("questions")}
-            aria-current={questionsActive ? "page" : undefined}
-            className={`lecturer-nav-link ${questionsActive ? "active" : ""}`}
-          >
-            <HelpCircle size={16} />
-            <span>Question Bank (63 Types)</span>
-          </button>
+          {(expandedSections.exams || assessmentsActive || questionsActive || activeTab === "exam_studio") && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleNavigate("exam_studio")}
+                aria-current={activeTab === "exam_studio" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "exam_studio" ? "active" : ""}`}
+              >
+                <UploadCloud size={16} />
+                <span>PDF-to-Exam Studio</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("assessments")}
+                aria-current={assessmentsActive ? "page" : undefined}
+                className={`lecturer-nav-link ${assessmentsActive ? "active" : ""}`}
+              >
+                <Award size={16} />
+                <span>Assessments &amp; CATs</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("questions")}
+                aria-current={questionsActive ? "page" : undefined}
+                className={`lecturer-nav-link ${questionsActive ? "active" : ""}`}
+              >
+                <HelpCircle size={16} />
+                <span>Question Bank (63 Types)</span>
+              </button>
+            </>
+          )}
 
-          <div className="nav-section">Facilities &amp; Labs</div>
           <button
             type="button"
-            onClick={() => handleNavigate("classrooms")}
-            aria-current={activeTab === "classrooms" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "classrooms" ? "active" : ""}`}
+            onClick={() => toggleSection("facilities")}
+            aria-expanded={expandedSections.facilities}
+            className="nav-section flex w-full items-center justify-between text-left hover:text-white"
           >
-            <Building size={16} />
-            <span>Classroom Venues</span>
+            <span>Facilities &amp; Online</span>
+            {expandedSections.facilities ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("laboratories")}
-            aria-current={activeTab === "laboratories" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "laboratories" ? "active" : ""}`}
-          >
-            <Cpu size={16} />
-            <span>Lab Equipment &amp; Faults</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("online_classes")}
-            aria-current={activeTab === "online_classes" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "online_classes" ? "active" : ""}`}
-          >
-            <Video size={16} />
-            <span>Online Classes</span>
-          </button>
+          {(expandedSections.facilities || ["classrooms", "laboratories", "online_classes"].includes(activeTab)) && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleNavigate("online_classes")}
+                aria-current={activeTab === "online_classes" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "online_classes" ? "active" : ""}`}
+              >
+                <Video size={16} />
+                <span>Online Classes</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("classrooms")}
+                aria-current={activeTab === "classrooms" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "classrooms" ? "active" : ""}`}
+              >
+                <Building size={16} />
+                <span>Classroom Venues</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate("laboratories")}
+                aria-current={activeTab === "laboratories" ? "page" : undefined}
+                className={`lecturer-nav-link ${activeTab === "laboratories" ? "active" : ""}`}
+              >
+                <Cpu size={16} />
+                <span>Lab Equipment &amp; Faults</span>
+              </button>
+            </>
+          )}
         </nav>
 
         {/* CONNECTED INSTITUTIONAL WORKSPACES */}
@@ -479,11 +557,11 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
 
         {/* LECTURER PROFILE FOOTER */}
         <div className="lecturer-footer-profile">
-          <div className="profile-avatar-sm">PO</div>
+          <div className="profile-avatar-sm">{lecturerInitials}</div>
           <div className="min-w-0 flex-1">
-            <strong className="text-white text-xs block truncate">Dr. Peter Otieno</strong>
+            <strong className="text-white text-xs block truncate">{lecturerName}</strong>
             <small className="text-amber-300 font-mono text-[10px] block truncate">
-              HCA/LECT/2026/001
+              {lecturerRegNo}
             </small>
           </div>
           {onLogout && (
@@ -549,7 +627,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
                       handleNavigate(searchMatches[0].id);
                     }
                   }}
-                  placeholder="Jump to teaching tool..."
+                  placeholder="Search anything..."
                   aria-label="Search lecturer workspace"
                   className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400"
                 />
@@ -649,6 +727,50 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           </div>
         </header>
 
+        {/* DESKTOP TOP NAVIGATION BAR */}
+        <nav
+          aria-label="Lecturer top navigation"
+          className="hidden md:flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 overflow-x-auto"
+        >
+          {[
+            { id: "dashboard", label: "Home", active: activeTab === "dashboard" },
+            {
+              id: "courses",
+              label: "Courses & Teaching",
+              active: ["courses", "record_lesson", "lessons", "schemes", "scheme_coverage", "materials"].includes(activeTab),
+            },
+            {
+              id: "exam_studio",
+              label: "PDF Exam Studio",
+              active: activeTab === "exam_studio" || assessmentsActive || questionsActive,
+            },
+            {
+              id: "attendance",
+              label: "Attendance",
+              active: activeTab === "attendance" || activeTab === "absence_review" || classesActive,
+            },
+            {
+              id: "teaching_documents",
+              label: "Documents",
+              active: activeTab === "teaching_documents" || activeTab === "teaching_reports",
+            },
+          ].map((navItem) => (
+            <button
+              key={navItem.id}
+              type="button"
+              onClick={() => handleNavigate(navItem.id)}
+              aria-current={navItem.active ? "page" : undefined}
+              className={`px-3 py-2 text-xs whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+                navItem.active
+                  ? "border-[#1769AA] text-[#102D50] dark:text-blue-300 font-bold"
+                  : "border-transparent text-slate-600 dark:text-slate-300 hover:text-[#102D50] dark:hover:text-white font-medium"
+              }`}
+            >
+              {navItem.label}
+            </button>
+          ))}
+        </nav>
+
         {mobileSearchOpen && (
           <div className="lg:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-2">
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
@@ -663,7 +785,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
                     handleNavigate(searchMatches[0].id);
                   }
                 }}
-                placeholder="Jump to teaching tool..."
+                placeholder="Search anything..."
                 aria-label="Search lecturer workspace"
                 className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100"
               />
@@ -800,6 +922,10 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
               onBack={() => setActiveTab("questions")}
               onQuestionSaved={() => setActiveTab("questions")}
             />
+          )}
+
+          {activeTab === "exam_studio" && (
+            <ExaminationStudioWorkspace mode="LECTURER" />
           )}
         </div>
       </div>

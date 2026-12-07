@@ -50,11 +50,13 @@ import InvigilatorPortalWorkspace from './InvigilatorPortalWorkspace';
 import ModuleDocumentRepository from '../documents/ModuleDocumentRepository';
 import ExamTimetableScheduler from './ExamTimetableScheduler';
 import ExamPdfCentre from './components/ExamPdfCentre';
+import ExaminationStudioWorkspace from './components/ExaminationStudioWorkspace';
 
 type ExamTab =
   | 'schedule'
   | 'questions'
   | 'studio'
+  | 'studio_pdf'
   | 'runner'
   | 'marking'
   | 'incidents'
@@ -324,6 +326,7 @@ export default function ExaminationPortal() {
     { id: 'schedule', label: 'Schedule & Seating', icon: Calendar },
     { id: 'questions', label: 'Question Bank & 63 Formats', icon: Layers },
     { id: 'studio', label: 'Assessment Studio', icon: BookOpen },
+    { id: 'studio_pdf', label: 'PDF-to-Exam Studio', icon: FileCheck2 },
     { id: 'runner', label: 'Live CBT Runner', icon: Code2 },
     { id: 'marking', label: 'Anonymous Marking & Analysis', icon: ClipboardCheck },
     { id: 'incidents', label: 'Incidents & Supplementary', icon: ShieldAlert },
@@ -2154,6 +2157,10 @@ export default function ExaminationPortal() {
           description="Restricted Examination Directorate repository for exam question papers, marking schemes, answer keys, and moderation reports."
           securityBanner="Unpublished Exam Paper Isolation Guard: Students are strictly blocked by server RBAC from accessing unpublished EXAM_SCHEDULE files, marking schemes, or answer keys."
         />
+      )}
+
+      {activeTab === 'studio_pdf' && (
+        <ExaminationStudioWorkspace mode="EXAM_OFFICE" onNotify={notify} />
       )}
 
       {activeTab === 'pdf_centre' && <ExamPdfCentre mode="staff" onNotify={notify} />}

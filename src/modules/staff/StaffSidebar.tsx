@@ -217,8 +217,6 @@ export default function StaffSidebar({
   const [localExpanded, setLocalExpanded] = useState<NavGroupId[]>([
     'dashboard',
     'workspace',
-    'academic',
-    'administration',
   ]);
   const [navSearch, setNavSearch] = useState('');
   const navContainerRef = useRef<HTMLElement | null>(null);

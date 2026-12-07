@@ -199,6 +199,32 @@ export default function StaffHeader({
   const totalNotifCount = Math.max(unreadNotifs.length, serverNotifCount);
   const displayRole = (actualRole && actualRole !== 'UNCONFIGURED' ? actualRole : staffRole).replaceAll('_', ' ');
 
+  const topNavLinks = useMemo(() => {
+    if (staffRole === 'UNCONFIGURED' || navCatalog.length === 0) return [];
+    const byPath = new Map(navCatalog.map((item) => [item.path, item]));
+    const candidates: Array<{ id: string; label: string; paths: string[] }> = [
+      { id: 'home', label: language === 'sw' ? 'Nyumbani' : 'Home', paths: ['/staff/dashboard', '/staff/admin/platform'] },
+      { id: 'academics', label: language === 'sw' ? 'Masomo' : 'Academics', paths: ['/staff/sis', '/staff/module/registrar', '/staff/module/lecturer', '/staff/admissions'] },
+      { id: 'exams', label: language === 'sw' ? 'Mitihani' : 'Exams', paths: ['/staff/module/examination', '/staff/admin/question-bank', '/staff/invigilator'] },
+      { id: 'finance', label: language === 'sw' ? 'Fedha' : 'Finance', paths: ['/staff/module/finance', '/staff/finance/cashier', '/staff/finance/accounting'] },
+      { id: 'services', label: language === 'sw' ? 'Huduma' : 'Services', paths: ['/staff/tasks', '/staff/reception/visitors', '/staff/module/library', '/staff/module/hr', '/staff/calendar'] },
+      { id: 'admin', label: language === 'sw' ? 'Utawala' : 'Administration', paths: ['/staff/admin/users', '/staff/admin/navigation', '/staff/admin/audit'] },
+    ];
+    const seenPaths = new Set<string>();
+    const links: Array<{ id: string; label: string; path: string }> = [];
+    for (const group of candidates) {
+      const matchedPath = group.paths.find((p) => byPath.has(p) && !seenPaths.has(p));
+      if (matchedPath) {
+        seenPaths.add(matchedPath);
+        links.push({ id: group.id, label: group.label, path: matchedPath });
+      }
+    }
+    if (links.length === 0 && navCatalog[0]) {
+      links.push({ id: 'first', label: navCatalog[0].label, path: navCatalog[0].path });
+    }
+    return links.slice(0, 6);
+  }, [navCatalog, staffRole, language]);
+
   return (
     <div className="sticky top-0 z-30">
       {maintenanceMode && (
@@ -315,7 +341,7 @@ export default function StaffHeader({
                   setSearchQuery('');
                 }
               }}
-              placeholder={language === 'sw' ? 'Tafuta moduli au kazi...' : 'Search modules or tasks...'}
+              placeholder={language === 'sw' ? 'Tafuta chochote...' : 'Search anything...'}
               aria-label="Search staff portal"
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-1.5 pl-9 pr-14 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-[#1769AA] focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-[#1769AA]/20"
             />
@@ -684,7 +710,7 @@ export default function StaffHeader({
                     setMobileSearchOpen(false);
                   }
                 }}
-                placeholder="Search modules or tasks..."
+                placeholder={language === 'sw' ? 'Tafuta chochote...' : 'Search anything...'}
                 aria-label="Search staff portal"
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-2 pl-9 pr-8 text-xs text-slate-900 dark:text-slate-100"
               />
@@ -727,6 +753,32 @@ export default function StaffHeader({
           </div>
         )}
       </header>
+
+      {topNavLinks.length > 0 && (
+        <nav
+          aria-label="Staff primary top navigation"
+          className="hidden md:flex items-center gap-1 border-b border-[var(--ht-border)] bg-[var(--ht-surface)]/95 px-4 md:px-6 overflow-x-auto backdrop-blur"
+        >
+          {topNavLinks.map((link) => {
+            const isActive = activePath === link.path;
+            return (
+              <button
+                key={link.id}
+                type="button"
+                onClick={() => onNavigate(link.path)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`px-3 py-2 text-xs whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+                  isActive
+                    ? 'border-[#1769AA] text-[#102D50] dark:text-blue-300 font-bold'
+                    : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-[#102D50] dark:hover:text-white font-medium'
+                }`}
+              >
+                {link.label}
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }

@@ -280,8 +280,8 @@ export default function StudentSidebar({
   onNavigate,
   onLogoutClick,
 }: StudentSidebarProps) {
-  const [examOpen, setExamOpen] = useState(true);
-  const [feesOpen, setFeesOpen] = useState(true);
+  const [examOpen, setExamOpen] = useState(() => EXAM_SECTIONS.has(activePage));
+  const [feesOpen, setFeesOpen] = useState(() => FEES_SECTIONS.has(activePage));
   const [servicesOpen, setServicesOpen] = useState(() =>
     CAMPUS_SERVICE_LINKS.some((item) => item.page === activePage)
   );
@@ -308,7 +308,7 @@ export default function StudentSidebar({
   const visibleCampusServices = filterByQuery(CAMPUS_SERVICE_LINKS);
 
   const initials =
-    studentName
+    (studentName || 'Student')
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
@@ -428,7 +428,7 @@ export default function StudentSidebar({
               <input
                 value={menuQuery}
                 onChange={(e) => setMenuQuery(e.target.value)}
-                placeholder="Jump to menu..."
+                placeholder="Filter navigation..."
                 aria-label="Filter student sidebar menu"
                 className="w-full bg-transparent text-xs text-white placeholder:text-[#a9bfd6] focus:outline-none"
               />

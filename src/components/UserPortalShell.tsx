@@ -217,6 +217,18 @@ export default function UserPortalShell({
     [config.navItems, activeTab]
   );
 
+  const topNavGroups = useMemo(() => {
+    const groups: Array<{ group: string; firstId: string }> = [];
+    const seen = new Set<string>();
+    for (const item of config.navItems) {
+      if (!seen.has(item.group)) {
+        seen.add(item.group);
+        groups.push({ group: item.group, firstId: item.id });
+      }
+    }
+    return groups.slice(0, 5);
+  }, [config.navItems]);
+
   const commandPaletteItems = useMemo<CommandPaletteItem[]>(() => {
     const items: CommandPaletteItem[] = [
       {
@@ -320,7 +332,7 @@ export default function UserPortalShell({
                     selectTab(searchMatches[0].id);
                   }
                 }}
-                placeholder="Jump to workspace tool..."
+                placeholder="Search anything..."
                 aria-label="Search portal modules"
                 className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none"
               />
@@ -463,6 +475,43 @@ export default function UserPortalShell({
         </div>
       </header>
 
+      {/* DESKTOP TOP NAVIGATION BAR */}
+      <nav
+        aria-label={`${config.portalTitle} top navigation`}
+        className="hidden md:flex items-center gap-1 border-b border-[var(--ht-border)] bg-[var(--ht-surface)] px-4 sm:px-6 overflow-x-auto"
+      >
+        <button
+          type="button"
+          onClick={openOverview}
+          aria-current={isOverview ? 'page' : undefined}
+          className={`px-3 py-2 text-xs whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+            isOverview
+              ? 'border-[#1769AA] text-[#092c60] dark:text-blue-300 font-bold'
+              : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-[#092c60] dark:hover:text-white font-medium'
+          }`}
+        >
+          Home
+        </button>
+        {topNavGroups.map((entry) => {
+          const isGroupActive = !isOverview && activeNavItem?.group === entry.group;
+          return (
+            <button
+              key={entry.group}
+              type="button"
+              onClick={() => selectTab(entry.firstId)}
+              aria-current={isGroupActive ? 'page' : undefined}
+              className={`px-3 py-2 text-xs whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+                isGroupActive
+                  ? 'border-[#1769AA] text-[#092c60] dark:text-blue-300 font-bold'
+                  : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-[#092c60] dark:hover:text-white font-medium'
+              }`}
+            >
+              {entry.group}
+            </button>
+          );
+        })}
+      </nav>
+
       {/* EXPANDABLE MOBILE SEARCH DRAWER */}
       {mobileSearchOpen && (
         <div className="md:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-2 z-20">
@@ -477,7 +526,7 @@ export default function UserPortalShell({
                   selectTab(searchMatches[0].id);
                 }
               }}
-              placeholder="Jump to workspace tool..."
+              placeholder="Search anything..."
               aria-label="Search portal modules"
               className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 outline-none"
             />

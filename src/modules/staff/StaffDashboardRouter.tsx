@@ -63,6 +63,7 @@ import CampusServicesPortal from '../campus-services/CampusServicesPortal';
 import ChatbotAdminPortal from '../chatbot/ChatbotAdminPortal';
 import ElectionsCommunityPortal from '../community/ElectionsCommunityPortal';
 import DocumentManagementPortal from '../documents/DocumentManagementPortal';
+import ReceptionOfficePortal from '../reception/ReceptionOfficePortal';
 import EngagementHubPortal from '../engagement/EngagementHubPortal';
 import ExaminationPortal from '../examination/ExaminationPortal';
 import FinancePortal from '../finance/FinancePortal';
@@ -1117,6 +1118,15 @@ export default function StaffDashboardRouter({
     '/staff/transport': '/staff/transport/fleet',
   };
   const resolvedOperationalPath = operationalAliasMap[activePath] ?? activePath;
+  if (resolvedOperationalPath === '/staff/reception/visitors') {
+    return (
+      <ReceptionOfficePortal
+        user={user}
+        activeCampus={activeCampus}
+        onNavigate={onNavigate}
+      />
+    );
+  }
   if (
     resolvedOperationalPath.startsWith('/staff/it/') ||
     resolvedOperationalPath.startsWith('/staff/tech/') ||

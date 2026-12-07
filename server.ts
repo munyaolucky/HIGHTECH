@@ -87,6 +87,7 @@ import communityRoutes from './server/modules/community/community.routes.ts';
 import qualityRoutes from './server/modules/quality/quality.routes.ts';
 import supportRoutes from './server/modules/support/support.routes.ts';
 import operationsRoutes from './server/modules/operations/operations.routes.ts';
+import receptionRoutes from './server/modules/reception/reception.routes.ts';
 import workflowRoutes from './server/modules/workflows/workflow.routes.ts';
 
 async function startServer() {
@@ -220,6 +221,7 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/quality', qualityRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/operations', operationsRoutes);
+  app.use('/api/reception', receptionRoutes);
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/inventory', inventoryRoutes);
   app.use('/api/assets', assetsRoutes);

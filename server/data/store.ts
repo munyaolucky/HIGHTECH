@@ -31,6 +31,9 @@ import {
 } from '../modules/registration/registration.permissions.ts';
 import type {
   AdmissionApplicationRecord,
+  AdmissionIntakeConfigRecord,
+  AdmissionInterviewRecord,
+  AdmissionPostOfferRequestRecord,
   DepartmentStaffAssignmentRecord,
   WebsiteAuditLogRecord,
   WebsiteDepartmentRecord,
@@ -131,6 +134,8 @@ import {
   type StaffOperationalEntryRecord,
   type SupportModuleState,
 } from '../modules/operations/operationalDomains.state.ts';
+import type { ReceptionOfficeState } from '../modules/reception/reception.types.ts';
+import { createDefaultReceptionState } from '../modules/reception/reception.state.ts';
 
 export type StaffTaskStatus =
   | 'PENDING'
@@ -888,6 +893,9 @@ export interface PortalDatabase {
   departmentStaffAssignments: DepartmentStaffAssignmentRecord[];
   websiteAuditLogs: WebsiteAuditLogRecord[];
   admissionApplications: AdmissionApplicationRecord[];
+  admissionIntakes: AdmissionIntakeConfigRecord[];
+  admissionInterviews: AdmissionInterviewRecord[];
+  admissionRequests: AdmissionPostOfferRequestRecord[];
   newsletterSubscribers: NewsletterSubscriberRecord[];
   cookieConsentAudits: CookieConsentAuditRecord[];
   teachingTimetableSlots: TimetableSessionSlot[];
@@ -950,6 +958,7 @@ export interface PortalDatabase {
   qualityState?: QualityModuleState;
   supportState?: SupportModuleState;
   operationsEntries?: StaffOperationalEntryRecord[];
+  receptionState?: ReceptionOfficeState;
   certificationState: CertificationModuleState;
   examTimetableState?: ExamTimetableModuleState;
   qrCodes: QrCodeRecord[];
@@ -2515,6 +2524,55 @@ function createSeedDatabase(): PortalDatabase {
     departmentStaffAssignments: SEED_DEPARTMENT_ASSIGNMENTS.map((a) => ({ ...a })),
     websiteAuditLogs: SEED_WEBSITE_AUDIT_LOGS.map((l) => ({ ...l })),
     admissionApplications: SEED_ADMISSION_APPLICATIONS.map((a) => ({ ...a })),
+    admissionIntakes: [
+      {
+        id: 'intk-may-2026',
+        code: 'MAY-2026',
+        name: 'May 2026 Intake',
+        academicYear: 2026,
+        opensAt: '2026-02-01',
+        closesAt: '2026-05-15',
+        reportingDate: '2026-05-04',
+        capacity: 420,
+        enrolledCount: 285,
+        waitlistCount: 12,
+        status: 'OPEN',
+        campuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus', 'Mombasa Coastal Campus'],
+        updatedAt: '2026-04-01T08:00:00.000Z',
+      },
+      {
+        id: 'intk-sep-2026',
+        code: 'SEP-2026',
+        name: 'September 2026 Intake',
+        academicYear: 2026,
+        opensAt: '2026-04-01',
+        closesAt: '2026-09-10',
+        reportingDate: '2026-09-07',
+        capacity: 550,
+        enrolledCount: 142,
+        waitlistCount: 4,
+        status: 'OPEN',
+        campuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus', 'Mombasa Coastal Campus'],
+        updatedAt: '2026-04-01T08:00:00.000Z',
+      },
+      {
+        id: 'intk-jan-2027',
+        code: 'JAN-2027',
+        name: 'January 2027 Intake',
+        academicYear: 2027,
+        opensAt: '2026-10-01',
+        closesAt: '2027-01-12',
+        reportingDate: '2027-01-11',
+        capacity: 500,
+        enrolledCount: 18,
+        waitlistCount: 0,
+        status: 'OPEN',
+        campuses: ['Nairobi Main Campus', 'Westlands Technology Park Campus'],
+        updatedAt: '2026-04-01T08:00:00.000Z',
+      },
+    ],
+    admissionInterviews: [],
+    admissionRequests: [],
     newsletterSubscribers: [],
     cookieConsentAudits: [],
     ...createTeachingModuleSeed(),
@@ -2548,6 +2606,7 @@ function createSeedDatabase(): PortalDatabase {
         qualityState: createQualityModuleSeed(),
         supportState: createSupportModuleSeed(),
         operationsEntries: createOperationsEntriesSeed(),
+        receptionState: createDefaultReceptionState(),
         certificationState: createCertificationSeed(),
         examTimetableState: createExamTimetableSeed(),
         ...createQrModuleSeed(),
@@ -2892,6 +2951,25 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     operationsEntries: Array.isArray(loaded.operationsEntries)
       ? loaded.operationsEntries
       : seed.operationsEntries,
+    receptionState: loaded.receptionState
+      ? {
+          visitors: Array.isArray(loaded.receptionState.visitors)
+            ? loaded.receptionState.visitors
+            : seed.receptionState!.visitors,
+          enquiries: Array.isArray(loaded.receptionState.enquiries)
+            ? loaded.receptionState.enquiries
+            : seed.receptionState!.enquiries,
+          appointments: Array.isArray(loaded.receptionState.appointments)
+            ? loaded.receptionState.appointments
+            : seed.receptionState!.appointments,
+          blacklist: Array.isArray(loaded.receptionState.blacklist)
+            ? loaded.receptionState.blacklist
+            : seed.receptionState!.blacklist,
+          auditLogs: Array.isArray(loaded.receptionState.auditLogs)
+            ? loaded.receptionState.auditLogs
+            : seed.receptionState!.auditLogs,
+        }
+      : seed.receptionState,
     documentCategories: Array.isArray(loaded.documentCategories) && loaded.documentCategories.length > 0
       ? loaded.documentCategories
       : seed.documentCategories,
@@ -2983,6 +3061,15 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
       loaded.userUiPreferences && typeof loaded.userUiPreferences === 'object'
         ? loaded.userUiPreferences
         : {},
+    admissionIntakes: Array.isArray(loaded.admissionIntakes) && loaded.admissionIntakes.length > 0
+      ? loaded.admissionIntakes
+      : seed.admissionIntakes,
+    admissionInterviews: Array.isArray(loaded.admissionInterviews)
+      ? loaded.admissionInterviews
+      : [],
+    admissionRequests: Array.isArray(loaded.admissionRequests)
+      ? loaded.admissionRequests
+      : [],
     platformSystemConfig: loaded.platformSystemConfig
       ? {
           ...seed.platformSystemConfig!,
