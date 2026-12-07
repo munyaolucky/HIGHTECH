@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { requireAuth } from '../../middleware/auth.ts';
 import { RegistrationHttpError } from './registration.types.ts';
+import { REGISTRATION_RECORD_TYPES } from '../../../src/config/registration-record-types.ts';
 import {
   registrationIssuancesService,
   type RegistrationIssuanceInput,
@@ -25,6 +26,9 @@ function handleError(res: Response, error: unknown): void {
 router.get('/', (req: Request, res: Response) => {
   try {
     const rawType = typeof req.query.recordType === 'string' ? req.query.recordType.toUpperCase() : '';
+    if (rawType && !REGISTRATION_RECORD_TYPES.some((item) => item.type === rawType)) {
+      throw new RegistrationHttpError(400, 'Unsupported registration record type.');
+    }
     const recordType = rawType ? (rawType as RegistrationRecordType) : undefined;
     res.json({
       success: true,

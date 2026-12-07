@@ -52,7 +52,6 @@ import { collegeErpService } from '../services/collegeErpService';
 import { examAssessmentService } from '../services/examAssessmentService';
 import { hostelsService } from '../services/hostelsService';
 import { hrService } from '../services/hrService';
-import { registrationService } from '../services/registrationService';
 import { studentPortalService } from '../services/studentPortalService';
 import { PortalRole } from '../types';
 
@@ -76,8 +75,6 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
   const examState = examAssessmentService.getState();
   const hostelState = hostelsService.getState();
   const hrState = hrService.getState();
-  const issuances = registrationService.getAllIssuances();
-
   switch (role) {
     case 'registrar':
       return {
@@ -93,7 +90,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         quickStats: [
           {
             label: 'Enrolled Students (STU)',
-            value: String(registrationService.getAllIssuances({ recordType: 'STU' }).length),
+            value: '—',
             toneClass: 'text-[#092c60]',
           },
           {
@@ -110,7 +107,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
           },
           {
             label: 'Central Reg Records',
-            value: String(issuances.length),
+            value: '—',
             toneClass: 'text-[#0866d7]',
           },
         ],
