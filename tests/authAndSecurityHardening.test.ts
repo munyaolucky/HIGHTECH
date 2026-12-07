@@ -14,7 +14,7 @@ const originalDbFileContents = hadExistingDbFile ? fs.readFileSync(dbFilePath, '
 
 const { db, isPostgresConfigured } = await import('../src/db/index.ts');
 const { authSecurityAuditLogs, loginEvents, users } = await import('../src/db/schema.ts');
-const { getDb } = await import('../server/data/store.ts');
+const { getDb, saveDb } = await import('../server/data/store.ts');
 const {
   createSessionToken,
   requirePermission,
@@ -247,38 +247,53 @@ test('registration issuance uses persistent server data and refuses non-admin is
     permissions: [],
   });
   const year = 2099;
-  const issued = registrationIssuancesService.issue(adminActor, {
-    recordType: 'ADMIN',
-    year,
-    institutionCode: 'HCA',
-    recipientName: 'Test Super Administrator',
-    identifierReference: `TEST-${Date.now()}`,
-    department: 'Platform Identity',
-    programmeOrRole: 'Super Administrator',
-    campus: 'Nairobi Main Campus',
-  });
+  const sequenceBefore = registrationIssuancesService
+    .getSequenceSummary(adminActor, year, 'HCA')
+    .find((entry) => entry.type === 'ADMIN')!.nextSequence;
+  let issuedId: string | null = null;
+  try {
+    const issued = registrationIssuancesService.issue(adminActor, {
+      recordType: 'ADMIN',
+      year,
+      institutionCode: 'HCA',
+      recipientName: 'Test Super Administrator',
+      identifierReference: `TEST-${Date.now()}`,
+      department: 'Platform Identity',
+      programmeOrRole: 'Super Administrator',
+      campus: 'Nairobi Main Campus',
+    });
+    issuedId = issued.id;
 
-  assert.equal(issued.registrationNumber, `HCA/ADMIN/${year}/001`);
-  assert.equal(
-    registrationIssuancesService.verify(adminActor, issued.registrationNumber).foundInLedger,
-    true
-  );
-  assert.equal(
-    registrationIssuancesService.getSequenceSummary(adminActor, year, 'HCA')
-      .find((entry) => entry.type === 'ADMIN')?.nextSequence,
-    2
-  );
-  assert.throws(
-    () =>
-      registrationIssuancesService.issue(lecturerActor, {
-        recordType: 'ADMIN',
-        year,
-        institutionCode: 'HCA',
-        recipientName: 'Unauthorized Entry',
-        identifierReference: 'TEST-UNAUTHORIZED',
-      }),
-    (err: unknown) => err instanceof Error && 'statusCode' in err && err.statusCode === 403
-  );
+    assert.equal(issued.registrationNumber, `HCA/ADMIN/${year}/${String(sequenceBefore).padStart(3, '0')}`);
+    assert.equal(
+      registrationIssuancesService.verify(adminActor, issued.registrationNumber).foundInLedger,
+      true
+    );
+    assert.equal(
+      registrationIssuancesService.getSequenceSummary(adminActor, year, 'HCA')
+        .find((entry) => entry.type === 'ADMIN')?.nextSequence,
+      sequenceBefore + 1
+    );
+    assert.throws(
+      () =>
+        registrationIssuancesService.issue(lecturerActor, {
+          recordType: 'ADMIN',
+          year,
+          institutionCode: 'HCA',
+          recipientName: 'Unauthorized Entry',
+          identifierReference: 'TEST-UNAUTHORIZED',
+        }),
+      (err: unknown) => err instanceof Error && 'statusCode' in err && err.statusCode === 403
+    );
+  } finally {
+    if (issuedId) {
+      const store = getDb();
+      store.registrationIssuances = (store.registrationIssuances ?? []).filter(
+        (record) => record.id !== issuedId
+      );
+      saveDb(store);
+    }
+  }
 });
 
 test('Permission middleware enforces unauthenticated 401, empty-list 403, ANY mode, and ALL mode', () => {
