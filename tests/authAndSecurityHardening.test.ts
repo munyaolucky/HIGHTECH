@@ -26,6 +26,9 @@ const { ROLE_REGISTRATION_PERMISSIONS } = await import(
   '../server/modules/registration/registration.permissions.ts'
 );
 const { usersService } = await import('../server/modules/users/users.service.ts');
+const { registrationIssuancesService } = await import(
+  '../server/modules/registration/registration-issuances.service.ts'
+);
 const { authService, AuthHttpError } = await import('../server/modules/auth/auth.service.ts');
 const { attachExamMessagingWebSocket } = await import(
   '../server/modules/exams/secure/examMessagingWs.ts'
@@ -175,6 +178,107 @@ test('Account security lifecycle restores INVITED vs ACTIVATED accurately and bl
   const activeReg = store.registrations.find((r) => r.email.toLowerCase() === activeEmail);
   assert.equal(activeReg?.status, 'ACTIVATED');
   assert.equal(activeReg?.portalAccessStatus, 'ACTIVATED');
+});
+
+test('Super Admin registration is isolated from ordinary provisioning and stored in the server ledger', async () => {
+  const adminActor = makeStaffActor();
+  const lecturerActor = makeStaffActor({
+    id: 'usr-lecturer-001',
+    role: 'LECTURER',
+    permissions: [],
+  });
+  const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  const email = `super-admin-${suffix}@hitech.ac.ke`;
+  createdTestEmails.push(email);
+
+  await assert.rejects(
+    () =>
+      usersService.createAccount(adminActor, {
+        fullName: 'Blocked Super Admin',
+        email: `blocked-${email}`,
+        category: 'STAFF',
+        role: 'ADMIN',
+        temporaryPassword: 'StrongTempAdmin#2026!',
+      }),
+    (err: unknown) => err instanceof Error && /Super Administrator accounts/.test(err.message)
+  );
+  await assert.rejects(
+    () =>
+      usersService.createAccount(
+        lecturerActor,
+        {
+          fullName: 'Unauthorized Super Admin',
+          email: `unauthorized-${email}`,
+          category: 'STAFF',
+          role: 'ADMIN',
+          temporaryPassword: 'StrongTempAdmin#2026!',
+        },
+        { superAdminWorkflow: true }
+      ),
+    (err: unknown) => err instanceof Error && 'statusCode' in err && err.statusCode === 403
+  );
+
+  const created = await usersService.createAccount(
+    adminActor,
+    {
+      fullName: 'Verified Super Admin Test',
+      email,
+      category: 'STAFF',
+      role: 'ADMIN',
+      campusId: 'cmp-nairobi',
+      departmentId: 'dept-governance',
+      temporaryPassword: 'StrongTempAdmin#2026!',
+    },
+    { superAdminWorkflow: true }
+  );
+  assert.equal(created.roleNames[0], 'Super Administrator');
+  assert.equal(created.emailVerificationRequired, true);
+
+  const staffRecord = getDb().staffAccounts.find((staff) => staff.email === email);
+  assert.equal(staffRecord?.role, 'ADMIN');
+  assert.equal(staffRecord?.status, 'ACTIVE');
+  assert.ok(staffRecord?.permissions.includes(STAFF_PERMISSIONS.USERS_CREATE));
+});
+
+test('registration issuance uses persistent server data and refuses non-admin issuance', () => {
+  const adminActor = makeStaffActor();
+  const lecturerActor = makeStaffActor({
+    role: 'LECTURER',
+    permissions: [],
+  });
+  const year = 2099;
+  const issued = registrationIssuancesService.issue(adminActor, {
+    recordType: 'ADMIN',
+    year,
+    institutionCode: 'HCA',
+    recipientName: 'Test Super Administrator',
+    identifierReference: `TEST-${Date.now()}`,
+    department: 'Platform Identity',
+    programmeOrRole: 'Super Administrator',
+    campus: 'Nairobi Main Campus',
+  });
+
+  assert.equal(issued.registrationNumber, `HCA/ADMIN/${year}/001`);
+  assert.equal(
+    registrationIssuancesService.verify(adminActor, issued.registrationNumber).foundInLedger,
+    true
+  );
+  assert.equal(
+    registrationIssuancesService.getSequenceSummary(adminActor, year, 'HCA')
+      .find((entry) => entry.type === 'ADMIN')?.nextSequence,
+    2
+  );
+  assert.throws(
+    () =>
+      registrationIssuancesService.issue(lecturerActor, {
+        recordType: 'ADMIN',
+        year,
+        institutionCode: 'HCA',
+        recipientName: 'Unauthorized Entry',
+        identifierReference: 'TEST-UNAUTHORIZED',
+      }),
+    (err: unknown) => err instanceof Error && 'statusCode' in err && err.statusCode === 403
+  );
 });
 
 test('Permission middleware enforces unauthenticated 401, empty-list 403, ANY mode, and ALL mode', () => {
