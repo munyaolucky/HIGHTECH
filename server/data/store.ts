@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QrCodeRecord, QrScanLogRecord } from '../modules/qr/qr.types.ts';
+import type { RegistrationRecordType } from '../../src/types/index.ts';
 import { createQrModuleSeed } from '../modules/qr/qr.seed.ts';
 import {
   createDefaultNavigationAdminConfig,
@@ -974,7 +975,7 @@ export interface RegistrationIssuanceRecord {
   id: string;
   registrationNumber: string;
   institutionCode: string;
-  recordType: string;
+  recordType: RegistrationRecordType;
   year: number;
   sequenceNumber: number;
   recipientName: string;

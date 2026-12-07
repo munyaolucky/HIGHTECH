@@ -118,13 +118,19 @@ export default function RegistrationGeneratorPortal() {
       });
       setLastGenerated(newIssuance);
       await refreshData();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Unable to issue the registration number.");
+      return;
+    }
+
+    try {
       confetti({
         particleCount: 80,
         spread: 60,
         origin: { y: 0.6 },
       });
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Unable to issue the registration number.");
+    } catch {
+      // Ignore unsupported canvas environments.
     }
   };
 
@@ -426,6 +432,7 @@ export default function RegistrationGeneratorPortal() {
 
               <button
                 type="submit"
+                disabled={dataLoading}
                 className="w-full sm:w-auto px-6 py-3 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] font-black text-xs rounded-xl shadow-lg transition flex items-center justify-center gap-2 transform active:scale-95"
               >
                 <Sparkles size={16} />

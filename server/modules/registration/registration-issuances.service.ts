@@ -7,6 +7,7 @@ import {
 import type { AuthenticatedSessionUser } from '../../middleware/auth.ts';
 import type { RegistrationRecordType } from '../../../src/types/index.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
+import { REGISTRATION_PERMISSIONS } from './registration.permissions.ts';
 import { RegistrationHttpError } from './registration.types.ts';
 
 const VALID_RECORD_TYPES = new Set<RegistrationRecordType>([
@@ -139,7 +140,15 @@ export const registrationIssuancesService = {
     year: number,
     institutionCode: string
   ) {
-    requireSuperAdmin(actor);
+    if (
+      actor.role !== 'ADMIN' &&
+      !actor.registrationPermissions.includes(REGISTRATION_PERMISSIONS.IMPORT)
+    ) {
+      throw new RegistrationHttpError(
+        403,
+        'Registration import permission is required to record committed student numbers.'
+      );
+    }
     const records = getDb().registrationIssuances ?? [];
     return Array.from(VALID_RECORD_TYPES, (type) => {
       const currentSequence = records
