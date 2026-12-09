@@ -94,6 +94,7 @@ export interface SecureExamQuestionRecord {
   acceptedAnswers?: string[];
   matchingPairs?: { left: string; right: string }[];
   subQuestions?: { id: string; text: string; marks?: number }[];
+  needsAnswerReview?: boolean;
 }
 
 export interface SecureExamDefinitionRecord {

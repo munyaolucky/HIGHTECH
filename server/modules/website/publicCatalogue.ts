@@ -8,7 +8,7 @@ interface ProgrammeLike { id: string; code: string; name: string; departmentId: 
 interface DepartmentLike { id: string; name: string }
 interface IntakeLike { name: string; startDate: string; active: boolean }
 interface FeeStructureLike { programmeCode: string; totalAmount: number; active: boolean; termLabel?: string }
-interface CampusLike { id: string; name: string; active?: boolean; [key: string]: unknown }
+interface CampusLike { id: string; name: string; active?: boolean }
 
 export interface PublicProgramme {
   id: string;

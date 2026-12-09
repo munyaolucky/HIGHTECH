@@ -77,7 +77,7 @@ function emptyArrays(obj: unknown, only?: string[]) {
  * Removes demo data from a freshly built seed database and keeps a single administrator.
  * Throws when the bootstrap administrator is not configured, because nobody could sign in.
  */
-export function applyProductionDataPolicy<T extends AnyRecord>(db: T, env: Env = process.env): T {
+export function applyProductionDataPolicy<T extends object>(db: T, env: Env = process.env): T {
   const admin = readBootstrapAdmin(env);
   if (!admin) {
     throw new Error('BOOTSTRAP_ADMIN_EMAIL must be set to a valid email address in production (the first administrator signs in with it).');

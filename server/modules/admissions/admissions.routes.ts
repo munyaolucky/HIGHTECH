@@ -40,6 +40,37 @@ import type {
 const router = Router();
 const memoryAdmissions = createMemoryAdmissionStore();
 
+export function csvCell(value: unknown): string {
+  const text = String(value ?? '');
+  const safe = /^[=+@-]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function evaluateAdmissionsScreening(
+  input: { programmeName: string; meanGrade: string; category: string },
+  _reviewerRole: string
+): { eligible: boolean; recommendedStatus: 'ELIGIBLE' | 'CONDITIONAL' | 'INELIGIBLE'; minimumGradeRequired: string } {
+  const grade = input.meanGrade.trim().toUpperCase();
+  const gradeOrder = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'E'];
+  const gradeIndex = gradeOrder.indexOf(grade);
+  const isShortCourse = input.category === 'SHORT_COURSE'
+    || input.programmeName.toLowerCase().includes('computer literacy');
+  const minimum = isShortCourse ? 'E' : input.programmeName.toLowerCase().includes('business')
+    ? 'D'
+    : 'C-';
+  const minimumIndex = gradeOrder.indexOf(minimum);
+  if (gradeIndex < 0) {
+    return { eligible: false, recommendedStatus: 'INELIGIBLE', minimumGradeRequired: minimum };
+  }
+  if (gradeIndex <= minimumIndex) {
+    return { eligible: true, recommendedStatus: 'ELIGIBLE', minimumGradeRequired: minimum };
+  }
+  if (input.category === 'MATURE_ENTRY') {
+    return { eligible: true, recommendedStatus: 'CONDITIONAL', minimumGradeRequired: minimum };
+  }
+  return { eligible: false, recommendedStatus: 'INELIGIBLE', minimumGradeRequired: minimum };
+}
+
 function sendMemoryError(res: import('express').Response, err: unknown, fallback: string): boolean {
   if (err instanceof AdmissionMemoryError) {
     res.status(err.statusCode).json({ success: false, error: err.message });

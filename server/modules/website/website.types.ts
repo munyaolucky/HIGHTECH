@@ -167,6 +167,7 @@ export type AdmissionWorkflowStatus =
 export interface AdmissionApplicationRecord {
   id: string;
   applicationNumber: string;
+  category?: string;
   applicantName: string;
   firstName: string;
   lastName: string;

@@ -37,6 +37,7 @@ import type {
   WebsiteDepartmentRecord,
   WebsiteStaffProfileRecord,
 } from '../modules/website/website.types.ts';
+import type { ReceptionOfficeState } from '../modules/reception/reception.types.ts';
 import {
   SEED_ADMISSION_APPLICATIONS,
   SEED_DEPARTMENT_ASSIGNMENTS,
@@ -841,6 +842,23 @@ export interface CookieConsentAuditRecord {
   recordedAt: string;
 }
 
+export interface RegistrationIssuanceRecord {
+  id: string;
+  registrationNumber: string;
+  institutionCode: string;
+  recordType: RegistrationCategory;
+  year: number;
+  sequenceNumber: number;
+  recipientName: string;
+  identifierReference: string;
+  department: string;
+  programmeOrRole: string;
+  campus: string;
+  issuedBy: string;
+  issuedAt: string;
+  status: 'ACTIVE' | 'REVOKED';
+}
+
 export interface PortalDatabase {
   sequences: {
     documentIssuedSeq: number;
@@ -882,6 +900,7 @@ export interface PortalDatabase {
   documentRetentionPolicies: DocumentRetentionPolicyRecord[];
   documentRequests: DocumentRequestRecord[];
   registrations: UserRegistrationRecord[];
+  registrationIssuances?: RegistrationIssuanceRecord[];
   activationInvitations: ActivationInvitationRecord[];
   registrationAuditLogs: RegistrationAuditLogRecord[];
   websiteDepartments: WebsiteDepartmentRecord[];
@@ -947,6 +966,7 @@ export interface PortalDatabase {
   libraryState?: LibraryModuleState;
   hostelsState?: HostelsModuleState;
   campusServicesState?: CampusServicesModuleState;
+  receptionState?: ReceptionOfficeState;
   communityState?: CommunityModuleState;
   qualityState?: QualityModuleState;
   supportState?: SupportModuleState;
