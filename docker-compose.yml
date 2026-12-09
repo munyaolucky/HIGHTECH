@@ -1,0 +1,34 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      - PORT=8080
+      - NODE_ENV=production
+      - SQL_HOST=db
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - app-data:/app/.data
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hitech
+      POSTGRES_PASSWORD: hitech
+      POSTGRES_DB: hitech_portal
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hitech -d hitech_portal"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  app-data:
+  pg-data:
