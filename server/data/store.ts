@@ -1,6 +1,7 @@
 import { applyProductionDataPolicy, shouldStripDemoData } from '../lib/productionDataPolicy.ts';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { RegistrationRecordType } from '../../src/types/index.ts';
 import type { QrCodeRecord, QrScanLogRecord } from '../modules/qr/qr.types.ts';
 import { createQrModuleSeed } from '../modules/qr/qr.seed.ts';
 import {
@@ -846,7 +847,7 @@ export interface RegistrationIssuanceRecord {
   id: string;
   registrationNumber: string;
   institutionCode: string;
-  recordType: RegistrationCategory;
+  recordType: RegistrationRecordType;
   year: number;
   sequenceNumber: number;
   recipientName: string;

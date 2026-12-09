@@ -207,10 +207,12 @@ export interface AdmissionApplication {
   targetCampus: string;
   intake: string;
   meanGrade: string; // e.g. "C+"
+  category?: string;
   submittedAt: string;
   applicationFeePaid: boolean;
   status: 'SUBMITTED' | 'UNDER_REVIEW' | 'OFFER_MADE' | 'ACCEPTED' | 'REGISTERED' | 'REJECTED';
   offerLetterRef?: string;
+  offerExpiresAt?: string;
   generatedStudentRegNo?: string;
 }
 
