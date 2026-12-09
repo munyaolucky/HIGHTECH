@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
   ShieldCheck,
   Hash,
@@ -20,11 +20,10 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { REGISTRATION_RECORD_TYPES } from "../config/registration-record-types";
 import {
-  registrationIssuanceApi,
-  type RegistrationSequenceSummary,
-} from "../services/registrationIssuanceApi";
+  registrationService,
+  VALID_RECORD_TYPES,
+} from "../services/registrationService";
 import { RegistrationRecordType, RegistrationIssuance } from "../types";
 import { useSyncedPortalTab } from "../context/PortalShellContext";
 import BulkStudentCsvImport, {
@@ -37,24 +36,22 @@ export default function RegistrationGeneratorPortal() {
     "generate"
   );
   const [selectedType, setSelectedType] = useState<RegistrationRecordType>("STAFF");
-  const [year, setYear] = useState<number>(2026);
+  const [year, setYear] = useState<number>(new Date().getFullYear());
   const [institutionCode, setInstitutionCode] = useState<string>("HCA");
   const [recipientName, setRecipientName] = useState<string>("");
   const [identifierRef, setIdentifierRef] = useState<string>("");
-  const [department, setDepartment] = useState<string>("");
+  const [department, setDepartment] = useState<string>("School of Computing & Informatics");
   const [programmeOrRole, setProgrammeOrRole] = useState<string>("");
-  const [campus, setCampus] = useState<string>("");
+  const [campus, setCampus] = useState<string>("Nairobi Main Campus");
 
   // State trackers
   const [issuances, setIssuances] = useState<RegistrationIssuance[]>([]);
-  const [sequenceSummary, setSequenceSummary] = useState<RegistrationSequenceSummary[]>([]);
+  const [sequenceSummary, setSequenceSummary] = useState<any[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [lastGenerated, setLastGenerated] = useState<RegistrationIssuance | null>(null);
   const [searchFilter, setSearchFilter] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
   const [formError, setFormError] = useState<string | null>(null);
-  const [dataLoading, setDataLoading] = useState(false);
-  const [isIssuing, setIsIssuing] = useState(false);
 
   // Verification tool state
   const [verifyInput, setVerifyInput] = useState<string>("HCA/STAFF/2026/001");
@@ -66,67 +63,41 @@ export default function RegistrationGeneratorPortal() {
     nextRegNo: "HCA/STAFF/2026/001",
   });
 
-  const refreshData = useCallback(async () => {
-    setDataLoading(true);
-    try {
-      const [savedIssuances, summary] = await Promise.all([
-        registrationIssuanceApi.list(),
-        registrationIssuanceApi.getSequenceSummary(year, institutionCode),
-      ]);
-      setIssuances(savedIssuances);
-      setSequenceSummary(summary);
-      const preview = summary.find((item) => item.type === selectedType);
-      if (preview) {
-        setNextPreview({
-          nextSequence: preview.nextSequence,
-          nextRegNo: preview.nextRegistrationNumber,
-        });
-      }
-      setFormError(null);
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Unable to load the registration ledger.");
-    } finally {
-      setDataLoading(false);
-    }
-  }, [selectedType, year, institutionCode]);
+  const refreshData = () => {
+    setIssuances(registrationService.getAllIssuances());
+    setSequenceSummary(registrationService.getSequenceSummary(year, institutionCode));
+    const preview = registrationService.peekNextSequence(selectedType, year, institutionCode);
+    setNextPreview(preview);
+  };
 
   useEffect(() => {
-    void refreshData();
-  }, [refreshData]);
+    refreshData();
+  }, [selectedType, year, institutionCode]);
 
-  const handleGenerate = async (e: React.FormEvent) => {
+  const handleGenerate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!recipientName.trim()) {
       setFormError("Please provide the recipient or holder name.");
       return;
     }
-    if (!identifierRef.trim()) {
-      setFormError("Please provide the recipient's identifier reference.");
-      return;
-    }
     setFormError(null);
-    setIsIssuing(true);
 
-    try {
-      const newIssuance = await registrationIssuanceApi.issue({
-        recordType: selectedType,
-        year,
-        institutionCode,
-        recipientName,
-        identifierReference: identifierRef,
-        department,
-        programmeOrRole,
-        campus,
-      });
-      setLastGenerated(newIssuance);
-      await refreshData();
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Unable to issue the registration number.");
-      return;
-    } finally {
-      setIsIssuing(false);
-    }
+    const newIssuance = registrationService.generateNextRegistrationNumber({
+      recordType: selectedType,
+      year,
+      institutionCode,
+      recipientName,
+      identifierReference: identifierRef,
+      department,
+      programmeOrRole,
+      campus,
+      issuedBy: "Central Automated Issuance Engine",
+    });
 
+    setLastGenerated(newIssuance);
+    refreshData();
+
+    // Trigger celebratory confetti effect
     try {
       confetti({
         particleCount: 80,
@@ -134,7 +105,7 @@ export default function RegistrationGeneratorPortal() {
         origin: { y: 0.6 },
       });
     } catch {
-      // Ignore unsupported canvas environments.
+      // ignore in environments without canvas
     }
   };
 
@@ -144,16 +115,23 @@ export default function RegistrationGeneratorPortal() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleVerify = async () => {
-    try {
-      const result = await registrationIssuanceApi.verify(verifyInput);
-      setVerifyResult(result);
-    } catch (error) {
+  const handleVerify = () => {
+    const parsed = registrationService.parseAndValidate(verifyInput);
+    if (!parsed.isValid) {
       setVerifyResult({
         isValid: false,
-        error: error instanceof Error ? error.message : "Unable to verify this number.",
+        error: parsed.error,
       });
+      return;
     }
+
+    const lookup = registrationService.lookupIssuance(verifyInput);
+    setVerifyResult({
+      isValid: true,
+      foundInLedger: !!lookup,
+      record: lookup,
+      parsed,
+    });
   };
 
   // Filter issuances for list
@@ -252,9 +230,9 @@ export default function RegistrationGeneratorPortal() {
         <BulkStudentCsvImport
           academicYear={year}
           onYearChange={setYear}
-          onStudentsCommitted={async (students: BulkCommittedStudent[]) => {
-            await registrationIssuanceApi.recordCommittedStudents(students);
-            await refreshData();
+          onStudentsCommitted={(students: BulkCommittedStudent[]) => {
+            registrationService.recordCommittedStudentIssuances(students);
+            refreshData();
           }}
         />
       )}
@@ -294,7 +272,7 @@ export default function RegistrationGeneratorPortal() {
                 Record Type Category (<code className="text-blue-600 font-mono font-bold">&lt;TYPE&gt;</code>)
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {REGISTRATION_RECORD_TYPES.map((t) => (
+                {VALID_RECORD_TYPES.map((t) => (
                   <button
                     type="button"
                     key={t.type}
@@ -353,7 +331,7 @@ export default function RegistrationGeneratorPortal() {
                   type="text"
                   value={recipientName}
                   onChange={(e) => setRecipientName(e.target.value)}
-                  placeholder="e.g. Amina Wanjiku"
+                  placeholder="Full name"
                   className="w-full text-xs border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 font-medium"
                   required
                 />
@@ -436,11 +414,10 @@ export default function RegistrationGeneratorPortal() {
 
               <button
                 type="submit"
-                disabled={dataLoading || isIssuing}
                 className="w-full sm:w-auto px-6 py-3 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] font-black text-xs rounded-xl shadow-lg transition flex items-center justify-center gap-2 transform active:scale-95"
               >
                 <Sparkles size={16} />
-                {isIssuing ? "Issuing…" : "Generate & Issue Number"}
+                Generate &amp; Issue Number
               </button>
             </div>
           </form>
@@ -505,9 +482,7 @@ export default function RegistrationGeneratorPortal() {
                       {s.type}
                     </span>
                     <div>
-                      <strong className="text-slate-800 block text-[11px]">
-                        {REGISTRATION_RECORD_TYPES.find((item) => item.type === s.type)?.label ?? s.type}
-                      </strong>
+                      <strong className="text-slate-800 block text-[11px]">{s.label}</strong>
                       <span className="text-[10px] text-slate-500 font-mono">Next: {s.nextRegistrationNumber}</span>
                     </div>
                   </div>
@@ -630,7 +605,7 @@ export default function RegistrationGeneratorPortal() {
               className="text-xs p-2 border border-slate-300 rounded-lg bg-white"
             >
               <option value="ALL">All Record Types</option>
-              {REGISTRATION_RECORD_TYPES.map((t) => (
+              {VALID_RECORD_TYPES.map((t) => (
                 <option key={t.type} value={t.type}>
                   {t.type} - {t.label}
                 </option>

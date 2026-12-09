@@ -14,6 +14,17 @@ import {
   programmes,
 } from '../../../src/db/schema.ts';
 import { getDb, saveDb } from '../../data/store.ts';
+import {
+  AdmissionMemoryError,
+  createMemoryAdmissionStore,
+  createRequirement as createMemoryRequirement,
+  listDecisions as listMemoryDecisions,
+  listRequirements as listMemoryRequirements,
+  recordDecision as recordMemoryDecision,
+  uploadDocument as uploadMemoryDocument,
+  verifyDocument as verifyMemoryDocument,
+  type AdmissionDecisionType,
+} from './admissions.memory.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { canAccessCampus } from '../../lib/accessScope.ts';
 import { hashPasswordArgon2id } from '../../lib/crypto.ts';
@@ -21,19 +32,22 @@ import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requireAuth, requirePermission } from '../../middleware/auth.ts';
 import { commitBulkStudents, validateBulkStudents } from '../sis/sis.bulkImport.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
-import { registrationIssuancesService } from '../registration/registration-issuances.service.ts';
 import type {
   AdmissionApplicationRecord,
-  AdmissionCategoryCode,
-  AdmissionFeeVerification,
-  AdmissionIntakeConfigRecord,
-  AdmissionInterviewRecord,
-  AdmissionPostOfferRequestRecord,
-  AdmissionScreeningResult,
   AdmissionWorkflowStatus,
 } from '../website/website.types.ts';
 
 const router = Router();
+const memoryAdmissions = createMemoryAdmissionStore();
+
+function sendMemoryError(res: import('express').Response, err: unknown, fallback: string): boolean {
+  if (err instanceof AdmissionMemoryError) {
+    res.status(err.statusCode).json({ success: false, error: err.message });
+    return true;
+  }
+  res.status(500).json({ success: false, error: fallback });
+  return false;
+}
 
 const ALLOWED_ADMISSION_STATUSES: Set<AdmissionWorkflowStatus> = new Set([
   'DRAFT',
@@ -70,100 +84,6 @@ export function canTransitionAdmissionStatus(
 }
 
 const TERMINAL_STATUSES = new Set<AdmissionWorkflowStatus>(['REJECTED', 'WITHDRAWN', 'REGISTERED']);
-
-const ADMISSION_CATEGORIES: Set<AdmissionCategoryCode> = new Set([
-  'REGULAR_FULL_TIME',
-  'MATURE_ENTRY',
-  'TRANSFER_STUDENT',
-  'CONTINUING_PART_TIME',
-  'SHORT_COURSE',
-  'INTERNATIONAL',
-  'SCHOLARSHIP_SPONSORED',
-  'GOVERNMENT_PLACEMENT',
-]);
-
-const KCSE_GRADE_RANK: Record<string, number> = {
-  A: 12,
-  'A-': 11,
-  'B+': 10,
-  B: 9,
-  'B-': 8,
-  'C+': 7,
-  C: 6,
-  'C-': 5,
-  'D+': 4,
-  D: 3,
-  'D-': 2,
-  E: 1,
-};
-
-function normalizeCategory(raw: unknown): AdmissionCategoryCode {
-  const val = String(raw ?? 'REGULAR_FULL_TIME').trim().toUpperCase() as AdmissionCategoryCode;
-  return ADMISSION_CATEGORIES.has(val) ? val : 'REGULAR_FULL_TIME';
-}
-
-function estimateTuitionKes(programmeName: string): number {
-  const lower = programmeName.toLowerCase();
-  if (lower.includes('cpa') || lower.includes('atd') || lower.includes('kasneb')) return 38000;
-  if (lower.includes('certificate')) return 32000;
-  if (lower.includes('short') || lower.includes('literacy') || lower.includes('graphics')) return 18500;
-  return 45000;
-}
-
-export function evaluateAdmissionsScreening(
-  app: Pick<AdmissionApplicationRecord, 'programmeName' | 'meanGrade' | 'category'>,
-  actorName: string
-): AdmissionScreeningResult {
-  const prog = app.programmeName.toLowerCase();
-  const grade = String(app.meanGrade || 'C').trim().toUpperCase();
-  const rank = KCSE_GRADE_RANK[grade] ?? 0;
-
-  let minGrade = 'C-';
-  let ruleLabel = 'TVET CDACC / KNEC Diploma Entry Rule';
-  if (prog.includes('cpa') || prog.includes('kasneb') || prog.includes('accounting')) {
-    minGrade = 'C+';
-    ruleLabel = 'KASNEB Professional Accountancy Entry Rule';
-  } else if (prog.includes('short') || prog.includes('literacy') || app.category === 'SHORT_COURSE') {
-    minGrade = 'E';
-    ruleLabel = 'Open Short Course / NITA Entry Rule';
-  } else if (prog.includes('certificate') || prog.includes('artisan')) {
-    minGrade = 'D';
-    ruleLabel = 'TVET Certificate Level 5 Entry Rule';
-  }
-
-  const requiredRank = KCSE_GRADE_RANK[minGrade] ?? 1;
-  const eligibleDirect = rank >= requiredRank;
-  const matureOrTransfer = app.category === 'MATURE_ENTRY' || app.category === 'TRANSFER_STUDENT';
-
-  let recommendedStatus: AdmissionScreeningResult['recommendedStatus'] = 'NOT_ELIGIBLE';
-  let ruleSummary = `${ruleLabel}: Requires minimum ${minGrade}; applicant holds ${grade}.`;
-
-  if (eligibleDirect) {
-    recommendedStatus = 'ELIGIBLE';
-    ruleSummary = `${ruleLabel}: Qualified (${grade} meets minimum ${minGrade}).`;
-  } else if (matureOrTransfer && rank >= 3) {
-    recommendedStatus = 'CONDITIONAL';
-    ruleSummary = `${ruleLabel}: Eligible for conditional pathway via ${app.category} review (${grade} vs ${minGrade}).`;
-  }
-
-  return {
-    eligible: recommendedStatus === 'ELIGIBLE',
-    recommendedStatus,
-    minimumGradeRequired: minGrade,
-    applicantMeanGrade: grade,
-    ruleSummary,
-    checkedAt: new Date().toISOString(),
-    checkedByName: actorName,
-  };
-}
-
-export function csvCell(value: unknown): string {
-  let str = String(value ?? '').replace(/\r\n/g, ' ').replace(/[\r\n]/g, ' ');
-  if (/^[=+\-@\t]/.test(str)) {
-    str = `'${str}`;
-  }
-  return `"${str.replace(/"/g, '""')}"`;
-}
 
 async function allocateStudentRegNumber(): Promise<string> {
   const year = 2026;
@@ -236,38 +156,7 @@ async function createApplicationFromBody(
   const firstName = parts[0] || fullName;
   const lastName = parts.slice(1).join(' ') || parts[0] || '';
   const now = new Date().toISOString();
-  let nextSeq = 108 + store.admissionApplications.length;
-  for (const existingApp of store.admissionApplications) {
-    const m = /APP-\d{4}-(\d+)/i.exec(existingApp.applicationNumber);
-    if (m) nextSeq = Math.max(nextSeq, Number(m[1]) + 1);
-  }
-  if (isPostgresConfigured()) {
-    await ensurePostgresSeeded();
-    const existingRows = await db
-      .select({ applicationNumber: admissionsApplications.applicationNumber })
-      .from(admissionsApplications);
-    for (const row of existingRows) {
-      const m = /APP-\d{4}-(\d+)/i.exec(row.applicationNumber);
-      if (m) nextSeq = Math.max(nextSeq, Number(m[1]) + 1);
-    }
-  }
-  const appNum = `APP-2026-${String(nextSeq).padStart(4, '0')}`;
-
-  const category = normalizeCategory(body.category);
-  const feeBody = (body.feeVerification && typeof body.feeVerification === 'object'
-    ? body.feeVerification
-    : {}) as Record<string, unknown>;
-  const feeStatusRaw = String(feeBody.status ?? 'NOT_APPLICABLE').toUpperCase();
-  const feeVerification: AdmissionFeeVerification = {
-    status: ['NOT_APPLICABLE', 'PENDING', 'PAID', 'WAIVED'].includes(feeStatusRaw)
-      ? (feeStatusRaw as AdmissionFeeVerification['status'])
-      : 'NOT_APPLICABLE',
-    blocking: false,
-    reference: feeBody.reference ? String(feeBody.reference).trim() : null,
-    amountKes: typeof feeBody.amountKes === 'number' ? feeBody.amountKes : undefined,
-    receiptNumber: feeBody.receiptNumber ? String(feeBody.receiptNumber).trim() : null,
-    note: feeBody.note ? String(feeBody.note).trim() : null,
-  };
+  const appNum = `APP-2026-${String(108 + store.admissionApplications.length).padStart(4, '0')}`;
 
   const record: AdmissionApplicationRecord = {
     id: `adm-app-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
@@ -284,21 +173,6 @@ async function createApplicationFromBody(
     intakeName: String(body.intakeName ?? body.intake ?? 'September 2026 Intake').trim(),
     studyMode: String(body.studyMode ?? 'Full-time').trim(),
     meanGrade: String(body.meanGrade ?? 'C+').trim(),
-    category,
-    draftToken: initialStatus === 'DRAFT' ? crypto.randomBytes(12).toString('hex') : null,
-    dateOfBirth: body.dateOfBirth ? String(body.dateOfBirth).trim() : null,
-    gender: body.gender ? String(body.gender).trim() : null,
-    nationality: body.nationality ? String(body.nationality).trim() : 'Kenyan',
-    county: body.county ? String(body.county).trim() : null,
-    guardianName: body.guardianName ? String(body.guardianName).trim() : null,
-    guardianPhone: body.guardianPhone ? String(body.guardianPhone).trim() : null,
-    guardianRelationship: body.guardianRelationship ? String(body.guardianRelationship).trim() : null,
-    previousSchool: body.previousSchool ? String(body.previousSchool).trim() : null,
-    kcseYear: body.kcseYear ? String(body.kcseYear).trim() : null,
-    sponsorshipType: body.sponsorshipType ? String(body.sponsorshipType).trim() : 'Self-Sponsored',
-    conditionalTerms: body.conditionalTerms ? String(body.conditionalTerms).trim() : null,
-    tuitionSummaryKes: estimateTuitionKes(programmeName),
-    feeVerification,
     status: initialStatus,
     missingDocumentsNote: null,
     documents: Array.isArray(body.documents)
@@ -318,7 +192,7 @@ async function createApplicationFromBody(
         toStatus: initialStatus,
         actorId: 'applicant',
         actorName: fullName,
-        note: initialStatus === 'DRAFT' ? 'Application draft saved.' : 'Application submitted.',
+        note: 'Application submitted.',
         timestamp: now,
       },
     ],
@@ -367,57 +241,6 @@ async function createApplicationFromBody(
 // Public online application endpoint from website /apply
 router.post('/apply', async (req, res) => {
   try {
-    const store = getDb();
-    const draftToken = typeof req.body?.draftToken === 'string' ? req.body.draftToken.trim() : '';
-    const appNum = typeof req.body?.applicationNumber === 'string' ? req.body.applicationNumber.trim() : '';
-
-    if (draftToken && appNum) {
-      const existingDraft = store.admissionApplications.find(
-        (a) =>
-          a.status === 'DRAFT' &&
-          a.applicationNumber.toLowerCase() === appNum.toLowerCase() &&
-          a.draftToken === draftToken
-      );
-      if (existingDraft) {
-        const now = new Date().toISOString();
-        existingDraft.applicantName = String(req.body.applicantName ?? existingDraft.applicantName).trim();
-        existingDraft.email = String(req.body.email ?? existingDraft.email).trim().toLowerCase();
-        existingDraft.phone = String(req.body.phone ?? existingDraft.phone).trim();
-        existingDraft.nationalIdOrIndex = String(
-          req.body.nationalIdOrIndex ?? existingDraft.nationalIdOrIndex
-        ).trim();
-        existingDraft.programmeName = String(
-          req.body.programmeName ?? existingDraft.programmeName
-        ).trim();
-        existingDraft.campusName = String(req.body.campusName ?? existingDraft.campusName).trim();
-        existingDraft.intakeName = String(req.body.intakeName ?? existingDraft.intakeName).trim();
-        existingDraft.studyMode = String(req.body.studyMode ?? existingDraft.studyMode).trim();
-        existingDraft.meanGrade = String(req.body.meanGrade ?? existingDraft.meanGrade).trim();
-        existingDraft.category = normalizeCategory(req.body.category ?? existingDraft.category);
-        existingDraft.guardianName = req.body.guardianName ? String(req.body.guardianName).trim() : existingDraft.guardianName;
-        existingDraft.guardianPhone = req.body.guardianPhone ? String(req.body.guardianPhone).trim() : existingDraft.guardianPhone;
-        existingDraft.previousSchool = req.body.previousSchool ? String(req.body.previousSchool).trim() : existingDraft.previousSchool;
-        existingDraft.kcseYear = req.body.kcseYear ? String(req.body.kcseYear).trim() : existingDraft.kcseYear;
-        existingDraft.status = 'SUBMITTED';
-        existingDraft.draftToken = null;
-        existingDraft.submittedAt = now;
-        existingDraft.updatedAt = now;
-        existingDraft.reviewHistory = existingDraft.reviewHistory ?? [];
-        existingDraft.reviewHistory.unshift({
-          id: `hist-${crypto.randomBytes(4).toString('hex')}`,
-          fromStatus: 'DRAFT',
-          toStatus: 'SUBMITTED',
-          actorId: 'applicant',
-          actorName: existingDraft.applicantName,
-          note: 'Saved draft completed and submitted.',
-          timestamp: now,
-        });
-        saveDb(store);
-        res.status(201).json({ success: true, data: existingDraft });
-        return;
-      }
-    }
-
     const created = await createApplicationFromBody(req.body ?? {}, 'SUBMITTED');
     res.status(201).json({ success: true, data: created });
   } catch (err) {
@@ -427,166 +250,6 @@ router.post('/apply', async (req, res) => {
       error: err instanceof Error ? err.message : 'Unable to submit online application.',
     });
   }
-});
-
-// Public Save Draft / Resume Draft
-router.post('/draft', async (req, res) => {
-  try {
-    const store = getDb();
-    const existingRef = typeof req.body?.applicationNumber === 'string' ? req.body.applicationNumber.trim() : '';
-    const existingToken = typeof req.body?.draftToken === 'string' ? req.body.draftToken.trim() : '';
-
-    if (existingRef && existingToken) {
-      const draft = store.admissionApplications.find(
-        (a) =>
-          a.status === 'DRAFT' &&
-          a.applicationNumber.toLowerCase() === existingRef.toLowerCase() &&
-          a.draftToken === existingToken
-      );
-      if (!draft) {
-        res.status(404).json({ success: false, error: 'Matching draft not found.' });
-        return;
-      }
-      const now = new Date().toISOString();
-      if (req.body.applicantName) draft.applicantName = String(req.body.applicantName).trim();
-      if (req.body.email) draft.email = String(req.body.email).trim().toLowerCase();
-      if (req.body.phone !== undefined) draft.phone = String(req.body.phone).trim();
-      if (req.body.nationalIdOrIndex) draft.nationalIdOrIndex = String(req.body.nationalIdOrIndex).trim();
-      if (req.body.programmeName) draft.programmeName = String(req.body.programmeName).trim();
-      if (req.body.campusName) draft.campusName = String(req.body.campusName).trim();
-      if (req.body.intakeName) draft.intakeName = String(req.body.intakeName).trim();
-      if (req.body.studyMode) draft.studyMode = String(req.body.studyMode).trim();
-      if (req.body.meanGrade) draft.meanGrade = String(req.body.meanGrade).trim();
-      if (req.body.category) draft.category = normalizeCategory(req.body.category);
-      if (req.body.guardianName !== undefined) draft.guardianName = String(req.body.guardianName || '').trim() || null;
-      if (req.body.guardianPhone !== undefined) draft.guardianPhone = String(req.body.guardianPhone || '').trim() || null;
-      if (req.body.previousSchool !== undefined) draft.previousSchool = String(req.body.previousSchool || '').trim() || null;
-      draft.updatedAt = now;
-      saveDb(store);
-      res.json({ success: true, data: draft });
-      return;
-    }
-
-    const created = await createApplicationFromBody(req.body ?? {}, 'DRAFT');
-    res.status(201).json({ success: true, data: created });
-  } catch (err) {
-    const status = (err as { statusCode?: number })?.statusCode ?? 400;
-    res.status(status).json({
-      success: false,
-      error: err instanceof Error ? err.message : 'Unable to save draft application.',
-    });
-  }
-});
-
-router.get('/draft', (req, res) => {
-  const ref = String(req.query.ref ?? '').trim().toLowerCase();
-  const token = String(req.query.token ?? '').trim();
-  const email = String(req.query.email ?? '').trim().toLowerCase();
-  if (!ref || (!token && !email)) {
-    res.status(400).json({ success: false, error: 'Application reference and draft token or email are required.' });
-    return;
-  }
-  const store = getDb();
-  const draft = store.admissionApplications.find(
-    (a) =>
-      a.status === 'DRAFT' &&
-      a.applicationNumber.toLowerCase() === ref &&
-      ((token && a.draftToken === token) || (email && a.email.toLowerCase() === email))
-  );
-  if (!draft) {
-    res.status(404).json({ success: false, error: 'Saved draft application not found.' });
-    return;
-  }
-  res.json({ success: true, data: draft });
-});
-
-// Public Application Tracker (safe non-sensitive summary)
-router.get('/public/track', (req, res) => {
-  const ref = String(req.query.ref ?? '').trim().toLowerCase();
-  const identifier = String(req.query.identifier ?? '').trim().toLowerCase();
-  if (!ref || !identifier) {
-    res.status(400).json({
-      success: false,
-      error: 'Provide both application reference and applicant email or National ID/Index.',
-    });
-    return;
-  }
-  const store = getDb();
-  const app = store.admissionApplications.find(
-    (a) =>
-      a.applicationNumber.toLowerCase() === ref &&
-      (a.email.toLowerCase() === identifier || a.nationalIdOrIndex.toLowerCase() === identifier)
-  );
-  if (!app) {
-    res.status(404).json({
-      success: false,
-      error: 'No matching admission application was found for those credentials.',
-    });
-    return;
-  }
-  res.json({
-    success: true,
-    data: {
-      applicationNumber: app.applicationNumber,
-      applicantName: app.applicantName,
-      programmeName: app.programmeName,
-      campusName: app.campusName,
-      intakeName: app.intakeName,
-      category: app.category ?? 'REGULAR_FULL_TIME',
-      status: app.status,
-      missingDocumentsNote: app.missingDocumentsNote ?? null,
-      conditionalTerms: app.conditionalTerms ?? null,
-      offerLetterRef: app.offerLetterRef ?? null,
-      offerIssuedAt: app.offerIssuedAt ?? null,
-      offerExpiresAt: app.offerExpiresAt ?? null,
-      generatedStudentRegNo: app.generatedStudentRegNo ?? null,
-      submittedAt: app.submittedAt,
-      updatedAt: app.updatedAt,
-      timeline: (app.reviewHistory ?? []).map((h) => ({
-        status: h.toStatus,
-        note: h.note ?? null,
-        timestamp: h.timestamp,
-      })),
-    },
-  });
-});
-
-// Public Offer Letter QR Verification Endpoint
-router.get('/public/verify-offer/:ref', (req, res) => {
-  const ref = decodeURIComponent(String(req.params.ref ?? '')).trim().toLowerCase();
-  if (!ref) {
-    res.status(400).json({ success: false, error: 'Offer reference is required.' });
-    return;
-  }
-  const store = getDb();
-  const app = store.admissionApplications.find(
-    (a) => (a.offerLetterRef ?? '').toLowerCase() === ref || a.applicationNumber.toLowerCase() === ref
-  );
-  if (!app || !app.offerLetterRef) {
-    res.status(404).json({
-      success: false,
-      error: 'Offer reference not found or not yet issued.',
-    });
-    return;
-  }
-  const expired = Boolean(app.offerExpiresAt && Date.now() > new Date(app.offerExpiresAt).getTime());
-  res.json({
-    success: true,
-    data: {
-      valid: !expired && ['OFFER_SENT', 'OFFER_ACCEPTED', 'REGISTERED', 'APPROVED'].includes(app.status),
-      expired,
-      offerLetterRef: app.offerLetterRef,
-      applicationNumber: app.applicationNumber,
-      applicantName: app.applicantName,
-      programmeName: app.programmeName,
-      campusName: app.campusName,
-      intakeName: app.intakeName,
-      status: app.status,
-      offerIssuedAt: app.offerIssuedAt ?? null,
-      offerExpiresAt: app.offerExpiresAt ?? null,
-      conditionalTerms: app.conditionalTerms ?? null,
-    },
-  });
 });
 
 // Authenticated Staff Admissions Queue
@@ -604,45 +267,37 @@ router.get(
 
     let all: AdmissionApplicationRecord[];
 
-    const categoryFilter = typeof req.query.category === 'string' ? req.query.category.toUpperCase() : 'ALL';
-    const intakeFilter = typeof req.query.intake === 'string' ? req.query.intake.trim() : 'ALL';
-
     if (isPostgresConfigured()) {
       await ensurePostgresSeeded();
       const rows = await db.select().from(admissionsApplications).orderBy(desc(admissionsApplications.submittedAt));
-      const storeById = new Map(getDb().admissionApplications.map((a) => [a.id, a]));
-      all = rows.map((r) => {
-        const extra = storeById.get(r.id);
-        return {
-          ...extra,
-          id: r.id,
-          applicationNumber: r.applicationNumber,
-          applicantName: r.applicantName,
-          firstName: r.firstName,
-          lastName: r.lastName,
-          email: r.email,
-          phone: r.phone ?? '',
-          nationalIdOrIndex: r.nationalIdOrIndex,
-          programmeName: r.programmeName,
-          departmentName: r.departmentName ?? undefined,
-          campusName: r.campusName,
-          intakeName: r.intakeName,
-          studyMode: r.studyMode,
-          meanGrade: r.meanGrade,
-          status: r.status as AdmissionWorkflowStatus,
-          missingDocumentsNote: r.missingDocumentsNote ?? null,
-          documents: Array.isArray(r.documents) ? r.documents : [],
-          offerLetterRef: r.offerLetterRef ?? null,
-          offerIssuedAt: r.offerIssuedAt?.toISOString() ?? null,
-          acceptedAt: r.acceptedAt?.toISOString() ?? null,
-          reviewedByName: r.reviewedByName ?? null,
-          approvedByName: r.approvedByName ?? null,
-          generatedStudentRegNo: r.generatedStudentRegNo ?? null,
-          linkedStudentId: r.linkedStudentId ?? null,
-          submittedAt: r.submittedAt.toISOString(),
-          updatedAt: r.updatedAt.toISOString(),
-        };
-      });
+      all = rows.map((r) => ({
+        id: r.id,
+        applicationNumber: r.applicationNumber,
+        applicantName: r.applicantName,
+        firstName: r.firstName,
+        lastName: r.lastName,
+        email: r.email,
+        phone: r.phone ?? '',
+        nationalIdOrIndex: r.nationalIdOrIndex,
+        programmeName: r.programmeName,
+        departmentName: r.departmentName ?? undefined,
+        campusName: r.campusName,
+        intakeName: r.intakeName,
+        studyMode: r.studyMode,
+        meanGrade: r.meanGrade,
+        status: r.status as AdmissionWorkflowStatus,
+        missingDocumentsNote: r.missingDocumentsNote ?? null,
+        documents: Array.isArray(r.documents) ? r.documents : [],
+        offerLetterRef: r.offerLetterRef ?? null,
+        offerIssuedAt: r.offerIssuedAt?.toISOString() ?? null,
+        acceptedAt: r.acceptedAt?.toISOString() ?? null,
+        reviewedByName: r.reviewedByName ?? null,
+        approvedByName: r.approvedByName ?? null,
+        generatedStudentRegNo: r.generatedStudentRegNo ?? null,
+        linkedStudentId: r.linkedStudentId ?? null,
+        submittedAt: r.submittedAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+      }));
     } else {
       const store = getDb();
       all = store.admissionApplications;
@@ -651,8 +306,6 @@ router.get(
     const filtered = all.filter((app) => {
       if (status !== 'ALL' && app.status !== status) return false;
       if (campus !== 'ALL' && app.campusName !== campus) return false;
-      if (categoryFilter !== 'ALL' && (app.category ?? 'REGULAR_FULL_TIME') !== categoryFilter) return false;
-      if (intakeFilter !== 'ALL' && app.intakeName !== intakeFilter) return false;
       if (q) {
         const hay = `${app.applicationNumber} ${app.applicantName} ${app.email} ${app.programmeName}`.toLowerCase();
         return hay.includes(q);
@@ -775,385 +428,6 @@ router.post(
   }
 );
 
-// Intakes & Waitlist Management
-router.get('/intakes', (_req, res) => {
-  const store = getDb();
-  res.json({ success: true, data: store.admissionIntakes });
-});
-
-router.post(
-  '/intakes',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
-    const store = getDb();
-    const code = String(req.body?.code ?? '').trim().toUpperCase();
-    const name = String(req.body?.name ?? '').trim();
-    if (!code || !name) {
-      res.status(400).json({ success: false, error: 'Intake code and name are required.' });
-      return;
-    }
-    const now = new Date().toISOString();
-    const created: AdmissionIntakeConfigRecord = {
-      id: `intake-${Date.now()}`,
-      code,
-      name,
-      academicYear: Number(req.body?.academicYear ?? 2026) || 2026,
-      opensAt: String(req.body?.opensAt ?? now.slice(0, 10)),
-      closesAt: String(req.body?.closesAt ?? '2026-08-31'),
-      reportingDate: String(req.body?.reportingDate ?? '2026-09-07'),
-      capacity: Math.max(1, Number(req.body?.capacity ?? 300) || 300),
-      enrolledCount: Number(req.body?.enrolledCount ?? 0) || 0,
-      waitlistCount: Number(req.body?.waitlistCount ?? 0) || 0,
-      status: ['OPEN', 'WAITLIST_ONLY', 'CLOSED'].includes(String(req.body?.status))
-        ? req.body.status
-        : 'OPEN',
-      campuses: Array.isArray(req.body?.campuses)
-        ? req.body.campuses.map(String)
-        : ['Nairobi Main Campus'],
-      updatedAt: now,
-    };
-    store.admissionIntakes.push(created);
-    saveDb(store);
-    res.status(201).json({ success: true, data: created });
-  }
-);
-
-router.patch(
-  '/intakes/:intakeId',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
-    const store = getDb();
-    const intake = store.admissionIntakes.find((i) => i.id === String(req.params.intakeId));
-    if (!intake) {
-      res.status(404).json({ success: false, error: 'Intake record not found.' });
-      return;
-    }
-    if (req.body?.status && ['OPEN', 'WAITLIST_ONLY', 'CLOSED'].includes(String(req.body.status))) {
-      intake.status = req.body.status;
-    }
-    if (typeof req.body?.capacity === 'number' && req.body.capacity > 0) {
-      intake.capacity = req.body.capacity;
-    }
-    if (typeof req.body?.enrolledCount === 'number' && req.body.enrolledCount >= 0) {
-      intake.enrolledCount = req.body.enrolledCount;
-    }
-    if (typeof req.body?.waitlistCount === 'number' && req.body.waitlistCount >= 0) {
-      intake.waitlistCount = req.body.waitlistCount;
-    }
-    if (req.body?.reportingDate) intake.reportingDate = String(req.body.reportingDate);
-    intake.updatedAt = new Date().toISOString();
-    saveDb(store);
-    res.json({ success: true, data: intake });
-  }
-);
-
-// Applicant Interviews & Practical Screenings
-router.get(
-  '/interviews',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.STUDENTS_VIEW),
-  (_req, res) => {
-    const store = getDb();
-    res.json({ success: true, data: store.admissionInterviews });
-  }
-);
-
-router.post(
-  '/interviews',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
-    const store = getDb();
-    const applicationId = String(req.body?.applicationId ?? '').trim();
-    const app = store.admissionApplications.find((a) => a.id === applicationId);
-    if (!app) {
-      res.status(404).json({ success: false, error: 'Admission application not found.' });
-      return;
-    }
-    const scheduledAt = String(req.body?.scheduledAt ?? '').trim();
-    const venueOrLink = String(req.body?.venueOrLink ?? '').trim();
-    if (!scheduledAt || !venueOrLink) {
-      res.status(400).json({ success: false, error: 'Interview scheduledAt and venueOrLink are required.' });
-      return;
-    }
-    const now = new Date().toISOString();
-    const created: AdmissionInterviewRecord = {
-      id: `int-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-      applicationId: app.id,
-      applicationNumber: app.applicationNumber,
-      applicantName: app.applicantName,
-      programmeName: app.programmeName,
-      campusName: app.campusName,
-      scheduledAt,
-      mode: ['IN_PERSON', 'ONLINE', 'PRACTICAL_SCREENING'].includes(String(req.body?.mode))
-        ? req.body.mode
-        : 'IN_PERSON',
-      venueOrLink,
-      panelLead: String(req.body?.panelLead ?? req.staffUser!.fullName).trim(),
-      status: 'SCHEDULED',
-      score: null,
-      maxScore: Math.max(10, Number(req.body?.maxScore ?? 100) || 100),
-      recommendation: null,
-      notes: req.body?.notes ? String(req.body.notes).trim() : null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    store.admissionInterviews.unshift(created);
-    appendStaffAuditLog(store, {
-      actorId: req.staffUser!.id,
-      actorName: req.staffUser!.fullName,
-      actorRole: req.staffUser!.role,
-      action: 'ADMISSION_INTERVIEW_SCHEDULED',
-      description: `Scheduled ${created.mode} interview for ${app.applicationNumber} (${app.applicantName}).`,
-      campusId: req.staffUser!.campusId,
-    });
-    saveDb(store);
-    res.status(201).json({ success: true, data: created });
-  }
-);
-
-router.patch(
-  '/interviews/:interviewId',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
-    const store = getDb();
-    const interview = store.admissionInterviews.find((i) => i.id === String(req.params.interviewId));
-    if (!interview) {
-      res.status(404).json({ success: false, error: 'Interview record not found.' });
-      return;
-    }
-    if (req.body?.status && ['SCHEDULED', 'COMPLETED', 'NO_SHOW', 'CANCELLED'].includes(String(req.body.status))) {
-      interview.status = req.body.status;
-    }
-    if (typeof req.body?.score === 'number') {
-      interview.score = req.body.score;
-    }
-    if (
-      req.body?.recommendation &&
-      ['RECOMMEND_ADMISSION', 'CONDITIONAL', 'NOT_RECOMMENDED'].includes(String(req.body.recommendation))
-    ) {
-      interview.recommendation = req.body.recommendation;
-    }
-    if (req.body?.notes !== undefined) {
-      interview.notes = req.body.notes ? String(req.body.notes).trim() : null;
-    }
-    interview.updatedAt = new Date().toISOString();
-    saveDb(store);
-    res.json({ success: true, data: interview });
-  }
-);
-
-// Post-Offer Deferrals, Course Changes & Appeals
-router.get(
-  '/requests',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.STUDENTS_VIEW),
-  (_req, res) => {
-    const store = getDb();
-    res.json({ success: true, data: store.admissionRequests });
-  }
-);
-
-router.post(
-  '/requests',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
-    const store = getDb();
-    const applicationId = String(req.body?.applicationId ?? '').trim();
-    const app = store.admissionApplications.find((a) => a.id === applicationId);
-    if (!app) {
-      res.status(404).json({ success: false, error: 'Admission application not found.' });
-      return;
-    }
-    const requestType = String(req.body?.requestType ?? '').toUpperCase();
-    if (!['DEFERRAL', 'COURSE_CHANGE', 'APPEAL'].includes(requestType)) {
-      res.status(400).json({ success: false, error: 'requestType must be DEFERRAL, COURSE_CHANGE, or APPEAL.' });
-      return;
-    }
-    const reason = String(req.body?.reason ?? '').trim();
-    if (!reason) {
-      res.status(400).json({ success: false, error: 'Request reason is required.' });
-      return;
-    }
-    const now = new Date().toISOString();
-    const created: AdmissionPostOfferRequestRecord = {
-      id: `req-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-      applicationId: app.id,
-      applicationNumber: app.applicationNumber,
-      applicantName: app.applicantName,
-      requestType: requestType as AdmissionPostOfferRequestRecord['requestType'],
-      currentProgramme: app.programmeName,
-      requestedProgramme: req.body?.requestedProgramme ? String(req.body.requestedProgramme).trim() : null,
-      currentIntake: app.intakeName,
-      requestedIntake: req.body?.requestedIntake ? String(req.body.requestedIntake).trim() : null,
-      reason,
-      status: 'PENDING',
-      createdAt: now,
-      updatedAt: now,
-    };
-    store.admissionRequests.unshift(created);
-    saveDb(store);
-    res.status(201).json({ success: true, data: created });
-  }
-);
-
-router.patch(
-  '/requests/:requestId',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
-    const store = getDb();
-    const item = store.admissionRequests.find((r) => r.id === String(req.params.requestId));
-    if (!item) {
-      res.status(404).json({ success: false, error: 'Admission request not found.' });
-      return;
-    }
-    const decision = String(req.body?.status ?? '').toUpperCase();
-    if (!['APPROVED', 'REJECTED'].includes(decision)) {
-      res.status(400).json({ success: false, error: 'Decision status must be APPROVED or REJECTED.' });
-      return;
-    }
-    const now = new Date().toISOString();
-    item.status = decision as 'APPROVED' | 'REJECTED';
-    item.decidedByName = req.staffUser!.fullName;
-    item.decisionNote = req.body?.decisionNote ? String(req.body.decisionNote).trim() : null;
-    item.updatedAt = now;
-
-    if (decision === 'APPROVED') {
-      const app = store.admissionApplications.find((a) => a.id === item.applicationId);
-      if (app) {
-        if (item.requestType === 'COURSE_CHANGE' && item.requestedProgramme) {
-          app.programmeName = item.requestedProgramme;
-          app.tuitionSummaryKes = estimateTuitionKes(item.requestedProgramme);
-        }
-        if (item.requestType === 'DEFERRAL' && item.requestedIntake) {
-          app.intakeName = item.requestedIntake;
-        }
-        app.updatedAt = now;
-        app.reviewHistory = app.reviewHistory ?? [];
-        app.reviewHistory.unshift({
-          id: `hist-${crypto.randomBytes(4).toString('hex')}`,
-          fromStatus: app.status,
-          toStatus: app.status,
-          actorId: req.staffUser!.id,
-          actorName: req.staffUser!.fullName,
-          note: `${item.requestType} approved: ${item.decisionNote || item.reason}`,
-          timestamp: now,
-        });
-      }
-    }
-    appendStaffAuditLog(store, {
-      actorId: req.staffUser!.id,
-      actorName: req.staffUser!.fullName,
-      actorRole: req.staffUser!.role,
-      action: `ADMISSION_REQUEST_${decision}`,
-      description: `${item.requestType} request for ${item.applicationNumber} marked ${decision}.`,
-      campusId: req.staffUser!.campusId,
-    });
-    saveDb(store);
-    res.json({ success: true, data: item });
-  }
-);
-
-// Admissions Analytics & Cohort Reports
-router.get(
-  '/reports/analytics',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.STUDENTS_VIEW),
-  (_req, res) => {
-    const store = getDb();
-    const apps = store.admissionApplications;
-    const byStatus: Record<string, number> = {};
-    const byCategory: Record<string, number> = {};
-    const byCampus: Record<string, number> = {};
-    const byProgramme: Record<string, number> = {};
-
-    for (const app of apps) {
-      byStatus[app.status] = (byStatus[app.status] ?? 0) + 1;
-      const cat = app.category ?? 'REGULAR_FULL_TIME';
-      byCategory[cat] = (byCategory[cat] ?? 0) + 1;
-      byCampus[app.campusName] = (byCampus[app.campusName] ?? 0) + 1;
-      byProgramme[app.programmeName] = (byProgramme[app.programmeName] ?? 0) + 1;
-    }
-
-    const total = apps.length;
-    const converted = apps.filter((a) => a.status === 'REGISTERED').length;
-    const offersSent = apps.filter((a) => ['OFFER_SENT', 'OFFER_ACCEPTED', 'REGISTERED'].includes(a.status)).length;
-
-    res.json({
-      success: true,
-      data: {
-        total,
-        converted,
-        offersSent,
-        conversionRatePct: total > 0 ? Math.round((converted / total) * 1000) / 10 : 0,
-        byStatus,
-        byCategory,
-        byCampus,
-        byProgramme,
-        intakes: store.admissionIntakes,
-        pendingInterviews: store.admissionInterviews.filter((i) => i.status === 'SCHEDULED').length,
-        pendingRequests: store.admissionRequests.filter((r) => r.status === 'PENDING').length,
-      },
-    });
-  }
-);
-
-router.get(
-  '/reports/export.csv',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.STUDENTS_VIEW),
-  (_req, res) => {
-    const store = getDb();
-    const headers = [
-      'Application Number',
-      'Applicant Name',
-      'Category',
-      'Email',
-      'Phone',
-      'National ID / Index',
-      'Programme',
-      'Campus',
-      'Intake',
-      'Mean Grade',
-      'Status',
-      'Offer Reference',
-      'Student Reg No',
-      'Submitted At',
-    ];
-    const lines = [
-      headers.map(csvCell).join(','),
-      ...store.admissionApplications.map((a) =>
-        [
-          a.applicationNumber,
-          a.applicantName,
-          a.category ?? 'REGULAR_FULL_TIME',
-          a.email,
-          a.phone,
-          a.nationalIdOrIndex,
-          a.programmeName,
-          a.campusName,
-          a.intakeName,
-          a.meanGrade,
-          a.status,
-          a.offerLetterRef ?? '',
-          a.generatedStudentRegNo ?? '',
-          a.submittedAt,
-        ]
-          .map(csvCell)
-          .join(',')
-      ),
-    ];
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="hitech-admissions-report.csv"');
-    res.send(lines.join('\r\n'));
-  }
-);
-
 router.get(
   '/:id',
   requireAuth,
@@ -1165,68 +439,6 @@ router.get(
       res.status(404).json({ success: false, error: 'Admission application not found.' });
       return;
     }
-    res.json({ success: true, data: app });
-  }
-);
-
-// Automated Rule-Based Academic Screening
-router.post(
-  '/:id/screening',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
-    const store = getDb();
-    const app = store.admissionApplications.find((a) => a.id === String(req.params.id));
-    if (!app) {
-      res.status(404).json({ success: false, error: 'Admission application not found.' });
-      return;
-    }
-    const result = evaluateAdmissionsScreening(app, req.staffUser!.fullName);
-    app.screeningResult = result;
-    app.updatedAt = new Date().toISOString();
-    saveDb(store);
-    res.json({ success: true, data: { application: app, screening: result } });
-  }
-);
-
-// Non-Blocking Application Fee Verification (NEVER blocks admissions workflow)
-router.post(
-  '/:id/fee-verification',
-  requireAuth,
-  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
-  (req, res) => {
-    const store = getDb();
-    const app = store.admissionApplications.find((a) => a.id === String(req.params.id));
-    if (!app) {
-      res.status(404).json({ success: false, error: 'Admission application not found.' });
-      return;
-    }
-    const statusRaw = String(req.body?.status ?? 'PENDING').toUpperCase();
-    if (!['NOT_APPLICABLE', 'PENDING', 'PAID', 'WAIVED'].includes(statusRaw)) {
-      res.status(400).json({ success: false, error: 'Invalid fee verification status.' });
-      return;
-    }
-    const now = new Date().toISOString();
-    app.feeVerification = {
-      status: statusRaw as AdmissionFeeVerification['status'],
-      blocking: false,
-      reference: req.body?.reference ? String(req.body.reference).trim() : null,
-      amountKes: typeof req.body?.amountKes === 'number' ? req.body.amountKes : undefined,
-      receiptNumber: req.body?.receiptNumber ? String(req.body.receiptNumber).trim() : null,
-      verifiedAt: now,
-      verifiedByName: req.staffUser!.fullName,
-      note: req.body?.note ? String(req.body.note).trim() : null,
-    };
-    app.updatedAt = now;
-    appendStaffAuditLog(store, {
-      actorId: req.staffUser!.id,
-      actorName: req.staffUser!.fullName,
-      actorRole: req.staffUser!.role,
-      action: 'ADMISSION_FEE_VERIFICATION_RECORDED',
-      description: `Recorded non-blocking fee status (${statusRaw}) for ${app.applicationNumber}.`,
-      campusId: req.staffUser!.campusId,
-    });
-    saveDb(store);
     res.json({ success: true, data: app });
   }
 );
@@ -1369,20 +581,13 @@ router.patch(
       app.approvedByName = req.staffUser!.fullName;
     }
 
-    if (req.body?.conditionalTerms !== undefined) {
-      app.conditionalTerms = req.body.conditionalTerms
-        ? String(req.body.conditionalTerms).trim()
-        : null;
-    }
-
     if (nextStatus === 'OFFER_SENT') {
       if (!app.offerLetterRef) {
         app.offerLetterRef = `HCA/OFR/2026/${String(store.admissionApplications.length + 20).padStart(4, '0')}`;
       }
       app.offerIssuedAt = now;
-      app.offerExpiresAt = new Date(Date.now() + 21 * 86_400_000).toISOString();
+      app.offerExpiresAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
       app.approvedByName = app.approvedByName ?? req.staffUser!.fullName;
-      app.tuitionSummaryKes = app.tuitionSummaryKes ?? estimateTuitionKes(app.programmeName);
     }
 
     if (nextStatus === 'OFFER_ACCEPTED') {
@@ -1651,12 +856,8 @@ router.post(
         });
       } else {
         linkedStudentId = `stu-${crypto.randomBytes(4).toString('hex')}`;
-      }
-
-      const studentRecordId = linkedStudentId ?? `stu-${crypto.randomBytes(4).toString('hex')}`;
-      if (!store.studentAccounts.some((student) => student.admissionNumber === registrationNumber)) {
         store.studentAccounts.push({
-          id: studentRecordId,
+          id: linkedStudentId,
           admissionNumber: registrationNumber,
           fullName: app.applicantName,
           email: app.email,
@@ -1694,16 +895,6 @@ router.post(
         campusId: req.staffUser!.campusId,
       });
       saveDb(store);
-      registrationIssuancesService.recordCommittedStudents(req.staffUser!, [{
-        id: studentRecordId,
-        registrationNumber,
-        fullName: app.applicantName,
-        email: app.email,
-        programmeName: app.programmeName,
-        campusName: app.campusName,
-        intakeName: app.intakeName,
-        issuedAt: app.updatedAt,
-      }]);
 
       res.json({ success: true, data: app });
     } catch (err) {
@@ -1773,7 +964,8 @@ router.get(
         });
       }
 
-      res.json({ success: true, data: fallbackReqs });
+      const custom = listMemoryRequirements(memoryAdmissions, req.params.programmeId);
+      res.json({ success: true, data: [...fallbackReqs, ...custom] });
     } catch (err) {
       res.status(500).json({ success: false, error: 'Failed to fetch admission requirements' });
     }
@@ -1816,9 +1008,20 @@ router.post(
         return;
       }
 
-      res.status(501).json({ success: false, error: 'In-memory creation not supported' });
+      const created = createMemoryRequirement(memoryAdmissions, {
+        programmeId,
+        requirementType,
+        requirementName,
+        description,
+        isMandatory,
+        minimumGrade,
+        subjectRequirements,
+        acceptedAlternatives,
+        displayOrder,
+      });
+      res.json({ success: true, data: created });
     } catch (err) {
-      res.status(500).json({ success: false, error: 'Failed to create admission requirement' });
+      sendMemoryError(res, err, 'Failed to create admission requirement');
     }
   }
 );
@@ -1903,9 +1106,16 @@ router.post(
         return;
       }
 
-      res.status(501).json({ success: false, error: 'In-memory upload not supported' });
+      const uploaded = uploadMemoryDocument(getDb().admissionApplications, req.params.applicationId, {
+        documentType,
+        fileName,
+        mimeType,
+        fileSizeBytes,
+      });
+      saveDb(getDb());
+      res.json({ success: true, data: uploaded });
     } catch (err) {
-      res.status(500).json({ success: false, error: 'Failed to upload admission document' });
+      sendMemoryError(res, err, 'Failed to upload admission document');
     }
   }
 );
@@ -1948,9 +1158,16 @@ router.patch(
         return;
       }
 
-      res.status(501).json({ success: false, error: 'In-memory verification not supported' });
+      const verified = verifyMemoryDocument(
+        getDb().admissionApplications,
+        req.params.documentId,
+        { status, rejectionReason },
+        { id: req.staffUser!.id, name: req.staffUser!.fullName },
+      );
+      saveDb(getDb());
+      res.json({ success: true, data: verified });
     } catch (err) {
-      res.status(500).json({ success: false, error: 'Failed to verify document' });
+      sendMemoryError(res, err, 'Failed to verify document');
     }
   }
 );
@@ -2016,9 +1233,17 @@ router.post(
         return;
       }
 
-      res.status(501).json({ success: false, error: 'In-memory decision not supported' });
+      const recorded = recordMemoryDecision(
+        memoryAdmissions,
+        getDb().admissionApplications,
+        req.params.applicationId,
+        { decision: decision as AdmissionDecisionType, reason, conditions, effectiveAt, offerLetterRef, offerExpiresAt },
+        { id: req.staffUser!.id, name: req.staffUser!.fullName, role: req.staffUser!.role },
+      );
+      saveDb(getDb());
+      res.json({ success: true, data: recorded });
     } catch (err) {
-      res.status(500).json({ success: false, error: 'Failed to record admission decision' });
+      sendMemoryError(res, err, 'Failed to record admission decision');
     }
   }
 );
@@ -2040,7 +1265,7 @@ router.get(
         return;
       }
 
-      res.json({ success: true, data: [] });
+      res.json({ success: true, data: listMemoryDecisions(memoryAdmissions, req.params.applicationId) });
     } catch (err) {
       res.status(500).json({ success: false, error: 'Failed to fetch admission decisions' });
     }

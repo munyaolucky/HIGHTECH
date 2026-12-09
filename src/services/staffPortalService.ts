@@ -8,6 +8,7 @@ import { examAssessmentService } from './examAssessmentService';
 import { hostelsService } from './hostelsService';
 import { hrService } from './hrService';
 import { qualityDocsReportsService } from './qualityDocsReportsService';
+import { registrationService } from './registrationService';
 
 const STORAGE_KEY = 'hitech_staff_portal_workspace_v1';
 
@@ -381,6 +382,8 @@ export const staffPortalService = {
     const community = communityService.getState();
     const engagement = engagementService.getState();
     const exams = examAssessmentService.getState();
+    const issuances = registrationService.getAllIssuances();
+
     const opCount = (cat: StaffOperationalEntry['category']) =>
       state.operationalEntries.filter((e) => e.category === cat).length;
 
@@ -414,8 +417,8 @@ export const staffPortalService = {
             },
             {
               label: 'Issued HCA Identifiers',
-              value: '—',
-              description: 'Live registration ledger not loaded in this summary',
+              value: hasStaffPermission(permissions, 'erp.generator.access') ? issuances.length : '—',
+              description: 'Central Registration Registry',
               iconKey: 'Monitor',
               targetPath: '/staff/module/generator',
             },
@@ -493,8 +496,8 @@ export const staffPortalService = {
             },
             {
               label: 'HCA Registrations',
-              value: '—',
-              description: 'Live registration ledger not loaded in this summary',
+              value: hasStaffPermission(permissions, 'erp.generator.access') ? issuances.length : '—',
+              description: 'Atomic central registry entries',
               iconKey: 'GraduationCap',
               targetPath: '/staff/module/generator',
             },

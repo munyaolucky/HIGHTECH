@@ -1,3 +1,4 @@
+import { isMpesaSimulatorAllowed } from '../../lib/productionGuards.ts';
 import crypto from 'node:crypto';
 import {
   allocateFinanceReceiptNumber,
@@ -664,6 +665,10 @@ export const financeService = {
     const mpesaTx = db.mpesaTransactions.find((m) => m.paymentId === payment.id);
     if (!mpesaTx) {
       throw new FinanceHttpError(404, 'M-Pesa transaction metadata not found.');
+    }
+
+    if (!isMpesaSimulatorAllowed()) {
+      throw new FinanceHttpError(403, 'The M-Pesa simulator is disabled in production.');
     }
 
     if (mpesaTx.mode !== 'SANDBOX_SIMULATOR') {

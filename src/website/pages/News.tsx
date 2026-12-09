@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { NEWS_AND_EVENTS } from "../../data/college";
+import { usePublicNews } from "../lib/publicData";
 import { NewsArticle } from "../../types";
 import {
   Calendar,
@@ -18,6 +18,7 @@ export default function News() {
 
   const categories = ["ALL", "Academics", "Admissions", "Events", "Research"];
 
+  const { news: NEWS_AND_EVENTS, loading: newsLoading } = usePublicNews();
   const filteredNews = NEWS_AND_EVENTS.filter((article) => {
     return selectedCategory === "ALL" || article.category === selectedCategory;
   });
@@ -61,6 +62,11 @@ export default function News() {
 
       {/* Articles Grid */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        {!newsLoading && filteredNews.length === 0 && (
+          <p className="text-sm text-slate-500 dark:text-slate-400 py-10 text-center">
+            No announcements or events have been published yet. Please check back soon.
+          </p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredNews.map((article) => (
             <div

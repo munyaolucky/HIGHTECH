@@ -94,10 +94,7 @@ export interface SecureExamQuestionRecord {
   acceptedAnswers?: string[];
   matchingPairs?: { left: string; right: string }[];
   subQuestions?: { id: string; text: string; marks?: number }[];
-  needsAnswerReview?: boolean;
 }
-
-export type SecureExamDeliveryMode = 'ONLINE' | 'PAPER' | 'HYBRID';
 
 export interface SecureExamDefinitionRecord {
   id: string;
@@ -108,10 +105,6 @@ export interface SecureExamDefinitionRecord {
   durationMinutes: number;
   totalMarks: number;
   isPublished: boolean;
-  deliveryMode?: SecureExamDeliveryMode;
-  sourceDocumentName?: string;
-  createdById?: string;
-  createdByName?: string;
   startsAt: string;
   endsAt: string;
   maxAttempts: number;

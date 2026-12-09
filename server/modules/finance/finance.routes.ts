@@ -1,3 +1,4 @@
+import { isMpesaCallbackAuthorised } from '../../lib/productionGuards.ts';
 import { Router, type Request, type Response } from 'express';
 import {
   requireAuth,
@@ -224,6 +225,10 @@ studentFeesRoutes.post('/refund-requests', (req, res) => {
 export const mpesaWebhookRoutes = Router();
 
 mpesaWebhookRoutes.post('/mpesa/callback', (req, res) => {
+  if (!isMpesaCallbackAuthorised(req.query.token)) {
+    res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
+    return;
+  }
   try {
     const result = financeService.processMpesaCallback(req.body);
     res.status(200).json({

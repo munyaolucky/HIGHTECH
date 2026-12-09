@@ -579,7 +579,7 @@ export default function StudentLoginPage({
                       <input
                         id="student-reg-number"
                         type="text"
-                        placeholder="Registration Number (e.g. HCA/STU/2026/001)"
+                        placeholder="Registration number (HCA/STU/YYYY/NNNN)"
                         value={registrationNumber}
                         onChange={(e) => setRegistrationNumber(e.target.value)}
                         autoComplete="username"

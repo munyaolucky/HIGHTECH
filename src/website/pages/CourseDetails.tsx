@@ -119,8 +119,14 @@ export default function CourseDetails({ course, onBack, onApply }: CourseDetails
                   Tuition Fee Structure
                 </span>
                 <div className="text-3xl font-black text-[#153b70] dark:text-blue-300 mt-1 tabular-nums">
-                  KES {course.tuitionPerTerm.toLocaleString()}{" "}
-                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">/ Trimester</span>
+                  {course.tuitionPerTerm ? (
+                    <>
+                      KES {course.tuitionPerTerm.toLocaleString()}{" "}
+                      <span className="text-xs font-normal text-slate-500 dark:text-slate-400">/ Trimester</span>
+                    </>
+                  ) : (
+                    <span className="text-base font-bold">Contact Admissions for current fees</span>
+                  )}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   Payable in flexible monthly instalments or via M-Pesa STK push.

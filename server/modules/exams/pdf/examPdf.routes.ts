@@ -54,18 +54,10 @@ staffExamPdfRoutes.use(requireAuth);
 
 staffExamPdfRoutes.get(
   '/:examId/question-paper',
-  requirePermission(
-    STAFF_PERMISSIONS.EXAMINATIONS_MANAGE,
-    STAFF_PERMISSIONS.EXAM_AI_GENERATE,
-    STAFF_PERMISSIONS.TEACHING_MANAGE,
-    STAFF_PERMISSIONS.EXAM_MARK
-  ),
+  requirePermission(STAFF_PERMISSIONS.EXAMINATIONS_MANAGE),
   (req, res) => {
     try {
-      const allowDraft = String(req.query.allowDraft ?? 'true') !== 'false';
-      const result = examPdfService.questionPaper(String(req.params.examId), actorFromStaff(req), {
-        allowDraft,
-      });
+      const result = examPdfService.questionPaper(String(req.params.examId), actorFromStaff(req));
       sendPdf(res, result.filename, result.bytes);
     } catch (error) { handleError(res, error); }
   }

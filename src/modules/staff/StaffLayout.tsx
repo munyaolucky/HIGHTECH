@@ -358,27 +358,6 @@ export default function StaffLayout({
     persistPreferences,
   ]);
 
-  const mobileQuickLinks = useMemo(() => {
-    const preferredLinks = [
-      { path: '/staff/dashboard', label: 'Home', icon: Home },
-      { path: '/staff/tasks', label: 'Tasks', icon: ClipboardList },
-      { path: '/staff/approvals', label: 'Approvals', icon: CheckCircle },
-      { path: '/staff/calendar', label: 'Calendar', icon: CalendarDays },
-    ];
-    const availableLinks = preferredLinks.flatMap((link) =>
-      effectiveItems.some((item) => item.path === link.path) ? [link] : []
-    );
-
-    for (const item of effectiveItems) {
-      if (availableLinks.length >= 4) break;
-      if (!availableLinks.some((link) => link.path === item.path)) {
-        availableLinks.push({ path: item.path, label: item.label, icon: ClipboardList });
-      }
-    }
-
-    return availableLinks.slice(0, 4);
-  }, [effectiveItems]);
-
   return (
     <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] flex">
       <StaffSidebar
@@ -402,7 +381,7 @@ export default function StaffLayout({
         onToggleFavorite={handleToggleFavorite}
       />
 
-      <div className="flex min-h-screen flex-1 flex-col min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <div className="flex min-h-screen flex-1 flex-col min-w-0 pb-20 lg:pb-0">
         <StaffHeader
           staffName={account?.fullName ?? authCtx?.user?.fullName ?? 'Unconfigured Staff Account'}
           staffRole={role}
@@ -463,24 +442,60 @@ export default function StaffLayout({
       {/* MOBILE STAFF BOTTOM NAVIGATION BAR */}
       <nav
         aria-label="Mobile staff quick navigation"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-30 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] bg-[var(--ht-surface)]/95 backdrop-blur-md border-t border-[var(--ht-border)] px-2 grid grid-cols-5 items-center gap-1"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 h-16 bg-[var(--ht-surface)]/95 backdrop-blur-md border-t border-[var(--ht-border)] px-2 grid grid-cols-5 items-center gap-1"
       >
-        {mobileQuickLinks.map(({ path, label, icon: Icon }) => (
-          <button
-            key={path}
-            type="button"
-            aria-current={activePath === path ? 'page' : undefined}
-            onClick={() => handleNavigate(path)}
-            className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold transition-colors ${
-              activePath === path
-                ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
-                : 'text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <Icon size={18} aria-hidden="true" />
-            <span className="max-w-full truncate px-0.5">{label}</span>
-          </button>
-        ))}
+        <button
+          type="button"
+          aria-current={activePath === '/staff/dashboard' ? 'page' : undefined}
+          onClick={() => handleNavigate('/staff/dashboard')}
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+            activePath === '/staff/dashboard'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          <Home size={18} aria-hidden="true" />
+          <span>Home</span>
+        </button>
+        <button
+          type="button"
+          aria-current={activePath === '/staff/tasks' ? 'page' : undefined}
+          onClick={() => handleNavigate('/staff/tasks')}
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+            activePath === '/staff/tasks'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          <ClipboardList size={18} aria-hidden="true" />
+          <span>Tasks</span>
+        </button>
+        <button
+          type="button"
+          aria-current={activePath === '/staff/approvals' ? 'page' : undefined}
+          onClick={() => handleNavigate('/staff/approvals')}
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+            activePath === '/staff/approvals'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          <CheckCircle size={18} aria-hidden="true" />
+          <span>Approvals</span>
+        </button>
+        <button
+          type="button"
+          aria-current={activePath === '/staff/calendar' ? 'page' : undefined}
+          onClick={() => handleNavigate('/staff/calendar')}
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+            activePath === '/staff/calendar'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          <CalendarDays size={18} aria-hidden="true" />
+          <span>Calendar</span>
+        </button>
         <button
           type="button"
           aria-expanded={mobileOpen}

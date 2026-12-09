@@ -28,7 +28,6 @@ import {
   UserCheck,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { INITIAL_EXAMS } from '../../data/mockCollegeData';
 import { QUESTION_TYPES_63_COMPLETE } from '../../data/masterFeatureCatalogue';
 import {
   CandidateResponseValue,
@@ -50,13 +49,11 @@ import InvigilatorPortalWorkspace from './InvigilatorPortalWorkspace';
 import ModuleDocumentRepository from '../documents/ModuleDocumentRepository';
 import ExamTimetableScheduler from './ExamTimetableScheduler';
 import ExamPdfCentre from './components/ExamPdfCentre';
-import ExaminationStudioWorkspace from './components/ExaminationStudioWorkspace';
 
 type ExamTab =
   | 'schedule'
   | 'questions'
   | 'studio'
-  | 'studio_pdf'
   | 'runner'
   | 'marking'
   | 'incidents'
@@ -67,6 +64,8 @@ type ExamTab =
   | 'pdf_centre';
 
 export default function ExaminationPortal() {
+  // Real exam sessions come from the scheduler and the exam timetable service; none are preloaded.
+  const manualExamSessions: Array<{ id: string; examBody: string; courseCode: string; candidatesCount: number; courseTitle: string; [key: string]: any }> = [];
   const [role, setRole] = useState<ExamRolePersona>('LECTURER_AUTHOR');
   const [activeTab, setActiveTab] = useSyncedPortalTab<ExamTab>('examination', 'questions');
   const [, setVersionTick] = useState(0);
@@ -326,7 +325,6 @@ export default function ExaminationPortal() {
     { id: 'schedule', label: 'Schedule & Seating', icon: Calendar },
     { id: 'questions', label: 'Question Bank & 63 Formats', icon: Layers },
     { id: 'studio', label: 'Assessment Studio', icon: BookOpen },
-    { id: 'studio_pdf', label: 'PDF-to-Exam Studio', icon: FileCheck2 },
     { id: 'runner', label: 'Live CBT Runner', icon: Code2 },
     { id: 'marking', label: 'Anonymous Marking & Analysis', icon: ClipboardCheck },
     { id: 'incidents', label: 'Incidents & Supplementary', icon: ShieldAlert },
@@ -531,7 +529,12 @@ export default function ExaminationPortal() {
           ) : (
             <>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {INITIAL_EXAMS.map((ex) => (
+                {manualExamSessions.length === 0 && (
+                  <p className="md:col-span-3 text-sm text-slate-500 py-8 text-center">
+                    No manual exam sessions have been scheduled yet. Use the automated scheduler to create the timetable.
+                  </p>
+                )}
+                {manualExamSessions.map((ex) => (
                   <div
                     key={ex.id}
                     className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between gap-4"
@@ -2157,10 +2160,6 @@ export default function ExaminationPortal() {
           description="Restricted Examination Directorate repository for exam question papers, marking schemes, answer keys, and moderation reports."
           securityBanner="Unpublished Exam Paper Isolation Guard: Students are strictly blocked by server RBAC from accessing unpublished EXAM_SCHEDULE files, marking schemes, or answer keys."
         />
-      )}
-
-      {activeTab === 'studio_pdf' && (
-        <ExaminationStudioWorkspace mode="EXAM_OFFICE" onNotify={notify} />
       )}
 
       {activeTab === 'pdf_centre' && <ExamPdfCentre mode="staff" onNotify={notify} />}

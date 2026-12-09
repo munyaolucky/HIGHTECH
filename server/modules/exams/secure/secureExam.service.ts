@@ -74,13 +74,6 @@ function appendAuditLog(
   }
 }
 
-function normalizeTextAnswer(val: unknown): string {
-  return String(val ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ');
-}
-
 function computeObjectiveScore(
   exam: SecureExamDefinitionRecord,
   answers: SecureExamSessionRecord['answers']
@@ -88,50 +81,19 @@ function computeObjectiveScore(
   let total = 0;
   const answerMap = new Map(answers.map((a) => [a.questionId, a.value]));
   for (const q of exam.questions) {
+    if (!q.correctOptionIds || q.correctOptionIds.length === 0) continue;
     const val = answerMap.get(q.id);
-    if (q.correctOptionIds && q.correctOptionIds.length > 0) {
-      if (q.type === 'SINGLE_CHOICE' || q.type === 'TRUE_FALSE') {
-        if (typeof val === 'string' && q.correctOptionIds.includes(val)) {
-          total += q.marks;
-        }
-      } else if (q.type === 'MULTIPLE_CHOICE' && Array.isArray(val)) {
-        const selected = new Set(val);
-        const expected = new Set(q.correctOptionIds);
-        if (
-          selected.size === expected.size &&
-          Array.from(expected).every((id) => selected.has(id))
-        ) {
-          total += q.marks;
-        }
+    if (q.type === 'SINGLE_CHOICE' || q.type === 'TRUE_FALSE') {
+      if (typeof val === 'string' && q.correctOptionIds.includes(val)) {
+        total += q.marks;
       }
-      continue;
-    }
-
-    if (
-      (q.type === 'FILL_IN_THE_BLANK' || q.type === 'SPELLING' || q.type === 'NUMERIC') &&
-      typeof val === 'string'
-    ) {
-      const candidateNorm = normalizeTextAnswer(val);
-      if (!candidateNorm) continue;
-
-      if (q.type === 'NUMERIC') {
-        const expectedNum = Number(q.correctAnswer ?? q.expectedAnswer);
-        const gotNum = Number(val);
-        if (!Number.isNaN(expectedNum) && !Number.isNaN(gotNum) && Math.abs(expectedNum - gotNum) < 1e-4) {
-          total += q.marks;
-        }
-        continue;
-      }
-
-      const acceptedPool = [
-        ...(q.acceptedAnswers ?? []),
-        ...(typeof q.correctAnswer === 'string' ? [q.correctAnswer] : []),
-        ...(typeof q.expectedAnswer === 'string' ? [q.expectedAnswer] : []),
-      ]
-        .map(normalizeTextAnswer)
-        .filter(Boolean);
-
-      if (acceptedPool.includes(candidateNorm)) {
+    } else if (q.type === 'MULTIPLE_CHOICE' && Array.isArray(val)) {
+      const selected = new Set(val);
+      const expected = new Set(q.correctOptionIds);
+      if (
+        selected.size === expected.size &&
+        Array.from(expected).every((id) => selected.has(id))
+      ) {
         total += q.marks;
       }
     }
@@ -1504,184 +1466,5 @@ export const secureExamService = {
       saveDb(db);
     }
     return { updatedCount };
-  },
-
-  listStudioExams() {
-    const db = getDb();
-    return db.secureExamDefinitions.map((exam) => ({
-      id: exam.id,
-      code: exam.code,
-      title: exam.title,
-      subject: exam.subject,
-      unitCode: exam.unitCode,
-      durationMinutes: exam.durationMinutes,
-      totalMarks: exam.totalMarks,
-      isPublished: exam.isPublished,
-      deliveryMode: exam.deliveryMode ?? 'HYBRID',
-      sourceDocumentName: exam.sourceDocumentName ?? null,
-      createdByName: exam.createdByName ?? null,
-      questionCount: exam.questions.length,
-      needsAnswerReviewCount: exam.questions.filter((q) => q.needsAnswerReview).length,
-      startsAt: exam.startsAt,
-      endsAt: exam.endsAt,
-      updatedAt: exam.updatedAt,
-    }));
-  },
-
-  getStudioExam(examId: string): SecureExamDefinitionRecord {
-    const db = getDb();
-    const exam = db.secureExamDefinitions.find((e) => e.id === examId);
-    if (!exam) {
-      throw new SecureExamHttpError(404, 'Examination not found.');
-    }
-    return exam;
-  },
-
-  createStudioDraftExam(
-    input: {
-      code: string;
-      title: string;
-      subject?: string;
-      unitCode: string;
-      durationMinutes?: number;
-      deliveryMode?: 'ONLINE' | 'PAPER' | 'HYBRID';
-      sourceDocumentName?: string;
-      instructions?: string[];
-      questions: SecureExamDefinitionRecord['questions'];
-    },
-    actor: { id: string; name: string }
-  ): SecureExamDefinitionRecord {
-    const code = String(input.code ?? '').trim();
-    const title = String(input.title ?? '').trim();
-    const unitCode = String(input.unitCode ?? '').trim();
-    if (!code || !title || !unitCode) {
-      throw new SecureExamHttpError(400, 'Exam code, title, and unitCode are required.');
-    }
-    if (!Array.isArray(input.questions) || input.questions.length === 0) {
-      throw new SecureExamHttpError(400, 'At least one question is required to save an examination.');
-    }
-
-    const db = getDb();
-    const nowIso = new Date().toISOString();
-    const questions = input.questions.map((q, idx) => ({
-      ...q,
-      id: q.id?.trim() || createId('EXQ'),
-      number: q.number || idx + 1,
-      marks: Math.max(1, Number(q.marks) || 1),
-    }));
-    const totalMarks = questions.reduce((sum, q) => sum + q.marks, 0);
-    const durationMinutes = Math.min(360, Math.max(10, Number(input.durationMinutes) || 90));
-
-    const record: SecureExamDefinitionRecord = {
-      id: createId('EXMSTUDIO'),
-      code,
-      title,
-      subject: String(input.subject ?? '').trim() || unitCode,
-      unitCode,
-      durationMinutes,
-      totalMarks,
-      // Safety requirement: Studio imports ALWAYS save as unpublished drafts first.
-      isPublished: false,
-      deliveryMode: input.deliveryMode ?? 'HYBRID',
-      sourceDocumentName: input.sourceDocumentName?.trim() || undefined,
-      createdById: actor.id,
-      createdByName: actor.name,
-      startsAt: nowIso,
-      endsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      maxAttempts: 1,
-      instructions: Array.isArray(input.instructions)
-        ? input.instructions.map((s) => String(s).trim()).filter(Boolean)
-        : [],
-      securityPolicy: {
-        securityLevel: 'LEVEL_1_WEB',
-        requireFullscreen: false,
-        disableCopy: true,
-        disablePaste: true,
-        disableCut: true,
-        disableRightClick: true,
-        blockProhibitedShortcuts: true,
-        trackTabSwitching: true,
-        trackFullscreenExit: false,
-        autoSaveAnswers: true,
-        autoSubmitOnExpiry: true,
-        logSecurityIncidents: true,
-        requireWebcamMonitoring: false,
-        requireScreenRecording: false,
-        restrictToManagedDevices: false,
-        requireSafeExamBrowser: false,
-        tabSwitchWarningAt: 2,
-        tabSwitchIncidentAt: 4,
-        tabSwitchSupervisorAt: 6,
-        fullscreenExitSupervisorAt: 3,
-      },
-      questions,
-      updatedAt: nowIso,
-    };
-
-    db.secureExamDefinitions.unshift(record);
-    appendAuditLog(
-      undefined,
-      record.id,
-      actor.id,
-      actor.name,
-      'STUDIO_EXAM_DRAFT_CREATED',
-      `Created unpublished draft exam ${record.code} (${record.questions.length} questions, ${record.totalMarks} marks).`
-    );
-    saveDb(db);
-    return record;
-  },
-
-  updateStudioDraftExam(
-    examId: string,
-    patch: Partial<{
-      code: string;
-      title: string;
-      subject: string;
-      unitCode: string;
-      durationMinutes: number;
-      deliveryMode: 'ONLINE' | 'PAPER' | 'HYBRID';
-      instructions: string[];
-      questions: SecureExamDefinitionRecord['questions'];
-    }>,
-    actor: { id: string; name: string }
-  ): SecureExamDefinitionRecord {
-    const db = getDb();
-    const exam = db.secureExamDefinitions.find((e) => e.id === examId);
-    if (!exam) {
-      throw new SecureExamHttpError(404, 'Examination not found.');
-    }
-
-    if (typeof patch.code === 'string' && patch.code.trim()) exam.code = patch.code.trim();
-    if (typeof patch.title === 'string' && patch.title.trim()) exam.title = patch.title.trim();
-    if (typeof patch.subject === 'string' && patch.subject.trim()) exam.subject = patch.subject.trim();
-    if (typeof patch.unitCode === 'string' && patch.unitCode.trim()) exam.unitCode = patch.unitCode.trim();
-    if (typeof patch.durationMinutes === 'number' && !Number.isNaN(patch.durationMinutes)) {
-      exam.durationMinutes = Math.min(360, Math.max(10, Math.round(patch.durationMinutes)));
-    }
-    if (patch.deliveryMode) exam.deliveryMode = patch.deliveryMode;
-    if (Array.isArray(patch.instructions)) {
-      exam.instructions = patch.instructions.map((s) => String(s).trim()).filter(Boolean);
-    }
-    if (Array.isArray(patch.questions) && patch.questions.length > 0) {
-      exam.questions = patch.questions.map((q, idx) => ({
-        ...q,
-        id: q.id?.trim() || createId('EXQ'),
-        number: q.number || idx + 1,
-        marks: Math.max(1, Number(q.marks) || 1),
-      }));
-      exam.totalMarks = exam.questions.reduce((sum, q) => sum + q.marks, 0);
-    }
-
-    exam.updatedAt = new Date().toISOString();
-    appendAuditLog(
-      undefined,
-      exam.id,
-      actor.id,
-      actor.name,
-      'STUDIO_EXAM_UPDATED',
-      `Updated studio exam ${exam.code} (${exam.questions.length} questions, ${exam.totalMarks} marks).`
-    );
-    saveDb(db);
-    return exam;
   },
 };

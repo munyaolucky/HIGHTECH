@@ -17,7 +17,6 @@ import {
   Eye,
   Layers,
 } from "lucide-react";
-import { INITIAL_DIGITAL_RESOURCES } from "../../data/mockCollegeData";
 import { collegeErpService, subscribeErpSync } from "../../services/collegeErpService";
 import { LibraryBook, BookLoan, DigitalResource, PortalRole } from "../../types";
 import { useSyncedPortalTab } from "../../context/PortalShellContext";
@@ -34,7 +33,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
   >("library", "catalogue");
   const [books, setBooks] = useState<LibraryBook[]>(() => collegeErpService.getState().books);
   const [loans, setLoans] = useState<BookLoan[]>(() => collegeErpService.getState().loans);
-  const [resources, setResources] = useState<DigitalResource[]>(INITIAL_DIGITAL_RESOURCES);
+  const [resources, setResources] = useState<DigitalResource[]>([]);
   const [serverConnected, setServerConnected] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");

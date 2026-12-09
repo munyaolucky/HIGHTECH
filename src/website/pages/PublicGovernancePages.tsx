@@ -14,7 +14,7 @@ import {
   SlidersHorizontal,
   Wallet,
 } from 'lucide-react';
-import { COLLEGE_INFO, COURSES_CATALOGUE } from '../../data/college';
+import { COLLEGE_INFO } from '../../data/college';
 import { campusServicesService } from '../../services/campusServicesService';
 import {
   CONSENT_VERSION,
@@ -57,7 +57,7 @@ export default function PublicGovernancePages({
   onOpenCookieSettings,
   onSwitchToERP,
 }: PublicGovernancePagesProps) {
-  const [verifyCode, setVerifyCode] = useState('HCA-SIG-9A41C7E2');
+  const [verifyCode, setVerifyCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyState | null>(null);
   const [liveProgrammes, setLiveProgrammes] = useState<
@@ -66,7 +66,7 @@ export default function PublicGovernancePages({
       title: string;
       level: string;
       examBody: string;
-      tuitionPerSemesterKes: number;
+      tuitionPerSemesterKes: number | null;
     }>
   >([]);
 
@@ -133,11 +133,19 @@ export default function PublicGovernancePages({
       }
     }
     if (page === 'fees') {
-      fetch('/api/platform/academic-structure')
+      fetch('/api/public/programmes')
         .then((r) => r.json())
         .then((json) => {
-          if (json?.success && Array.isArray(json?.data?.programmes)) {
-            setLiveProgrammes(json.data.programmes);
+          if (json?.success && Array.isArray(json?.data)) {
+            setLiveProgrammes(
+              json.data.map((p: { code: string; title: string; level: string; tuitionPerTerm: number | null }) => ({
+                code: p.code,
+                title: p.title,
+                level: p.level,
+                examBody: '',
+                tuitionPerSemesterKes: p.tuitionPerTerm,
+              })),
+            );
           }
         })
         .catch(() => {});
@@ -182,24 +190,7 @@ export default function PublicGovernancePages({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span className="font-semibold">Quick lookup samples:</span>
-            {['HCA-SIG-9A41C7E2', 'HCA/STU/2026/001', 'HTC-2026-8419-Y7'].map(
-              (sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  onClick={() => {
-                    setVerifyCode(sample);
-                    void handleVerify(sample);
-                  }}
-                  className="rounded-lg border border-slate-200 bg-[#F4F7FB] px-2.5 py-1 font-mono text-[11px] font-bold text-[#102D50] hover:border-[#1769AA]"
-                >
-                  {sample}
-                </button>
-              )
-            )}
-          </div>
+          
 
           {verifyResult && (
             <div
@@ -240,16 +231,7 @@ export default function PublicGovernancePages({
   }
 
   if (page === 'fees') {
-    const rows =
-      liveProgrammes.length > 0
-        ? liveProgrammes
-        : COURSES_CATALOGUE.slice(0, 8).map((c) => ({
-            code: c.code,
-            title: c.title,
-            level: c.level,
-            examBody: c.examiningBody,
-            tuitionPerSemesterKes: c.tuitionPerTerm || 28500,
-          }));
+    const rows = liveProgrammes;
 
     return (
       <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-6">
@@ -295,7 +277,9 @@ export default function PublicGovernancePages({
                     <td className="px-4 py-3 text-slate-600">{r.level}</td>
                     <td className="px-4 py-3 text-slate-600">{r.examBody}</td>
                     <td className="px-4 py-3 text-right font-extrabold text-[#102D50]">
-                      KES {Number(r.tuitionPerSemesterKes || 0).toLocaleString()}
+                      {r.tuitionPerSemesterKes
+                        ? `KES ${Number(r.tuitionPerSemesterKes).toLocaleString()}`
+                        : 'Contact Admissions'}
                     </td>
                   </tr>
                 ))}

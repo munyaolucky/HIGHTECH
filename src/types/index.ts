@@ -83,7 +83,7 @@ export interface CourseProgramme {
   mode: ('Full-time' | 'Part-time' | 'Evening' | 'Online')[];
   minimumRequirements: string;
   examiningBody: 'TVET CDACC' | 'KNEC' | 'KASNEB' | 'NITA' | 'HI-TECH';
-  tuitionPerTerm: number;
+  tuitionPerTerm: number | null; // null = no published fee structure yet
   overview: string;
   careerOpportunities: string[];
   keyModules: string[];
@@ -211,10 +211,6 @@ export interface AdmissionApplication {
   applicationFeePaid: boolean;
   status: 'SUBMITTED' | 'UNDER_REVIEW' | 'OFFER_MADE' | 'ACCEPTED' | 'REGISTERED' | 'REJECTED';
   offerLetterRef?: string;
-  offerExpiresAt?: string | null;
-  conditionalTerms?: string | null;
-  tuitionSummaryKes?: number | null;
-  category?: string;
   generatedStudentRegNo?: string;
 }
 

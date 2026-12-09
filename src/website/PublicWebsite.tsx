@@ -31,7 +31,7 @@ import GraduationPage from "./events/GraduationPage";
 import { mapEventBannerPath } from "./events/eventBannerKeys";
 import { resolveWebsiteMediaUrl } from "../modules/website/website-media";
 import { CourseProgramme } from "../types";
-import { COURSES_CATALOGUE } from "../data/college";
+import { usePublicProgrammes } from "./lib/publicData";
 
 interface PublicWebsiteProps {
   initialPage?: string;
@@ -61,9 +61,8 @@ export default function PublicWebsite({
   const [eventsDateFilter, setEventsDateFilter] = useState<string | undefined>(undefined);
   const [eventsCategoryFilter, setEventsCategoryFilter] = useState<string | undefined>(undefined);
   const [eventsModeFilter, setEventsModeFilter] = useState<string | undefined>(undefined);
-  const [selectedCourse, setSelectedCourse] = useState<CourseProgramme | null>(
-    COURSES_CATALOGUE[0]
-  );
+  const { courses: COURSES_CATALOGUE } = usePublicProgrammes();
+  const [selectedCourse, setSelectedCourse] = useState<CourseProgramme | null>(null);
   const [preferredProgrammeTitle, setPreferredProgrammeTitle] = useState<string | undefined>(
     undefined
   );

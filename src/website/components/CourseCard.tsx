@@ -68,8 +68,14 @@ export default function CourseCard({ course, onSelect, onApply }: CourseCardProp
         <div>
           <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">Tuition</div>
           <div className="text-sm font-extrabold text-[#153b70] dark:text-blue-300 tabular-nums">
-            KES {course.tuitionPerTerm.toLocaleString()}{" "}
-            <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">/ term</span>
+            {course.tuitionPerTerm ? (
+              <>
+                KES {course.tuitionPerTerm.toLocaleString()}{" "}
+                <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">/ term</span>
+              </>
+            ) : (
+              <span className="text-xs font-semibold">Contact Admissions</span>
+            )}
           </div>
         </div>
 

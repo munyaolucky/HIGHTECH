@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { requireAuth } from '../../middleware/auth.ts';
 import { workflowService } from './workflow.service.ts';
+import { getWorkflowSchedulerStatus, runWorkflowOverdueSweep } from './workflow.scheduler.ts';
 import { WorkflowError, WORKFLOW_PERMISSIONS, type WorkflowActor } from './workflow.types.ts';
 
 const router = Router();
@@ -42,6 +43,15 @@ router.post('/tasks/:taskPublicId/actions', wrap(async (req) => workflowService.
 router.post('/delegations', wrap(async (req) => workflowService.createDelegation(actorFromRequest(req), req.body)));
 router.delete('/delegations/:id', wrap(async (req) => workflowService.revokeDelegation(actorFromRequest(req), Number(req.params.id))));
 router.get('/reports/summary', wrap(async (req) => workflowService.getReports(actorFromRequest(req), { from: typeof req.query.from === 'string' ? req.query.from : undefined, to: typeof req.query.to === 'string' ? req.query.to : undefined, category: typeof req.query.category === 'string' ? req.query.category : undefined })));
+
+// Scheduler operations: authenticated, and limited to staff who may manage definitions AND escalate tasks.
+function assertSchedulerOperator(actor: WorkflowActor) {
+  for (const permission of [WORKFLOW_PERMISSIONS.DEFINITION_MANAGE, WORKFLOW_PERMISSIONS.TASK_ESCALATE]) {
+    if (!actor.permissions.includes(permission)) throw new WorkflowError(403, `Missing permission: ${permission}`, 'FORBIDDEN');
+  }
+}
+router.get('/scheduler/status', wrap(async (req) => { assertSchedulerOperator(actorFromRequest(req)); return getWorkflowSchedulerStatus(); }));
+router.post('/scheduler/run', wrap(async (req) => { assertSchedulerOperator(actorFromRequest(req)); return runWorkflowOverdueSweep(); }));
 
 router.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (error instanceof WorkflowError) { res.status(error.statusCode).json({ success: false, code: error.code, error: error.message }); return; }

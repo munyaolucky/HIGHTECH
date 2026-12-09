@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb, saveDb } from '../../data/store.ts';
 import { websiteService } from './website.service.ts';
+import { buildPublicCampuses, buildPublicProgrammes } from './publicCatalogue.ts';
 
 const router = Router();
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -32,6 +33,14 @@ router.get('/staff/:slug', (req, res) => {
     return;
   }
   res.json({ success: true, data: profile });
+});
+
+router.get('/programmes', (_req, res) => {
+  res.json({ success: true, data: buildPublicProgrammes(getDb()) });
+});
+
+router.get('/campuses', (_req, res) => {
+  res.json({ success: true, data: buildPublicCampuses(getDb().campuses) });
 });
 
 router.get('/departments', (req, res) => {

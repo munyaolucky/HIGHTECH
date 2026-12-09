@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { COLLEGE_INFO } from "../../data/college";
+import { usePublicLeadership } from "../lib/publicData";
 
 interface AboutProps {
   onNavigate: (page: string) => void;
@@ -20,32 +21,7 @@ interface AboutProps {
 }
 
 export default function About({ onNavigate, onOpenPortalModal }: AboutProps) {
-  const leadershipTeam = [
-    {
-      name: "Eng. Dr. Kenneth Mwangi, PhD",
-      role: "College Principal & Chief Executive Officer",
-      qualifications: "PhD Computer Systems Engineering, MSc Software Engineering, B.Ed Tech (Hons)",
-      bio: "Over 20 years leading technical tertiary education in East Africa, championing national TVET competency curriculum frameworks."
-    },
-    {
-      name: "Dr. Grace Nyambura, EdD",
-      role: "Deputy Principal - Academic & Student Affairs",
-      qualifications: "EdD Curriculum Development, MSc Information Science, B.Sc Computing",
-      bio: "Pioneered the integration of TVET CDACC assessment rubrics and digital examination workflows."
-    },
-    {
-      name: "CPA Patrick Kiprono",
-      role: "Registrar of Academic Operations",
-      qualifications: "CPA(K), MBA Strategic Management, B.Com Accounting",
-      bio: "Oversees central student registration, automated transcripts, official graduation clearance, and examination security."
-    },
-    {
-      name: "Eng. Samuel Oduor",
-      role: "Dean, School of Computing & Informatics",
-      qualifications: "MSc Cybersecurity, B.Sc Electrical & Electronics, Cisco Certified CCAI",
-      bio: "Directs 38+ computer laboratories, cloud infrastructure, and enterprise AI engineering tracks."
-    }
-  ];
+  const leadershipTeam = usePublicLeadership();
 
   return (
     <div className="space-y-16 pb-16">
@@ -165,6 +141,11 @@ export default function About({ onNavigate, onOpenPortalModal }: AboutProps) {
           </h2>
         </div>
 
+        {leadershipTeam.length === 0 && (
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Leadership profiles will appear here once they are published from the staff portal.
+          </p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {leadershipTeam.map((leader, idx) => (
             <div key={idx} className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">

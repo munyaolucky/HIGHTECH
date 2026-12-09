@@ -1,3 +1,4 @@
+import { shouldStripDemoData } from './productionDataPolicy.ts';
 import crypto from 'node:crypto';
 import { count, eq } from 'drizzle-orm';
 import { db, isPostgresConfigured, withPgRetry } from '../../src/db/index.ts';
@@ -85,6 +86,7 @@ async function runSeed(): Promise<void> {
   if (!isPostgresConfigured() || isTestEnvironment()) return;
 
   const store = getDb();
+  const skipDemo = shouldStripDemoData();
   const [{ value: existingUserCount }] = await withPgRetry(() =>
     db.select({ value: count() }).from(users)
   );
@@ -105,7 +107,8 @@ async function runSeed(): Promise<void> {
             primaryRole: staff.role,
             accountStatus: staff.status,
             passwordHash: defaultSeededHash,
-            mustChangePassword: false,
+            // Production: seeded staff share one bootstrap password, so force a change at first login.
+            mustChangePassword: process.env.NODE_ENV === 'production',
             passwordChangedAt: new Date(),
             emailVerifiedAt: new Date(),
             emailVerificationRequired: false,
@@ -218,7 +221,7 @@ async function runSeed(): Promise<void> {
     },
   ];
 
-  for (const stu of seededStudents) {
+  for (const stu of skipDemo ? [] : seededStudents) {
     await db
       .insert(users)
       .values({
@@ -325,12 +328,21 @@ async function runSeed(): Promise<void> {
   // 3. Seed Registration Number Sequences
   await db
     .insert(registrationNumberSequences)
-    .values([
-      { category: 'STU', academicYear: 2026, lastSequence: 4 },
-      { category: 'STAFF', academicYear: 2026, lastSequence: 22 },
-      { category: 'PAR', academicYear: 2026, lastSequence: 2 },
-      { category: 'ALU', academicYear: 2026, lastSequence: 1 },
-    ])
+    .values(
+      skipDemo
+        ? [
+            { category: 'STU', academicYear: new Date().getFullYear(), lastSequence: 0 },
+            { category: 'STAFF', academicYear: new Date().getFullYear(), lastSequence: 1 },
+            { category: 'PAR', academicYear: new Date().getFullYear(), lastSequence: 0 },
+            { category: 'ALU', academicYear: new Date().getFullYear(), lastSequence: 0 },
+          ]
+        : [
+            { category: 'STU', academicYear: 2026, lastSequence: 4 },
+            { category: 'STAFF', academicYear: 2026, lastSequence: 22 },
+            { category: 'PAR', academicYear: 2026, lastSequence: 2 },
+            { category: 'ALU', academicYear: 2026, lastSequence: 1 },
+          ],
+    )
     .onConflictDoNothing();
 
   // 4. Sync activated registrations from JSON store
@@ -405,7 +417,7 @@ async function runSeed(): Promise<void> {
   }
 
   const [{ value: notifCount }] = await db.select({ value: count() }).from(notifications);
-  if (Number(notifCount) === 0) {
+  if (Number(notifCount) === 0 && !skipDemo) {
     const [adminUser] = await db
       .select()
       .from(users)
@@ -559,7 +571,7 @@ async function runSeed(): Promise<void> {
   }
 
   const [{ value: sigReqCount }] = await db.select({ value: count() }).from(signatureRequests);
-  if (Number(sigReqCount) === 0) {
+  if (Number(sigReqCount) === 0 && !skipDemo) {
     const reqId = 'sreq-seed-001';
     const checksum = crypto
       .createHash('sha256')
@@ -872,7 +884,7 @@ async function runSeed(): Promise<void> {
   }
 
   const [{ value: acadRegCount }] = await db.select({ value: count() }).from(academicRegistrations);
-  if (Number(acadRegCount) === 0) {
+  if (Number(acadRegCount) === 0 && !skipDemo) {
     await db
       .insert(academicRegistrations)
       .values([

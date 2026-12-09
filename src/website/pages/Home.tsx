@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import Hero from "../components/Hero";
 import CourseCard from "../components/CourseCard";
 import ScrollView from "../../components/ScrollView";
-import { COURSES_CATALOGUE, NEWS_AND_EVENTS, COLLEGE_INFO, FAQS_LIST } from "../../data/college";
+import { COLLEGE_INFO, FAQS_LIST } from "../../data/college";
+import { usePublicNews, usePublicProgrammes } from "../lib/publicData";
 import { CourseProgramme } from "../../types";
 import {
   GraduationCap,
@@ -28,7 +29,11 @@ interface HomeProps {
 
 export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: HomeProps) {
   const [courseLayout, setCourseLayout] = useState<"scroll" | "grid">("scroll");
-  const featuredCourses = COURSES_CATALOGUE.filter((c) => c.featured);
+  const { courses: COURSES_CATALOGUE } = usePublicProgrammes();
+  const { news: NEWS_AND_EVENTS } = usePublicNews();
+  const featuredCourses = COURSES_CATALOGUE.some((c) => c.featured)
+    ? COURSES_CATALOGUE.filter((c) => c.featured)
+    : COURSES_CATALOGUE.slice(0, 4);
   const latestNews = NEWS_AND_EVENTS.slice(0, 3);
 
   return (

@@ -495,7 +495,7 @@ export default function EventDetailPage({
                       disabled={fbAnonymous}
                       value={fbName}
                       onChange={(e) => setFbName(e.target.value)}
-                      placeholder={fbAnonymous ? "Anonymous submission" : "e.g. Amina Wanjiku"}
+                      placeholder={fbAnonymous ? "Anonymous submission" : "Your full name"}
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-[#102D50] disabled:bg-slate-100"
                     />
                   </div>

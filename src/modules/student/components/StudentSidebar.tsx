@@ -280,8 +280,8 @@ export default function StudentSidebar({
   onNavigate,
   onLogoutClick,
 }: StudentSidebarProps) {
-  const [examOpen, setExamOpen] = useState(() => EXAM_SECTIONS.has(activePage));
-  const [feesOpen, setFeesOpen] = useState(() => FEES_SECTIONS.has(activePage));
+  const [examOpen, setExamOpen] = useState(true);
+  const [feesOpen, setFeesOpen] = useState(true);
   const [servicesOpen, setServicesOpen] = useState(() =>
     CAMPUS_SERVICE_LINKS.some((item) => item.page === activePage)
   );
@@ -308,7 +308,7 @@ export default function StudentSidebar({
   const visibleCampusServices = filterByQuery(CAMPUS_SERVICE_LINKS);
 
   const initials =
-    (studentName || 'Student')
+    studentName
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
@@ -373,13 +373,13 @@ export default function StudentSidebar({
           type="button"
           aria-label="Close navigation overlay"
           onClick={onCloseMobile}
-          className="fixed inset-0 top-[calc(4rem+env(safe-area-inset-top))] bg-slate-950/50 z-20 lg:hidden"
+          className="fixed inset-0 top-[64px] bg-slate-950/50 z-20 lg:hidden"
         />
       )}
 
       <aside
         aria-label="HI-TECH College Student Sidebar"
-        className={`fixed lg:sticky top-[calc(4rem+env(safe-area-inset-top))] left-0 z-30 h-[calc(100dvh-4rem-env(safe-area-inset-top))] bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-all duration-200 ${
+        className={`fixed lg:sticky top-[64px] left-0 z-30 h-[calc(100vh-64px)] bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-all duration-200 ${
           sidebarCollapsed ? 'lg:w-[74px]' : 'w-[264px] min-w-[264px]'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
@@ -428,7 +428,7 @@ export default function StudentSidebar({
               <input
                 value={menuQuery}
                 onChange={(e) => setMenuQuery(e.target.value)}
-                placeholder="Filter navigation..."
+                placeholder="Jump to menu..."
                 aria-label="Filter student sidebar menu"
                 className="w-full bg-transparent text-xs text-white placeholder:text-[#a9bfd6] focus:outline-none"
               />

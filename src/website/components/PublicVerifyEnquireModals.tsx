@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { QrCode, ShieldCheck, Send, X, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
-import { campusServicesService } from '../../services/campusServicesService';
-import { COLLEGE_INFO, COURSES_CATALOGUE } from '../../data/college';
+import { COLLEGE_INFO } from '../../data/college';
+import { usePublicProgrammes } from '../lib/publicData';
 
 interface PublicVerifyEnquireModalsProps {
   verifyModalOpen: boolean;
@@ -31,14 +31,15 @@ export default function PublicVerifyEnquireModals({
   const [verifyOpenInternal, setVerifyOpenInternal] = useState(false);
   const [enquireOpenInternal, setEnquireOpenInternal] = useState(false);
 
-  const [codeInput, setCodeInput] = useState('HCA-SIG-9A41C7E2');
+  const [codeInput, setCodeInput] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<UnifiedVerificationResult | null>(null);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [programme, setProgramme] = useState(COURSES_CATALOGUE[0].title);
+  const { courses: COURSES_CATALOGUE } = usePublicProgrammes();
+  const [programme, setProgramme] = useState('');
   const [campus, setCampus] = useState(COLLEGE_INFO.campuses[0].name);
   const [intake, setIntake] = useState('January 2027 Intake');
   const [message, setMessage] = useState('');
@@ -84,26 +85,28 @@ export default function PublicVerifyEnquireModals({
       setVerifying(false);
     }
 
-    const localMatch = campusServicesService.verifyPublicCredential(clean);
-    if (localMatch.found) {
-      setVerifyResult({
-        found: true,
-        source: 'registry',
-        kind: localMatch.awardType || 'Credential',
-        code: localMatch.verificationCode || clean,
-        title: localMatch.programme,
-        maskedHolderName: localMatch.maskedHolderName,
-        status: localMatch.status,
-        detailLine: `Award: ${localMatch.awardType} · Completed: ${localMatch.completionDate} · Issued: ${localMatch.issueDate}`,
-        metaLine: `Code: ${localMatch.verificationCode} · Public Verification Count: ${localMatch.verificationCount}`,
-      });
-    } else {
-      setVerifyResult({
-        found: false,
-        source: 'cloudsql',
-        code: clean,
-      });
+    try {
+      const res = await fetch(`/api/campus-services/public/verify/${encodeURIComponent(clean)}`);
+      const json = (await res.json().catch(() => null)) as { data?: Record<string, string | number | boolean> } | null;
+      const d = json?.data;
+      if (res.ok && d?.found) {
+        setVerifyResult({
+          found: true,
+          source: 'registry',
+          kind: String(d.awardType || 'Credential').replace(/_/g, ' '),
+          code: String(d.verificationCode || clean),
+          title: String(d.programme || ''),
+          maskedHolderName: String(d.maskedHolderName || ''),
+          status: String(d.status || ''),
+          detailLine: `Award: ${String(d.awardType || '').replace(/_/g, ' ')} · Completed: ${d.completionDate} · Issued: ${d.issueDate}`,
+          metaLine: `Code: ${d.verificationCode} · Public Verification Count: ${d.verificationCount}`,
+        });
+        return;
+      }
+    } catch {
+      // fall through to "not found"
     }
+    setVerifyResult({ found: false, source: 'cloudsql', code: clean });
   }, []);
 
   useEffect(() => {
@@ -180,22 +183,7 @@ export default function PublicVerifyEnquireModals({
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                <span className="font-semibold">Sample codes:</span>
-                {['HCA-SIG-9A41C7E2', 'HCA/STU/2026/001', 'HTC-2026-8419-Y7'].map((sample) => (
-                  <button
-                    key={sample}
-                    type="button"
-                    onClick={() => {
-                      setCodeInput(sample);
-                      void runVerification(sample);
-                    }}
-                    className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[#102D50] hover:bg-blue-50"
-                  >
-                    {sample}
-                  </button>
-                ))}
-              </div>
+              
 
               {verifyResult && (
                 <div
@@ -320,6 +308,7 @@ export default function PublicVerifyEnquireModals({
                 onChange={(e) => setProgramme(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"
               >
+                <option value="">Select a programme</option>
                 {COURSES_CATALOGUE.map((c) => (
                   <option key={c.id} value={c.title}>
                     {c.title}
@@ -370,33 +359,51 @@ export default function PublicVerifyEnquireModals({
 
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if (!fullName || !email || !phone) {
                     setEnqFeedback({ type: 'err', text: 'Enter name, email, and phone number.' });
                     return;
                   }
-                  const res = campusServicesService.submitPublicEnquiry({
-                    fullName,
-                    email,
-                    phone,
-                    programmeInterest: programme,
-                    preferredCampus: campus,
-                    intake,
-                    message: message || 'Requesting prospectus and intake guidance.',
-                    consentGiven: consent,
-                    honeypot,
-                  });
-                  if (res.ok) {
-                    setEnqFeedback({
-                      type: 'ok',
-                      text: `Enquiry logged cleanly! Reference: ${res.reference}. Visible inside Campus Services -> Admissions CRM.`,
+                  if (!programme) {
+                    setEnqFeedback({ type: 'err', text: 'Please choose the programme you are interested in.' });
+                    return;
+                  }
+                  setEnqFeedback(null);
+                  try {
+                    const response = await fetch('/api/campus-services/public/enquiries', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        fullName,
+                        email,
+                        phone,
+                        programmeInterest: programme,
+                        preferredCampus: campus,
+                        intake,
+                        message: message || 'Requesting prospectus and intake guidance.',
+                        consentGiven: consent,
+                        honeypot,
+                      }),
                     });
-                    setFullName('');
-                    setEmail('');
-                    setPhone('');
-                    setMessage('');
-                  } else {
-                    setEnqFeedback({ type: 'err', text: res.error || 'Failed to submit enquiry.' });
+                    const json = (await response.json().catch(() => null)) as {
+                      success?: boolean;
+                      error?: string;
+                      data?: { reference?: string };
+                    } | null;
+                    if (response.ok && json?.success) {
+                      setEnqFeedback({
+                        type: 'ok',
+                        text: `Thank you. Your enquiry has been received. Reference: ${json.data?.reference ?? ''}. The admissions office will contact you.`,
+                      });
+                      setFullName('');
+                      setEmail('');
+                      setPhone('');
+                      setMessage('');
+                    } else {
+                      setEnqFeedback({ type: 'err', text: json?.error || 'Failed to submit enquiry.' });
+                    }
+                  } catch {
+                    setEnqFeedback({ type: 'err', text: 'Could not reach the server. Please try again.' });
                   }
                 }}
                 className="w-full bg-[#B83232] hover:bg-[#992626] text-white py-2.5 rounded-xl font-extrabold"

@@ -7,7 +7,6 @@ import staffRoutes from './server/modules/staff/staff.routes.ts';
 import usersRoutes from './server/modules/users/users.routes.ts';
 import documentsRoutes from './server/modules/documents/documents.routes.ts';
 import registrationRoutes from './server/modules/registration/registration.routes.ts';
-import registrationIssuancesRoutes from './server/modules/registration/registration-issuances.routes.ts';
 import authRoutes from './server/modules/auth/auth.routes.ts';
 import mfaRoutes from './server/modules/mfa/mfa.routes.ts';
 import accountRoutes from './server/modules/account/account.routes.ts';
@@ -88,14 +87,25 @@ import communityRoutes from './server/modules/community/community.routes.ts';
 import qualityRoutes from './server/modules/quality/quality.routes.ts';
 import supportRoutes from './server/modules/support/support.routes.ts';
 import operationsRoutes from './server/modules/operations/operations.routes.ts';
-import receptionRoutes from './server/modules/reception/reception.routes.ts';
 import workflowRoutes from './server/modules/workflows/workflow.routes.ts';
+import { startWorkflowScheduler } from './server/modules/workflows/workflow.scheduler.ts';
+import { checkProductionConfig, publicErrorMessage, resolveTrustProxy, securityHeaders } from './server/lib/productionGuards.ts';
+import { saveDb, getDb } from './server/data/store.ts';
 
 async function startServer() {
   const app = express();
   const server = http.createServer(app);
   const PORT = Number(process.env.PORT ?? 3000);
   const isProd = process.env.NODE_ENV === 'production';
+
+  // Fail fast on unsafe production configuration; log everything else loudly.
+  const configIssues = checkProductionConfig();
+  for (const issue of configIssues) console[issue.level === 'error' ? 'error' : 'warn'](`[config:${issue.level}] ${issue.message}`);
+  if (configIssues.some((i) => i.level === 'error')) throw new Error('Unsafe production configuration; see [config:error] messages above.');
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
+  app.use(securityHeaders());
 
   // Initialize database (Cloud SQL or regular PostgreSQL)
   if (isPostgresConfigured()) {
@@ -108,7 +118,8 @@ async function startServer() {
     }
   }
 
-  app.use(express.json({ limit: '35mb' }));
+  // Base64 document uploads need a large body; tune with JSON_BODY_LIMIT (e.g. 12mb) once upload sizes are known.
+  app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '35mb' }));
 
   // Healthcheck
   app.get('/api/health', (_req, res) => {
@@ -165,7 +176,7 @@ async function startServer() {
   app.use('/api/website', websiteCmsRoutes);
   app.use('/api/events', staffEventsRoutes);
   app.use('/api/admissions', admissionsRoutes);
-app.use('/api/executive', executiveRoutes);
+  app.use('/api/executive', executiveRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/mfa', mfaRoutes);
   app.use('/api/account', accountRoutes);
@@ -178,7 +189,6 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/documents', documentsRoutes);
   app.use('/api/signatures', signaturesRoutes);
   app.use('/api/registrations', registrationRoutes);
-  app.use('/api/registration-issuances', registrationIssuancesRoutes);
   app.use('/api/sis', sisRoutes);
   app.use('/api/platform', platformRoutes);
   app.use('/api/teaching', teachingRoutes);
@@ -223,7 +233,6 @@ app.use('/api/executive', executiveRoutes);
   app.use('/api/quality', qualityRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/operations', operationsRoutes);
-  app.use('/api/reception', receptionRoutes);
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/inventory', inventoryRoutes);
   app.use('/api/assets', assetsRoutes);
@@ -237,8 +246,9 @@ app.use('/api/executive', executiveRoutes);
 
   // Structured API error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    const message = err instanceof Error ? err.message : 'Internal server error.';
-    res.status(500).json({ success: false, error: message });
+    console.error('Unhandled API error:', err);
+    if (res.headersSent) return;
+    res.status(500).json({ success: false, error: publicErrorMessage(err) });
   });
 
   if (!isProd) {
@@ -252,7 +262,9 @@ app.use('/api/executive', executiveRoutes);
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    // Hashed build assets can be cached for a year; index.html must always revalidate.
+    app.use('/assets', express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '365d' }));
+    app.use(express.static(distDir, { maxAge: 0 }));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
@@ -268,12 +280,26 @@ app.use('/api/executive', executiveRoutes);
   }, 60_000).unref();
 
   taskBackgroundJobsService.startTaskBackgroundJobs();
+  startWorkflowScheduler();
 
   attachExamMessagingWebSocket(server);
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`HI-TECH College full-stack portal listening on http://0.0.0.0:${PORT}`);
   });
+
+  // Graceful shutdown: stop accepting connections and flush the local store before the host kills us.
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`${signal} received, shutting down...`);
+    try { saveDb(getDb()); } catch (err) { console.error('Final store flush failed:', err); }
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 10_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

@@ -78,7 +78,7 @@ export default function ForgotPasswordPage({
                 type="text"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="name@hitech.ac.ke or HCA/STU/2026/0001"
+                placeholder="Email or registration number"
                 required
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1769AA]"
               />

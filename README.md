@@ -60,6 +60,8 @@ This patch adds a configurable institutional workflow engine to the uploaded `HI
 - `DELETE /api/workflows/delegations/:id`
 - `GET /api/workflows/reports/summary`
 - `GET /api/workflows/audit?publicId=WF-...`
+- `GET /api/workflows/scheduler/status` — overdue scheduler state and last run (needs `workflow.definitions.manage` and `workflow.tasks.escalate`)
+- `POST /api/workflows/scheduler/run` — run one overdue sweep now (same permissions)
 
 ## Security and deployment notes
 
@@ -72,7 +74,8 @@ This patch adds a configurable institutional workflow engine to the uploaded `HI
 - Delegation can only include permissions the delegator currently holds; date range and target account are validated.
 - Templates install as DRAFT. They must be reviewed and activated individually; the code intentionally does not silently enable a college-wide approval policy.
 - The overdue processor is exposed as a service method. Connect it to the institution's approved scheduler/worker; do not invoke it from a public unauthenticated endpoint.
-- Notification delivery adapters are not wired in this first slice. Use the existing notifications module for in-app/email/SMS delivery in the next integration step.
+- Workflow notifications (assignment, overdue, approved, rejected, changes requested) are delivered through the Task Centre notification pipeline (`workflow.notifications.ts`), honouring each user's in-app/email preferences. A delivery failure never fails a workflow action.
+- The overdue processor runs on an in-process scheduler (`workflow.scheduler.ts`, default every 15 minutes; `WORKFLOW_OVERDUE_INTERVAL_MS`, `WORKFLOW_SCHEDULER_ENABLED=false` to disable on secondary replicas). With several app replicas, enable it on one only.
 - Confirm that the `users.uid` values match the existing staff account IDs used by `req.staffUser.id` in this deployment. The uploaded project auth adapter uses that identifier relationship, but custom identity migrations should be tested.
 - This patch has not been applied to GitHub or the user's live database. Build and tests must be run in the target environment.
 

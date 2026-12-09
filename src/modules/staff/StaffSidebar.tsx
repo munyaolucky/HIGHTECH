@@ -217,6 +217,8 @@ export default function StaffSidebar({
   const [localExpanded, setLocalExpanded] = useState<NavGroupId[]>([
     'dashboard',
     'workspace',
+    'academic',
+    'administration',
   ]);
   const [navSearch, setNavSearch] = useState('');
   const navContainerRef = useRef<HTMLElement | null>(null);
@@ -400,7 +402,7 @@ export default function StaffSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/15 bg-[#102D50] pt-[env(safe-area-inset-top)] pb-[calc(4rem+env(safe-area-inset-bottom))] text-white transition-all duration-200 lg:static lg:translate-x-0 lg:pt-0 lg:pb-0 ${widthClass} ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/15 bg-[#102D50] text-white transition-all duration-200 lg:static lg:translate-x-0 ${widthClass} ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >

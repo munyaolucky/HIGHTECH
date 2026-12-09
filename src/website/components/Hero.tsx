@@ -15,7 +15,6 @@ import computingLabImg from "../../assets/images/hitech_computing_lab_1794981896
 import innovationHubImg from "../../assets/images/hitech_innovation_campus_1794981896251.jpg";
 import campusBannerImg from "../../assets/images/campus_hero_banner_1794587290452.jpg";
 import libraryPromoImg from "../../assets/images/student_library_promo_1794587291004.jpg";
-import studentPortraitImg from "../../assets/images/student_profile_portrait_1794587291385.jpg";
 
 interface HeroProps {
   onNavigate: (page: string) => void;
@@ -304,39 +303,28 @@ export default function Hero({ onNavigate, onOpenPortalModal }: HeroProps) {
                 )}
               </div>
 
-              {/* Compact Portal Gateway Header with Real Student Portrait */}
+              {/* Portal gateway */}
               <div className="bg-slate-900/65 p-3 rounded-xl border border-white/10 flex items-center justify-between gap-3 hero-float-slow">
                 <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={studentPortraitImg}
-                    alt="Verified student Amina Wanjiku portrait"
-                    referrerPolicy="no-referrer"
-                    className="w-10 h-10 rounded-full object-cover border-2 border-emerald-400/70 shrink-0"
-                  />
+                  <span className="w-10 h-10 rounded-full bg-sky-500/20 border border-sky-300/40 flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-5 h-5 text-sky-300" />
+                  </span>
                   <div className="min-w-0">
-                    <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
-                      <GraduationCap className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                      <span>Digital Student Portal · Live Profile</span>
-                    </div>
-                    <div className="text-xs font-bold text-white truncate">
-                      Amina Wanjiku (HCA/STU/2026/001)
-                    </div>
+                    <div className="text-xs font-bold text-white truncate">Digital Student Portal</div>
+                    <div className="text-[11px] text-slate-300 truncate">Sign in with your registration number</div>
                   </div>
                 </div>
-                <span className="text-emerald-300 text-xs font-semibold shrink-0">
-                  Active
-                </span>
               </div>
 
               {/* Portal Highlights */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div className="bg-slate-900/50 p-2.5 rounded-xl border border-slate-700/50 transition-transform duration-200 hover:-translate-y-0.5">
                   <div className="text-[10px] text-slate-300">Course Units</div>
-                  <div className="font-bold text-white text-xs sm:text-sm mt-0.5">6 Registered</div>
+                  <div className="font-bold text-white text-xs sm:text-sm mt-0.5">Register online</div>
                 </div>
                 <div className="bg-slate-900/50 p-2.5 rounded-xl border border-slate-700/50 transition-transform duration-200 hover:-translate-y-0.5">
-                  <div className="text-[10px] text-slate-300">Trimester GPA</div>
-                  <div className="font-bold text-amber-300 text-xs sm:text-sm mt-0.5">3.75 Distinction</div>
+                  <div className="text-[10px] text-slate-300">Results</div>
+                  <div className="font-bold text-amber-300 text-xs sm:text-sm mt-0.5">View every term</div>
                 </div>
                 <div className="bg-slate-900/50 p-2.5 rounded-xl border border-slate-700/50 transition-transform duration-200 hover:-translate-y-0.5">
                   <div className="text-[10px] text-slate-300">Transcripts</div>

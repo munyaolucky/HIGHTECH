@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import CourseCard from "../components/CourseCard";
-import { COURSES_CATALOGUE } from "../../data/college";
+import { usePublicProgrammes } from "../lib/publicData";
 import { CourseProgramme } from "../../types";
 import { Search, Filter, BookOpen, Layers, Award, Sparkles } from "lucide-react";
 
@@ -29,11 +29,12 @@ export default function Academics({
     setSelectedLevel(initialLevel ?? "ALL");
   }, [initialLevel]);
 
+  const { courses: COURSES_CATALOGUE, loading: coursesLoading } = usePublicProgrammes();
   const departments = [
     { id: "ALL", label: "All Departments" },
-    { id: "School of Computing & Informatics", label: "Computing & IT" },
-    { id: "School of Business Studies", label: "Business & Management" },
-    { id: "School of Engineering", label: "Engineering" },
+    ...Array.from(new Set(COURSES_CATALOGUE.map((c) => c.department).filter(Boolean)))
+      .sort()
+      .map((name) => ({ id: name, label: name })),
   ];
 
   const levels = ["ALL", "Diploma", "Certificate", "Professional", "Short Course"];
@@ -53,7 +54,7 @@ export default function Academics({
 
       return matchesSearch && matchesDept && matchesLevel;
     });
-  }, [searchQuery, selectedDepartment, selectedLevel]);
+  }, [COURSES_CATALOGUE, searchQuery, selectedDepartment, selectedLevel]);
 
   return (
     <div className="space-y-12 pb-16">

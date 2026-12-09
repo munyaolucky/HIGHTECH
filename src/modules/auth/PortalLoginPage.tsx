@@ -590,7 +590,7 @@ export default function PortalLoginPage({
                       <input
                         id="portal-identifier"
                         type="text"
-                        placeholder="Email, Staff ID, or Reg No (e.g. name@hitech.ac.ke)"
+                        placeholder="Email, staff ID or registration number"
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                         autoComplete="username"

@@ -29,20 +29,18 @@ export default function StudentPortalGuide({
   onOpenPortalModal,
   onSwitchToERP,
 }: StudentPortalGuideProps) {
-  const [testRegNo, setTestRegNo] = useState("HCA/STU/2026/001");
+  const [testRegNo, setTestRegNo] = useState("");
   const [lookupResult, setLookupResult] = useState<string | null>(null);
 
+  // Format check only: it never confirms whether a person or account exists.
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
-    if (testRegNo.toUpperCase().includes("STU")) {
-      setLookupResult(
-        `Active Student Record Found: Amina Wanjiku • Programme: BSc. Computer Science • Status: ACTIVE • Portal Enabled`
-      );
-    } else {
-      setLookupResult(
-        `Registration Number format verified: Valid HI-TECH format (HCA/<TYPE>/<YEAR>/<SEQ>). Ready for authentication.`
-      );
-    }
+    const valid = /^HCA\/[A-Z]{2,5}\/\d{4}\/\d{3,5}$/i.test(testRegNo.trim());
+    setLookupResult(
+      valid
+        ? "This matches the HI-TECH registration number format (HCA/TYPE/YEAR/NUMBER). Use it to sign in."
+        : "This does not match the HI-TECH registration number format (HCA/TYPE/YEAR/NUMBER). Check your admission letter."
+    );
   };
 
   const portalSteps = [
@@ -130,36 +128,30 @@ export default function StudentPortalGuide({
         </div>
       </div>
 
-      {/* Direct Interactive Test / Launcher */}
+      {/* Sign-in call to action */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="bg-gradient-to-r from-blue-900 to-[#153b70] text-white rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col lg:flex-row items-center justify-between gap-6">
           <div className="space-y-2 text-center lg:text-left">
-            <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-              Immediate Demo Access
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black">
-              Try the Live Student Portal Right Now
-            </h2>
+            <h2 className="text-2xl sm:text-3xl font-black">Already have your registration number?</h2>
             <p className="text-xs sm:text-sm text-slate-200 max-w-xl">
-              Experience the student dashboard with verified test account <strong>Amina Wanjiku (HCA/STU/2026/001)</strong>. Check units, timetables, results, and fee balances with a single click.
+              Sign in to see your units, timetable, results and fee balance. New here? Apply online and the admissions office will guide you.
             </p>
           </div>
-
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
             <button
               type="button"
-              onClick={onLaunchStudentDashboard}
+              onClick={onOpenPortalModal}
               className="w-full sm:w-auto bg-[#d92332] hover:bg-[#b81d2a] text-white px-6 py-3.5 rounded-xl font-bold text-xs tracking-wide transition shadow-lg flex items-center justify-center gap-2 cursor-pointer"
             >
               <Lock className="w-4 h-4" />
-              <span>Launch Live Student Portal</span>
+              <span>Sign in</span>
             </button>
             <button
               type="button"
-              onClick={onOpenPortalModal}
+              onClick={onNavigateToApply}
               className="w-full sm:w-auto bg-white/10 hover:bg-white/20 text-white border border-white/25 px-5 py-3.5 rounded-xl font-semibold text-xs transition cursor-pointer"
             >
-              Open Login Dialog
+              Apply online
             </button>
           </div>
         </div>
@@ -258,7 +250,7 @@ export default function StudentPortalGuide({
                     aria-label="Student registration number"
                     value={testRegNo}
                     onChange={(e) => setTestRegNo(e.target.value)}
-                    placeholder="e.g. HCA/STU/2026/001"
+                    placeholder="HCA/STU/YYYY/NNNN"
                     className="flex-1 px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                   <button
@@ -343,10 +335,10 @@ export default function StudentPortalGuide({
             </button>
             <button
               type="button"
-              onClick={onLaunchStudentDashboard}
+              onClick={onOpenPortalModal}
               className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-5 py-3 rounded-lg font-semibold text-xs transition cursor-pointer"
             >
-              Demo Login
+              Sign in
             </button>
           </div>
         </div>

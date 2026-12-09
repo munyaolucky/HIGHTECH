@@ -102,7 +102,7 @@ router.post('/public/enquiries', (req: Request, res: Response) => {
 
   const enquiry: AdmissionsEnquiry = {
     id: `enq-${crypto.randomUUID().slice(0, 6)}`,
-    reference: `ENQ-2026-${String(state.enquiries.length + 100)}`,
+    reference: `ENQ-${new Date().getFullYear()}-${String(state.enquiries.length + 101).padStart(4, '0')}`,
     fullName,
     email,
     phone,
@@ -129,7 +129,8 @@ router.post('/public/enquiries', (req: Request, res: Response) => {
   state.enquiries.unshift(enquiry);
   state.lastPublicEnquiryMs = Date.now();
   saveDb(db);
-  res.status(201).json({ success: true, data: enquiry });
+  // Public response is limited to the reference: never echo duplicate-match details (they contain other people's data).
+  res.status(201).json({ success: true, data: { reference: enquiry.reference } });
 });
 
 // ============================================================================

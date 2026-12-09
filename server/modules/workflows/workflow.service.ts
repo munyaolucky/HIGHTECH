@@ -6,6 +6,7 @@ import { assertCanActOnTask, assertCanViewWorkflow, assertNotSelfApproval, asser
 import { assertWorkflowPermission, WORKFLOW_PERMISSIONS, WorkflowError, type WorkflowActor, type WorkflowCreateInput, type WorkflowDefinitionInput, type WorkflowActionInput, type WorkflowListFilters, type WorkflowStageDefinition } from './workflow.types.ts';
 import { validateActionInput, validateCreateInput, validateDefinition } from './workflow.validation.ts';
 import { BUILT_IN_WORKFLOW_TEMPLATES } from './workflow.catalogue.ts';
+import { notifyWorkflow } from './workflow.notifications.ts';
 
 const now = () => new Date();
 const publicId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
@@ -107,16 +108,19 @@ export const workflowService = {
     }
     const firstStage = stageFrom(definition.stages, 0);
     if (!firstStage) throw new WorkflowError(409, 'Workflow has no first stage.');
+    let assignedForNotice: string[] = []; let dueForNotice: Date | null = null;
     const result = await db.transaction(async (tx) => {
       const [instance] = await tx.insert(workflowInstances).values({ publicId: publicId('WF'), definitionId: definition.id, definitionVersion: definition.version, subject: valid.subject.trim(), description: valid.description?.trim() ?? '', category: definition.category, entityType: valid.entityType, entityId: valid.entityId, status: 'IN_PROGRESS', currentStageIndex: 0, initiatedBy: actor.id, initiatedByName: actor.fullName, campusId, departmentId, data: valid.data ?? {}, watcherUserIds: valid.watchers ?? [], dueAt: toDate(valid.dueAt) }).returning();
       const assignedUserIds = await resolveAssignees(firstStage, actor, campusId, departmentId);
       if (!assignedUserIds.length) throw new WorkflowError(409, `No active assignee found for stage ${firstStage.title}.`, 'NO_ASSIGNEE');
       const dueAt = firstStage.dueInHours ? new Date(Date.now() + firstStage.dueInHours * 3600000) : null;
       await tx.insert(workflowTasks).values({ publicId: publicId('WT'), instanceId: instance.id, stageKey: firstStage.key, stageTitle: firstStage.title, requiredPermission: firstStage.permission, assignedUserIds, assignedRole: firstStage.assigneeKind === 'ROLE' ? firstStage.assigneeValue ?? null : null, status: 'OPEN', approvalMode: firstStage.approvalMode, quorum: firstStage.quorum ?? null, dueAt });
+      assignedForNotice = assignedUserIds; dueForNotice = dueAt;
       await tx.insert(workflowActions).values({ instanceId: instance.id, actorId: actor.id, actorName: actor.fullName, actorRole: actor.role, action: 'CREATE', comment: 'Workflow submitted.', fromStatus: null, toStatus: 'IN_PROGRESS', metadata: {} });
       await tx.insert(workflowAuditLogs).values({ instanceId: instance.id, taskId: null, actorId: actor.id, eventType: 'INSTANCE_CREATED', detail: `Created ${definition.code}: ${valid.subject}`, ipAddress: requestMeta?.ip ?? '', userAgent: requestMeta?.userAgent ?? '' });
       return instance;
     });
+    void notifyWorkflow({ type: 'TASK_ASSIGNED', instanceId: result.publicId, subject: result.subject, stageTitle: firstStage.title, assigneeIds: assignedForNotice, initiatorName: actor.fullName, dueAt: dueForNotice });
     return result;
   },
 
@@ -214,6 +218,7 @@ export const workflowService = {
         await tx.insert(workflowActions).values({ instanceId: instance.id, taskId: task.id, actorId: actor.id, actorName: actor.fullName, actorRole: actor.role, action: valid.action, comment: valid.comment ?? '', fromStatus: instance.status, toStatus: 'REJECTED', metadata: valid.metadata ?? {} });
         await tx.insert(workflowAuditLogs).values({ instanceId: instance.id, taskId: task.id, actorId: actor.id, eventType: 'INSTANCE_REJECTED', detail: valid.comment ?? 'Rejected.', ipAddress: requestMeta?.ip ?? '', userAgent: requestMeta?.userAgent ?? '' });
       });
+      void notifyWorkflow({ type: 'INSTANCE_REJECTED', instanceId: instance.publicId, subject: instance.subject, initiatorId: instance.initiatedBy, reason: valid.comment, watcherIds: asStrings(instance.watcherUserIds) });
       return { success: true, status: 'REJECTED' };
     }
     if (valid.action === 'REQUEST_CHANGES') {
@@ -223,6 +228,7 @@ export const workflowService = {
         await tx.insert(workflowActions).values({ instanceId: instance.id, taskId: task.id, actorId: actor.id, actorName: actor.fullName, actorRole: actor.role, action: valid.action, comment: valid.comment ?? '', fromStatus: instance.status, toStatus: 'RETURNED', metadata: valid.metadata ?? {} });
         await tx.insert(workflowAuditLogs).values({ instanceId: instance.id, taskId: task.id, actorId: actor.id, eventType: 'CHANGES_REQUESTED', detail: valid.comment ?? '', ipAddress: requestMeta?.ip ?? '', userAgent: requestMeta?.userAgent ?? '' });
       });
+      void notifyWorkflow({ type: 'CHANGES_REQUESTED', instanceId: instance.publicId, subject: instance.subject, initiatorId: instance.initiatedBy, reason: valid.comment });
       return { success: true, status: 'RETURNED' };
     }
     if (!['APPROVE', 'COMPLETE'].includes(valid.action)) throw new WorkflowError(400, 'Action is not supported at this stage.');
@@ -249,10 +255,12 @@ export const workflowService = {
         await tx.insert(workflowTasks).values({ publicId: publicId('WT'), instanceId: instance.id, stageKey: nextStage.key, stageTitle: nextStage.title, requiredPermission: nextStage.permission, assignedUserIds: assignees, assignedRole: nextStage.assigneeKind === 'ROLE' ? nextStage.assigneeValue ?? null : null, status: 'OPEN', approvalMode: nextStage.approvalMode, quorum: nextStage.quorum ?? null, dueAt });
         await tx.insert(workflowAuditLogs).values({ instanceId: instance.id, taskId: task.id, actorId: actor.id, eventType: 'STAGE_ADVANCED', detail: `Advanced to ${nextStage.title}.`, ipAddress: requestMeta?.ip ?? '', userAgent: requestMeta?.userAgent ?? '' });
       });
+      void notifyWorkflow({ type: 'TASK_ASSIGNED', instanceId: instance.publicId, subject: instance.subject, stageTitle: nextStage.title, assigneeIds: assignees, initiatorName: instance.initiatedByName, dueAt });
       return { success: true, status: 'IN_PROGRESS', nextStage: nextStage.title };
     }
     await db.update(workflowInstances).set({ status: 'APPROVED', completedAt: now(), updatedAt: now() }).where(eq(workflowInstances.id, instance.id));
     await audit(instance.id, task.id, actor, 'INSTANCE_APPROVED', `Workflow ${instance.publicId} approved.`, requestMeta?.ip, requestMeta?.userAgent);
+    void notifyWorkflow({ type: 'INSTANCE_APPROVED', instanceId: instance.publicId, subject: instance.subject, initiatorId: instance.initiatedBy, watcherIds: asStrings(instance.watcherUserIds) });
     return { success: true, status: 'APPROVED' };
   },
 
@@ -339,6 +347,8 @@ export const workflowService = {
       await db.insert(workflowActions).values({ instanceId: task.instanceId, taskId: task.id, actorId: systemActor.id, actorName: systemActor.fullName, actorRole: systemActor.role, action: 'ESCALATE', comment: 'Automatically marked overdue by scheduled workflow processor.', fromStatus: task.status, toStatus: 'OVERDUE', metadata: { automated: true } });
       await audit(task.instanceId, task.id, systemActor, 'TASK_OVERDUE', `Task ${task.publicId} is overdue.`);
       changed += 1;
+      const [inst] = await db.select().from(workflowInstances).where(eq(workflowInstances.id, task.instanceId)).limit(1);
+      if (inst) void notifyWorkflow({ type: 'TASK_OVERDUE', instanceId: inst.publicId, subject: inst.subject, stageTitle: task.stageTitle, assigneeIds: asStrings(task.assignedUserIds), initiatorId: inst.initiatedBy });
     }
     return { processed: overdue.length, changed };
   },

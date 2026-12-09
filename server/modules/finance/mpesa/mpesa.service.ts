@@ -1,3 +1,4 @@
+import { isMpesaSimulatorAllowed } from '../../../lib/productionGuards.ts';
 import crypto from 'node:crypto';
 import type {
   DarajaOAuthResponse,
@@ -58,6 +59,10 @@ export const mpesaService = {
     transactionDesc?: string;
   }): Promise<InitiateStkResult> {
     const cfg = getDarajaConfig();
+
+    if (!isDarajaConfigured() && !isMpesaSimulatorAllowed()) {
+      throw new Error('M-Pesa payments are not configured on this server.');
+    }
 
     if (!isDarajaConfigured()) {
       // Preview/Sandbox simulator mode when Safaricom Daraja credentials are not set in env

@@ -328,7 +328,7 @@ export default function WebsiteHeader({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] bg-white dark:bg-slate-900 border-b border-[var(--ht-border)] dark:border-slate-800 shadow-[0_2px_12px_rgba(10,32,65,0.07)] transition-colors">
+    <header className="sticky top-0 z-40 w-full bg-white dark:bg-slate-900 border-b border-[var(--ht-border)] dark:border-slate-800 shadow-[0_2px_12px_rgba(10,32,65,0.07)] transition-colors">
       {/* Top Institutional Utility Bar */}
       <div className="bg-[#0f274a] dark:bg-[#071529] text-white text-xs py-2 px-4 sm:px-6 border-b border-blue-900/40 dark:border-slate-800">
         <div className="max-w-[1510px] mx-auto flex flex-wrap items-center justify-between gap-3">
@@ -484,7 +484,7 @@ export default function WebsiteHeader({
                     <GraduationCap className="w-4 h-4 text-blue-700 shrink-0" />
                     <div>
                       <div>Student Dashboard</div>
-                      <div className="text-[10px] text-slate-500 font-normal">HCA/STU/2026/001 Portal</div>
+                      <div className="text-[10px] text-slate-500 font-normal">Courses, fees and results</div>
                     </div>
                   </button>
                   <button
@@ -904,7 +904,7 @@ export default function WebsiteHeader({
         <div className="p-3 bg-blue-50 dark:bg-slate-800 rounded-lg border border-blue-100 dark:border-slate-700 mb-3 flex items-center justify-between">
           <div>
             <div className="text-xs font-bold text-[#193968] dark:text-white">Student Portal Fast Access</div>
-            <div className="text-[11px] text-[#536783] dark:text-slate-300">Login with HCA/STU/2026/001</div>
+            <div className="text-[11px] text-[#536783] dark:text-slate-300">Sign in with your registration number</div>
           </div>
           <button
             type="button"

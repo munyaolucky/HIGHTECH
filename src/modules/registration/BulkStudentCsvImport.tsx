@@ -87,7 +87,7 @@ export default function BulkStudentCsvImport({
 }: {
   academicYear: number;
   onYearChange: (year: number) => void;
-  onStudentsCommitted?: (students: BulkCommittedStudent[]) => void | Promise<void>;
+  onStudentsCommitted?: (students: BulkCommittedStudent[]) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -232,7 +232,7 @@ export default function BulkStudentCsvImport({
 
       const data = json.data as BulkCommitResponseData;
       setCommitResult(data);
-      await onStudentsCommitted?.(data.createdStudents);
+      onStudentsCommitted?.(data.createdStudents);
 
       try {
         confetti({

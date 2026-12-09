@@ -166,7 +166,7 @@ export default function Resources({ onOpenPortalModal }: ResourcesProps) {
           {/* Quick Portal Action inside FAQs */}
           <div className="p-4 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-xs text-blue-900 dark:text-blue-200">
-              <strong>Need immediate portal access?</strong> Use your student registration number or test the live demo.
+              <strong>Need immediate portal access?</strong> Sign in with your registration number.
             </div>
             <button
               type="button"

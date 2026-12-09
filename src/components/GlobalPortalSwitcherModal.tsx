@@ -476,58 +476,6 @@ export default function GlobalPortalSwitcherModal({
             </div>
           )}
         </div>
-
-        {/* QUICK PERSONA SWITCHER FOOTER */}
-        <div className="p-3.5 bg-slate-100 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-          <div className="flex items-center gap-2 text-slate-600 font-semibold">
-            <Sparkles size={15} className="text-amber-500" />
-            <span>Quick Persona Jump:</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleSelect('student')}
-              className="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:border-blue-400 text-[#092c60] font-bold text-[11px] transition shadow-xs"
-            >
-              👩‍🎓 Student: Amina
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelect('lecturer')}
-              className="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:border-emerald-400 text-slate-800 font-bold text-[11px] transition shadow-xs"
-            >
-              👨‍🏫 Lecturer: Dr. Otieno
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelect('registrar')}
-              className="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:border-purple-400 text-slate-800 font-bold text-[11px] transition shadow-xs"
-            >
-              🏛️ Registrar: Dr. Kiprop
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelect('finance')}
-              className="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:border-teal-400 text-slate-800 font-bold text-[11px] transition shadow-xs"
-            >
-              💳 Finance: CPA Beatrice
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelect('staff-users')}
-              className="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:border-indigo-400 text-slate-800 font-bold text-[11px] transition shadow-xs"
-            >
-              🛡️ Super Admin: Systems Lead
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelect('website')}
-              className="px-2.5 py-1 rounded-md bg-[#092c60] hover:bg-[#061d40] text-white font-bold text-[11px] transition shadow-xs"
-            >
-              🌐 Public Site
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

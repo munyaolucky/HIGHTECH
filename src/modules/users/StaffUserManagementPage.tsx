@@ -416,7 +416,7 @@ export default function StaffUserManagementPage() {
 
     try {
       const response = await apiRequest<{ success: boolean; account: PortalAccount }>(
-        registerForm.role === "ADMIN" ? "/users/super-admin" : "/users",
+        "/users",
         {
           method: "POST",
           body: JSON.stringify(registerForm),
@@ -425,10 +425,8 @@ export default function StaffUserManagementPage() {
 
       institutionalEventBus.publish({
         channel: "system_admin",
-        title: registerForm.role === "ADMIN"
-          ? "Super Administrator Account Registered"
-          : "New Portal Account Provisioned",
-        summary: `${response.account.fullName} (${response.account.registrationNumber ?? response.account.email}) registered with status ${response.account.status}.`,
+        title: "New Portal Account Provisioned",
+        summary: `${response.account.fullName} (${response.account.registrationNumber ?? response.account.email}) created with status Pending Activation.`,
         severity: "INFO",
         sourceRole: "User Management Desk",
         targetStaffName: "System Administrator",
@@ -451,9 +449,7 @@ export default function StaffUserManagementPage() {
         temporaryPassword: "",
       });
       setNotice(
-        registerForm.role === "ADMIN"
-          ? `Registered ${response.account.fullName} as a Super Administrator. Email verification and MFA setup are required before full access.`
-          : `Registered ${response.account.fullName} (${response.account.registrationNumber ?? response.account.email}).`,
+        `Registered ${response.account.fullName} (${response.account.registrationNumber ?? response.account.email}).`,
       );
       setPage(1);
       await loadAccounts();
@@ -1432,17 +1428,11 @@ export default function StaffUserManagementPage() {
                     }
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
-                    {ROLE_OPTIONS_BY_CATEGORY[registerForm.category]
-                      .filter(
-                        (opt) =>
-                          opt.value !== "ADMIN" ||
-                          can(permissions, "users.registration.super_admin_create"),
-                      )
-                      .map((opt) => (
+                    {ROLE_OPTIONS_BY_CATEGORY[registerForm.category].map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
-                      ))}
+                    ))}
                   </select>
                 </label>
 
@@ -1488,22 +1478,14 @@ export default function StaffUserManagementPage() {
                 <input
                   type="password"
                   value={registerForm.temporaryPassword}
-                  required={registerForm.role === "ADMIN"}
-                  minLength={registerForm.role === "ADMIN" ? 12 : undefined}
                   onChange={(e) =>
                     setRegisterForm((prev) => ({ ...prev, temporaryPassword: e.target.value }))
                   }
-                  placeholder={
-                    registerForm.role === "ADMIN"
-                      ? "Required · choose a temporary password"
-                      : "Leave blank to send invite link, or set temporary password"
-                  }
+                  placeholder="Leave blank to send invite link, or set temporary password"
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
                 <span className="block text-[11px] text-slate-500">
-                  {registerForm.role === "ADMIN"
-                    ? "The new Super Administrator must verify their email, change this password, and configure MFA before using privileged features."
-                    : "User will be forced to replace any temporary password and verify their email on first login."}
+                  User will be forced to replace any temporary password and verify their email on first login.
                 </span>
               </label>
 
@@ -1539,11 +1521,7 @@ export default function StaffUserManagementPage() {
                     disabled={registerSubmitting}
                   >
                     <UserPlus size={16} />
-                    {registerSubmitting
-                      ? "Provisioning…"
-                      : registerForm.role === "ADMIN"
-                        ? "Create Super Administrator"
-                        : "Create & Send Invite"}
+                    {registerSubmitting ? "Provisioning…" : "Create & Send Invite"}
                   </button>
                 </div>
               </div>

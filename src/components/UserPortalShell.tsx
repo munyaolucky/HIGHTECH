@@ -217,18 +217,6 @@ export default function UserPortalShell({
     [config.navItems, activeTab]
   );
 
-  const topNavGroups = useMemo(() => {
-    const groups: Array<{ group: string; firstId: string }> = [];
-    const seen = new Set<string>();
-    for (const item of config.navItems) {
-      if (!seen.has(item.group)) {
-        seen.add(item.group);
-        groups.push({ group: item.group, firstId: item.id });
-      }
-    }
-    return groups.slice(0, 5);
-  }, [config.navItems]);
-
   const commandPaletteItems = useMemo<CommandPaletteItem[]>(() => {
     const items: CommandPaletteItem[] = [
       {
@@ -271,7 +259,7 @@ export default function UserPortalShell({
   return (
     <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] font-sans flex flex-col transition-colors">
       {/* TOP USER WORKSPACE BAR */}
-      <header className="sticky top-0 z-30 h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-4 sm:px-6 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -332,7 +320,7 @@ export default function UserPortalShell({
                     selectTab(searchMatches[0].id);
                   }
                 }}
-                placeholder="Search anything..."
+                placeholder="Jump to workspace tool..."
                 aria-label="Search portal modules"
                 className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none"
               />
@@ -475,43 +463,6 @@ export default function UserPortalShell({
         </div>
       </header>
 
-      {/* DESKTOP TOP NAVIGATION BAR */}
-      <nav
-        aria-label={`${config.portalTitle} top navigation`}
-        className="hidden md:flex items-center gap-1 border-b border-[var(--ht-border)] bg-[var(--ht-surface)] px-4 sm:px-6 overflow-x-auto"
-      >
-        <button
-          type="button"
-          onClick={openOverview}
-          aria-current={isOverview ? 'page' : undefined}
-          className={`px-3 py-2 text-xs whitespace-nowrap shrink-0 border-b-2 transition-colors ${
-            isOverview
-              ? 'border-[#1769AA] text-[#092c60] dark:text-blue-300 font-bold'
-              : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-[#092c60] dark:hover:text-white font-medium'
-          }`}
-        >
-          Home
-        </button>
-        {topNavGroups.map((entry) => {
-          const isGroupActive = !isOverview && activeNavItem?.group === entry.group;
-          return (
-            <button
-              key={entry.group}
-              type="button"
-              onClick={() => selectTab(entry.firstId)}
-              aria-current={isGroupActive ? 'page' : undefined}
-              className={`px-3 py-2 text-xs whitespace-nowrap shrink-0 border-b-2 transition-colors ${
-                isGroupActive
-                  ? 'border-[#1769AA] text-[#092c60] dark:text-blue-300 font-bold'
-                  : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-[#092c60] dark:hover:text-white font-medium'
-              }`}
-            >
-              {entry.group}
-            </button>
-          );
-        })}
-      </nav>
-
       {/* EXPANDABLE MOBILE SEARCH DRAWER */}
       {mobileSearchOpen && (
         <div className="md:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-2 z-20">
@@ -526,7 +477,7 @@ export default function UserPortalShell({
                   selectTab(searchMatches[0].id);
                 }
               }}
-              placeholder="Search anything..."
+              placeholder="Jump to workspace tool..."
               aria-label="Search portal modules"
               className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 outline-none"
             />
@@ -568,7 +519,7 @@ export default function UserPortalShell({
       <div className="flex flex-1 min-h-0">
         {/* DARK NAVY SIDEBAR MENU */}
         <aside
-          className={`fixed lg:sticky top-[calc(4rem+env(safe-area-inset-top))] left-0 z-30 h-[calc(100dvh-4rem-env(safe-area-inset-top))] bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col overflow-y-auto scrollview-dark transition-all duration-200 ${
+          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col overflow-y-auto scrollview-dark transition-all duration-200 ${
             sidebarCollapsed ? 'lg:w-20 w-64' : 'w-64'
           } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         >

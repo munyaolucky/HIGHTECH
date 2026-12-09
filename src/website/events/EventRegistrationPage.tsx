@@ -334,7 +334,7 @@ export default function EventRegistrationPage({
                   }
                   value={studentOrStaffNumber}
                   onChange={(e) => setStudentOrStaffNumber(e.target.value)}
-                  placeholder="e.g. HCA/STU/2026/001 or HCA/STAFF/2026/001"
+                  placeholder="Registration or staff number (optional)"
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-[#102D50] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
                 />
               </div>

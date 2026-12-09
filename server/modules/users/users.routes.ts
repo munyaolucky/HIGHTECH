@@ -77,32 +77,6 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/super-admin', async (req: Request, res: Response) => {
-  try {
-    const created = await usersService.createAccount(
-      req.staffUser!,
-      {
-        fullName: String(req.body?.fullName ?? ''),
-        email: String(req.body?.email ?? ''),
-        phone: typeof req.body?.phone === 'string' ? req.body.phone : undefined,
-        category: 'STAFF',
-        role: 'ADMIN',
-        campusId: typeof req.body?.campusId === 'string' ? req.body.campusId : undefined,
-        departmentId:
-          typeof req.body?.departmentId === 'string' ? req.body.departmentId : undefined,
-        temporaryPassword:
-          typeof req.body?.temporaryPassword === 'string'
-            ? req.body.temporaryPassword
-            : undefined,
-      },
-      { superAdminWorkflow: true }
-    );
-    res.status(201).json({ success: true, account: created });
-  } catch (err) {
-    handleUsersError(res, err, 'Unable to register Super Administrator account.');
-  }
-});
-
 router.post('/', async (req: Request, res: Response) => {
   try {
     const categoryRaw = String(req.body?.category ?? 'STAFF').toUpperCase() as RegistrationCategory;

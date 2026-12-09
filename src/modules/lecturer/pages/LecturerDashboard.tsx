@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   FileText,
@@ -12,7 +12,6 @@ import {
   UserX,
   FileSpreadsheet,
 } from 'lucide-react';
-import { AuthContext } from '../../../auth/AuthProvider';
 import { lecturerApi } from '../services/lecturerApi';
 import { teachingModuleApi } from '../../../services/teachingModuleApi';
 
@@ -21,8 +20,6 @@ interface LecturerDashboardProps {
 }
 
 export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps) {
-  const authCtx = useContext(AuthContext);
-  const authName = authCtx?.user?.fullName?.trim();
   const [data, setData] = useState<any>(null);
   const [teachingSummary, setTeachingSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -121,7 +118,7 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
       <div className="page-heading">
         <div>
           <span className="eyebrow">Lecturer &amp; Trainer Portal</span>
-          <h1>Good day, {authName || 'Lecturer'}</h1>
+          <h1>Good day, {data.lecturer.name}</h1>
           <p>Manage your teaching documents, daily lesson delivery records, class attendance, and student absence explanations.</p>
         </div>
 
