@@ -83,6 +83,17 @@ studentFeesRoutes.get('/payments', (req, res) => {
   }
 });
 
+studentFeesRoutes.get('/payments/verify', (req, res) => {
+  try {
+    const identity = resolveStudentIdentity(req);
+    const ref = typeof req.query.ref === 'string' ? req.query.ref : '';
+    const verification = financeService.verifyMpesaReceiptForStudent(identity, ref);
+    res.json({ success: true, data: { verification } });
+  } catch (err) {
+    handleFinanceError(res, err);
+  }
+});
+
 studentFeesRoutes.get('/payments/:id', (req, res) => {
   try {
     const identity = resolveStudentIdentity(req);

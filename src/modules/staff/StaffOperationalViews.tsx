@@ -16,19 +16,69 @@ import {
   type StaffUserAccount,
 } from '../../config/staff-navigation';
 import { COLLEGE_INFO } from '../../data/college';
-import { campusServicesService } from '../../services/campusServicesService';
-import { hrService } from '../../services/hrService';
-import { buildSafeCsv } from '../../services/qualityDocsReportsService';
-import {
-  staffPortalService,
-  type StaffOperationalEntry,
-} from '../../services/staffPortalService';
+import { buildSafeCsv } from '../../lib/csv';
 import {
   StaffButton,
   StaffPageHeader,
   StaffSearchToolbar,
   StaffStatusTag,
 } from './components/StaffDashboardUI';
+
+interface StaffOperationalEntry {
+  id: string;
+  category:
+    | 'PROCUREMENT_ORDER'
+    | 'STORES_STOCK'
+    | 'TRANSPORT_TRIP'
+    | 'SECURITY_INCIDENT'
+    | 'RECEPTION_VISITOR'
+    | 'ICT_LAB_CHECK'
+    | 'ADMIN_WORKFLOW'
+    | 'IT_ASSET';
+  reference: string;
+  title: string;
+  detail: string;
+  campus: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'APPROVED' | 'COMPLETED' | 'REJECTED';
+  createdBy: string;
+  createdAt: string;
+}
+
+interface DataQualityFindingItem {
+  id: string;
+  ruleName: string;
+  severity: string;
+  detail: string;
+  recordRef: string;
+}
+
+interface AuditActivityItem {
+  id: string;
+  role: string;
+  action?: string;
+  description: string;
+  createdAt: string;
+}
+
+interface HrContractItem {
+  id: string;
+  contractNumber: string;
+  staffName: string;
+  position: string;
+  startDate: string;
+  endDate: string;
+  createdByName: string;
+  status: string;
+}
+
+interface CampusPolicyItem {
+  id: string;
+  code: string;
+  version: string;
+  title: string;
+  ownerRole: string;
+  status: string;
+}
 
 interface OperationalWorkspaceConfig {
   title: string;
@@ -322,7 +372,38 @@ export function StaffAdminAuditView({
   user: StaffUserAccount;
   onBack: () => void;
 }) {
-  if (!hasStaffPermission(user.permissions, 'admin.audit.read')) {
+  const [findings, setFindings] = useState<DataQualityFindingItem[]>([]);
+  const [activities, setActivities] = useState<AuditActivityItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const hasAuditPerm = hasStaffPermission(user.permissions, 'admin.audit.read');
+
+  useEffect(() => {
+    if (!hasAuditPerm) return;
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      portalApiJson<{ dataQualityFindings?: DataQualityFindingItem[] }>('/api/campus-services/state'),
+      portalApiJson<{ items?: AuditActivityItem[] }>('/api/staff/activity?pageSize=20'),
+    ])
+      .then(([csRes, actRes]) => {
+        if (!active) return;
+        if (csRes.ok && Array.isArray(csRes.data?.dataQualityFindings)) {
+          setFindings(csRes.data.dataQualityFindings);
+        }
+        if (actRes.ok && Array.isArray(actRes.data?.items)) {
+          setActivities(actRes.data.items);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hasAuditPerm]);
+
+  if (!hasAuditPerm) {
     return (
       <StaffAccessDeniedView
         message="Audit logs require admin.audit.read permission."
@@ -330,8 +411,6 @@ export function StaffAdminAuditView({
       />
     );
   }
-  const campusSrv = campusServicesService.getState();
-  const staffState = staffPortalService.getState();
 
   return (
     <div className="space-y-6">
@@ -346,45 +425,59 @@ export function StaffAdminAuditView({
           <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
             <ShieldCheck size={17} /> Data Quality &amp; Compliance Checks
           </h2>
-          {campusSrv.dataQualityFindings.map((dq) => (
-            <div
-              key={dq.id}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {dq.ruleName}
-                </span>
-                <StaffStatusTag status={dq.severity} />
+          {loading ? (
+            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              Loading compliance checks...
+            </p>
+          ) : findings.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              No active data quality findings flagged.
+            </p>
+          ) : (
+            findings.map((dq) => (
+              <div
+                key={dq.id}
+                className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {dq.ruleName}
+                  </span>
+                  <StaffStatusTag status={dq.severity} />
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">{dq.detail}</p>
+                <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  Record: {dq.recordRef}
+                </p>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300">{dq.detail}</p>
-              <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                Record: {dq.recordRef}
-              </p>
-            </div>
-          ))}
+            ))
+          )}
         </section>
 
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
           <h2 className="text-base font-bold text-[#102D50] dark:text-white">
             Staff Portal Session Audit Trail
           </h2>
-          {staffState.activities.length === 0 ? (
+          {loading ? (
+            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              Loading audit trail...
+            </p>
+          ) : activities.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
               No session actions recorded yet.
             </p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {staffState.activities.slice(0, 10).map((a) => (
+              {activities.slice(0, 12).map((a) => (
                 <div key={a.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="text-xs text-slate-800 dark:text-slate-200">
                     <span className="font-mono font-semibold text-[#1769AA] dark:text-blue-400 mr-1.5">
                       [{a.role}]
                     </span>
-                    {a.title}
+                    {a.description}
                   </div>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono shrink-0">
-                    {a.time}
+                    {String(a.createdAt ?? '').slice(0, 16).replace('T', ' ')}
                   </span>
                 </div>
               ))}
@@ -403,32 +496,36 @@ export function StaffExecutiveApprovalsView({
   user: StaffUserAccount;
   onBack: () => void;
 }) {
-  const [tick, setTick] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [serverContracts, setServerContracts] = useState<ReturnType<typeof hrService.getState>['contracts'] | null>(null);
-  const [serverPolicies, setServerPolicies] = useState<ReturnType<typeof campusServicesService.getState>['policies'] | null>(null);
-  void tick;
+  const [serverContracts, setServerContracts] = useState<HrContractItem[]>([]);
+  const [serverPolicies, setServerPolicies] = useState<CampusPolicyItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const syncExecutiveQueues = async () => {
     const [hrRes, csRes] = await Promise.all([
-      portalApiJson<{ contracts: ReturnType<typeof hrService.getState>['contracts'] }>('/api/hr/state'),
-      portalApiJson<{ policies: ReturnType<typeof campusServicesService.getState>['policies'] }>('/api/campus-services/state'),
+      portalApiJson<{ contracts: HrContractItem[] }>('/api/hr/state'),
+      portalApiJson<{ policies: CampusPolicyItem[] }>('/api/campus-services/state'),
     ]);
-    if (hrRes.ok && hrRes.data) setServerContracts(hrRes.data.contracts);
-    if (csRes.ok && csRes.data) setServerPolicies(csRes.data.policies);
+    if (hrRes.ok && hrRes.data) setServerContracts(hrRes.data.contracts ?? []);
+    if (csRes.ok && csRes.data) setServerPolicies(csRes.data.policies ?? []);
   };
 
   useEffect(() => {
     if (!hasStaffPermission(user.permissions, 'principal.approvals.manage')) return;
     let active = true;
+    setLoading(true);
     Promise.all([
-      portalApiJson<{ contracts: ReturnType<typeof hrService.getState>['contracts'] }>('/api/hr/state'),
-      portalApiJson<{ policies: ReturnType<typeof campusServicesService.getState>['policies'] }>('/api/campus-services/state'),
-    ]).then(([hrRes, csRes]) => {
-      if (!active) return;
-      if (hrRes.ok && hrRes.data) setServerContracts(hrRes.data.contracts);
-      if (csRes.ok && csRes.data) setServerPolicies(csRes.data.policies);
-    });
+      portalApiJson<{ contracts: HrContractItem[] }>('/api/hr/state'),
+      portalApiJson<{ policies: CampusPolicyItem[] }>('/api/campus-services/state'),
+    ])
+      .then(([hrRes, csRes]) => {
+        if (!active) return;
+        if (hrRes.ok && hrRes.data) setServerContracts(hrRes.data.contracts ?? []);
+        if (csRes.ok && csRes.data) setServerPolicies(csRes.data.policies ?? []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -443,10 +540,8 @@ export function StaffExecutiveApprovalsView({
     );
   }
 
-  const hrContracts = serverContracts ?? hrService.getState().contracts;
-  const pendingContracts = hrContracts.filter((c) => c.status === 'SUBMITTED');
-  const csPolicies = serverPolicies ?? campusServicesService.getState().policies;
-  const pendingPolicies = csPolicies.filter((p) => p.status === 'PENDING_APPROVAL');
+  const pendingContracts = serverContracts.filter((c) => c.status === 'SUBMITTED');
+  const pendingPolicies = serverPolicies.filter((p) => p.status === 'PENDING_APPROVAL');
 
   return (
     <div className="space-y-6">
@@ -467,7 +562,11 @@ export function StaffExecutiveApprovalsView({
           <h2 className="text-base font-bold text-[#102D50] dark:text-white">
             Submitted HR Contracts ({pendingContracts.length})
           </h2>
-          {pendingContracts.length === 0 ? (
+          {loading ? (
+            <p className="py-6 text-sm text-slate-500 dark:text-slate-400">
+              Loading submitted contracts...
+            </p>
+          ) : pendingContracts.length === 0 ? (
             <p className="py-6 text-sm text-slate-500 dark:text-slate-400">
               No employment contracts awaiting independent review.
             </p>
@@ -490,28 +589,16 @@ export function StaffExecutiveApprovalsView({
                   <StaffButton
                     variant="success"
                     onClick={async () => {
-                      if (serverContracts !== null) {
-                        const res = await portalApiJson(`/api/hr/contracts/${c.id}/review`, {
-                          method: 'POST',
-                          body: { decision: 'APPROVE', note: 'Approved by Office of the Principal.' },
-                        });
-                        if (res.ok) {
-                          await syncExecutiveQueues();
-                          setFeedback(`Approved ${c.contractNumber}.`);
-                        } else {
-                          setFeedback(res.error ?? 'Denied');
-                        }
-                        return;
-                      }
-                      const res = hrService.reviewContract({
-                        contractId: c.id,
-                        decision: 'APPROVE',
-                        reviewerUserId: user.id,
-                        reviewerName: `${user.fullName} (${user.roleTitle})`,
-                        note: 'Approved by Office of the Principal.',
+                      const res = await portalApiJson(`/api/hr/contracts/${c.id}/review`, {
+                        method: 'POST',
+                        body: { decision: 'APPROVE', note: 'Approved by Office of the Principal.' },
                       });
-                      setFeedback(res.ok ? `Approved ${c.contractNumber}.` : res.error ?? 'Denied');
-                      setTick((t) => t + 1);
+                      if (res.ok) {
+                        await syncExecutiveQueues();
+                        setFeedback(`Approved ${c.contractNumber}.`);
+                      } else {
+                        setFeedback(res.error ?? 'Denied');
+                      }
                     }}
                   >
                     Approve Contract
@@ -526,7 +613,11 @@ export function StaffExecutiveApprovalsView({
           <h2 className="text-base font-bold text-[#102D50] dark:text-white">
             Institutional Policies ({pendingPolicies.length})
           </h2>
-          {pendingPolicies.length === 0 ? (
+          {loading ? (
+            <p className="py-6 text-sm text-slate-500 dark:text-slate-400">
+              Loading institutional policies...
+            </p>
+          ) : pendingPolicies.length === 0 ? (
             <p className="py-6 text-sm text-slate-500 dark:text-slate-400">
               All pending policies have been reviewed.
             </p>
@@ -549,26 +640,16 @@ export function StaffExecutiveApprovalsView({
                 <StaffButton
                   variant="success"
                   onClick={async () => {
-                    if (serverPolicies !== null) {
-                      const res = await portalApiJson(`/api/campus-services/policies/${pol.id}/approve`, {
-                        method: 'POST',
-                        body: {},
-                      });
-                      if (res.ok) {
-                        await syncExecutiveQueues();
-                        setFeedback(`Approved policy ${pol.code}.`);
-                      } else {
-                        setFeedback(res.error ?? 'Denied');
-                      }
-                      return;
+                    const res = await portalApiJson(`/api/campus-services/policies/${pol.id}/approve`, {
+                      method: 'POST',
+                      body: {},
+                    });
+                    if (res.ok) {
+                      await syncExecutiveQueues();
+                      setFeedback(`Approved policy ${pol.code}.`);
+                    } else {
+                      setFeedback(res.error ?? 'Denied');
                     }
-                    const res = campusServicesService.approvePolicy(
-                      pol.id,
-                      user.id,
-                      `${user.fullName} (Principal)`
-                    );
-                    setFeedback(res.ok ? `Approved policy ${pol.code}.` : res.error ?? 'Denied');
-                    setTick((t) => t + 1);
                   }}
                 >
                   Approve Policy
@@ -593,15 +674,13 @@ export function StaffOperationalModuleView({
   activeCampus: string;
   onBack: () => void;
 }) {
-  const [tick, setTick] = useState(0);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('ALL');
   const [title, setTitle] = useState('');
   const [detail, setDetail] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
-  const [serverEntries, setServerEntries] = useState<StaffOperationalEntry[] | null>(null);
+  const [serverEntries, setServerEntries] = useState<StaffOperationalEntry[]>([]);
 
-  void tick;
   const cfg = OPERATIONAL_CONFIGS[path];
 
   const syncOperationsFromServer = async (category: StaffOperationalEntry['category']) => {
@@ -609,7 +688,7 @@ export function StaffOperationalModuleView({
       `/api/operations/entries?category=${encodeURIComponent(category)}`
     );
     if (res.ok && res.data) {
-      setServerEntries(res.data.entries);
+      setServerEntries(res.data.entries ?? []);
     }
   };
 
@@ -620,7 +699,7 @@ export function StaffOperationalModuleView({
       `/api/operations/entries?category=${encodeURIComponent(cfg.category)}`
     ).then((res) => {
       if (active && res.ok && res.data) {
-        setServerEntries(res.data.entries);
+        setServerEntries(res.data.entries ?? []);
       }
     });
     return () => {
@@ -651,7 +730,7 @@ export function StaffOperationalModuleView({
   const canApprove =
     Boolean(cfg.approvePermission) && hasStaffPermission(user.permissions, cfg.approvePermission);
 
-  const entries = serverEntries ?? staffPortalService.getOperationalEntries(cfg.category);
+  const entries = serverEntries;
   const filtered = entries.filter((e) => {
     const matchesQ =
       !search.trim() ||
@@ -753,26 +832,16 @@ export function StaffOperationalModuleView({
                         <button
                           type="button"
                           onClick={async () => {
-                            if (serverEntries !== null) {
-                              const res = await portalApiJson(`/api/operations/entries/${entry.id}/status`, {
-                                method: 'PATCH',
-                                body: { status: 'COMPLETED' },
-                              });
-                              if (res.ok) {
-                                await syncOperationsFromServer(cfg.category);
-                                setNotice(`${entry.reference} marked completed.`);
-                              } else {
-                                setNotice(res.error ?? 'Failed to update status.');
-                              }
-                              return;
+                            const res = await portalApiJson(`/api/operations/entries/${entry.id}/status`, {
+                              method: 'PATCH',
+                              body: { status: 'COMPLETED' },
+                            });
+                            if (res.ok) {
+                              await syncOperationsFromServer(cfg.category);
+                              setNotice(`${entry.reference} marked completed.`);
+                            } else {
+                              setNotice(res.error ?? 'Failed to update status.');
                             }
-                            staffPortalService.updateOperationalEntryStatus(
-                              entry.id,
-                              'COMPLETED',
-                              user.role
-                            );
-                            setNotice(`${entry.reference} marked completed.`);
-                            setTick((t) => t + 1);
                           }}
                           className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                         >
@@ -781,26 +850,16 @@ export function StaffOperationalModuleView({
                         <button
                           type="button"
                           onClick={async () => {
-                            if (serverEntries !== null) {
-                              const res = await portalApiJson(`/api/operations/entries/${entry.id}/status`, {
-                                method: 'PATCH',
-                                body: { status: 'REJECTED' },
-                              });
-                              if (res.ok) {
-                                await syncOperationsFromServer(cfg.category);
-                                setNotice(`${entry.reference} rejected.`);
-                              } else {
-                                setNotice(res.error ?? 'Failed to update status.');
-                              }
-                              return;
+                            const res = await portalApiJson(`/api/operations/entries/${entry.id}/status`, {
+                              method: 'PATCH',
+                              body: { status: 'REJECTED' },
+                            });
+                            if (res.ok) {
+                              await syncOperationsFromServer(cfg.category);
+                              setNotice(`${entry.reference} rejected.`);
+                            } else {
+                              setNotice(res.error ?? 'Failed to update status.');
                             }
-                            staffPortalService.updateOperationalEntryStatus(
-                              entry.id,
-                              'REJECTED',
-                              user.role
-                            );
-                            setNotice(`${entry.reference} rejected.`);
-                            setTick((t) => t + 1);
                           }}
                           className="inline-flex items-center gap-1 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-300"
                         >
@@ -843,38 +902,20 @@ export function StaffOperationalModuleView({
               </label>
               <StaffButton
                 onClick={async () => {
-                  if (serverEntries !== null) {
-                    const res = await portalApiJson('/api/operations/entries', {
-                      method: 'POST',
-                      body: {
-                        category: cfg.category,
-                        title,
-                        detail,
-                        campus: activeCampus,
-                      },
-                    });
-                    if (res.ok) {
-                      setTitle('');
-                      setDetail('');
-                      await syncOperationsFromServer(cfg.category);
-                      setNotice('Entry recorded in server operational register.');
-                    } else {
-                      setNotice(res.error ?? 'Failed to add entry.');
-                    }
-                    return;
-                  }
-                  const res = staffPortalService.addOperationalEntry({
-                    role: user.role,
-                    category: cfg.category,
-                    title,
-                    detail,
-                    campus: activeCampus,
+                  const res = await portalApiJson('/api/operations/entries', {
+                    method: 'POST',
+                    body: {
+                      category: cfg.category,
+                      title,
+                      detail,
+                      campus: activeCampus,
+                    },
                   });
                   if (res.ok) {
                     setTitle('');
                     setDetail('');
-                    setNotice('Entry recorded in operational register.');
-                    setTick((t) => t + 1);
+                    await syncOperationsFromServer(cfg.category);
+                    setNotice('Entry recorded in server operational register.');
                   } else {
                     setNotice(res.error ?? 'Failed to add entry.');
                   }

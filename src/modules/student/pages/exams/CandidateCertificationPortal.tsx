@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -25,7 +25,7 @@ import {
   resumeServerSecureExamSession,
 } from '../../exams/secure/secureExamData';
 import type { ExamSession } from '../../exams/secure/examTypes';
-import { studentPortalService } from '../../../../services/studentPortalService';
+import { AuthContext } from '../../../../auth/AuthProvider';
 import CandidateMultiBodyViews from './CandidateMultiBodyViews';
 
 export type CandidateHubTab =
@@ -63,6 +63,7 @@ export default function CandidateCertificationPortal({
   onNotify,
   onLaunchSecureExam,
 }: CandidateCertificationPortalProps) {
+  const auth = useContext(AuthContext);
   const [activeTab, setActiveTab] = useState<CandidateHubTab>(initialTab);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -150,10 +151,9 @@ export default function CandidateCertificationPortal({
 
       // Launch into existing SecureExamPage + SecureExamLayout
       if (onLaunchSecureExam) {
-        const profile = studentPortalService.getState().profile;
         const candidate = {
-          name: data?.candidate?.studentName || profile.fullName,
-          regNo: data?.candidate?.studentRegNo || profile.registrationNumber,
+          name: data?.candidate?.studentName || auth?.user?.fullName || 'Candidate',
+          regNo: data?.candidate?.studentRegNo || auth?.user?.registrationNumber || '',
         };
         const { items, serverBacked } = await fetchAvailableSecureExams();
         const match =

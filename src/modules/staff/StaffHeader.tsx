@@ -32,8 +32,21 @@ import {
   type NavNode,
 } from '../../config/navigationTree';
 import { hasStaffPermission, type StaffRole } from '../../config/staff-navigation';
-import { engagementService } from '../../services/engagementService';
-import { staffPortalService } from '../../services/staffPortalService';
+
+interface HeaderNotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  readAt?: string | null;
+  createdAt?: string;
+}
+
+interface HeaderTaskItem {
+  id: string;
+  title: string;
+  description: string;
+  status: string;
+}
 
 interface Props {
   staffName: string;
@@ -96,6 +109,9 @@ export default function StaffHeader({
   const [extendingSession, setExtendingSession] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  const [notifications, setNotifications] = useState<HeaderNotificationItem[]>([]);
+  const [serverTasks, setServerTasks] = useState<HeaderTaskItem[]>([]);
+
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(timer);
@@ -115,9 +131,35 @@ export default function StaffHeader({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  void notifRefreshTick;
-  const engagement = engagementService.getState();
-  const unreadNotifs = engagement.notifications.filter((n) => !n.read);
+  useEffect(() => {
+    if (staffRole === 'UNCONFIGURED') {
+      setNotifications([]);
+      setServerTasks([]);
+      return;
+    }
+    let active = true;
+    Promise.all([
+      fetch('/api/notifications?archived=false', { credentials: 'include' })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+      fetch('/api/staff/tasks?pageSize=50', { credentials: 'include' })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+    ]).then(([notifJson, taskJson]) => {
+      if (!active) return;
+      if (notifJson?.success && Array.isArray(notifJson.data?.items)) {
+        setNotifications(notifJson.data.items);
+      }
+      if (taskJson?.success && Array.isArray(taskJson.data?.items)) {
+        setServerTasks(taskJson.data.items);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [staffRole, notifRefreshTick]);
+
+  const unreadNotifs = notifications.filter((n) => !n.readAt);
 
   const navCatalog = useMemo(() => {
     if (permittedItems && permittedItems.length > 0) return permittedItems;
@@ -168,8 +210,7 @@ export default function StaffHeader({
         path: item.path,
       }));
 
-    const taskMatches = staffPortalService
-      .getTasksForRole(staffRole)
+    const taskMatches = serverTasks
       .filter(
         (t) =>
           t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)
@@ -182,7 +223,7 @@ export default function StaffHeader({
       }));
 
     return [...navMatches, ...taskMatches].slice(0, 7);
-  }, [searchQuery, staffRole, navCatalog]);
+  }, [searchQuery, staffRole, navCatalog, serverTasks]);
 
   const remainingSessionMinutes = useMemo(() => {
     if (!sessionExpiresAt) return null;
@@ -548,8 +589,16 @@ export default function StaffHeader({
                     <button
                       type="button"
                       onClick={() => {
-                        engagementService.markAllRead();
-                        setNotifRefreshTick((t) => t + 1);
+                        void fetch('/api/notifications/read-all', {
+                          method: 'POST',
+                          credentials: 'include',
+                        }).then(() => {
+                          const nowIso = new Date().toISOString();
+                          setNotifications((prev) =>
+                            prev.map((item) => ({ ...item, readAt: item.readAt ?? nowIso }))
+                          );
+                          setNotifRefreshTick((t) => t + 1);
+                        });
                       }}
                       className="text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 hover:underline"
                     >
@@ -558,30 +607,52 @@ export default function StaffHeader({
                   )}
                 </div>
                 <div className="max-h-60 space-y-2 overflow-y-auto">
-                  {engagement.notifications.slice(0, 4).map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => {
-                        engagementService.markNotificationRead(n.id);
-                        setNotifRefreshTick((t) => t + 1);
-                        setNotifOpen(false);
-                        onNavigate('/staff/notifications');
-                      }}
-                      className={`block w-full rounded-lg border p-2.5 text-left transition-colors ${
-                        n.read
-                          ? 'border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40'
-                          : 'border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30'
-                      }`}
-                    >
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
-                        {n.title}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
-                        {n.message}
-                      </p>
-                    </button>
-                  ))}
+                  {notifications.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No institutional notices at this time.
+                    </p>
+                  ) : (
+                    notifications.slice(0, 4).map((n) => {
+                      const isRead = Boolean(n.readAt);
+                      return (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            if (!isRead) {
+                              void fetch(`/api/notifications/${encodeURIComponent(n.id)}/read`, {
+                                method: 'POST',
+                                credentials: 'include',
+                              }).then(() => {
+                                setNotifications((prev) =>
+                                  prev.map((item) =>
+                                    item.id === n.id
+                                      ? { ...item, readAt: new Date().toISOString() }
+                                      : item
+                                  )
+                                );
+                                setNotifRefreshTick((t) => t + 1);
+                              });
+                            }
+                            setNotifOpen(false);
+                            onNavigate('/staff/notifications');
+                          }}
+                          className={`block w-full rounded-lg border p-2.5 text-left transition-colors ${
+                            isRead
+                              ? 'border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40'
+                              : 'border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30'
+                          }`}
+                        >
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                            {n.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                            {n.message}
+                          </p>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
                 <button
                   type="button"

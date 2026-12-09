@@ -359,7 +359,8 @@ test('Reception Office RBAC, visitor badges, blacklist alert override, appointme
   const overviewBody = (await overviewRes.json()) as {
     data: { kpis: { todaysVisitorsCount: number; expectedAppointmentsCount: number } };
   };
-  assert.ok(overviewBody.data.kpis.todaysVisitorsCount >= 1);
+  const initialTodaysVisitors = overviewBody.data.kpis.todaysVisitorsCount;
+  assert.ok(initialTodaysVisitors >= 0);
 
   // 4. Add watchlist blacklist entry & verify automatic 409 block until override
   const blkRes = await fetch(`${baseUrl}/api/reception/blacklist`, {
@@ -459,6 +460,15 @@ test('Reception Office RBAC, visitor badges, blacklist alert override, appointme
   };
   assert.equal(aptCheckInBody.data.appointment.status, 'CHECKED_IN');
   assert.ok(aptCheckInBody.data.visitor.badgeNumber.startsWith('HCA-VIS-'));
+
+  const afterCheckInOverviewRes = await fetch(`${baseUrl}/api/reception/overview`, {
+    headers: { Cookie: recCookie },
+  });
+  assert.equal(afterCheckInOverviewRes.status, 200);
+  const afterCheckInOverviewBody = (await afterCheckInOverviewRes.json()) as {
+    data: { kpis: { todaysVisitorsCount: number } };
+  };
+  assert.ok(afterCheckInOverviewBody.data.kpis.todaysVisitorsCount >= initialTodaysVisitors + 2);
 
   // 7. Enquiry logging, routing, and resolution
   const enqRes = await fetch(`${baseUrl}/api/reception/enquiries`, {

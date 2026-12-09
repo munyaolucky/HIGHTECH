@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { StudentPortalSection } from '../../services/studentPortalService';
+import type { StudentPortalSection } from '../../types/studentPortal';
 
 export type SkeletonRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full';
 

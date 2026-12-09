@@ -97,6 +97,7 @@ import {
   DashboardLoading,
 } from './components/DashboardStates';
 import StaffAdminDashboard from './components/StaffAdminDashboard';
+import ServerHealthBanner from './components/ServerHealthBanner';
 import {
   StaffActivityPanel,
   StaffButton,
@@ -1639,6 +1640,9 @@ export default function StaffDashboardRouter({
 
   return (
     <div className="space-y-6">
+      {(isSuperAdmin || user.role === 'ADMIN' || user.role === 'PRINCIPAL') && (
+        <ServerHealthBanner />
+      )}
       <StaffPageHeader
         title={`Welcome, ${dashboardData.staff.fullName}`}
         description={`${config.title} · ${config.description}`}

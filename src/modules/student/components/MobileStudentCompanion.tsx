@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import {
   Bell,
   BookOpen,
   CalendarDays,
-  CheckCircle2,
   ChevronRight,
   Clock,
   CreditCard,
@@ -13,7 +12,6 @@ import {
   GraduationCap,
   Headphones,
   Laptop,
-  PlayCircle,
   QrCode,
   Search,
   Send,
@@ -21,16 +19,12 @@ import {
   Smartphone,
   UploadCloud,
 } from 'lucide-react';
-import { aiSupportCentreService } from '../../../services/aiSupportCentreService';
-import { collegeErpService } from '../../../services/collegeErpService';
-import { engagementService } from '../../../services/engagementService';
-import { examAssessmentService } from '../../../services/examAssessmentService';
-import {
-  downloadStudentDocument,
-  studentPortalService,
-  StudentPortalSection,
-} from '../../../services/studentPortalService';
-import { SupportTicketCategory } from '../../../types/aiSupportCentre';
+import { AuthContext } from '../../../auth/AuthProvider';
+import { Phase4ModuleSkeleton } from '../../../components/ui/PortalUI';
+import { downloadStudentDocument } from '../../../lib/download';
+import type { StudentPortalSection } from '../../../types/studentPortal';
+import type { SupportTicketCategory } from '../../../types/aiSupportCentre';
+import { getMyRegisteredUnits } from '../services/studentAcademicApi';
 import StudentEventsPanel from './StudentEventsPanel';
 
 export type MobileCompanionTab =
@@ -53,11 +47,11 @@ interface MobileStudentCompanionProps {
 }
 
 const WEEK_DAYS = [
-  { key: 'Monday', short: 'MON', dateNum: '17' },
-  { key: 'Tuesday', short: 'TUE', dateNum: '18' },
-  { key: 'Wednesday', short: 'WED', dateNum: '19' },
-  { key: 'Thursday', short: 'THU', dateNum: '20' },
-  { key: 'Friday', short: 'FRI', dateNum: '21' },
+  { key: 'Monday', short: 'MON' },
+  { key: 'Tuesday', short: 'TUE' },
+  { key: 'Wednesday', short: 'WED' },
+  { key: 'Thursday', short: 'THU' },
+  { key: 'Friday', short: 'FRI' },
 ];
 
 const COMPANION_TABS: {
@@ -134,6 +128,14 @@ function RingStat({
   );
 }
 
+interface LiveNotificationItem {
+  id: string;
+  category: string;
+  title: string;
+  message: string;
+  readAt: string | null;
+}
+
 export default function MobileStudentCompanion({
   headerBlock,
   initialTab = 'today',
@@ -142,62 +144,264 @@ export default function MobileStudentCompanion({
   onRefresh,
   onSwitchPortal,
 }: MobileStudentCompanionProps) {
+  const authUser = useContext(AuthContext)?.user ?? null;
   const [activeTab, setActiveTab] = useState<MobileCompanionTab>(initialTab);
-  const state = studentPortalService.getState();
-  const fin = studentPortalService.getFinancialSummary();
-  const resources = studentPortalService.getStaticResources();
-  const engState = engagementService.getState();
-  const profile = state.profile;
-  const regNo = profile.registrationNumber;
+  const [loading, setLoading] = useState(() => typeof window !== 'undefined');
+
+  const [studentInfo, setStudentInfo] = useState({
+    fullName: authUser?.fullName ?? '',
+    regNo: authUser?.registrationNumber ?? '',
+    programme: '',
+    campus: '',
+    status: '',
+    email: authUser?.email ?? '',
+    phone: '',
+  });
+  const [feeSummary, setFeeSummary] = useState({
+    totalFees: 0,
+    totalPaid: 0,
+    balance: 0,
+    percentPaid: 0,
+    examCleared: false,
+  });
+  const [payments, setPayments] = useState<
+    { id: string; receiptNumber: string; amount: number }[]
+  >([]);
+  const [progressStats, setProgressStats] = useState({
+    gpa: 0,
+    attendanceRatePct: 0,
+    registeredUnitsCount: 0,
+  });
+  const [unitsList, setUnitsList] = useState<{ code: string; title: string }[]>([]);
+  const [timetableSlots, setTimetableSlots] = useState<
+    { id: string; unitCode: string; unitTitle: string; dayOfWeek: string; startTime: string; endTime: string; roomName: string }[]
+  >([]);
+  const [assessments, setAssessments] = useState<
+    { id: string; unitCode: string; title: string; kind: string; durationMinutes: number | null; status: string; endsAt: string | null }[]
+  >([]);
+  const [examTimetable, setExamTimetable] = useState<
+    { id: string; moduleCode: string; examBody: string; title: string; scheduledDate: string; startTime: string; room: string }[]
+  >([]);
+  const [books, setBooks] = useState<
+    { id: string; barcode: string; title: string; author: string; category: string; availableCopies: number }[]
+  >([]);
+  const [myLoansCount, setMyLoansCount] = useState(0);
+  const [reservedBarcodes, setReservedBarcodes] = useState<string[]>([]);
+  const [elearningDocs, setElearningDocs] = useState<
+    { id: string; title: string; courseOrClass?: string; ownerName?: string; fileName?: string }[]
+  >([]);
+  const [uploadedDocs, setUploadedDocs] = useState<
+    { id: string; title: string; category: string; status: string }[]
+  >([]);
+  const [myTickets, setMyTickets] = useState<
+    { id: string; ticketRef: string; status: string; subject: string; description: string }[]
+  >([]);
+  const [notifications, setNotifications] = useState<LiveNotificationItem[]>([]);
 
   // Today & QR Check-in
   const [selectedDay, setSelectedDay] = useState<string>('Monday');
-  const [qrUnit, setQrUnit] = useState(state.units[0]?.code ?? 'CSC 301');
+  const [qrUnit, setQrUnit] = useState('');
   const [qrCode, setQrCode] = useState('');
+  const [qrBusy, setQrBusy] = useState(false);
 
   // Learning & Library
   const [libraryQuery, setLibraryQuery] = useState('');
+  const [reservingBarcode, setReservingBarcode] = useState<string | null>(null);
 
   // Assignments
-  const [expandedAssignmentId, setExpandedAssignmentId] = useState<string | null>(
-    state.assignments.find((a) => a.status === 'PENDING')?.id ?? null
-  );
+  const [expandedAssignmentId, setExpandedAssignmentId] = useState<string | null>(null);
   const [assignmentNote, setAssignmentNote] = useState('');
-  const [assignmentFile, setAssignmentFile] = useState<{ fileName: string; fileSize: string } | null>(null);
+  const [assignmentFile, setAssignmentFile] = useState<{
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    contentBase64?: string;
+  } | null>(null);
+  const [submittingAssignment, setSubmittingAssignment] = useState(false);
 
   // Documents upload
-  const [docType, setDocType] = useState('KCSE Result Slip / Certificate');
-  const [docFileName, setDocFileName] = useState('');
-  const [docFileSize, setDocFileSize] = useState<string | undefined>(undefined);
+  const [docType, setDocType] = useState('ADMISSION_LETTER');
+  const [docFile, setDocFile] = useState<{
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    contentBase64?: string;
+  } | null>(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
 
   // Support
   const [supportCategory, setSupportCategory] = useState<SupportTicketCategory>('PORTAL_TECH');
   const [supportSubject, setSupportSubject] = useState('');
   const [supportDesc, setSupportDesc] = useState('');
+  const [submittingTicket, setSubmittingTicket] = useState(false);
 
   // Notifications & M-Pesa
   const [alertsFilter, setAlertsFilter] = useState<'ALL' | 'UNREAD'>('ALL');
-  const [mpesaPhone, setMpesaPhone] = useState('0712345678');
-  const [mpesaAmount, setMpesaAmount] = useState(String(fin.balance > 0 ? fin.balance : 5000));
+  const [mpesaPhone, setMpesaPhone] = useState('');
+  const [mpesaAmount, setMpesaAmount] = useState('');
   const [mpesaBusy, setMpesaBusy] = useState(false);
 
-  const unreadAlerts = engState.notifications.filter((n) => !n.read);
-  const dayClasses = state.units.filter((u) => u.day === selectedDay);
-  const erpBooks = collegeErpService.getState().books;
-  const myLoans = collegeErpService.getLoansForStudent(regNo);
-  const myTickets = aiSupportCentreService.getState().tickets.filter((t) => t.requesterUserId === 'stu-001');
-  const assessments = examAssessmentService.getState().assessments;
+  const loadCompanionData = useCallback(async () => {
+    if (typeof fetch !== 'function') {
+      setLoading(false);
+      return;
+    }
+    try {
+      const [
+        sisRes,
+        feeRes,
+        paymentsRes,
+        progRes,
+        ttRes,
+        asmRes,
+        exTtRes,
+        unitsData,
+        libRes,
+        docsRes,
+        supRes,
+        notifRes,
+      ] = await Promise.all([
+        fetch('/api/sis/students/me', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/student/fees/overview', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/student/fees/payments', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/student/academic/progress', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/student/academic/timetable', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/student/academic/assessments', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/student/academic/exam-timetable', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        getMyRegisteredUnits().catch(() => null),
+        fetch('/api/library/state', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/documents?pageSize=50', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/support/state', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/notifications', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
 
-  const filteredBooks = erpBooks.filter(
+      const sisProfile = sisRes?.data?.profile;
+      const phone = String(sisProfile?.phoneNumber ?? '');
+      setStudentInfo({
+        fullName: String(
+          sisProfile?.fullName ?? unitsData?.student?.fullName ?? authUser?.fullName ?? ''
+        ),
+        regNo: String(
+          sisProfile?.registrationNumber ??
+            unitsData?.student?.registrationNumber ??
+            authUser?.registrationNumber ??
+            ''
+        ),
+        programme: String(sisProfile?.programmeName ?? unitsData?.student?.programmeName ?? ''),
+        campus: String(sisProfile?.campusName ?? unitsData?.student?.campusName ?? ''),
+        status: String(sisProfile?.status ?? unitsData?.student?.studentStatus ?? 'ACTIVE'),
+        email: String(sisProfile?.email ?? authUser?.email ?? ''),
+        phone,
+      });
+      if (phone) {
+        setMpesaPhone((prev) => prev || phone);
+      }
+
+      const feeData = feeRes?.data ?? {};
+      const bal = Number(feeData.outstandingBalance ?? 0);
+      setFeeSummary({
+        totalFees: Number(feeData.totalFees ?? 0),
+        totalPaid: Number(feeData.totalPaid ?? 0),
+        balance: bal,
+        percentPaid: Number(feeData.progressPercent ?? 0),
+        examCleared:
+          String(feeData.clearanceStatus?.exam ?? '').toUpperCase() === 'CLEARED' || bal === 0,
+      });
+      setMpesaAmount((prev) => prev || (bal > 0 ? String(bal) : '1000'));
+
+      const pList = Array.isArray(paymentsRes?.data?.payments)
+        ? paymentsRes.data.payments
+        : Array.isArray(paymentsRes?.data)
+        ? paymentsRes.data
+        : [];
+      setPayments(pList);
+
+      const progData = progRes?.data ?? {};
+      const approvedUnits = (unitsData?.registrations ?? [])
+        .filter((r) => r.approvalStatus === 'APPROVED')
+        .flatMap((r) => r.units);
+      setUnitsList(approvedUnits.map((u) => ({ code: u.code, title: u.title })));
+      if (approvedUnits[0]?.code) {
+        setQrUnit((prev) => prev || approvedUnits[0].code);
+      }
+      setProgressStats({
+        gpa: Number(progData.gpa ?? 0),
+        attendanceRatePct: Number(progData.attendanceRatePct ?? 0),
+        registeredUnitsCount: Number(progData.registeredUnitsCount ?? approvedUnits.length),
+      });
+
+      setTimetableSlots(Array.isArray(ttRes?.data?.slots) ? ttRes.data.slots : []);
+      setAssessments(Array.isArray(asmRes?.data?.assessments) ? asmRes.data.assessments : []);
+      setExamTimetable(Array.isArray(exTtRes?.data?.entries) ? exTtRes.data.entries : []);
+
+      const libData = libRes?.data ?? {};
+      setBooks(Array.isArray(libData.books) ? libData.books : []);
+      setMyLoansCount(Array.isArray(libData.loans) ? libData.loans.length : 0);
+      setReservedBarcodes(
+        Array.isArray(libData.reservations)
+          ? (libData.reservations as { barcode: string }[]).map((r) => r.barcode)
+          : []
+      );
+
+      const allDocs = docsRes?.data?.items ?? docsRes?.data ?? [];
+      if (Array.isArray(allDocs)) {
+        setElearningDocs(
+          allDocs.filter(
+            (d: { category?: string }) =>
+              d.category === 'LECTURE_NOTE' || d.category === 'PRACTICAL_PROJECT_FILE'
+          )
+        );
+        setUploadedDocs(allDocs);
+      }
+
+      setMyTickets(Array.isArray(supRes?.data?.tickets) ? supRes.data.tickets : []);
+      setNotifications(Array.isArray(notifRes?.data?.items) ? notifRes.data.items : []);
+    } finally {
+      setLoading(false);
+    }
+  }, [authUser?.email, authUser?.fullName, authUser?.registrationNumber]);
+
+  useEffect(() => {
+    void loadCompanionData();
+  }, [loadCompanionData]);
+
+  const unreadAlerts = notifications.filter((n) => !n.readAt);
+  const filteredNotifications = alertsFilter === 'UNREAD' ? unreadAlerts : notifications;
+  const dayClasses = timetableSlots.filter(
+    (s) => s.dayOfWeek.toLowerCase() === selectedDay.toLowerCase()
+  );
+  const pendingAssessments = assessments.filter(
+    (a) => a.status !== 'COMPLETED' && a.status !== 'SUBMITTED' && a.status !== 'GRADED'
+  );
+  const filteredBooks = books.filter(
     (b) =>
       !libraryQuery.trim() ||
       b.title.toLowerCase().includes(libraryQuery.toLowerCase()) ||
       b.author.toLowerCase().includes(libraryQuery.toLowerCase()) ||
       b.category.toLowerCase().includes(libraryQuery.toLowerCase())
   );
-
-  const filteredNotifications =
-    alertsFilter === 'UNREAD' ? unreadAlerts : engState.notifications;
 
   const resolveNotificationTarget = (category: string, title: string): StudentPortalSection => {
     const t = title.toLowerCase();
@@ -209,6 +413,29 @@ export default function MobileStudentCompanion({
     return 'timetable';
   };
 
+  const readFileAsBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result ?? '');
+        const idx = result.indexOf('base64,');
+        resolve(idx >= 0 ? result.slice(idx + 7) : result);
+      };
+      reader.onerror = () => reject(new Error('Could not read file.'));
+      reader.readAsDataURL(file);
+    });
+
+  if (loading) {
+    return (
+      <div className="space-y-5">
+        {headerBlock}
+        <Phase4ModuleSkeleton section="mobile-companion" />
+      </div>
+    );
+  }
+
+  const regNo = studentInfo.regNo;
+
   return (
     <div className="space-y-5">
       {headerBlock}
@@ -216,18 +443,18 @@ export default function MobileStudentCompanion({
       {/* Mobile Companion Top Summary Rings */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <RingStat
-          percent={profile.attendanceRate}
+          percent={progressStats.attendanceRatePct}
           label="Attendance"
-          valueText={`${profile.attendanceRate}% Standing`}
+          valueText={`${progressStats.attendanceRatePct}% Standing`}
           strokeClass="stroke-emerald-600 dark:stroke-emerald-400"
-          caption={profile.attendanceRate >= 75 ? '75% Exam rule met' : 'Below 75% threshold'}
+          caption={progressStats.attendanceRatePct >= 75 ? '75% Exam rule met' : 'Below 75% threshold'}
         />
         <RingStat
-          percent={fin.percentPaid}
+          percent={feeSummary.percentPaid}
           label="Fee Clearance"
-          valueText={`KES ${fin.balance.toLocaleString()}`}
+          valueText={`KES ${feeSummary.balance.toLocaleString()}`}
           strokeClass="stroke-[#1769AA] dark:stroke-blue-400"
-          caption={fin.balance === 0 ? 'Cleared for exams' : 'Pending semester balance'}
+          caption={feeSummary.balance === 0 ? 'Cleared for exams' : 'Pending semester balance'}
         />
         <div className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-4 flex items-center justify-between gap-3 shadow-2xs">
           <div>
@@ -235,10 +462,10 @@ export default function MobileStudentCompanion({
               Trimester GPA
             </span>
             <strong className="text-xl font-extrabold font-mono tabular-nums text-[var(--text-primary)]">
-              {profile.gpa.toFixed(2)}
+              {progressStats.gpa.toFixed(2)}
             </strong>
             <span className="text-[11px] text-slate-600 dark:text-slate-300 block">
-              {state.units.length} Registered Units
+              {progressStats.registeredUnitsCount} Registered Units
             </span>
           </div>
           <div className="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
@@ -254,7 +481,7 @@ export default function MobileStudentCompanion({
               {unreadAlerts.length} Unread
             </strong>
             <span className="text-[11px] text-slate-600 dark:text-slate-300 block">
-              {state.assignments.filter((a) => a.status === 'PENDING').length} pending task(s)
+              {pendingAssessments.length} pending task(s)
             </span>
           </div>
           <div className="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#102D50] dark:text-blue-300 flex items-center justify-center shrink-0">
@@ -263,7 +490,7 @@ export default function MobileStudentCompanion({
         </div>
       </div>
 
-      {/* Horizontal Touch-Sized Companion Module Switcher (44px+ hitboxes) */}
+      {/* Horizontal Touch-Sized Companion Module Switcher */}
       <div
         role="tablist"
         aria-label="Mobile student experience modules"
@@ -297,7 +524,7 @@ export default function MobileStudentCompanion({
         })}
       </div>
 
-      {/* 1. TODAY MOBILE DASHBOARD & DATE SCROLLER */}
+      {/* 1. TODAY MOBILE DASHBOARD & QR CHECK-IN */}
       {activeTab === 'today' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 space-y-4">
@@ -315,7 +542,6 @@ export default function MobileStudentCompanion({
               </button>
             </div>
 
-            {/* Horizontal Day Scroller */}
             <div className="flex items-center gap-2 overflow-x-auto scrollview-clean pb-1">
               {WEEK_DAYS.map((d) => {
                 const selected = selectedDay === d.key;
@@ -325,16 +551,13 @@ export default function MobileStudentCompanion({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setSelectedDay(d.key)}
-                    className={`min-h-[56px] min-w-[64px] px-3 py-2 rounded-2xl flex flex-col items-center justify-center gap-0.5 border transition-colors shrink-0 ${
+                    className={`min-h-[48px] min-w-[64px] px-3 py-2 rounded-2xl flex flex-col items-center justify-center border transition-colors shrink-0 ${
                       selected
                         ? 'bg-[#102D50] text-white border-[#102D50] dark:bg-[#1769AA] dark:border-[#1769AA]'
                         : 'bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700'
                     }`}
                   >
-                    <span className="text-[10px] font-bold tracking-wider">{d.short}</span>
-                    <strong className="text-sm font-extrabold font-mono tabular-nums">
-                      {d.dateNum}
-                    </strong>
+                    <span className="text-xs font-bold tracking-wider">{d.short}</span>
                   </button>
                 );
               })}
@@ -348,21 +571,21 @@ export default function MobileStudentCompanion({
               ) : (
                 dayClasses.map((u) => (
                   <button
-                    key={u.code}
+                    key={u.id}
                     type="button"
                     onClick={() => onNavigate('attendance')}
                     className="w-full min-h-[64px] py-3 px-2 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-xl transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#102D50] dark:text-blue-300 flex items-center justify-center font-mono text-xs font-extrabold shrink-0">
-                        {u.code.split(' ')[0]}
+                        {u.unitCode.split(' ')[0]}
                       </div>
                       <div className="min-w-0">
                         <strong className="text-sm text-[var(--text-primary)] block truncate">
-                          {u.code} — {u.title}
+                          {u.unitCode} — {u.unitTitle}
                         </strong>
                         <span className="text-xs text-slate-600 dark:text-slate-300 inline-flex items-center gap-2">
-                          <Clock size={12} /> {u.time} · {u.room}
+                          <Clock size={12} /> {u.startTime}–{u.endTime} · {u.roomName}
                         </span>
                       </div>
                     </div>
@@ -375,13 +598,29 @@ export default function MobileStudentCompanion({
 
           {/* Mobile Quick QR Attendance Check-In */}
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const res = studentPortalService.checkInAttendanceCode(qrUnit, qrCode);
-              if (!res.ok) return onNotify('err', res.error ?? 'Check-in failed');
-              setQrCode('');
-              onNotify('ok', `Mobile check-in recorded for ${qrUnit}.`);
-              onRefresh();
+              if (!qrCode.trim() || qrBusy) return;
+              setQrBusy(true);
+              try {
+                const res = await fetch('/api/absence/qr-checkin', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ qrToken: qrCode.trim(), unitCode: qrUnit }),
+                });
+                const json = await res.json().catch(() => null);
+                if (!res.ok || !json?.success) {
+                  onNotify('err', json?.error || 'QR check-in failed.');
+                  return;
+                }
+                setQrCode('');
+                onNotify('ok', `Mobile check-in recorded for ${json.data?.unitCode || qrUnit}.`);
+                await loadCompanionData();
+                onRefresh();
+              } finally {
+                setQrBusy(false);
+              }
             }}
             className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 space-y-3.5 text-xs"
           >
@@ -402,11 +641,15 @@ export default function MobileStudentCompanion({
                 onChange={(e) => setQrUnit(e.target.value)}
                 className="w-full min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-xl"
               >
-                {state.units.map((u) => (
-                  <option key={u.code} value={u.code}>
-                    {u.code} — {u.title}
-                  </option>
-                ))}
+                {unitsList.length === 0 ? (
+                  <option value="">No registered units loaded</option>
+                ) : (
+                  unitsList.map((u) => (
+                    <option key={u.code} value={u.code}>
+                      {u.code} — {u.title}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <div>
@@ -417,7 +660,7 @@ export default function MobileStudentCompanion({
                 id="mobile-qr-code"
                 type="text"
                 required
-                placeholder="e.g. CSC301-LAB"
+                placeholder="Enter lecturer QR session token"
                 value={qrCode}
                 onChange={(e) => setQrCode(e.target.value)}
                 className="w-full min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-xl font-mono uppercase"
@@ -425,9 +668,10 @@ export default function MobileStudentCompanion({
             </div>
             <button
               type="submit"
-              className="w-full min-h-[48px] bg-[#102D50] hover:bg-[#1769AA] text-white font-bold rounded-xl text-xs transition-colors"
+              disabled={qrBusy}
+              className="w-full min-h-[48px] bg-[#102D50] hover:bg-[#1769AA] text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-60"
             >
-              Confirm Mobile Check-In
+              {qrBusy ? 'Verifying Check-In...' : 'Confirm Mobile Check-In'}
             </button>
           </form>
         </div>
@@ -450,55 +694,50 @@ export default function MobileStudentCompanion({
                 All Notes
               </button>
             </div>
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {state.elearningMaterials.map((mat) => (
-                <div key={mat.id} className="py-3 space-y-2 text-xs">
-                  <div>
-                    <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
-                      {mat.unitCode} · {mat.format.replace('_', ' ')} · {mat.durationOrSize}
-                    </p>
-                    <strong className="text-sm text-[var(--text-primary)] block">{mat.title}</strong>
-                    <span className="text-slate-600 dark:text-slate-300">{mat.lecturerName}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+            {elearningDocs.length === 0 ? (
+              <p className="py-4 text-xs text-slate-600 dark:text-slate-300">
+                No lecture notes uploaded for your active units yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {elearningDocs.slice(0, 6).map((mat) => (
+                  <div key={mat.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                        {mat.courseOrClass || 'LECTURE NOTE'}
+                      </p>
+                      <strong className="text-sm text-[var(--text-primary)] block truncate">
+                        {mat.title}
+                      </strong>
+                      <span className="text-slate-600 dark:text-slate-300">
+                        {mat.ownerName || 'Faculty'}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
                         downloadStudentDocument(
-                          `${mat.unitCode.replace(/\s+/g, '')}_${mat.id}.txt`,
-                          `HI-TECH E-LEARNING RESOURCE\nUnit: ${mat.unitCode}\nTitle: ${mat.title}\nInstructor: ${mat.lecturerName}\n`
+                          mat.fileName || `${mat.id}.txt`,
+                          `HI-TECH E-LEARNING RESOURCE\nTitle: ${mat.title}\nUnit: ${mat.courseOrClass || 'General'}\n`
                         );
                         onNotify('ok', `Downloaded "${mat.title}".`);
                       }}
-                      className="min-h-[44px] px-3.5 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-xl font-semibold inline-flex items-center gap-1.5"
+                      className="min-h-[44px] px-3.5 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-xl font-semibold inline-flex items-center gap-1.5 shrink-0"
                     >
-                      {mat.format === 'RECORDED_CLASS' ? <PlayCircle size={15} /> : <Download size={15} />}
-                      <span>{mat.format === 'RECORDED_CLASS' ? 'Open Notes' : 'Download'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        studentPortalService.toggleELearningComplete(mat.id);
-                        onRefresh();
-                      }}
-                      className={`min-h-[44px] px-3.5 py-2 rounded-xl font-semibold inline-flex items-center gap-1.5 ${
-                        mat.completed ? 'bg-emerald-600 text-white' : 'bg-[#102D50] text-white'
-                      }`}
-                    >
-                      <CheckCircle2 size={15} />
-                      <span>{mat.completed ? 'Completed' : 'Mark Done'}</span>
+                      <Download size={15} />
+                      <span>Download</span>
                     </button>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
                 <BookOpen size={17} className="text-[#1769AA] dark:text-blue-400" />
-                <span>Mobile Library &amp; Loans ({myLoans.length})</span>
+                <span>Mobile Library &amp; Loans ({myLoansCount})</span>
               </h3>
               <button
                 type="button"
@@ -521,27 +760,44 @@ export default function MobileStudentCompanion({
             </div>
             <div className="divide-y divide-[var(--border-subtle)]">
               {filteredBooks.slice(0, 4).map((b) => {
-                const reserved = state.reservedBookIds.includes(b.id);
+                const reserved = reservedBarcodes.includes(b.barcode);
                 return (
                   <div key={b.id} className="py-3 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <strong className="text-sm text-[var(--text-primary)] block truncate">{b.title}</strong>
+                      <strong className="text-sm text-[var(--text-primary)] block truncate">
+                        {b.title}
+                      </strong>
                       <span className="text-slate-600 dark:text-slate-300 block truncate">
                         {b.author} · {b.availableCopies} copy/copies free
                       </span>
                     </div>
                     <button
                       type="button"
-                      disabled={reserved || b.availableCopies === 0}
-                      onClick={() => {
-                        const res = studentPortalService.reserveBook(b.id);
-                        if (!res.ok) return onNotify('err', res.error ?? 'Could not reserve');
-                        onNotify('ok', `Reserved "${b.title}" for mobile pickup.`);
-                        onRefresh();
+                      disabled={reserved || b.availableCopies === 0 || reservingBarcode === b.barcode}
+                      onClick={async () => {
+                        setReservingBarcode(b.barcode);
+                        try {
+                          const res = await fetch('/api/library/reservations', {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ barcode: b.barcode }),
+                          });
+                          const json = await res.json().catch(() => null);
+                          if (!res.ok || !json?.success) {
+                            onNotify('err', json?.error || 'Could not reserve book.');
+                            return;
+                          }
+                          onNotify('ok', `Reserved "${b.title}" for mobile pickup.`);
+                          await loadCompanionData();
+                          onRefresh();
+                        } finally {
+                          setReservingBarcode(null);
+                        }
                       }}
                       className="min-h-[44px] px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] disabled:opacity-50 text-white font-semibold rounded-xl shrink-0"
                     >
-                      {reserved ? 'Reserved' : 'Reserve'}
+                      {reserved ? 'Reserved' : reservingBarcode === b.barcode ? '...' : 'Reserve'}
                     </button>
                   </div>
                 );
@@ -560,106 +816,145 @@ export default function MobileStudentCompanion({
             </h3>
             <button
               type="button"
-              onClick={() => onNavigate('timetable')}
+              onClick={() => onNavigate('exams-assignments')}
               className="min-h-[44px] px-2 text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline"
             >
-              Timetable View
+              Assignments Workspace
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {state.assignments.map((asg) => {
-              const isOpen = expandedAssignmentId === asg.id;
-              return (
-                <div
-                  key={asg.id}
-                  className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3 text-xs"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
-                        {asg.unitCode} · Due {asg.dueLabel}
-                      </p>
-                      <strong className="text-sm text-[var(--text-primary)] block mt-0.5">{asg.title}</strong>
-                      <span className="text-slate-600 dark:text-slate-300">Lecturer: {asg.lecturerName}</span>
-                    </div>
-                    <span
-                      className={`font-mono font-bold shrink-0 ${
-                        asg.status === 'PENDING'
-                          ? 'text-amber-700 dark:text-amber-300'
-                          : 'text-emerald-700 dark:text-emerald-400'
-                      }`}
-                    >
-                      {asg.status}
-                    </span>
-                  </div>
-
-                  {asg.status === 'PENDING' && (
-                    <button
-                      type="button"
-                      onClick={() => setExpandedAssignmentId(isOpen ? null : asg.id)}
-                      className="w-full min-h-[44px] px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-bold rounded-xl inline-flex items-center justify-center gap-2"
-                    >
-                      <UploadCloud size={15} />
-                      <span>{isOpen ? 'Hide Upload Form' : 'Submit Assignment'}</span>
-                    </button>
-                  )}
-
-                  {isOpen && asg.status === 'PENDING' && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const res = studentPortalService.submitAssignment(
-                          asg.id,
-                          assignmentNote,
-                          assignmentFile ?? undefined
-                        );
-                        if (!res.ok) return onNotify('err', res.error ?? 'Submission failed');
-                        setExpandedAssignmentId(null);
-                        setAssignmentNote('');
-                        setAssignmentFile(null);
-                        onNotify('ok', `Submitted "${asg.title}" from mobile workspace.`);
-                        onRefresh();
-                      }}
-                      className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-700"
-                    >
-                      <input
-                        type="text"
-                        placeholder="Lab notes or Git link..."
-                        aria-label="Mobile assignment submission note"
-                        value={assignmentNote}
-                        onChange={(e) => setAssignmentNote(e.target.value)}
-                        className="w-full min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-xl"
-                      />
-                      <label className="w-full min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer">
-                        <UploadCloud size={15} aria-hidden="true" />
-                        <span>{assignmentFile ? assignmentFile.fileName : 'Attach Lab / PDF File'}</span>
-                        <input
-                          type="file"
-                          accept=".pdf,.doc,.docx,.zip,.txt,.png,.jpg"
-                          className="sr-only"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            const sizeLabel =
-                              f.size >= 1024 * 1024
-                                ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-                                : `${Math.max(1, Math.round(f.size / 1024))} KB`;
-                            setAssignmentFile({ fileName: f.name, fileSize: sizeLabel });
-                          }}
-                        />
-                      </label>
-                      <button
-                        type="submit"
-                        className="w-full min-h-[44px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+          {assessments.length === 0 ? (
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              No active assignments or coursework tasks are posted right now.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {assessments.map((asg) => {
+                const isOpen = expandedAssignmentId === asg.id;
+                const isPending =
+                  asg.status !== 'COMPLETED' && asg.status !== 'SUBMITTED' && asg.status !== 'GRADED';
+                return (
+                  <div
+                    key={asg.id}
+                    className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                          {asg.unitCode} · {asg.endsAt ? `Due ${asg.endsAt.slice(0, 10)}` : asg.kind}
+                        </p>
+                        <strong className="text-sm text-[var(--text-primary)] block mt-0.5">
+                          {asg.title}
+                        </strong>
+                      </div>
+                      <span
+                        className={`font-mono font-bold shrink-0 ${
+                          isPending
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
                       >
-                        Confirm Submission
+                        {asg.status}
+                      </span>
+                    </div>
+
+                    {isPending && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAssignmentId(isOpen ? null : asg.id)}
+                        className="w-full min-h-[44px] px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-bold rounded-xl inline-flex items-center justify-center gap-2"
+                      >
+                        <UploadCloud size={15} />
+                        <span>{isOpen ? 'Hide Upload Form' : 'Submit Assignment'}</span>
                       </button>
-                    </form>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                    )}
+
+                    {isOpen && isPending && (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!assignmentFile && !assignmentNote.trim()) {
+                            onNotify('err', 'Attach a file or enter a submission note.');
+                            return;
+                          }
+                          setSubmittingAssignment(true);
+                          try {
+                            const res = await fetch('/api/documents/upload', {
+                              method: 'POST',
+                              credentials: 'include',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                title: `${asg.unitCode} Submission: ${asg.title}`,
+                                fileName: assignmentFile?.fileName || `${asg.unitCode}_note.txt`,
+                                mimeType: assignmentFile?.mimeType || 'text/plain',
+                                sizeBytes: assignmentFile?.sizeBytes || Math.max(128, assignmentNote.length),
+                                contentBase64: assignmentFile?.contentBase64,
+                                category: 'ASSIGNMENT_SUBMISSION',
+                                courseOrClass: asg.unitCode,
+                                relatedEntityType: 'ASSESSMENT',
+                                relatedEntityId: asg.id,
+                                description: assignmentNote.trim(),
+                                submitNow: true,
+                              }),
+                            });
+                            const json = await res.json().catch(() => null);
+                            if (!res.ok || !json?.success) {
+                              onNotify('err', json?.error || 'Submission failed.');
+                              return;
+                            }
+                            setExpandedAssignmentId(null);
+                            setAssignmentNote('');
+                            setAssignmentFile(null);
+                            onNotify('ok', `Submitted "${asg.title}" from mobile workspace.`);
+                            await loadCompanionData();
+                            onRefresh();
+                          } finally {
+                            setSubmittingAssignment(false);
+                          }
+                        }}
+                        className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-700"
+                      >
+                        <input
+                          type="text"
+                          placeholder="Lab notes or Git link..."
+                          aria-label="Mobile assignment submission note"
+                          value={assignmentNote}
+                          onChange={(e) => setAssignmentNote(e.target.value)}
+                          className="w-full min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-xl"
+                        />
+                        <label className="w-full min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer">
+                          <UploadCloud size={15} aria-hidden="true" />
+                          <span>{assignmentFile ? assignmentFile.fileName : 'Attach Lab / PDF File'}</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.doc,.docx,.zip,.txt,.png,.jpg"
+                            className="sr-only"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const contentBase64 = await readFileAsBase64(f).catch(() => undefined);
+                              setAssignmentFile({
+                                fileName: f.name,
+                                mimeType: f.type || 'application/pdf',
+                                sizeBytes: f.size,
+                                contentBase64,
+                              });
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="submit"
+                          disabled={submittingAssignment}
+                          className="w-full min-h-[44px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl disabled:opacity-60"
+                        >
+                          {submittingAssignment ? 'Uploading...' : 'Confirm Submission'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -673,23 +968,23 @@ export default function MobileStudentCompanion({
             {[
               {
                 title: 'Official Admission Letter',
-                file: `Admission_Letter_${regNo.replace(/\//g, '_')}.txt`,
-                body: `HI-TECH COLLEGE ADMISSION LETTER\nStudent: ${profile.fullName}\nReg No: ${regNo}\nProgramme: ${profile.programme}\nStatus: ${profile.status}\n`,
+                file: `Admission_Letter_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
+                body: `HI-TECH COLLEGE ADMISSION LETTER\nStudent: ${studentInfo.fullName}\nReg No: ${regNo}\nProgramme: ${studentInfo.programme}\nStatus: ${studentInfo.status}\n`,
               },
               {
                 title: 'Official Academic Transcript',
-                file: `Official_Transcript_${regNo.replace(/\//g, '_')}.txt`,
-                body: `HI-TECH COLLEGE OFFICIAL TRANSCRIPT\nStudent: ${profile.fullName} (${regNo})\nCumulative GPA: ${profile.gpa.toFixed(2)}\n`,
+                file: `Official_Transcript_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
+                body: `HI-TECH COLLEGE OFFICIAL TRANSCRIPT\nStudent: ${studentInfo.fullName} (${regNo})\nCumulative GPA: ${progressStats.gpa.toFixed(2)}\n`,
               },
               {
                 title: 'Fee Statement & Clearance Summary',
-                file: `Fee_Statement_${regNo.replace(/\//g, '_')}.txt`,
-                body: `HI-TECH COLLEGE FEE STATEMENT\nBilled: KES ${fin.totalBilled}\nPaid: KES ${fin.totalPaid}\nBalance: KES ${fin.balance}\n`,
+                file: `Fee_Statement_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
+                body: `HI-TECH COLLEGE FEE STATEMENT\nBilled: KES ${feeSummary.totalFees}\nPaid: KES ${feeSummary.totalPaid}\nBalance: KES ${feeSummary.balance}\n`,
               },
               {
                 title: 'Digital Student ID Verification',
-                file: `Student_ID_${regNo.replace(/\//g, '_')}.txt`,
-                body: `HI-TECH COLLEGE DIGITAL ID\nHolder: ${profile.fullName}\nReg No: ${regNo}\nCampus: ${profile.campus}\n`,
+                file: `Student_ID_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
+                body: `HI-TECH COLLEGE DIGITAL ID\nHolder: ${studentInfo.fullName}\nReg No: ${regNo}\nCampus: ${studentInfo.campus}\n`,
               },
             ].map((doc) => (
               <button
@@ -702,7 +997,9 @@ export default function MobileStudentCompanion({
                 className="w-full min-h-[56px] p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <div className="min-w-0">
-                  <strong className="text-sm text-[var(--text-primary)] block truncate">{doc.title}</strong>
+                  <strong className="text-sm text-[var(--text-primary)] block truncate">
+                    {doc.title}
+                  </strong>
                   <span className="font-mono text-slate-600 dark:text-slate-300">{doc.file}</span>
                 </div>
                 <Download size={18} className="text-[#1769AA] dark:text-blue-400 shrink-0" />
@@ -711,19 +1008,41 @@ export default function MobileStudentCompanion({
           </div>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const res = studentPortalService.uploadOrReplaceDocument(
-                null,
-                docType,
-                docFileName,
-                docFileSize
-              );
-              if (!res.ok) return onNotify('err', res.error ?? 'Upload failed');
-              setDocFileName('');
-              setDocFileSize(undefined);
-              onNotify('ok', `Uploaded ${docType} for Registrar verification.`);
-              onRefresh();
+              if (!docFile) {
+                onNotify('err', 'Please select a document file to upload.');
+                return;
+              }
+              setUploadingDoc(true);
+              try {
+                const res = await fetch('/api/documents/upload', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    title: `${docType.replace(/_/g, ' ')} (${docFile.fileName})`,
+                    fileName: docFile.fileName,
+                    mimeType: docFile.mimeType,
+                    sizeBytes: docFile.sizeBytes,
+                    contentBase64: docFile.contentBase64,
+                    category: docType,
+                    recipientLabel: 'Academic Registry',
+                    submitNow: true,
+                  }),
+                });
+                const json = await res.json().catch(() => null);
+                if (!res.ok || !json?.success) {
+                  onNotify('err', json?.error || 'Document upload failed.');
+                  return;
+                }
+                setDocFile(null);
+                onNotify('ok', `Uploaded ${docFile.fileName} for Registrar verification.`);
+                await loadCompanionData();
+                onRefresh();
+              } finally {
+                setUploadingDoc(false);
+              }
             }}
             className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 space-y-3"
           >
@@ -745,42 +1064,44 @@ export default function MobileStudentCompanion({
               onChange={(e) => setDocType(e.target.value)}
               className="w-full min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-xl"
             >
-              <option value="KCSE Result Slip / Certificate">KCSE Result Slip / Certificate</option>
-              <option value="National ID / Birth Certificate">National ID / Birth Certificate</option>
-              <option value="Medical Clearance Form">Medical Clearance Form</option>
-              <option value="Transfer / Exemption Transcript">Transfer / Exemption Transcript</option>
+              <option value="ADMISSION_LETTER">Admission / KCSE Result Record</option>
+              <option value="STUDENT_REGISTRATION_RECORD">National ID / Registration Record</option>
+              <option value="SCHOLARSHIP_BURSARY_DOC">Scholarship / Bursary Evidence</option>
+              <option value="INDUSTRIAL_ATTACHMENT_DOC">Attachment / Transfer Document</option>
             </select>
             <label className="w-full min-h-[48px] px-3 py-2 border border-dashed border-slate-400 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer">
               <UploadCloud size={16} aria-hidden="true" />
-              <span>{docFileName ? `${docFileName} (${docFileSize})` : 'Tap to Choose PDF or Photo'}</span>
+              <span>{docFile ? docFile.fileName : 'Tap to Choose PDF or Photo'}</span>
               <input
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
                 className="sr-only"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  const sizeLabel =
-                    f.size >= 1024 * 1024
-                      ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-                      : `${Math.max(1, Math.round(f.size / 1024))} KB`;
-                  setDocFileName(f.name);
-                  setDocFileSize(sizeLabel);
+                  const contentBase64 = await readFileAsBase64(f).catch(() => undefined);
+                  setDocFile({
+                    fileName: f.name,
+                    mimeType: f.type || 'application/pdf',
+                    sizeBytes: f.size,
+                    contentBase64,
+                  });
                 }}
               />
             </label>
             <button
               type="submit"
-              className="w-full min-h-[48px] bg-[#102D50] hover:bg-[#1769AA] text-white font-bold rounded-xl"
+              disabled={uploadingDoc}
+              className="w-full min-h-[48px] bg-[#102D50] hover:bg-[#1769AA] text-white font-bold rounded-xl disabled:opacity-60"
             >
-              Submit to Registrar Queue
+              {uploadingDoc ? 'Submitting...' : 'Submit to Registrar Queue'}
             </button>
             <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-              {state.uploadedDocuments.slice(0, 3).map((d) => (
+              {uploadedDocs.slice(0, 3).map((d) => (
                 <div key={d.id} className="flex items-center justify-between gap-2">
-                  <span className="truncate font-medium text-[var(--text-primary)]">{d.docType}</span>
+                  <span className="truncate font-medium text-[var(--text-primary)]">{d.title}</span>
                   <span className="font-mono font-bold text-[#1769AA] dark:text-blue-400 shrink-0">
-                    {d.verificationStatus}
+                    {d.status}
                   </span>
                 </div>
               ))}
@@ -799,8 +1120,9 @@ export default function MobileStudentCompanion({
                 <span>Exam Eligibility &amp; Mobile CBT Access</span>
               </h3>
               <p className="text-slate-600 dark:text-slate-300">
-                Attendance: <strong className="font-mono">{profile.attendanceRate}%</strong> · Fee Clearance:{' '}
-                <strong className="font-mono">{fin.percentPaid}%</strong> (Balance KES {fin.balance.toLocaleString()})
+                Attendance: <strong className="font-mono">{progressStats.attendanceRatePct}%</strong> · Fee Clearance:{' '}
+                <strong className="font-mono">{feeSummary.percentPaid}%</strong> (Balance KES{' '}
+                {feeSummary.balance.toLocaleString()})
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -808,8 +1130,10 @@ export default function MobileStudentCompanion({
                 type="button"
                 onClick={() => {
                   downloadStudentDocument(
-                    `Exam_Permit_${regNo.replace(/\//g, '_')}.txt`,
-                    `HI-TECH COLLEGE EXAM PERMIT\nStudent: ${profile.fullName}\nReg No: ${regNo}\nCleared: ${fin.examCleared ? 'YES' : 'PENDING BALANCE'}\n`
+                    `Exam_Permit_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
+                    `HI-TECH COLLEGE EXAM PERMIT\nStudent: ${studentInfo.fullName}\nReg No: ${regNo}\nCleared: ${
+                      feeSummary.examCleared ? 'YES' : 'PENDING BALANCE'
+                    }\n`
                   );
                   onNotify('ok', 'Mobile Exam Permit downloaded.');
                 }}
@@ -837,37 +1161,44 @@ export default function MobileStudentCompanion({
               >
                 <div className="min-w-0">
                   <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
-                    {asm.unitCode} · {asm.assessmentKind} · {asm.durationMinutes} mins
+                    {asm.unitCode} · {asm.kind}
+                    {asm.durationMinutes ? ` · ${asm.durationMinutes} mins` : ''}
                   </p>
-                  <strong className="text-sm text-[var(--text-primary)] block truncate">{asm.title}</strong>
+                  <strong className="text-sm text-[var(--text-primary)] block truncate">
+                    {asm.title}
+                  </strong>
                   <span className="text-slate-600 dark:text-slate-300">Status: {asm.status}</span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => (onSwitchPortal ? onSwitchPortal('examination') : onNavigate('examinations'))}
+                  onClick={() =>
+                    onSwitchPortal ? onSwitchPortal('examination') : onNavigate('exams-online')
+                  }
                   className="min-h-[44px] px-3.5 py-2 bg-[#102D50] text-white font-semibold rounded-xl shrink-0"
                 >
                   Open
                 </button>
               </div>
             ))}
-            {resources.exams.map((ex) => (
+            {examTimetable.map((ex) => (
               <div
                 key={ex.id}
                 className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-4 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="font-mono font-bold text-slate-600 dark:text-slate-300">
-                    {ex.courseCode} · {ex.examBody}
+                    {ex.moduleCode} · {ex.examBody}
                   </p>
-                  <strong className="text-sm text-[var(--text-primary)] block truncate">{ex.courseTitle}</strong>
+                  <strong className="text-sm text-[var(--text-primary)] block truncate">
+                    {ex.title}
+                  </strong>
                   <span className="text-slate-600 dark:text-slate-300">
-                    {ex.examDate} · {ex.time} · {ex.room}
+                    {ex.scheduledDate} · {ex.startTime} · {ex.room}
                   </span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onNavigate('examinations')}
+                  onClick={() => onNavigate('exams-timetable')}
                   className="min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-semibold rounded-xl shrink-0"
                 >
                   Details
@@ -882,19 +1213,33 @@ export default function MobileStudentCompanion({
       {activeTab === 'support' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const res = aiSupportCentreService.createSupportTicket({
-                role: 'STUDENT',
-                category: supportCategory,
-                subject: supportSubject,
-                description: supportDesc,
-              });
-              if (!res.ok) return onNotify('err', res.error ?? 'Could not create ticket');
-              setSupportSubject('');
-              setSupportDesc('');
-              onNotify('ok', `Mobile support ticket ${res.ticketRef} logged.`);
-              onRefresh();
+              setSubmittingTicket(true);
+              try {
+                const res = await fetch('/api/support/tickets', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    category: supportCategory,
+                    subject: supportSubject,
+                    description: supportDesc,
+                  }),
+                });
+                const json = await res.json().catch(() => null);
+                if (!res.ok || !json?.success) {
+                  onNotify('err', json?.error || 'Could not create ticket.');
+                  return;
+                }
+                setSupportSubject('');
+                setSupportDesc('');
+                onNotify('ok', `Mobile support ticket ${json.data?.ticketRef || ''} logged.`);
+                await loadCompanionData();
+                onRefresh();
+              } finally {
+                setSubmittingTicket(false);
+              }
             }}
             className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 space-y-3"
           >
@@ -931,9 +1276,10 @@ export default function MobileStudentCompanion({
             />
             <button
               type="submit"
-              className="w-full min-h-[48px] bg-[#102D50] hover:bg-[#1769AA] text-white font-bold rounded-xl inline-flex items-center justify-center gap-2"
+              disabled={submittingTicket}
+              className="w-full min-h-[48px] bg-[#102D50] hover:bg-[#1769AA] text-white font-bold rounded-xl inline-flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              <Send size={15} /> Submit Mobile Ticket
+              <Send size={15} /> {submittingTicket ? 'Submitting...' : 'Submit Mobile Ticket'}
             </button>
           </form>
 
@@ -951,19 +1297,27 @@ export default function MobileStudentCompanion({
               </button>
             </div>
             <div className="space-y-2.5">
-              {myTickets.map((t) => (
-                <div
-                  key={t.id}
-                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1"
-                >
-                  <div className="flex justify-between font-mono text-slate-600 dark:text-slate-300">
-                    <span className="font-bold text-[#1769AA] dark:text-blue-400">{t.ticketRef}</span>
-                    <span>{t.status}</span>
+              {myTickets.length === 0 ? (
+                <p className="text-slate-600 dark:text-slate-300">No support tickets logged yet.</p>
+              ) : (
+                myTickets.map((t) => (
+                  <div
+                    key={t.id}
+                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1"
+                  >
+                    <div className="flex justify-between font-mono text-slate-600 dark:text-slate-300">
+                      <span className="font-bold text-[#1769AA] dark:text-blue-400">
+                        {t.ticketRef}
+                      </span>
+                      <span>{t.status}</span>
+                    </div>
+                    <strong className="text-[var(--text-primary)] block">{t.subject}</strong>
+                    <p className="text-slate-600 dark:text-slate-300 line-clamp-2">
+                      {t.description}
+                    </p>
                   </div>
-                  <strong className="text-[var(--text-primary)] block">{t.subject}</strong>
-                  <p className="text-slate-600 dark:text-slate-300 line-clamp-2">{t.description}</p>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -988,9 +1342,13 @@ export default function MobileStudentCompanion({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    engagementService.markAllRead();
+                  onClick={async () => {
+                    await fetch('/api/notifications/read-all', {
+                      method: 'POST',
+                      credentials: 'include',
+                    });
                     onNotify('ok', 'All mobile notifications marked read.');
+                    await loadCompanionData();
                     onRefresh();
                   }}
                   className="min-h-[44px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
@@ -1000,39 +1358,77 @@ export default function MobileStudentCompanion({
               </div>
             </div>
             <div className="divide-y divide-[var(--border-subtle)]">
-              {filteredNotifications.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => {
-                    engagementService.markNotificationRead(n.id);
-                    onRefresh();
-                    onNavigate(resolveNotificationTarget(n.category, n.title));
-                  }}
-                  className="w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-xl"
-                >
-                  <div className="min-w-0">
-                    <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">{n.category}</p>
-                    <strong className="text-sm text-[var(--text-primary)] block truncate">{n.title}</strong>
-                    <span className="text-slate-600 dark:text-slate-300 line-clamp-1">{n.message}</span>
-                  </div>
-                  <ChevronRight size={16} className="text-slate-600 dark:text-slate-300 shrink-0" />
-                </button>
-              ))}
+              {filteredNotifications.length === 0 ? (
+                <p className="py-4 text-slate-600 dark:text-slate-300">
+                  No notifications to display.
+                </p>
+              ) : (
+                filteredNotifications.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={async () => {
+                      await fetch(`/api/notifications/${n.id}/read`, {
+                        method: 'POST',
+                        credentials: 'include',
+                      }).catch(() => {});
+                      await loadCompanionData();
+                      onRefresh();
+                      onNavigate(resolveNotificationTarget(n.category, n.title));
+                    }}
+                    className="w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-xl"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                        {n.category}
+                      </p>
+                      <strong className="text-sm text-[var(--text-primary)] block truncate">
+                        {n.title}
+                      </strong>
+                      <span className="text-slate-600 dark:text-slate-300 line-clamp-1">
+                        {n.message}
+                      </span>
+                    </div>
+                    <ChevronRight size={16} className="text-slate-600 dark:text-slate-300 shrink-0" />
+                  </button>
+                ))
+              )}
             </div>
           </div>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
+              if (!mpesaPhone.trim()) {
+                onNotify('err', 'Enter your Safaricom M-Pesa phone number.');
+                return;
+              }
               setMpesaBusy(true);
-              window.setTimeout(() => {
-                const res = studentPortalService.recordMpesaPayment(mpesaPhone, Number(mpesaAmount));
-                setMpesaBusy(false);
-                if (!res.ok) return onNotify('err', res.error ?? 'M-Pesa payment failed');
-                onNotify('ok', `M-Pesa STK payment verified cleanly (${res.receiptNumber}).`);
+              try {
+                const res = await fetch('/api/student/fees/payments/mpesa/stk-push', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Idempotency-Key': `mob-${Date.now()}`,
+                  },
+                  body: JSON.stringify({
+                    phoneNumber: mpesaPhone.trim(),
+                    amount: Number(mpesaAmount),
+                  }),
+                });
+                const json = await res.json().catch(() => null);
+                if (!res.ok || !json?.success) {
+                  onNotify('err', json?.error || 'M-Pesa payment initiation failed.');
+                  return;
+                }
+                const ref = json.data?.payment?.receiptNumber || json.data?.mpesaTransaction?.checkoutRequestId || 'Queued';
+                onNotify('ok', `M-Pesa STK payment initiated (${ref}).`);
+                await loadCompanionData();
                 onRefresh();
-              }, 300);
+              } finally {
+                setMpesaBusy(false);
+              }
             }}
             className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 space-y-3.5"
           >
@@ -1042,7 +1438,7 @@ export default function MobileStudentCompanion({
                 <span>Lipa na M-Pesa Mobile Pay</span>
               </h3>
               <span className="font-mono font-bold text-[#102D50] dark:text-blue-300">
-                Bal: KES {fin.balance.toLocaleString()}
+                Bal: KES {feeSummary.balance.toLocaleString()}
               </span>
             </div>
             <div>
@@ -1053,6 +1449,7 @@ export default function MobileStudentCompanion({
                 id="mobile-mpesa-phone"
                 type="tel"
                 required
+                placeholder="e.g. 07..."
                 value={mpesaPhone}
                 onChange={(e) => setMpesaPhone(e.target.value)}
                 className="w-full min-h-[44px] px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-xl font-mono"
@@ -1080,11 +1477,11 @@ export default function MobileStudentCompanion({
               {mpesaBusy ? 'Sending STK Push...' : 'Send M-Pesa STK Push'}
             </button>
             <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-              {state.transactions.slice(0, 2).map((tx) => (
+              {payments.slice(0, 2).map((tx) => (
                 <div key={tx.id} className="flex items-center justify-between gap-2 font-mono">
                   <span className="text-[var(--text-primary)]">{tx.receiptNumber}</span>
                   <span className="text-emerald-700 dark:text-emerald-400 font-bold">
-                    KES {tx.amount.toLocaleString()}
+                    KES {Number(tx.amount).toLocaleString()}
                   </span>
                 </div>
               ))}
@@ -1095,10 +1492,10 @@ export default function MobileStudentCompanion({
 
       {activeTab === 'events' && (
         <StudentEventsPanel
-          studentName={profile.fullName}
+          studentName={studentInfo.fullName}
           registrationNumber={regNo}
-          email={state.contact.email}
-          phone={state.contact.phoneNumber}
+          email={studentInfo.email}
+          phone={studentInfo.phone}
           compact
           onNotify={onNotify}
         />

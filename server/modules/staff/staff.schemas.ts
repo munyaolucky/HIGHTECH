@@ -306,3 +306,28 @@ export function validateWorkflowDecision(body: unknown): ValidationResult<{
   }
   return { ok: true, data: { decision, comment } };
 }
+
+export function validateStaffMessageCreate(body: unknown): ValidationResult<{
+  toRole: StaffRoleCode;
+  subject: string;
+  body: string;
+}> {
+  if (!body || typeof body !== 'object') {
+    return { ok: false, error: 'Request body must be a JSON object.' };
+  }
+  const obj = body as Record<string, unknown>;
+  const toRole = String(obj.toRole ?? '').trim() as StaffRoleCode;
+  const subject = String(obj.subject ?? '').trim();
+  const messageBody = String(obj.body ?? '').trim();
+
+  if (!VALID_ROLES.has(toRole)) {
+    return { ok: false, error: 'Select a valid recipient office or staff role.' };
+  }
+  if (subject.length < 3 || subject.length > 160) {
+    return { ok: false, error: 'Subject must be between 3 and 160 characters.' };
+  }
+  if (messageBody.length < 3 || messageBody.length > 2000) {
+    return { ok: false, error: 'Message body must be between 3 and 2000 characters.' };
+  }
+  return { ok: true, data: { toRole, subject, body: messageBody } };
+}

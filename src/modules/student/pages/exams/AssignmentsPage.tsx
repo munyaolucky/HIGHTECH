@@ -1,32 +1,109 @@
-import React, { useState } from 'react';
-import { CheckCircle2, Download, FileText, UploadCloud } from 'lucide-react';
-import { PortalCard, PortalPageHeader } from '../../../../components/ui/PortalUI';
-import {
-  downloadStudentDocument,
-  studentPortalService,
-} from '../../../../services/studentPortalService';
-import { ExamWorkspaceProps, getStatusTextClasses } from './examWorkspaceUtils';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
+import { Download, FileText, RefreshCw } from 'lucide-react';
+import { AuthContext } from '../../../../auth/AuthProvider';
+import { PortalCard, PortalEmptyState, PortalPageHeader } from '../../../../components/ui/PortalUI';
+import { downloadStudentDocument } from '../../../../lib/download';
 import ModuleDocumentRepository from '../../../documents/ModuleDocumentRepository';
+import {
+  ExamWorkspaceProps,
+  examWorkspaceFetch,
+  formatCountdownLabel,
+  getStatusTextClasses,
+} from './examWorkspaceUtils';
+
+interface LiveAssessmentItem {
+  id: string;
+  code: string;
+  title: string;
+  unitCode: string;
+  subject: string;
+  kind: string;
+  assessmentMode: string;
+  durationMinutes: number | null;
+  totalMarks: number | null;
+  endsAt: string | null;
+  status: string;
+}
+
+interface AssignmentDocumentItem {
+  id: string;
+  title: string;
+  fileName: string;
+  fileSizeBytes?: number;
+  courseOrClass?: string;
+  status: string;
+  createdAt: string;
+  uploadedByName?: string;
+}
 
 export default function AssignmentsPage({
   onNavigate,
   onNotify,
-  onRefresh,
 }: ExamWorkspaceProps) {
-  const state = studentPortalService.getState();
+  const auth = useContext(AuthContext);
+  const user = auth?.user ?? null;
+  const regNo = user?.registrationNumber || 'STUDENT';
+
+  const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'SUBMITTED' | 'GRADED'>('ALL');
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [noteText, setNoteText] = useState('');
-  const [fileAttachment, setFileAttachment] = useState<{ fileName: string; fileSize: string } | null>(
-    null
-  );
+  const [assessments, setAssessments] = useState<LiveAssessmentItem[]>([]);
+  const [submissions, setSubmissions] = useState<AssignmentDocumentItem[]>([]);
 
-  const assignmentCatalogItems = state.assessments.filter(
-    (a) => a.assessmentType === 'Assignment' || a.assessmentType === 'Project'
-  );
+  const loadAssignments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [asmData, docsData] = await Promise.all([
+        examWorkspaceFetch<{ assessments?: LiveAssessmentItem[] }>(
+          '/api/student/academic/assessments'
+        ),
+        examWorkspaceFetch<{ documents?: AssignmentDocumentItem[]; items?: AssignmentDocumentItem[] }>(
+          '/api/documents?category=ASSIGNMENT_SUBMISSION&limit=100'
+        ),
+      ]);
+      setAssessments(asmData?.assessments ?? []);
+      setSubmissions(docsData?.documents ?? docsData?.items ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const filteredTasks = state.assignments.filter((asg) =>
-    filter === 'ALL' ? true : asg.status === filter
+  useEffect(() => {
+    void loadAssignments();
+  }, [loadAssignments]);
+
+  const courseworkAssessments = assessments.filter((a) => {
+    const mode = `${a.assessmentMode} ${a.kind}`.toLowerCase();
+    return (
+      a.kind !== 'CBT_EXAM' ||
+      mode.includes('assignment') ||
+      mode.includes('coursework') ||
+      mode.includes('project') ||
+      mode.includes('theory')
+    );
+  });
+
+  const normalizedTasks = courseworkAssessments.map((item) => {
+    const norm = item.status.toUpperCase();
+    const bucket: 'PENDING' | 'SUBMITTED' | 'GRADED' =
+      norm === 'RELEASED' || norm === 'MARKED' || norm === 'COMPLETED'
+        ? 'GRADED'
+        : norm === 'SUBMITTED'
+        ? 'SUBMITTED'
+        : 'PENDING';
+    const matchingUpload = submissions.find(
+      (doc) =>
+        (doc.courseOrClass ?? '').toUpperCase().includes(item.unitCode.toUpperCase()) ||
+        doc.title.toLowerCase().includes(item.unitCode.toLowerCase())
+    );
+    return {
+      ...item,
+      bucket: matchingUpload && bucket === 'PENDING' ? 'SUBMITTED' : bucket,
+      matchingUpload,
+    };
+  });
+
+  const filteredTasks = normalizedTasks.filter((t) =>
+    filter === 'ALL' ? true : t.bucket === filter
   );
 
   return (
@@ -34,8 +111,17 @@ export default function AssignmentsPage({
       <PortalPageHeader
         breadcrumbSection="Exams & Assessments · Assignments"
         title="Assignments & Coursework"
-        description="Submit assignment files, repository links, and project reports before unit deadlines."
+        description="Submit assignment files, project reports, and laboratory coursework into the audited student submission vault."
       >
+        <button
+          type="button"
+          onClick={() =>
+            void loadAssignments().then(() => onNotify('ok', 'Coursework register synchronized.'))
+          }
+          className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+        >
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Sync
+        </button>
         <button
           type="button"
           onClick={() => onNavigate('exams-assessments')}
@@ -47,102 +133,90 @@ export default function AssignmentsPage({
 
       <PortalCard
         title="Coursework & Lab Assignment Submissions"
-        description="Attach PDF/DOCX/ZIP lab reports or paste repository links."
+        description="Track unit coursework briefs and verify uploaded PDF/DOCX/ZIP submission receipts."
         action={
           <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-lg">
-            {(['ALL', 'PENDING', 'SUBMITTED', 'GRADED'] as const).map((statusKey) => (
-              <button
-                key={statusKey}
-                type="button"
-                onClick={() => setFilter(statusKey)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
-                  filter === statusKey
-                    ? 'bg-white dark:bg-slate-900 text-[#102D50] dark:text-white font-semibold shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {statusKey === 'ALL'
-                  ? `All (${state.assignments.length})`
-                  : `${statusKey.charAt(0) + statusKey.slice(1).toLowerCase()} (${
-                      state.assignments.filter((a) => a.status === statusKey).length
-                    })`}
-              </button>
-            ))}
+            {(['ALL', 'PENDING', 'SUBMITTED', 'GRADED'] as const).map((statusKey) => {
+              const count =
+                statusKey === 'ALL'
+                  ? normalizedTasks.length
+                  : normalizedTasks.filter((a) => a.bucket === statusKey).length;
+              return (
+                <button
+                  key={statusKey}
+                  type="button"
+                  onClick={() => setFilter(statusKey)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
+                    filter === statusKey
+                      ? 'bg-white dark:bg-slate-900 text-[#102D50] dark:text-white font-semibold shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {statusKey === 'ALL'
+                    ? `All (${count})`
+                    : `${statusKey.charAt(0) + statusKey.slice(1).toLowerCase()} (${count})`}
+                </button>
+              );
+            })}
           </div>
         }
       >
-        <div className="divide-y divide-slate-200/75 dark:divide-slate-800 text-xs">
-          {filteredTasks.map((asg) => (
-            <div key={asg.id} className="py-4 first:pt-0 last:pb-0 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                    <span className="font-semibold text-[#1769AA] dark:text-blue-400">
-                      {asg.unitCode}
-                    </span>
-                    <span aria-hidden="true" className="text-slate-400">
-                      ·
-                    </span>
-                    <span className="text-slate-600 dark:text-slate-300 tabular-nums">
-                      Due {asg.dueLabel}
-                    </span>
-                    <span aria-hidden="true" className="text-slate-400">
-                      ·
-                    </span>
-                    <span
-                      className={`font-semibold ${
-                        asg.status === 'GRADED'
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : asg.status === 'SUBMITTED'
-                          ? 'text-[#1769AA] dark:text-blue-400'
-                          : 'text-amber-700 dark:text-amber-400'
-                      }`}
-                    >
-                      {asg.status}
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
-                    {asg.title}
-                  </h3>
-                  <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-                    Lecturer: {asg.lecturerName}
-                  </p>
-                  {asg.submissionNote && (
-                    <p className="text-slate-700 dark:text-slate-200 mt-1">
-                      Submission note: {asg.submissionNote}
-                    </p>
-                  )}
-                  {asg.attachmentName && (
-                    <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">
-                      Uploaded file: {asg.attachmentName} ({asg.attachmentSize})
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2.5 shrink-0">
-                  {asg.status === 'PENDING' ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveId(activeId === asg.id ? null : asg.id);
-                        setNoteText('');
-                        setFileAttachment(null);
-                      }}
-                      className="px-3.5 py-2 rounded-lg bg-[#1769AA] hover:bg-[#12568E] text-white font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                    >
-                      <UploadCloud size={14} /> Submit Assignment
-                    </button>
-                  ) : (
-                    <>
-                      <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                        {asg.scoreLabel ?? 'Submitted'}
+        {filteredTasks.length === 0 ? (
+          <PortalEmptyState
+            title="No coursework assignments in this category"
+            description={
+              loading
+                ? 'Loading enrolled unit assignments...'
+                : 'Enrolled unit coursework tasks and assignment submissions appear here once published by your lecturer.'
+            }
+            actionLabel="View All Assessments"
+            onAction={() => onNavigate('exams-assessments')}
+          />
+        ) : (
+          <div className="divide-y divide-slate-200/75 dark:divide-slate-800 text-xs">
+            {filteredTasks.map((asg) => (
+              <div key={asg.id} className="py-4 first:pt-0 last:pb-0 space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                      <span className="font-semibold text-[#1769AA] dark:text-blue-400">
+                        {asg.unitCode}
                       </span>
+                      <span aria-hidden="true" className="text-slate-400">
+                        ·
+                      </span>
+                      <span className="text-slate-600 dark:text-slate-300 tabular-nums">
+                        {asg.endsAt ? `Due ${new Date(asg.endsAt).toLocaleDateString()}` : formatCountdownLabel(asg.endsAt)}
+                      </span>
+                      <span aria-hidden="true" className="text-slate-400">
+                        ·
+                      </span>
+                      <span className={`font-semibold ${getStatusTextClasses(asg.status)}`}>
+                        {asg.bucket}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+                      {asg.title}
+                    </h3>
+                    <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                      {asg.subject} · {asg.assessmentMode} · {asg.totalMarks ?? 100} marks
+                    </p>
+                    {asg.matchingUpload && (
+                      <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+                        Vault submission: {asg.matchingUpload.fileName} (
+                        {new Date(asg.matchingUpload.createdAt).toLocaleDateString()})
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {asg.matchingUpload && (
                       <button
                         type="button"
                         onClick={() => {
                           downloadStudentDocument(
-                            `Submission_Receipt_${asg.id}.txt`,
-                            `HI-TECH COLLEGE ASSIGNMENT RECEIPT\nUnit: ${asg.unitCode}\nTitle: ${asg.title}\nStudent: ${state.profile.fullName} (${state.profile.registrationNumber})\nSubmitted At: ${asg.submittedAt ?? 'Recorded'}\nFile: ${asg.attachmentName ?? 'Text/URL submission'}\nNote: ${asg.submissionNote ?? '-'}\n`
+                            `Submission_Receipt_${asg.unitCode.replace(/\s+/g, '_')}.txt`,
+                            `HI-TECH COLLEGE ASSIGNMENT RECEIPT\nUnit: ${asg.unitCode}\nTitle: ${asg.title}\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\nFile: ${asg.matchingUpload?.fileName}\nRecorded: ${asg.matchingUpload?.createdAt}\n`
                           );
                           onNotify('ok', `Downloaded submission receipt for ${asg.unitCode}.`);
                         }}
@@ -150,105 +224,52 @@ export default function AssignmentsPage({
                       >
                         <Download size={13} /> Receipt
                       </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {activeId === asg.id && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const res = studentPortalService.submitAssignment(
-                      asg.id,
-                      noteText,
-                      fileAttachment ?? undefined
-                    );
-                    if (!res.ok) return onNotify('err', res.error ?? 'Submission failed.');
-                    setActiveId(null);
-                    setNoteText('');
-                    setFileAttachment(null);
-                    onNotify('ok', `Assignment submitted for ${asg.unitCode}.`);
-                    onRefresh();
-                  }}
-                  className="pt-3 border-t border-slate-200/75 dark:border-slate-800 space-y-2.5"
-                >
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      value={noteText}
-                      onChange={(e) => setNoteText(e.target.value)}
-                      placeholder="Repository URL, executive summary, or lab notes..."
-                      className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
-                    />
-                    <label className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
-                      <UploadCloud size={14} />
-                      <span>{fileAttachment ? fileAttachment.fileName : 'Attach File'}</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx,.zip,.txt,.png,.jpg"
-                        className="sr-only"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          const size =
-                            f.size >= 1024 * 1024
-                              ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-                              : `${Math.max(1, Math.round(f.size / 1024))} KB`;
-                          setFileAttachment({ fileName: f.name, fileSize: size });
-                        }}
-                      />
-                    </label>
+                    )}
                     <button
-                      type="submit"
-                      className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                      type="button"
+                      onClick={() => onNavigate('exams-practical')}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#1769AA] text-slate-800 dark:text-slate-200 font-semibold inline-flex items-center gap-1 whitespace-nowrap"
                     >
-                      <CheckCircle2 size={14} /> Confirm Submit
+                      <FileText size={13} /> Workspace
                     </button>
                   </div>
-                </form>
-              )}
-            </div>
-          ))}
-        </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </PortalCard>
 
       <PortalCard
-        title="Term Projects & Assessment Briefs"
-        description="Extended project and written assignment briefs tracked in the examination calendar."
+        title={`Uploaded Assignment Submissions (${submissions.length})`}
+        description="Files recorded directly in the college Central DMS for lecturer grading."
       >
-        <div className="divide-y divide-slate-200/75 dark:divide-slate-800 text-xs">
-          {assignmentCatalogItems.map((item) => (
-            <div
-              key={item.id}
-              className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div>
-                <span className="font-mono text-[11px] font-semibold text-[#1769AA] dark:text-blue-400">
-                  {item.unitCode} · {item.assessmentType} · Due {item.deadline}
-                </span>
-                <strong className="block text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
-                  {item.title}
-                </strong>
-                <p className="text-slate-600 dark:text-slate-300 mt-0.5">
-                  {item.instructions || item.submissionNote}
-                </p>
+        {submissions.length === 0 ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            No uploaded assignment files yet. Use the Assignment File Submissions uploader below to submit your coursework.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-200/75 dark:divide-slate-800 text-xs">
+            {submissions.map((doc) => (
+              <div
+                key={doc.id}
+                className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div>
+                  <span className="font-mono text-[11px] font-semibold text-[#1769AA] dark:text-blue-400">
+                    {doc.courseOrClass || 'COURSEWORK'} · {doc.status}
+                  </span>
+                  <strong className="block text-sm font-semibold text-slate-900 dark:text-white">
+                    {doc.title}
+                  </strong>
+                  <span className="text-slate-500 dark:text-slate-400 font-mono">
+                    {doc.fileName} · {new Date(doc.createdAt).toLocaleString()}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className={`font-semibold ${getStatusTextClasses(item.status)}`}>
-                  {item.status}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('exams-assessments')}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#1769AA] text-slate-800 dark:text-slate-200 font-semibold inline-flex items-center gap-1 whitespace-nowrap"
-                >
-                  <FileText size={13} /> Open Brief
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </PortalCard>
 
       <ModuleDocumentRepository

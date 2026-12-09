@@ -23,6 +23,7 @@ import {
   StaffStatusTag,
 } from './StaffDashboardUI';
 import { DashboardError, DashboardLoading } from './DashboardStates';
+import ServerHealthBanner from './ServerHealthBanner';
 
 interface AdminStaffItem {
   id: string;
@@ -360,8 +361,22 @@ export default function StaffAdminDashboard({
     onChanged?.();
   };
 
-  if (loading && !data) return <DashboardLoading />;
-  if (error) return <DashboardError message={error} onRetry={fetchOverview} />;
+  if (loading && !data) {
+    return (
+      <div className="space-y-6">
+        <ServerHealthBanner />
+        <DashboardLoading />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <ServerHealthBanner />
+        <DashboardError message={error} onRetry={fetchOverview} />
+      </div>
+    );
+  }
   if (!data) return null;
 
   const filteredStaff = data.staffAccounts.filter(
@@ -375,6 +390,7 @@ export default function StaffAdminDashboard({
 
   return (
     <div className="space-y-6">
+      <ServerHealthBanner />
       <StaffPageHeader
         title="System & Institutional Administration"
         description={`Authenticated governance console for ${user.fullName} — provision users, assign granular RBAC permissions, manage campuses, and review workflows.`}

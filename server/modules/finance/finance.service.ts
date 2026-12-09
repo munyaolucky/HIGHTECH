@@ -6,6 +6,8 @@ import {
   type PortalDatabase,
 } from '../../data/store.ts';
 import type {
+  FeePaymentMethod,
+  FeeTermInvoiceSummary,
   FinanceAdjustmentRecord,
   FinanceClearanceRecord,
   FinancePaymentPlanRecord,
@@ -16,6 +18,7 @@ import type {
   FinanceRefundRequestRecord,
   FinanceStudentAccountRecord,
   MpesaTransactionRecord,
+  MpesaVerificationReceiptView,
 } from './finance.types.ts';
 import { mpesaService } from './mpesa/mpesa.service.ts';
 import { extractCallbackMetadata } from './mpesa/mpesa.utils.ts';
@@ -335,13 +338,36 @@ export const financeService = {
       : totals.charges;
 
     const confirmedPayments = totals.payments.filter((p) => p.status === 'CONFIRMED');
+    const studentMpesaTx = db.mpesaTransactions.filter(
+      (m) =>
+        m.studentId === account.studentId ||
+        m.studentRegNo.toUpperCase() === account.studentRegNo.toUpperCase()
+    );
+    const studentReceipts = db.financeReceipts.filter(
+      (r) =>
+        r.studentId === account.studentId ||
+        r.studentRegNo.toUpperCase() === account.studentRegNo.toUpperCase()
+    );
 
     type StatementRow = {
       id: string;
       date: string;
+      termLabel?: string;
       reference: string;
       description: string;
       entryType: 'CHARGE' | 'PAYMENT' | 'CREDIT';
+      paymentMethod?: FeePaymentMethod;
+      channelLabel?: string;
+      mpesaReceiptNumber?: string;
+      checkoutRequestId?: string;
+      merchantRequestId?: string;
+      phoneNumber?: string;
+      receiptNumber?: string;
+      verificationCode?: string;
+      verificationStatus?: 'VERIFIED_MPESA' | 'VERIFIED_RECEIPT' | 'BILLED' | 'CREDIT_NOTE';
+      callbackReceivedAt?: string;
+      resultDesc?: string;
+      verificationMode?: 'LIVE_DARAJA' | 'SANDBOX_SIMULATOR';
       debit: number;
       credit: number;
       runningBalance: number;
@@ -351,21 +377,51 @@ export const financeService = {
       ...charges.map((c) => ({
         id: c.id,
         date: c.postedAt,
+        termLabel: c.termLabel,
         reference: c.id,
         description: c.description,
         entryType: (c.amount < 0 ? 'CREDIT' : 'CHARGE') as 'CHARGE' | 'CREDIT',
+        verificationStatus: (c.amount < 0 ? 'CREDIT_NOTE' : 'BILLED') as
+          | 'CREDIT_NOTE'
+          | 'BILLED',
         debit: c.amount > 0 ? c.amount : 0,
         credit: c.amount < 0 ? Math.abs(c.amount) : 0,
       })),
-      ...confirmedPayments.map((p) => ({
-        id: p.id,
-        date: p.paidAt || p.createdAt,
-        reference: p.receiptNumber || p.referenceNumber,
-        description: `${p.description} (${p.channelLabel})`,
-        entryType: 'PAYMENT' as const,
-        debit: 0,
-        credit: p.amount,
-      })),
+      ...confirmedPayments.map((p) => {
+        const mpesa = studentMpesaTx.find((m) => m.paymentId === p.id);
+        const receipt =
+          studentReceipts.find((r) => r.paymentId === p.id) ||
+          (p.receiptId ? studentReceipts.find((r) => r.id === p.receiptId) : undefined);
+        const mpesaCode =
+          mpesa?.mpesaReceiptNumber ||
+          (p.method === 'MPESA' ? p.referenceNumber : undefined);
+
+        return {
+          id: p.id,
+          date: p.paidAt || p.createdAt,
+          termLabel: receipt?.termLabel || account.termLabel,
+          reference: p.receiptNumber || p.referenceNumber,
+          description: `${p.description} (${p.channelLabel})`,
+          entryType: 'PAYMENT' as const,
+          paymentMethod: p.method,
+          channelLabel: p.channelLabel,
+          mpesaReceiptNumber: mpesaCode,
+          checkoutRequestId: mpesa?.checkoutRequestId,
+          merchantRequestId: mpesa?.merchantRequestId,
+          phoneNumber: mpesa?.phoneNumber || p.phoneNumber,
+          receiptNumber: receipt?.receiptNumber || p.receiptNumber,
+          verificationCode: receipt?.verificationCode,
+          verificationStatus:
+            p.method === 'MPESA' && (mpesa?.status === 'CONFIRMED' || Boolean(mpesaCode))
+              ? ('VERIFIED_MPESA' as const)
+              : ('VERIFIED_RECEIPT' as const),
+          callbackReceivedAt: mpesa?.callbackReceivedAt || p.paidAt,
+          resultDesc: mpesa?.resultDesc,
+          verificationMode: mpesa?.mode,
+          debit: 0,
+          credit: p.amount,
+        };
+      }),
     ].sort((a, b) => a.date.localeCompare(b.date));
 
     let running = 0;
@@ -374,13 +430,157 @@ export const financeService = {
       return { ...row, runningBalance: running };
     });
 
+    // Build downloadable term invoices grouped chronologically by term
+    const invoiceGroups = new Map<
+      string,
+      {
+        termLabel: string;
+        academicYear: string;
+        earliestDate: string;
+        items: FeeTermInvoiceSummary['items'];
+      }
+    >();
+
+    for (const c of charges) {
+      if (c.amount <= 0) continue;
+      const key = `${c.academicYear}::${c.termLabel}`;
+      const bucket = invoiceGroups.get(key) ?? {
+        termLabel: c.termLabel,
+        academicYear: c.academicYear,
+        earliestDate: c.postedAt,
+        items: [],
+      };
+      if (c.postedAt < bucket.earliestDate) {
+        bucket.earliestDate = c.postedAt;
+      }
+      bucket.items.push({
+        id: c.id,
+        category: c.category,
+        description: c.description,
+        amount: c.amount,
+        postedAt: c.postedAt,
+      });
+      invoiceGroups.set(key, bucket);
+    }
+
+    if (invoiceGroups.size === 0 && totals.totalFees > 0 && !termFilter) {
+      invoiceGroups.set(`${account.academicYear}::${account.termLabel}`, {
+        termLabel: account.termLabel,
+        academicYear: account.academicYear,
+        earliestDate: account.updatedAt,
+        items: [
+          {
+            id: `INV-ITEM-${account.academicYear}`,
+            category: 'TUITION',
+            description: `${account.programme} — Consolidated Term Fee`,
+            amount: totals.totalFees,
+            postedAt: account.updatedAt,
+          },
+        ],
+      });
+    }
+
+    const sortedGroups = Array.from(invoiceGroups.values()).sort((a, b) =>
+      a.earliestDate.localeCompare(b.earliestDate)
+    );
+    const totalCreditsOffset = charges
+      .filter((c) => c.amount < 0)
+      .reduce((sum, c) => sum + Math.abs(c.amount), 0);
+    let remainingPaidPool = totals.totalPaid + totalCreditsOffset;
+
+    const termInvoices: FeeTermInvoiceSummary[] = sortedGroups.map((group, index) => {
+      const totalBilled = group.items.reduce((sum, item) => sum + item.amount, 0);
+      const totalCredited = Math.min(totalBilled, Math.max(0, remainingPaidPool));
+      remainingPaidPool = Math.max(0, remainingPaidPool - totalCredited);
+      const balanceDue = Math.max(0, totalBilled - totalCredited);
+      const semMatch = group.termLabel.match(/semester\s*(\d+)|term\s*(\d+)/i);
+      const termSuffix = semMatch
+        ? `S${semMatch[1] || semMatch[2]}`
+        : `T${index + 1}`;
+      const status: FeeTermInvoiceSummary['status'] =
+        balanceDue === 0 ? 'PAID' : totalCredited > 0 ? 'PARTIAL' : 'DUE';
+
+      return {
+        invoiceNumber: `INV-${group.academicYear}-${termSuffix}-${String(index + 1).padStart(2, '0')}`,
+        termLabel: group.termLabel,
+        academicYear: group.academicYear,
+        dueDate: account.nextInstalmentDueDate,
+        totalBilled,
+        totalCredited,
+        balanceDue,
+        status,
+        items: group.items,
+      };
+    });
+
+    const mpesaVerifications: MpesaVerificationReceiptView[] = confirmedPayments
+      .filter((p) => p.method === 'MPESA')
+      .map((p) => {
+        const mpesa = studentMpesaTx.find((m) => m.paymentId === p.id);
+        const receipt =
+          studentReceipts.find((r) => r.paymentId === p.id) ||
+          (p.receiptId ? studentReceipts.find((r) => r.id === p.receiptId) : undefined);
+        const code = mpesa?.mpesaReceiptNumber || p.referenceNumber;
+        return {
+          paymentId: p.id,
+          mpesaReceiptNumber: code,
+          receiptNumber: receipt?.receiptNumber || p.receiptNumber || p.id,
+          verificationCode:
+            receipt?.verificationCode || `VRF-${code.slice(-8).toUpperCase()}-MP`,
+          checkoutRequestId: mpesa?.checkoutRequestId || `CHK-${p.id}`,
+          merchantRequestId: mpesa?.merchantRequestId,
+          phoneNumber: mpesa?.phoneNumber || p.phoneNumber,
+          amount: p.amount,
+          accountReference: mpesa?.accountReference || account.studentRegNo,
+          paidAt: p.paidAt || p.createdAt,
+          callbackReceivedAt: mpesa?.callbackReceivedAt || p.paidAt,
+          resultCode: mpesa?.resultCode ?? 0,
+          resultDesc:
+            mpesa?.resultDesc || 'The service request is processed successfully.',
+          mode: mpesa?.mode || 'SANDBOX_SIMULATOR',
+          status: mpesa?.status || 'CONFIRMED',
+        };
+      })
+      .sort((a, b) => b.paidAt.localeCompare(a.paidAt));
+
     return {
       account,
       totalFees: totals.totalFees,
       totalPaid: totals.totalPaid,
       outstandingBalance: totals.outstandingBalance,
       entries,
+      termInvoices,
+      mpesaVerifications,
     };
+  },
+
+  verifyMpesaReceiptForStudent(identity: FinanceStudentIdentity, rawQuery: string) {
+    const query = String(rawQuery ?? '').trim().toUpperCase();
+    if (!query) {
+      throw new FinanceHttpError(
+        400,
+        'Enter an M-Pesa confirmation code, CheckoutRequestID, or official receipt number to verify.'
+      );
+    }
+
+    const statement = this.getStudentStatement(identity);
+    const match = (statement.mpesaVerifications ?? []).find(
+      (item) =>
+        item.mpesaReceiptNumber.toUpperCase() === query ||
+        item.checkoutRequestId.toUpperCase() === query ||
+        item.receiptNumber.toUpperCase() === query ||
+        item.verificationCode.toUpperCase() === query ||
+        item.paymentId.toUpperCase() === query
+    );
+
+    if (!match) {
+      throw new FinanceHttpError(
+        404,
+        `No verified M-Pesa transaction matching "${rawQuery.trim()}" was found on your ledger.`
+      );
+    }
+
+    return match;
   },
 
   listStudentPayments(

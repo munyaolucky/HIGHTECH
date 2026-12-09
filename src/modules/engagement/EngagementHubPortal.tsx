@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import {
   Bell,
   Users,
@@ -8,53 +8,484 @@ import {
   Send,
   ShieldCheck,
   Mail,
-  ExternalLink,
   Calendar,
   XCircle,
 } from 'lucide-react';
-import { engagementService } from '../../services/engagementService';
-import { EngagementRole, GuardianScope, NotificationCategory } from '../../types/campusOps';
+import { AuthContext } from '../../auth/AuthProvider';
 import { useSyncedPortalTab } from '../../context/PortalShellContext';
+import { portalApiJson } from '../../lib/portalApi';
+import { getNairobiTodayDate } from '../../lib/date';
 
 type TabId = 'notifications' | 'guardians' | 'careers';
 
-export default function EngagementHubPortal() {
-  const [role, setRole] = useState<EngagementRole>('STUDENT');
-  const [activeTab, setActiveTab] = useSyncedPortalTab<TabId>('engagement', 'notifications');
-  const [tick, setTick] = useState(0);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+interface ServerNotificationItem {
+  id: string;
+  category: string;
+  priority: string;
+  title: string;
+  message: string;
+  senderName?: string | null;
+  readAt?: string | null;
+  createdAt: string;
+}
 
-  const [bcCategory, setBcCategory] = useState<NotificationCategory>('ACADEMIC');
+interface NotificationPreferenceItem {
+  category: string;
+  mandatory?: boolean;
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  pushEnabled: boolean;
+}
+
+interface BroadcastCampaignItem {
+  id: string;
+  title: string;
+  category: string;
+  targetAudience: string;
+  channels: string[];
+  recipientCount: number;
+  sentByName?: string | null;
+  createdAt: string;
+}
+
+interface SisGuardianItem {
+  id: string;
+  fullName: string;
+  relationship: string;
+  phoneNumber: string;
+  email: string;
+  portalAccess: boolean;
+  consentRecordedAt?: string | null;
+  consentPref?: {
+    portalAccess: boolean;
+    canViewAttendance: boolean;
+    canViewFees: boolean;
+    canViewResults: boolean;
+    canReceiveNotices: boolean;
+  } | null;
+}
+
+interface ParentLinkItem {
+  id: string;
+  guardianName: string;
+  studentRegNo: string;
+  studentName: string;
+  programme: string;
+  campus: string;
+  relationship: string;
+  consentStatus: 'GRANTED' | 'PENDING_STUDENT_CONSENT' | 'REVOKED';
+  consentGrantedAt: string | null;
+  canViewAttendance?: boolean;
+  canViewFees?: boolean;
+  canViewResults?: boolean;
+  attendanceSummaryPct: number | null;
+  feeBalanceKes: number | null;
+  academicStanding: string | null;
+}
+
+interface CareerPlacementItem {
+  id: string;
+  companyName: string;
+  roleTitle: string;
+  departmentScope: string;
+  campusScope: string;
+  slotsOpen: number;
+  sharedApplicantsCount: number;
+  stipendMonthlyKes: number;
+  status: 'ACTIVE' | 'CLOSED';
+}
+
+interface CareerApplicationItem {
+  id: string;
+  placementId: string;
+  companyName: string;
+  roleTitle: string;
+  studentName: string;
+  studentRegNo: string;
+  status: 'SUBMITTED' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED';
+}
+
+interface CampusServiceSummary {
+  id: string;
+  name: string;
+  campus: string;
+  availableSlots: string[];
+}
+
+interface CampusAppointmentSummary {
+  id: string;
+  bookingRef: string;
+  serviceName: string;
+  studentName: string;
+  studentRegNo: string;
+  date: string;
+  timeSlot: string;
+  status: string;
+}
+
+const BROADCAST_ROLES = new Set([
+  'ADMIN',
+  'PRINCIPAL',
+  'REGISTRAR',
+  'COMMUNICATIONS_OFFICER',
+  'STUDENT_AFFAIRS',
+  'IT_SUPPORT',
+]);
+
+const CAREER_REVIEW_ROLES = new Set([
+  'ADMIN',
+  'PRINCIPAL',
+  'REGISTRAR',
+  'STUDENT_AFFAIRS',
+  'COMMUNICATIONS_OFFICER',
+  'EMPLOYER',
+]);
+
+export default function EngagementHubPortal() {
+  const auth = useContext(AuthContext);
+  const user = auth?.user ?? null;
+  const primaryRole = String(user?.primaryRole ?? '').toUpperCase();
+  const isStaff = user?.portalType === 'staff';
+  const canBroadcast = isStaff && BROADCAST_ROLES.has(primaryRole);
+  const canReviewCareers = CAREER_REVIEW_ROLES.has(primaryRole) || isStaff;
+  const isStudent = primaryRole === 'STUDENT';
+  const isParent = primaryRole === 'PARENT';
+
+  const [activeTab, setActiveTab] = useSyncedPortalTab<TabId>('engagement', 'notifications');
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Notifications & Preferences state
+  const [notifications, setNotifications] = useState<ServerNotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [preferences, setPreferences] = useState<NotificationPreferenceItem[]>([]);
+  const [campaigns, setCampaigns] = useState<BroadcastCampaignItem[]>([]);
+  const [bcCategory, setBcCategory] = useState('ACADEMIC');
   const [bcTitle, setBcTitle] = useState('');
   const [bcMsg, setBcMsg] = useState('');
 
-  const [invEmail, setInvEmail] = useState('');
-  const [invScopes, setInvScopes] = useState<GuardianScope[]>(['OVERVIEW', 'ACADEMICS', 'FEES']);
-  const [revokeReason, setRevokeReason] = useState<Record<string, string>>({});
-  const [mtgTopic, setMtgTopic] = useState('');
-  const [mtgDate, setMtgDate] = useState('2026-11-28');
+  // Guardian state
+  const [studentProfileId, setStudentProfileId] = useState<string | null>(null);
+  const [studentGuardians, setStudentGuardians] = useState<SisGuardianItem[]>([]);
+  const [parentLinks, setParentLinks] = useState<ParentLinkItem[]>([]);
+  const [consentNotice, setConsentNotice] = useState('');
+  const [guardianName, setGuardianName] = useState('');
+  const [guardianRelationship, setGuardianRelationship] = useState('Parent / Guardian');
+  const [guardianPhone, setGuardianPhone] = useState('');
+  const [guardianEmail, setGuardianEmail] = useState('');
+  const [linkStudentRegNo, setLinkStudentRegNo] = useState('');
+  const [linkRelationship, setLinkRelationship] = useState('Parent / Guardian');
 
+  // Consultation appointments
+  const [services, setServices] = useState<CampusServiceSummary[]>([]);
+  const [appointments, setAppointments] = useState<CampusAppointmentSummary[]>([]);
+  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [mtgDate, setMtgDate] = useState(() => getNairobiTodayDate());
+  const [mtgSlot, setMtgSlot] = useState('');
+
+  // Careers
+  const [placements, setPlacements] = useState<CareerPlacementItem[]>([]);
+  const [careerApps, setCareerApps] = useState<CareerApplicationItem[]>([]);
   const [coverLetters, setCoverLetters] = useState<Record<string, string>>({});
 
-  const state = engagementService.getState();
-  void tick;
+  const loadWorkspaceData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [notifRes, prefRes, careersRes, campusRes] = await Promise.all([
+        portalApiJson<{ items: ServerNotificationItem[]; unreadCount: number }>(
+          '/api/notifications?archived=false'
+        ),
+        portalApiJson<NotificationPreferenceItem[]>('/api/notifications/preferences'),
+        portalApiJson<{
+          placements: CareerPlacementItem[];
+          applications: CareerApplicationItem[];
+        }>('/api/portal/stakeholder/careers'),
+        portalApiJson<{
+          services: CampusServiceSummary[];
+          appointments: CampusAppointmentSummary[];
+        }>('/api/campus-services/state'),
+      ]);
 
-  const unreadCount = state.notifications.filter((n) => !n.read).length;
+      if (notifRes.ok && notifRes.data) {
+        setNotifications(notifRes.data.items ?? []);
+        setUnreadCount(notifRes.data.unreadCount ?? 0);
+      }
+      if (prefRes.ok && prefRes.data) {
+        setPreferences(prefRes.data);
+      }
+      if (careersRes.ok && careersRes.data) {
+        setPlacements(careersRes.data.placements ?? []);
+        setCareerApps(careersRes.data.applications ?? []);
+      }
+      if (campusRes.ok && campusRes.data) {
+        const svcList = campusRes.data.services ?? [];
+        setServices(svcList);
+        setAppointments(campusRes.data.appointments ?? []);
+        if (svcList[0]) {
+          setSelectedServiceId((prev) => prev || svcList[0].id);
+          setMtgSlot((prev) => prev || svcList[0].availableSlots[0] || '09:00 EAT');
+        }
+      }
 
-  const run = (res: { ok: boolean; error?: string }, okMsg: string) => {
+      if (canBroadcast) {
+        const cmpRes = await portalApiJson<BroadcastCampaignItem[]>(
+          '/api/notifications/admin/campaigns'
+        );
+        if (cmpRes.ok && cmpRes.data) {
+          setCampaigns(cmpRes.data);
+        }
+      }
+
+      if (isStudent) {
+        const meRes = await portalApiJson<{
+          profile?: { id: string };
+          guardians?: SisGuardianItem[];
+        }>('/api/sis/students/me');
+        if (meRes.ok && meRes.data) {
+          setStudentProfileId(meRes.data.profile?.id ?? null);
+          setStudentGuardians(meRes.data.guardians ?? []);
+        }
+      } else if (isParent || isStaff) {
+        const parentRes = await portalApiJson<{
+          consentPolicyNotice?: string;
+          links?: ParentLinkItem[];
+        }>('/api/portal/stakeholder/workspace?role=PARENT');
+        if (parentRes.ok && parentRes.data) {
+          setConsentNotice(parentRes.data.consentPolicyNotice ?? '');
+          setParentLinks(parentRes.data.links ?? []);
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [canBroadcast, isParent, isStaff, isStudent]);
+
+  useEffect(() => {
+    void loadWorkspaceData();
+  }, [loadWorkspaceData]);
+
+  const handleMarkAllRead = async () => {
+    const res = await portalApiJson('/api/notifications/read-all', { method: 'POST' });
     if (res.ok) {
-      setFeedback({ type: 'ok', text: okMsg });
-      setTick((t) => t + 1);
+      setFeedback({ type: 'ok', text: 'All notifications marked as read.' });
+      await loadWorkspaceData();
     } else {
-      setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
+      setFeedback({ type: 'err', text: res.error || 'Unable to update notifications.' });
     }
   };
 
-  const toggleScope = (scope: GuardianScope) => {
-    setInvScopes((prev) =>
-      prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]
-    );
+  const handleMarkRead = async (id: string) => {
+    const res = await portalApiJson(`/api/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+    });
+    if (res.ok) {
+      await loadWorkspaceData();
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Unable to mark notification as read.' });
+    }
   };
+
+  const handleTogglePreference = async (
+    pref: NotificationPreferenceItem,
+    field: 'inAppEnabled' | 'emailEnabled' | 'smsEnabled',
+    checked: boolean
+  ) => {
+    const updated = preferences.map((item) =>
+      item.category === pref.category ? { ...item, [field]: checked } : item
+    );
+    setPreferences(updated);
+    const res = await portalApiJson('/api/notifications/preferences', {
+      method: 'PUT',
+      body: { preferences: updated },
+    });
+    if (!res.ok) {
+      setFeedback({ type: 'err', text: res.error || 'Failed to save notification preference.' });
+      await loadWorkspaceData();
+    }
+  };
+
+  const handleBroadcast = async () => {
+    if (!bcTitle.trim() || !bcMsg.trim()) {
+      setFeedback({ type: 'err', text: 'Broadcast title and message are required.' });
+      return;
+    }
+    const res = await portalApiJson<{ dispatchedCount: number }>(
+      '/api/notifications/admin/broadcast',
+      {
+        method: 'POST',
+        body: {
+          category: bcCategory,
+          title: bcTitle.trim(),
+          message: bcMsg.trim(),
+          targetAudience: 'ALL_USERS',
+          channels: ['IN_APP'],
+        },
+      }
+    );
+    if (res.ok) {
+      setBcTitle('');
+      setBcMsg('');
+      setFeedback({
+        type: 'ok',
+        text: `Broadcast dispatched to ${res.data?.dispatchedCount ?? 0} active account(s).`,
+      });
+      await loadWorkspaceData();
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Unable to dispatch broadcast.' });
+    }
+  };
+
+  const handleToggleGuardianConsent = async (guardian: SisGuardianItem) => {
+    if (!studentProfileId) return;
+    const nextPortalAccess = !guardian.portalAccess;
+    const res = await portalApiJson(
+      `/api/sis/students/${encodeURIComponent(studentProfileId)}/guardians/${encodeURIComponent(guardian.id)}/consent`,
+      {
+        method: 'PATCH',
+        body: {
+          portalAccess: nextPortalAccess,
+          canViewAttendance: nextPortalAccess,
+          canViewFees: nextPortalAccess,
+          canViewResults: nextPortalAccess,
+          canReceiveNotices: nextPortalAccess,
+        },
+      }
+    );
+    if (res.ok) {
+      setFeedback({
+        type: 'ok',
+        text: nextPortalAccess
+          ? `Portal sharing enabled for ${guardian.fullName}.`
+          : `Portal access revoked for ${guardian.fullName}.`,
+      });
+      await loadWorkspaceData();
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Unable to update guardian consent.' });
+    }
+  };
+
+  const handleAddGuardian = async () => {
+    if (!studentProfileId || !guardianName.trim() || !guardianPhone.trim()) {
+      setFeedback({ type: 'err', text: 'Guardian full name and phone number are required.' });
+      return;
+    }
+    const res = await portalApiJson(
+      `/api/sis/students/${encodeURIComponent(studentProfileId)}/guardians`,
+      {
+        method: 'POST',
+        body: {
+          fullName: guardianName.trim(),
+          relationship: guardianRelationship.trim() || 'Guardian',
+          phoneNumber: guardianPhone.trim(),
+          email: guardianEmail.trim(),
+          portalAccess: true,
+        },
+      }
+    );
+    if (res.ok) {
+      setGuardianName('');
+      setGuardianPhone('');
+      setGuardianEmail('');
+      setFeedback({ type: 'ok', text: 'Guardian contact added with portal access consent.' });
+      await loadWorkspaceData();
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Unable to add guardian.' });
+    }
+  };
+
+  const handleRequestStudentLink = async () => {
+    if (!linkStudentRegNo.trim()) {
+      setFeedback({ type: 'err', text: 'Enter the student registration number.' });
+      return;
+    }
+    const res = await portalApiJson('/api/portal/stakeholder/parent/link-request', {
+      method: 'POST',
+      body: {
+        studentRegNo: linkStudentRegNo.trim(),
+        relationship: linkRelationship.trim() || 'Parent / Guardian',
+      },
+    });
+    if (res.ok) {
+      setLinkStudentRegNo('');
+      setFeedback({
+        type: 'ok',
+        text: 'Link request submitted. Academic & fee summaries stay hidden until the student grants consent.',
+      });
+      await loadWorkspaceData();
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Unable to submit link request.' });
+    }
+  };
+
+  const handleBookConsultation = async () => {
+    if (!selectedServiceId || !mtgDate || !mtgSlot) {
+      setFeedback({ type: 'err', text: 'Select a service office, date, and time slot.' });
+      return;
+    }
+    const res = await portalApiJson('/api/campus-services/appointments', {
+      method: 'POST',
+      body: {
+        serviceId: selectedServiceId,
+        date: mtgDate,
+        timeSlot: mtgSlot,
+        studentName: user?.fullName || 'Stakeholder',
+        studentRegNo: user?.registrationNumber || undefined,
+      },
+    });
+    if (res.ok) {
+      setFeedback({ type: 'ok', text: 'Consultation appointment scheduled.' });
+      await loadWorkspaceData();
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Unable to book consultation slot.' });
+    }
+  };
+
+  const handleApplyPlacement = async (placementId: string) => {
+    const coverLetter = (coverLetters[placementId] || '').trim();
+    if (coverLetter.length < 10) {
+      setFeedback({
+        type: 'err',
+        text: 'Please enter a short cover note or technical summary (minimum 10 characters).',
+      });
+      return;
+    }
+    const res = await portalApiJson(
+      `/api/portal/stakeholder/careers/${encodeURIComponent(placementId)}/apply`,
+      {
+        method: 'POST',
+        body: { coverLetter },
+      }
+    );
+    if (res.ok) {
+      setCoverLetters((prev) => ({ ...prev, [placementId]: '' }));
+      setFeedback({ type: 'ok', text: 'Career application submitted successfully.' });
+      await loadWorkspaceData();
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Unable to submit application.' });
+    }
+  };
+
+  const handleUpdateCareerAppStatus = async (
+    appId: string,
+    status: 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED'
+  ) => {
+    const res = await portalApiJson(
+      `/api/portal/stakeholder/careers/applications/${encodeURIComponent(appId)}/status`,
+      {
+        method: 'PATCH',
+        body: { status },
+      }
+    );
+    if (res.ok) {
+      setFeedback({ type: 'ok', text: `Application marked ${status}.` });
+      await loadWorkspaceData();
+    } else {
+      setFeedback({ type: 'err', text: res.error || 'Unable to update application status.' });
+    }
+  };
+
+  const selectedService = services.find((s) => s.id === selectedServiceId) ?? services[0];
 
   return (
     <div className="space-y-6">
@@ -70,37 +501,19 @@ export default function EngagementHubPortal() {
               Notifications, Guardian Consent &amp; Careers Hub
             </h1>
             <p className="text-xs text-blue-100 mt-1 max-w-2xl">
-              In-app notifications &amp; email/SMS outbox, explicit student-consented guardian
-              access with scoped expiry &amp; instant revocation, and verified career placements.
+              Live notification inbox &amp; channel preferences, student-consented guardian access,
+              and industrial attachment placements.
             </p>
           </div>
 
-          <div className="bg-black/25 border border-white/15 rounded-xl p-3">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200 mb-1.5">
-              Active Account View
+          <div className="bg-black/25 border border-white/15 rounded-xl p-3 text-xs">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200 mb-1">
+              Signed-In Account
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { id: 'STUDENT', label: 'Student (Brian 001)' },
-                { id: 'PARENT_GUARDIAN', label: 'Parent / Guardian View' },
-                { id: 'CAREERS_NOTIFICATIONS_MANAGER', label: 'Notifications & Careers Admin' },
-              ].map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => {
-                    setRole(r.id as EngagementRole);
-                    setFeedback(null);
-                  }}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
-                    role === r.id
-                      ? 'bg-amber-400 text-[#092c60] shadow'
-                      : 'bg-white/10 text-blue-100 hover:bg-white/20'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
+            <div className="font-extrabold text-white">{user?.fullName || 'Active Session'}</div>
+            <div className="text-[11px] text-amber-300 font-semibold">
+              {user?.roleTitle || primaryRole || 'Authenticated User'}
+              {user?.registrationNumber ? ` · ${user.registrationNumber}` : ''}
             </div>
           </div>
         </div>
@@ -133,38 +546,38 @@ export default function EngagementHubPortal() {
         <button
           type="button"
           onClick={() => setActiveTab('notifications')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
             activeTab === 'notifications'
               ? 'bg-[#153b70] text-white shadow-sm'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
           <Bell className="w-4 h-4" />
-          <span>Notifications &amp; Outbox ({unreadCount} Unread)</span>
+          <span>Notifications &amp; Broadcasts ({unreadCount} Unread)</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('guardians')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
             activeTab === 'guardians'
               ? 'bg-[#153b70] text-white shadow-sm'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Optional Guardian Portal</span>
+          <span>Guardian Consent Portal</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('careers')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
             activeTab === 'careers'
               ? 'bg-[#153b70] text-white shadow-sm'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
           <Briefcase className="w-4 h-4" />
-          <span>Careers &amp; Industrial Attachments</span>
+          <span>Careers &amp; Industrial Attachments ({placements.length})</span>
         </button>
       </div>
 
@@ -177,71 +590,80 @@ export default function EngagementHubPortal() {
                 <h2 className="text-base font-extrabold text-[#153b70]">In-App Notification Inbox</h2>
                 <button
                   type="button"
-                  onClick={() => {
-                    engagementService.markAllRead();
-                    setTick((t) => t + 1);
-                  }}
+                  onClick={() => void handleMarkAllRead()}
                   className="text-xs font-bold text-[#153b70] hover:underline"
                 >
                   Mark All Read
                 </button>
               </div>
-              {state.notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className={`p-3.5 rounded-xl border text-xs flex items-start justify-between gap-3 ${
-                    n.read ? 'bg-slate-50 border-slate-200' : 'bg-blue-50/70 border-blue-200'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-[#153b70] text-white text-[10px] font-bold">
-                        {n.category}
-                      </span>
-                      <span className="font-extrabold text-slate-900">{n.title}</span>
+              {notifications.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4">
+                  {loading ? 'Loading notifications...' : 'No active notifications in your inbox.'}
+                </p>
+              ) : (
+                notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`p-3.5 rounded-xl border text-xs flex items-start justify-between gap-3 ${
+                      n.readAt ? 'bg-slate-50 border-slate-200' : 'bg-blue-50/70 border-blue-200'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded bg-[#153b70] text-white text-[10px] font-bold">
+                          {n.category}
+                        </span>
+                        <span className="font-extrabold text-slate-900">{n.title}</span>
+                      </div>
+                      <p className="text-slate-600 mt-1">{n.message}</p>
+                      <div className="text-[10px] text-slate-400 mt-1 font-mono tabular-nums">
+                        {new Date(n.createdAt).toLocaleString()}
+                        {n.senderName ? ` • ${n.senderName}` : ''}
+                      </div>
                     </div>
-                    <p className="text-slate-600 mt-1">{n.message}</p>
-                    <div className="text-[10px] text-slate-400 mt-1">
-                      {new Date(n.createdAt).toLocaleString()}
-                    </div>
+                    {!n.readAt && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkRead(n.id)}
+                        className="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold text-[#153b70] shrink-0"
+                      >
+                        Mark Read
+                      </button>
+                    )}
                   </div>
-                  {!n.read && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        engagementService.markNotificationRead(n.id);
-                        setTick((t) => t + 1);
-                      }}
-                      className="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold text-[#153b70] shrink-0"
-                    >
-                      Mark Read
-                    </button>
-                  )}
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            {role === 'CAREERS_NOTIFICATIONS_MANAGER' && (
+            {canBroadcast && (
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
                 <h3 className="text-sm font-extrabold text-[#153b70] flex items-center gap-1.5">
                   <Mail className="w-4 h-4" />
-                  <span>Email / SMS Delivery Outbox Queue (Queued ≠ Proof of Delivery)</span>
+                  <span>Dispatched Broadcast Campaigns ({campaigns.length})</span>
                 </h3>
-                {state.outbox.map((o) => (
-                  <div
-                    key={o.id}
-                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between"
-                  >
-                    <div>
-                      <span className="font-mono font-bold text-[#153b70] mr-2">[{o.channel}]</span>
-                      <span className="font-bold text-slate-900">{o.subject}</span>
-                      <div className="text-[11px] text-slate-500">To: {o.recipientAddress}</div>
+                {campaigns.length === 0 ? (
+                  <p className="text-xs text-slate-500">No broadcast campaigns sent yet.</p>
+                ) : (
+                  campaigns.map((cmp) => (
+                    <div
+                      key={cmp.id}
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <span className="font-mono font-bold text-[#153b70] mr-2">
+                          [{cmp.category}]
+                        </span>
+                        <span className="font-bold text-slate-900">{cmp.title}</span>
+                        <div className="text-[11px] text-slate-500">
+                          Audience: {cmp.targetAudience} • Recipients: {cmp.recipientCount}
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px] shrink-0">
+                        DELIVERED
+                      </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
-                      {o.status}
-                    </span>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             )}
           </div>
@@ -252,55 +674,56 @@ export default function EngagementHubPortal() {
                 Channel Preferences (Email/SMS Opt-In)
               </h3>
               <div className="space-y-2 text-xs">
-                {state.preferences.map((p) => (
-                  <div key={p.category} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="font-extrabold text-slate-800 mb-1.5">{p.category}</div>
-                    <div className="flex items-center gap-3 text-[11px]">
-                      <label className="flex items-center gap-1">
-                        <input
-                          type="checkbox"
-                          checked={p.inApp}
-                          disabled={p.category === 'SECURITY'}
-                          onChange={(e) => {
-                            engagementService.updatePreference(p.category, 'inApp', e.target.checked);
-                            setTick((t) => t + 1);
-                          }}
-                        />
-                        <span>In-App {p.category === 'SECURITY' && '(Locked)'}</span>
-                      </label>
-                      <label className="flex items-center gap-1">
-                        <input
-                          type="checkbox"
-                          checked={p.emailOptIn}
-                          onChange={(e) => {
-                            engagementService.updatePreference(
-                              p.category,
-                              'emailOptIn',
-                              e.target.checked
-                            );
-                            setTick((t) => t + 1);
-                          }}
-                        />
-                        <span>Email</span>
-                      </label>
-                      <label className="flex items-center gap-1">
-                        <input
-                          type="checkbox"
-                          checked={p.smsOptIn}
-                          onChange={(e) => {
-                            engagementService.updatePreference(p.category, 'smsOptIn', e.target.checked);
-                            setTick((t) => t + 1);
-                          }}
-                        />
-                        <span>SMS</span>
-                      </label>
+                {preferences.length === 0 ? (
+                  <p className="text-slate-500">Sign in to manage channel preferences.</p>
+                ) : (
+                  preferences.map((p) => (
+                    <div
+                      key={p.category}
+                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    >
+                      <div className="font-extrabold text-slate-800 mb-1.5">{p.category}</div>
+                      <div className="flex items-center gap-3 text-[11px]">
+                        <label className="flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            checked={p.inAppEnabled}
+                            disabled={p.category === 'SECURITY'}
+                            onChange={(e) =>
+                              void handleTogglePreference(p, 'inAppEnabled', e.target.checked)
+                            }
+                          />
+                          <span>In-App {p.category === 'SECURITY' && '(Locked)'}</span>
+                        </label>
+                        <label className="flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            checked={p.emailEnabled}
+                            disabled={p.category === 'SECURITY'}
+                            onChange={(e) =>
+                              void handleTogglePreference(p, 'emailEnabled', e.target.checked)
+                            }
+                          />
+                          <span>Email</span>
+                        </label>
+                        <label className="flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            checked={p.smsEnabled}
+                            onChange={(e) =>
+                              void handleTogglePreference(p, 'smsEnabled', e.target.checked)
+                            }
+                          />
+                          <span>SMS</span>
+                        </label>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
 
-            {role === 'CAREERS_NOTIFICATIONS_MANAGER' && (
+            {canBroadcast && (
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
                 <h3 className="text-sm font-extrabold text-[#153b70] flex items-center gap-1.5">
                   <Send className="w-4 h-4" />
@@ -308,13 +731,14 @@ export default function EngagementHubPortal() {
                 </h3>
                 <select
                   value={bcCategory}
-                  onChange={(e) => setBcCategory(e.target.value as NotificationCategory)}
+                  onChange={(e) => setBcCategory(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"
                 >
                   <option value="ACADEMIC">ACADEMIC</option>
                   <option value="FINANCE">FINANCE</option>
-                  <option value="WELFARE">WELFARE</option>
-                  <option value="CAREERS">CAREERS</option>
+                  <option value="ADMISSIONS">ADMISSIONS</option>
+                  <option value="DOCUMENT">DOCUMENT</option>
+                  <option value="GENERAL">GENERAL</option>
                 </select>
                 <input
                   type="text"
@@ -332,19 +756,7 @@ export default function EngagementHubPortal() {
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!bcTitle || !bcMsg) return;
-                    run(
-                      engagementService.broadcastNotification({
-                        category: bcCategory,
-                        title: bcTitle,
-                        message: bcMsg,
-                      }),
-                      'Broadcast delivered per recipient channel preferences.'
-                    );
-                    setBcTitle('');
-                    setBcMsg('');
-                  }}
+                  onClick={() => void handleBroadcast()}
                   className="w-full bg-[#153b70] text-white py-2 rounded-lg text-xs font-extrabold"
                 >
                   Dispatch Broadcast
@@ -359,226 +771,204 @@ export default function EngagementHubPortal() {
       {activeTab === 'guardians' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-5">
-            {/* Student Consent Master Toggle */}
-            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div>
-                <div className="font-extrabold text-[#153b70] flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                  <span>Optional Student-Controlled Guardian Sharing</span>
-                </div>
-                <p className="text-slate-600 mt-0.5">
-                  Guardian links are optional and never include passwords, safeguarding cases, or
-                  secret ballots. Consent expires after 1 year and can be revoked anytime.
-                </p>
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-xs">
+              <div className="font-extrabold text-[#153b70] flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                <span>Optional Student-Controlled Guardian Sharing</span>
               </div>
-              {role === 'STUDENT' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    engagementService.setGuardianConsentEnabled(
-                      !state.studentGuardianSharingEnabled
-                    );
-                    setTick((t) => t + 1);
-                  }}
-                  className={`px-3.5 py-2 rounded-lg font-extrabold text-xs ${
-                    state.studentGuardianSharingEnabled
-                      ? 'bg-emerald-700 text-white'
-                      : 'bg-red-600 text-white'
-                  }`}
-                >
-                  {state.studentGuardianSharingEnabled
-                    ? 'Sharing Enabled (Click to Withdraw All)'
-                    : 'Sharing Withdrawn (Click to Enable)'}
-                </button>
-              )}
+              <p className="text-slate-600 mt-0.5">
+                {consentNotice ||
+                  'Guardian links are optional and never expose passwords or private counselling notes. Students may grant or revoke access anytime.'}
+              </p>
             </div>
 
-            {/* Active Links */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-              <h2 className="text-base font-extrabold text-[#153b70]">
-                Guardian Access Relationships
-              </h2>
-              {state.guardianLinks.map((lnk) => (
-                <div key={lnk.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-extrabold text-sm text-slate-900">{lnk.parentName}</span>{' '}
-                      <span className="text-slate-500">({lnk.parentEmail})</span>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
-                        lnk.status === 'ACTIVE'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-red-100 text-red-800'
-                      }`}
+            {isStudent ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h2 className="text-base font-extrabold text-[#153b70]">
+                  My Registered Guardians &amp; Consent Controls
+                </h2>
+                {studentGuardians.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    No guardian contacts registered on your SIS profile yet.
+                  </p>
+                ) : (
+                  studentGuardians.map((g) => (
+                    <div
+                      key={g.id}
+                      className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs flex flex-wrap items-center justify-between gap-3"
                     >
-                      {lnk.status}
-                    </span>
-                  </div>
-                  <div>
-                    Granted Scopes:{' '}
-                    {lnk.scopes.length > 0 ? (
-                      lnk.scopes.map((sc) => (
+                      <div>
+                        <div className="font-extrabold text-sm text-slate-900">
+                          {g.fullName}{' '}
+                          <span className="text-xs font-semibold text-slate-500">
+                            ({g.relationship})
+                          </span>
+                        </div>
+                        <div className="text-slate-600 mt-0.5">
+                          {g.phoneNumber}
+                          {g.email ? ` • ${g.email}` : ''}
+                        </div>
+                        {g.consentRecordedAt && (
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            Consent recorded: {new Date(g.consentRecordedAt).toLocaleDateString()}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleGuardianConsent(g)}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold text-xs ${
+                          g.portalAccess
+                            ? 'bg-red-600 text-white'
+                            : 'bg-emerald-700 text-white'
+                        }`}
+                      >
+                        {g.portalAccess && <XCircle className="w-3.5 h-3.5" />}
+                        <span>{g.portalAccess ? 'Revoke Access' : 'Grant Portal Access'}</span>
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h2 className="text-base font-extrabold text-[#153b70]">
+                  Guardian Access Relationships
+                </h2>
+                {parentLinks.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    No active guardian-student links found for this account.
+                  </p>
+                ) : (
+                  parentLinks.map((lnk) => (
+                    <div
+                      key={lnk.id}
+                      className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-extrabold text-sm text-slate-900">
+                            {lnk.studentName}
+                          </span>{' '}
+                          <span className="font-mono text-slate-500">({lnk.studentRegNo})</span>
+                        </div>
                         <span
-                          key={sc}
-                          className="inline-block mr-1.5 px-2 py-0.5 rounded bg-blue-100 text-[#153b70] font-bold text-[10px]"
+                          className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                            lnk.consentStatus === 'GRANTED'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : lnk.consentStatus === 'REVOKED'
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
                         >
-                          {sc}
+                          {lnk.consentStatus}
                         </span>
-                      ))
-                    ) : (
-                      <span className="text-slate-400 italic">All scopes cleared</span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    Consent Expiry: {new Date(lnk.consentExpiresAt).toLocaleDateString()}
-                    {lnk.revokedReason && <> • Revocation Reason: <strong>{lnk.revokedReason}</strong></>}
-                  </div>
-
-                  {/* Parent Scoped Data Preview */}
-                  {role === 'PARENT_GUARDIAN' && lnk.status === 'ACTIVE' && (
-                    <div className="mt-2 p-3 rounded-xl bg-white border border-blue-200 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {lnk.scopes.includes('ACADEMICS') && (
-                        <div>
-                          <div className="text-[10px] font-bold text-slate-500">ACADEMICS (SCOPED)</div>
-                          <div className="font-extrabold text-[#153b70]">DICT-L6 • GPA 3.74</div>
+                      </div>
+                      <div className="text-slate-600">
+                        {lnk.programme} • {lnk.campus} • {lnk.relationship}
+                      </div>
+                      {lnk.consentStatus === 'GRANTED' && (
+                        <div className="mt-2 p-3 rounded-xl bg-white border border-blue-200 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div>
+                            <div className="text-[10px] font-bold text-slate-500">
+                              ACADEMIC STANDING
+                            </div>
+                            <div className="font-extrabold text-[#153b70]">
+                              {lnk.academicStanding || 'Restricted by student'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-bold text-slate-500">ATTENDANCE</div>
+                            <div className="font-extrabold text-emerald-700 font-mono tabular-nums">
+                              {lnk.attendanceSummaryPct !== null
+                                ? `${lnk.attendanceSummaryPct}%`
+                                : 'Restricted'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-bold text-slate-500">FEE BALANCE</div>
+                            <div className="font-extrabold text-[#d92332] font-mono tabular-nums">
+                              {lnk.feeBalanceKes !== null
+                                ? `KES ${lnk.feeBalanceKes.toLocaleString()}`
+                                : 'Restricted'}
+                            </div>
+                          </div>
                         </div>
                       )}
-                      {lnk.scopes.includes('ATTENDANCE') && (
-                        <div>
-                          <div className="text-[10px] font-bold text-slate-500">ATTENDANCE</div>
-                          <div className="font-extrabold text-emerald-700">94.2% Present</div>
-                        </div>
-                      )}
-                      {lnk.scopes.includes('FEES') && (
-                        <div>
-                          <div className="text-[10px] font-bold text-slate-500">FEE BALANCE</div>
-                          <div className="font-extrabold text-[#d92332]">KES 8,500</div>
-                        </div>
-                      )}
                     </div>
-                  )}
-
-                  {lnk.status === 'ACTIVE' && role !== 'PARENT_GUARDIAN' && (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <input
-                        type="text"
-                        placeholder="Revocation reason (required)"
-                        value={revokeReason[lnk.id] || ''}
-                        onChange={(e) =>
-                          setRevokeReason((prev) => ({ ...prev, [lnk.id]: e.target.value }))
-                        }
-                        className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-2.5 py-1 text-xs bg-white"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          run(
-                            engagementService.revokeGuardianLink(
-                              lnk.id,
-                              revokeReason[lnk.id] || ''
-                            ),
-                            'Guardian link revoked and scopes cleared immediately.'
-                          )
-                        }
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-red-600 text-white font-bold"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>Revoke Access</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Invitations */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2.5">
-              <h3 className="text-sm font-extrabold text-[#153b70]">
-                One-Time Guardian Invitations (7-Day Token Expiry)
-              </h3>
-              {state.invitations.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <div className="font-bold text-slate-900">
-                      {inv.parentEmail}{' '}
-                      <span className="font-mono text-[10px] text-slate-500">
-                        ({inv.tokenPreview})
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      Scopes: {inv.scopes.join(', ')} • Expires:{' '}
-                      {new Date(inv.expiresAt).toLocaleDateString()}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
-                      {inv.status}
-                    </span>
-                    {inv.status === 'PENDING' && role === 'PARENT_GUARDIAN' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          run(
-                            engagementService.acceptInvitation(inv.id, 'Mary Achieng Otieno'),
-                            'Accepted invitation & established 1-year guardian consent link.'
-                          )
-                        }
-                        className="px-2.5 py-1 rounded bg-emerald-700 text-white font-bold"
-                      >
-                        Accept Invite
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Right Form: Invite Guardian OR Parent Meeting */}
           <div className="space-y-4">
-            {role === 'STUDENT' && (
+            {isStudent ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
                 <h3 className="text-sm font-extrabold text-[#153b70]">
-                  Invite Parent / Guardian
+                  Add Parent / Guardian Contact
                 </h3>
                 <input
-                  type="email"
-                  placeholder="guardian@example.co.ke"
-                  value={invEmail}
-                  onChange={(e) => setInvEmail(e.target.value)}
+                  type="text"
+                  placeholder="Guardian Full Name"
+                  value={guardianName}
+                  onChange={(e) => setGuardianName(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
                 />
-                <div className="space-y-1 text-xs">
-                  <div className="font-bold text-slate-600">Select Granted Data Scopes:</div>
-                  {(['OVERVIEW', 'ATTENDANCE', 'ACADEMICS', 'FEES', 'ACCOMMODATION'] as GuardianScope[]).map(
-                    (sc) => (
-                      <label key={sc} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={invScopes.includes(sc)}
-                          onChange={() => toggleScope(sc)}
-                        />
-                        <span>{sc}</span>
-                      </label>
-                    )
-                  )}
-                </div>
+                <input
+                  type="text"
+                  placeholder="Relationship (e.g. Parent)"
+                  value={guardianRelationship}
+                  onChange={(e) => setGuardianRelationship(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Phone Number"
+                  value={guardianPhone}
+                  onChange={(e) => setGuardianPhone(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                />
+                <input
+                  type="email"
+                  placeholder="Guardian Email (optional)"
+                  value={guardianEmail}
+                  onChange={(e) => setGuardianEmail(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                />
                 <button
                   type="button"
-                  onClick={() => {
-                    run(
-                      engagementService.inviteGuardian(invEmail, invScopes),
-                      'Sent 7-day guardian invitation.'
-                    );
-                    setInvEmail('');
-                  }}
+                  onClick={() => void handleAddGuardian()}
                   className="w-full bg-[#153b70] text-white py-2 rounded-lg text-xs font-extrabold"
                 >
-                  Send One-Time Invitation
+                  Save &amp; Grant Portal Consent
+                </button>
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h3 className="text-sm font-extrabold text-[#153b70]">
+                  Request Student Portal Link
+                </h3>
+                <input
+                  type="text"
+                  placeholder="Student Reg No (e.g. HCA/STU/...)"
+                  value={linkStudentRegNo}
+                  onChange={(e) => setLinkStudentRegNo(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono uppercase"
+                />
+                <input
+                  type="text"
+                  placeholder="Relationship"
+                  value={linkRelationship}
+                  onChange={(e) => setLinkRelationship(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleRequestStudentLink()}
+                  className="w-full bg-[#153b70] text-white py-2 rounded-lg text-xs font-extrabold"
+                >
+                  Submit Link Request
                 </button>
               </div>
             )}
@@ -586,51 +976,69 @@ export default function EngagementHubPortal() {
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
               <h3 className="text-sm font-extrabold text-[#153b70] flex items-center gap-1.5">
                 <Calendar className="w-4 h-4" />
-                <span>Parent Consultation Meetings</span>
+                <span>Office Consultation Appointments</span>
               </h3>
-              {role === 'PARENT_GUARDIAN' && (
+              {services.length > 0 && (
                 <div className="space-y-2 pb-2 border-b border-slate-200">
-                  <input
-                    type="text"
-                    placeholder="Meeting topic"
-                    value={mtgTopic}
-                    onChange={(e) => setMtgTopic(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
-                  />
+                  <select
+                    value={selectedServiceId}
+                    onChange={(e) => {
+                      setSelectedServiceId(e.target.value);
+                      const svc = services.find((s) => s.id === e.target.value);
+                      if (svc?.availableSlots[0]) setMtgSlot(svc.availableSlots[0]);
+                    }}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"
+                  >
+                    {services.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.campus})
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="date"
                     value={mtgDate}
                     onChange={(e) => setMtgDate(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
                   />
+                  <select
+                    value={mtgSlot}
+                    onChange={(e) => setMtgSlot(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"
+                  >
+                    {(selectedService?.availableSlots ?? []).map((slot) => (
+                      <option key={slot} value={slot}>
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!mtgTopic) return;
-                      run(
-                        engagementService.requestParentMeeting(
-                          'joseph.otieno@example.co.ke',
-                          mtgTopic,
-                          mtgDate
-                        ),
-                        'Parent consultation meeting requested.'
-                      );
-                      setMtgTopic('');
-                    }}
+                    onClick={() => void handleBookConsultation()}
                     className="w-full bg-[#153b70] text-white py-2 rounded-lg text-xs font-extrabold"
                   >
-                    Request Meeting
+                    Book Consultation Slot
                   </button>
                 </div>
               )}
-              {state.meetings.map((m) => (
-                <div key={m.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                  <div className="font-bold text-slate-900">{m.topic}</div>
-                  <div className="text-slate-500">
-                    {m.preferredDate} • {m.status}
+              {appointments.length === 0 ? (
+                <p className="text-xs text-slate-500">No consultation appointments scheduled.</p>
+              ) : (
+                appointments.slice(0, 6).map((m) => (
+                  <div
+                    key={m.id}
+                    className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                  >
+                    <div className="font-bold text-slate-900">
+                      <span className="font-mono text-[#153b70] mr-1.5">{m.bookingRef}</span>
+                      {m.serviceName}
+                    </div>
+                    <div className="text-slate-500 font-mono tabular-nums">
+                      {m.date} • {m.timeSlot} • {m.status}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -644,117 +1052,99 @@ export default function EngagementHubPortal() {
               <h2 className="text-base font-extrabold text-[#153b70]">
                 Open Career &amp; Industrial Attachment Opportunities
               </h2>
-              {state.opportunities.map((opp) => (
-                <div key={opp.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="px-2 py-0.5 rounded bg-blue-100 text-[#153b70] font-bold text-[10px] mr-2">
-                        {opp.employmentType}
+              {placements.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  No verified industrial attachment opportunities published yet.
+                </p>
+              ) : (
+                placements.map((opp) => (
+                  <div
+                    key={opp.id}
+                    className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="px-2 py-0.5 rounded bg-blue-100 text-[#153b70] font-bold text-[10px] mr-2">
+                          {opp.departmentScope}
+                        </span>
+                        <span className="font-extrabold text-sm text-slate-900">
+                          {opp.roleTitle}
+                        </span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                        {opp.status}
                       </span>
-                      <span className="font-extrabold text-sm text-slate-900">{opp.title}</span>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                      {opp.status}
-                    </span>
-                  </div>
-                  <div className="text-slate-600">
-                    Employer: <strong>{opp.employerName}</strong> • {opp.location} • Deadline:{' '}
-                    <strong>{opp.deadline}</strong>
-                  </div>
+                    <div className="text-slate-600">
+                      Employer: <strong>{opp.companyName}</strong> • {opp.campusScope} • Slots:{' '}
+                      <strong className="font-mono tabular-nums">{opp.slotsOpen}</strong> • Monthly
+                      Stipend:{' '}
+                      <strong className="font-mono tabular-nums">
+                        KES {opp.stipendMonthlyKes.toLocaleString()}
+                      </strong>
+                    </div>
 
-                  {opp.applicationMode === 'INTERNAL_PLATFORM' ? (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <input
-                        type="text"
-                        placeholder="Short cover letter / technical stack summary..."
-                        value={coverLetters[opp.id] || ''}
-                        onChange={(e) =>
-                          setCoverLetters((prev) => ({ ...prev, [opp.id]: e.target.value }))
-                        }
-                        className="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          run(
-                            engagementService.applyInternalOpportunity(
-                              opp.id,
-                              coverLetters[opp.id] ||
-                                'DICT Level 6 final-term trainee available immediately for industrial attachment.'
-                            ),
-                            'Application submitted cleanly.'
-                          )
-                        }
-                        className="px-3.5 py-1.5 rounded-lg bg-[#153b70] text-white font-bold"
-                      >
-                        Apply In-Platform
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="inline-flex items-center gap-1.5 text-[#153b70] font-bold bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg">
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>External Employer Portal: {opp.externalUrl}</span>
-                    </div>
-                  )}
-                </div>
-              ))}
+                    {opp.status === 'ACTIVE' && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <input
+                          type="text"
+                          placeholder="Short cover letter / technical stack summary..."
+                          value={coverLetters[opp.id] || ''}
+                          onChange={(e) =>
+                            setCoverLetters((prev) => ({ ...prev, [opp.id]: e.target.value }))
+                          }
+                          className="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleApplyPlacement(opp.id)}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#153b70] text-white font-bold whitespace-nowrap shrink-0"
+                        >
+                          Apply In-Platform
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
           <div className="space-y-4">
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
               <h3 className="text-sm font-extrabold text-[#153b70]">
-                Submitted Career Applications ({state.applications.length})
+                Submitted Career Applications ({careerApps.length})
               </h3>
-              {state.applications.length === 0 ? (
+              {careerApps.length === 0 ? (
                 <p className="text-xs text-slate-500">No in-platform applications submitted yet.</p>
               ) : (
-                state.applications.map((app) => (
-                  <div key={app.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                    <div className="font-extrabold text-slate-900">{app.opportunityTitle}</div>
-                    <div className="text-slate-600">{app.studentName} ({app.studentRegNo})</div>
-                    <div className="flex items-center justify-between">
+                careerApps.map((app) => (
+                  <div
+                    key={app.id}
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5"
+                  >
+                    <div className="font-extrabold text-slate-900">{app.roleTitle}</div>
+                    <div className="text-slate-600">
+                      {app.companyName} • {app.studentName}{' '}
+                      <span className="font-mono">({app.studentRegNo})</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
                       <span className="px-2 py-0.5 rounded bg-blue-100 text-[#153b70] font-bold text-[10px]">
                         {app.status}
                       </span>
-                      {role === 'CAREERS_NOTIFICATIONS_MANAGER' &&
-                        app.status === 'SUBMITTED' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              run(
-                                engagementService.updateApplicationStatus(
-                                  app.id,
-                                  'SHORTLISTED',
-                                  'Meets CDACC practical competencies.'
-                                ),
-                                'Application shortlisted.'
-                              )
-                            }
-                            className="px-2.5 py-1 rounded bg-emerald-700 text-white font-bold text-[11px]"
-                          >
-                            Shortlist
-                          </button>
-                        )}
+                      {canReviewCareers && app.status === 'SUBMITTED' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleUpdateCareerAppStatus(app.id, 'SHORTLISTED')}
+                          className="px-2.5 py-1 rounded bg-emerald-700 text-white font-bold text-[11px]"
+                        >
+                          Shortlist
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))
               )}
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2.5">
-              <h3 className="text-sm font-extrabold text-[#153b70]">Verified Employers</h3>
-              {state.employers.map((emp) => (
-                <div key={emp.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
-                  <div>
-                    <div className="font-bold text-slate-900">{emp.name}</div>
-                    <div className="text-slate-500">{emp.industry}</div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                    {emp.status}
-                  </span>
-                </div>
-              ))}
             </div>
           </div>
         </div>

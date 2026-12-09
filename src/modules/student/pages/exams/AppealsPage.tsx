@@ -1,55 +1,163 @@
-import React, { useState } from 'react';
-import { RefreshCw, Scale, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshCw, Scale, Send } from 'lucide-react';
 import {
   PortalButton,
   PortalCard,
-  PortalConfirmDialog,
   PortalEmptyState,
   PortalPageHeader,
   PortalStatus,
   PortalToolbar,
 } from '../../../../components/ui/PortalUI';
-import {
-  StudentAppealItem,
-  studentPortalService,
-} from '../../../../services/studentPortalService';
-import { ExamWorkspaceProps } from './examWorkspaceUtils';
+import { ExamWorkspaceProps, examWorkspaceFetch } from './examWorkspaceUtils';
+
+interface LiveUnitOption {
+  code: string;
+  title: string;
+}
+
+interface SupportTicketAppeal {
+  id: string;
+  ticketRef: string;
+  category: string;
+  priority: string;
+  status: string;
+  subject: string;
+  description: string;
+  createdAt: string;
+  messages?: Array<{
+    id: string;
+    authorName: string;
+    authorRole: string;
+    body: string;
+    createdAt: string;
+  }>;
+}
 
 export default function AppealsPage({
   onNotify,
   onRefresh,
 }: ExamWorkspaceProps) {
-  const state = studentPortalService.getState();
-
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [units, setUnits] = useState<LiveUnitOption[]>([]);
+  const [appeals, setAppeals] = useState<SupportTicketAppeal[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [appealSearch, setAppealSearch] = useState('');
-  const [catFilter, setCatFilter] = useState<'ALL' | StudentAppealItem['category']>('ALL');
-  const [withdrawTarget, setWithdrawTarget] = useState<StudentAppealItem | null>(null);
+  const [catFilter, setCatFilter] = useState<'ALL' | 'EXAMS_RESULTS' | 'FEES_INVOICING'>('ALL');
+  const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+
   const [appealForm, setAppealForm] = useState({
-    category: 'GRADE_REMARKING' as StudentAppealItem['category'],
-    unitCode: state.units[0]?.code ?? 'CSC 301',
+    category: 'EXAMS_RESULTS' as 'EXAMS_RESULTS' | 'FEES_INVOICING',
+    unitCode: 'GENERAL',
     subject: '',
     evidenceRef: '',
     reason: '',
   });
 
-  const filteredAppeals = state.appeals.filter((ap) => {
+  const loadAppeals = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [unitRes, supportRes] = await Promise.all([
+        examWorkspaceFetch<{ units?: LiveUnitOption[] }>('/api/student/academic/units'),
+        examWorkspaceFetch<{ tickets?: SupportTicketAppeal[] }>('/api/support/state'),
+      ]);
+      const loadedUnits = unitRes?.units ?? [];
+      setUnits(loadedUnits);
+      setAppealForm((prev) => ({
+        ...prev,
+        unitCode:
+          prev.unitCode === 'GENERAL' && loadedUnits[0]?.code
+            ? loadedUnits[0].code
+            : prev.unitCode,
+      }));
+      const examTickets = (supportRes?.tickets ?? []).filter(
+        (t) =>
+          t.category === 'EXAMS_RESULTS' ||
+          t.category === 'FEES_INVOICING' ||
+          t.subject.toLowerCase().includes('appeal') ||
+          t.subject.toLowerCase().includes('remark')
+      );
+      setAppeals(examTickets);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAppeals();
+  }, [loadAppeals]);
+
+  const filteredAppeals = appeals.filter((ap) => {
     const matchesCat = catFilter === 'ALL' || ap.category === catFilter;
     const matchesSearch =
       !appealSearch.trim() ||
-      ap.unitCode.toLowerCase().includes(appealSearch.toLowerCase()) ||
+      ap.ticketRef.toLowerCase().includes(appealSearch.toLowerCase()) ||
       ap.subject.toLowerCase().includes(appealSearch.toLowerCase()) ||
-      ap.reason.toLowerCase().includes(appealSearch.toLowerCase());
+      ap.description.toLowerCase().includes(appealSearch.toLowerCase());
     return matchesCat && matchesSearch;
   });
 
-  const categories: { value: 'ALL' | StudentAppealItem['category']; label: string }[] = [
-    { value: 'ALL', label: `All (${state.appeals.length})` },
-    { value: 'GRADE_REMARKING', label: 'Grade Remarking' },
-    { value: 'ATTENDANCE_CORRECTION', label: 'Attendance' },
-    { value: 'EXAM_MISSED', label: 'Missed Exam' },
-    { value: 'FEE_WAIVER_REVIEW', label: 'Fee Review' },
-  ];
+  const handleCreateAppeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (appealForm.reason.trim().length < 10) {
+      onNotify('err', 'Provide detailed justification (at least 10 characters).');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const fullSubject = `[${appealForm.unitCode}] ${appealForm.subject.trim()}`;
+      const fullDescription = [
+        `Unit/Reference: ${appealForm.unitCode}`,
+        appealForm.evidenceRef.trim() ? `Supporting Evidence: ${appealForm.evidenceRef.trim()}` : null,
+        `Justification: ${appealForm.reason.trim()}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const res = await fetch('/api/support/tickets', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: appealForm.category,
+          subject: fullSubject,
+          description: fullDescription,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as { success?: boolean; error?: string } | null;
+      if (!res.ok || !json?.success) {
+        onNotify('err', json?.error ?? 'Could not file academic appeal.');
+        return;
+      }
+      onNotify('ok', `Academic appeal "${appealForm.subject}" filed for Registrar review.`);
+      setAppealForm({ ...appealForm, subject: '', evidenceRef: '', reason: '' });
+      setShowForm(false);
+      onRefresh();
+      await loadAppeals();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePostReply = async (ticketId: string) => {
+    if (!replyText.trim()) return;
+    const res = await fetch(`/api/support/tickets/${encodeURIComponent(ticketId)}/reply`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: replyText.trim() }),
+    });
+    const json = (await res.json().catch(() => null)) as { success?: boolean; error?: string } | null;
+    if (!res.ok || !json?.success) {
+      onNotify('err', json?.error ?? 'Could not post follow-up note.');
+      return;
+    }
+    onNotify('ok', 'Follow-up response added to appeal thread.');
+    setReplyTargetId(null);
+    setReplyText('');
+    await loadAppeals();
+  };
 
   return (
     <div className="space-y-6">
@@ -60,12 +168,11 @@ export default function AppealsPage({
       >
         <PortalButton
           variant="secondary"
-          onClick={() => {
-            onRefresh();
-            onNotify('ok', 'Academic appeals register synchronized.');
-          }}
+          onClick={() =>
+            void loadAppeals().then(() => onNotify('ok', 'Academic appeals register synchronized.'))
+          }
         >
-          <RefreshCw size={14} /> Sync Appeals
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Sync Appeals
         </PortalButton>
         <PortalButton onClick={() => setShowForm((v) => !v)}>
           <Scale size={14} /> {showForm ? 'Close Appeal Form' : 'Submit New Appeal'}
@@ -75,23 +182,9 @@ export default function AppealsPage({
       {showForm && (
         <PortalCard
           title="File Formal Academic Appeal / Remarking Request"
-          description="Requests are routed automatically to your Course Lecturer, HOD, and Academic Registrar."
+          description="Requests are routed directly to your Course Lecturer, HOD, and Academic Registrar."
         >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const res = studentPortalService.submitAppeal(appealForm);
-              if (!res.ok) {
-                onNotify('err', res.error ?? 'Could not submit appeal');
-                return;
-              }
-              onNotify('ok', `Academic appeal "${appealForm.subject}" filed for Registrar review.`);
-              setAppealForm({ ...appealForm, subject: '', evidenceRef: '', reason: '' });
-              setShowForm(false);
-              onRefresh();
-            }}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs"
-          >
+          <form onSubmit={(e) => void handleCreateAppeal(e)} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
                 Appeal Category
@@ -101,15 +194,13 @@ export default function AppealsPage({
                 onChange={(e) =>
                   setAppealForm({
                     ...appealForm,
-                    category: e.target.value as StudentAppealItem['category'],
+                    category: e.target.value as 'EXAMS_RESULTS' | 'FEES_INVOICING',
                   })
                 }
                 className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
               >
-                <option value="GRADE_REMARKING">Examination / CAT Grade Remarking</option>
-                <option value="ATTENDANCE_CORRECTION">Class Attendance Roll Correction</option>
-                <option value="EXAM_MISSED">Special / Supplementary Exam (Missed)</option>
-                <option value="FEE_WAIVER_REVIEW">Late Fee Penalty Waiver Review</option>
+                <option value="EXAMS_RESULTS">Examination / Remarking / Special Exam Petition</option>
+                <option value="FEES_INVOICING">Late Fee / Exam Clearance Fee Waiver Review</option>
               </select>
             </div>
             <div>
@@ -121,7 +212,7 @@ export default function AppealsPage({
                 onChange={(e) => setAppealForm({ ...appealForm, unitCode: e.target.value })}
                 className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
               >
-                {state.units.map((u) => (
+                {units.map((u) => (
                   <option key={u.code} value={u.code}>
                     {u.code} — {u.title}
                   </option>
@@ -144,7 +235,7 @@ export default function AppealsPage({
             </div>
             <div>
               <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Supporting Evidence Filename
+                Supporting Evidence Filename / Ref
               </label>
               <input
                 type="text"
@@ -171,30 +262,35 @@ export default function AppealsPage({
               <PortalButton variant="secondary" onClick={() => setShowForm(false)}>
                 Cancel
               </PortalButton>
-              <PortalButton type="submit">Submit Appeal to Registrar</PortalButton>
+              <PortalButton type="submit" disabled={submitting}>
+                {submitting ? 'Submitting...' : 'Submit Appeal to Registrar'}
+              </PortalButton>
             </div>
           </form>
         </PortalCard>
       )}
 
       <PortalCard
-        title={`My Submitted Appeals (${state.appeals.length})`}
-        description="Track review status or withdraw pending appeals before final determination."
+        title={`My Submitted Appeals (${appeals.length})`}
+        description="Track review status or post additional supporting information to the Registrar desk."
       >
         <PortalToolbar
           search={appealSearch}
           onSearch={setAppealSearch}
-          placeholder="Search appeals by unit code, title, or detail..."
-          onRefresh={() => {
-            onRefresh();
-            onNotify('ok', 'Appeals register synchronized.');
-          }}
+          placeholder="Search appeals by reference, unit, or detail..."
+          onRefresh={() =>
+            void loadAppeals().then(() => onNotify('ok', 'Appeals register synchronized.'))
+          }
           onAdd={() => setShowForm(true)}
           addLabel="New Appeal"
         />
 
         <div className="inline-flex flex-wrap gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-lg mb-5">
-          {categories.map((cat) => (
+          {[
+            { value: 'ALL' as const, label: `All (${appeals.length})` },
+            { value: 'EXAMS_RESULTS' as const, label: 'Exams & Remarking' },
+            { value: 'FEES_INVOICING' as const, label: 'Fee Review' },
+          ].map((cat) => (
             <button
               key={cat.value}
               type="button"
@@ -212,8 +308,8 @@ export default function AppealsPage({
 
         {filteredAppeals.length === 0 ? (
           <PortalEmptyState
-            title="No appeals match your filters"
-            description="You can submit a formal grade remarking, special exam, or attendance correction appeal anytime."
+            title="No appeals filed yet"
+            description="You can submit a formal grade remarking, special exam, or fee clearance review request anytime."
             actionLabel="File an Appeal"
             onAction={() => setShowForm(true)}
           />
@@ -224,8 +320,8 @@ export default function AppealsPage({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <span className="font-mono text-[11px] font-semibold text-[#1769AA] dark:text-blue-400">
-                      {ap.unitCode} · {ap.category.replace(/_/g, ' ')} ·{' '}
-                      {new Date(ap.submittedAt).toLocaleDateString()}
+                      {ap.ticketRef} · {ap.category.replace(/_/g, ' ')} ·{' '}
+                      {new Date(ap.createdAt).toLocaleDateString()}
                     </span>
                     <h4 className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
                       {ap.subject}
@@ -233,49 +329,57 @@ export default function AppealsPage({
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <PortalStatus status={ap.status} />
-                    {ap.status !== 'Approved' && (
+                    {ap.status !== 'CLOSED' && (
                       <button
                         type="button"
-                        onClick={() => setWithdrawTarget(ap)}
-                        className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/70 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                        onClick={() =>
+                          setReplyTargetId(replyTargetId === ap.id ? null : ap.id)
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold whitespace-nowrap transition-colors"
                       >
-                        <Trash2 size={13} /> Withdraw
+                        Add Update
                       </button>
                     )}
                   </div>
                 </div>
-                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{ap.reason}</p>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                  <span>Evidence: {ap.evidenceRef || 'None attached'}</span>
-                  {ap.reviewerComment && (
-                    <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                      Outcome: {ap.reviewerComment}
-                    </span>
-                  )}
-                </div>
+                <p className="text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                  {ap.description}
+                </p>
+
+                {ap.messages && ap.messages.length > 0 && (
+                  <div className="pt-2 space-y-1.5 border-t border-slate-200/60 dark:border-slate-800">
+                    {ap.messages.map((m) => (
+                      <div key={m.id} className="text-[11px] text-slate-600 dark:text-slate-300">
+                        <strong className="text-slate-900 dark:text-white">{m.authorName}:</strong>{' '}
+                        {m.body}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {replyTargetId === ap.id && (
+                  <div className="flex gap-2 pt-2">
+                    <input
+                      type="text"
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      placeholder="Add follow-up note or reference number..."
+                      className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handlePostReply(ap.id)}
+                      className="px-3 py-1.5 rounded-lg bg-[#1769AA] text-white font-semibold inline-flex items-center gap-1"
+                    >
+                      <Send size={12} /> Send
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
         )}
       </PortalCard>
-
-      <PortalConfirmDialog
-        isOpen={Boolean(withdrawTarget)}
-        title="Withdraw Academic Appeal?"
-        message={`Are you sure you want to withdraw "${withdrawTarget?.subject}"? This action removes it from the Registrar review queue.`}
-        confirmLabel="Yes, Withdraw Appeal"
-        cancelLabel="Keep Appeal"
-        onConfirm={() => {
-          if (withdrawTarget) {
-            const res = studentPortalService.cancelAppeal(withdrawTarget.id);
-            if (!res.ok) onNotify('err', res.error ?? 'Could not withdraw appeal');
-            else onNotify('ok', `Withdrew appeal "${withdrawTarget.subject}".`);
-          }
-          setWithdrawTarget(null);
-          onRefresh();
-        }}
-        onCancel={() => setWithdrawTarget(null)}
-      />
     </div>
   );
 }

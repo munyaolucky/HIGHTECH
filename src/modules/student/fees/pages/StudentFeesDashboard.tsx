@@ -11,7 +11,7 @@ import {
   Smartphone,
   Wallet,
 } from 'lucide-react';
-import type { StudentPortalSection } from '../../../../services/studentPortalService';
+import type { StudentPortalSection } from '../../../../types/studentPortal';
 import { formatKes, studentFeesApi } from '../feesApi';
 import type { StudentFeesOverviewDto } from '../fees.types';
 
@@ -185,7 +185,7 @@ export default function StudentFeesDashboard({
                   <span>Pay via M-Pesa</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-                  Pay fees instantly using Safaricom STK Push (Paybill 890123).
+                  Pay fees instantly using Safaricom Lipa na M-Pesa STK Push.
                 </p>
               </div>
               <ArrowUpRight size={15} className="text-slate-400 shrink-0" aria-hidden="true" />
@@ -199,10 +199,10 @@ export default function StudentFeesDashboard({
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100">
                   <FileText size={15} className="text-[#1769AA]" aria-hidden="true" />
-                  <span>Statement</span>
+                  <span>Statement &amp; Invoices</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-                  View itemized charges, credits, and export certified statement.
+                  Detailed ledger, M-Pesa verification receipts, and downloadable term invoices.
                 </p>
               </div>
               <ArrowUpRight size={15} className="text-slate-400 shrink-0" aria-hidden="true" />

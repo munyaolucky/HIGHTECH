@@ -846,6 +846,19 @@ export interface CookieConsentAuditRecord {
   recordedAt: string;
 }
 
+export interface StaffInternalMessageRecord {
+  id: string;
+  fromUserId: string;
+  fromRole: StaffRoleCode | 'UNCONFIGURED';
+  fromName: string;
+  toRole: StaffRoleCode;
+  subject: string;
+  body: string;
+  read: boolean;
+  readAt?: string | null;
+  createdAt: string;
+}
+
 export interface PortalDatabase {
   sequences: {
     documentIssuedSeq: number;
@@ -868,6 +881,7 @@ export interface PortalDatabase {
   staffInvitations: StaffInvitationRecord[];
   approvalWorkflows: ApprovalWorkflowRecord[];
   tasks: ServerStaffTask[];
+  staffMessages?: StaffInternalMessageRecord[];
   taskNotificationPreferences?: TaskNotificationPreferenceRecord[];
   taskNotificationLogs?: TaskNotificationLogRecord[];
   taskEmailDeliveries?: TaskEmailOutboxRecord[];
@@ -2626,6 +2640,7 @@ function createSeedDatabase(): PortalDatabase {
         supportState: createSupportModuleSeed(),
         operationsEntries: createOperationsEntriesSeed(),
         receptionState: createDefaultReceptionState(),
+        staffMessages: [],
         certificationState: createCertificationSeed(),
         examTimetableState: createExamTimetableSeed(),
         ...createQrModuleSeed(),
@@ -2992,6 +3007,7 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
             : seed.receptionState!.auditLogs,
         }
       : seed.receptionState,
+    staffMessages: Array.isArray(loaded.staffMessages) ? loaded.staffMessages : [],
     documentCategories: Array.isArray(loaded.documentCategories) && loaded.documentCategories.length > 0
       ? loaded.documentCategories
       : seed.documentCategories,

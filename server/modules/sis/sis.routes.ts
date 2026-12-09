@@ -757,6 +757,70 @@ router.post('/students/:id/guardians', async (req, res) => {
   }
 });
 
+router.get('/change-requests', async (req, res) => {
+  try {
+    if (!isPostgresConfigured()) {
+      res.json({ success: true, data: [] });
+      return;
+    }
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    const portal = req.portalUser;
+    const isStaffViewer = Boolean(staff && SIS_VIEW_ROLES.has(staff.role));
+
+    const rows = await db
+      .select({
+        id: studentChangeRequests.id,
+        studentId: studentChangeRequests.studentId,
+        changeType: studentChangeRequests.changeType,
+        status: studentChangeRequests.status,
+        reason: studentChangeRequests.reason,
+        requestedById: studentChangeRequests.requestedById,
+        requestedByName: studentChangeRequests.requestedByName,
+        reviewedById: studentChangeRequests.reviewedById,
+        reviewedByName: studentChangeRequests.reviewedByName,
+        reviewComment: studentChangeRequests.reviewComment,
+        effectiveDate: studentChangeRequests.effectiveDate,
+        reviewedAt: studentChangeRequests.reviewedAt,
+        createdAt: studentChangeRequests.createdAt,
+        studentName: studentProfiles.fullName,
+        registrationNumber: studentProfiles.registrationNumber,
+        programmeName: studentProfiles.programmeName,
+        campusName: studentProfiles.campusName,
+        departmentId: studentProfiles.departmentId,
+        studentUserId: studentProfiles.userId,
+      })
+      .from(studentChangeRequests)
+      .innerJoin(studentProfiles, eq(studentChangeRequests.studentId, studentProfiles.id))
+      .orderBy(desc(studentChangeRequests.createdAt));
+
+    const statusFilter = String(req.query.status ?? 'ALL').trim().toUpperCase();
+
+    const scoped = rows.filter((row) => {
+      if (!isStaffViewer) {
+        if (!portal?.pgUserId || row.studentUserId !== portal.pgUserId) return false;
+      } else if (
+        staff &&
+        (staff.role === 'HOD' || staff.role === 'LECTURER') &&
+        staff.departmentId &&
+        row.departmentId &&
+        row.departmentId !== staff.departmentId
+      ) {
+        return false;
+      }
+      if (statusFilter !== 'ALL' && row.status.toUpperCase() !== statusFilter) return false;
+      return true;
+    });
+
+    res.json({ success: true, data: scoped });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to load student change requests.',
+    });
+  }
+});
+
 router.post('/students/:id/change-requests', async (req, res) => {
   try {
     await ensurePostgresSeeded();

@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { portalApiJson } from '../../lib/portalApi';
+import React, { useContext, useEffect, useState } from 'react';
 import {
   Building,
   BedDouble,
@@ -12,17 +11,27 @@ import {
   ShieldAlert,
   Plus,
   CheckCircle2,
-  XCircle,
   Lock,
   EyeOff,
   AlertTriangle,
 } from 'lucide-react';
-import { hostelsService, getNairobiTodayDate } from '../../services/hostelsService';
+import { AuthContext } from '../../auth/AuthProvider';
+import { portalApiJson } from '../../lib/portalApi';
+import { getNairobiTodayDate } from '../../lib/date';
 import {
   AnnouncementAudience,
   BedStatus,
-  HostelOperatorRole,
+  Hostel,
+  HostelAllocation,
+  HostelAnnouncement,
+  HostelApplication,
+  HostelBed,
+  HostelCharge,
+  HostelMaintenanceRequest,
+  HostelRoom,
+  HostelVisitor,
   OccupancyPolicy,
+  StudentServiceRequest,
   SupportRequestCategory,
   SupportRequestStatus,
 } from '../../types/hostels';
@@ -37,41 +46,52 @@ type TabId =
   | 'welfare'
   | 'announcements';
 
-const ACTOR_BY_ROLE: Record<HostelOperatorRole, { id: string; name: string; label: string }> = {
-  HOSTEL_OFFICER: {
-    id: 'actor-hostel-1',
-    name: 'Hostel Officer (J. Mutua)',
-    label: 'Hostel Officer',
-  },
-  STUDENT_SERVICES_OFFICER: {
-    id: 'actor-welfare-1',
-    name: 'Student Services Officer (L. Wambui)',
-    label: 'Student Services Officer',
-  },
-  FINANCE_OFFICER: {
-    id: 'actor-finance-1',
-    name: 'Finance Officer (D. Kiprop)',
-    label: 'Finance Officer',
-  },
-  STUDENT: {
-    id: 'HCA/STU/2026/001',
-    name: 'Brian Omondi Otieno',
-    label: 'Student (HCA/STU/2026/001)',
-  },
+interface HostelsPortalState {
+  hostels: Hostel[];
+  rooms: HostelRoom[];
+  beds: HostelBed[];
+  applications: HostelApplication[];
+  allocations: HostelAllocation[];
+  maintenance: HostelMaintenanceRequest[];
+  visitors: HostelVisitor[];
+  charges: HostelCharge[];
+  supportRequests: StudentServiceRequest[];
+  announcements: HostelAnnouncement[];
+  auditLog: Array<{ id: string; actor: string; action: string; timestamp: string }>;
+}
+
+const EMPTY_HOSTELS_STATE: HostelsPortalState = {
+  hostels: [],
+  rooms: [],
+  beds: [],
+  applications: [],
+  allocations: [],
+  maintenance: [],
+  visitors: [],
+  charges: [],
+  supportRequests: [],
+  announcements: [],
+  auditLog: [],
 };
 
 export default function HostelsServicesPortal() {
-  const [role, setRole] = useState<HostelOperatorRole>('HOSTEL_OFFICER');
-  const [activeTab, setActiveTab] = useSyncedPortalTab<TabId>('hostels', 'inventory');
-  const [tick, setTick] = useState(0);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const auth = useContext(AuthContext);
+  const user = auth?.user ?? null;
+  const roleUpper = (user?.primaryRole ?? '').toUpperCase();
+  const isStudent = user?.portalType === 'student' || roleUpper === 'STUDENT';
+  const isHostelOfficer = ['HOSTEL_OFFICER', 'STUDENT_AFFAIRS', 'ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL'].includes(roleUpper);
+  const isWelfareOfficer = ['STUDENT_AFFAIRS', 'ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL'].includes(roleUpper);
+  const isFinanceOfficer = ['FINANCE_OFFICER', 'FINANCE_MANAGER', 'ACCOUNTANT', 'CASHIER', 'ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL'].includes(roleUpper);
 
-  const [serverState, setServerState] = useState<ReturnType<typeof hostelsService.getState> | null>(null);
+  const [activeTab, setActiveTab] = useSyncedPortalTab<TabId>('hostels', 'inventory');
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<HostelsPortalState>(EMPTY_HOSTELS_STATE);
 
   const syncFromServer = async () => {
-    const res = await portalApiJson<ReturnType<typeof hostelsService.getState>>('/api/hostels/state');
+    const res = await portalApiJson<HostelsPortalState>('/api/hostels/state');
     if (res.ok && res.data) {
-      setServerState(res.data);
+      setState(res.data);
       return true;
     }
     return false;
@@ -79,58 +99,62 @@ export default function HostelsServicesPortal() {
 
   useEffect(() => {
     let active = true;
-    portalApiJson<ReturnType<typeof hostelsService.getState>>('/api/hostels/state').then((res) => {
-      if (active && res.ok && res.data) setServerState(res.data);
-    });
+    portalApiJson<HostelsPortalState>('/api/hostels/state')
+      .then((res) => {
+        if (active && res.ok && res.data) setState(res.data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
   }, []);
 
-  const state = serverState ?? hostelsService.getState();
-  const visibleHostels =
-    serverState !== null
-      ? role === 'STUDENT'
-        ? state.hostels.filter((h) => h.occupancyPolicy !== 'STAFF_ONLY')
-        : state.hostels
-      : hostelsService.getHostelsForRole(role);
-  const actor = ACTOR_BY_ROLE[role];
-  const nairobiToday = getNairobiTodayDate();
+  const visibleHostels = isStudent
+    ? state.hostels.filter((h) => h.occupancyPolicy !== 'STAFF_ONLY')
+    : state.hostels;
 
-  // Form states
+  const nairobiToday = getNairobiTodayDate();
+  const currentYear = nairobiToday.slice(0, 4);
+  const defaultCampus = user?.campus || COLLEGE_INFO.campuses[0].name;
+
+  // Form states (no hardcoded fake personas or amounts)
   const [newHostelCode, setNewHostelCode] = useState('');
   const [newHostelName, setNewHostelName] = useState('');
-  const [newHostelBranch, setNewHostelBranch] = useState(COLLEGE_INFO.campuses[0].name);
+  const [newHostelBranch, setNewHostelBranch] = useState(defaultCampus);
   const [newHostelPolicy, setNewHostelPolicy] = useState<OccupancyPolicy>('MIXED');
   const [newHostelDesc, setNewHostelDesc] = useState('');
   const [newHostelWarden, setNewHostelWarden] = useState('');
 
-  const [roomHostelId, setRoomHostelId] = useState(state.hostels[0]?.id ?? '');
+  const [roomHostelId, setRoomHostelId] = useState('');
   const [roomCode, setRoomCode] = useState('');
   const [roomFloor, setRoomFloor] = useState('Floor 1');
   const [bedCode, setBedCode] = useState('');
 
-  const [appHostelId, setAppHostelId] = useState(state.hostels[0]?.id ?? '');
+  const [appHostelId, setAppHostelId] = useState('');
+  const [appStudentRegNo, setAppStudentRegNo] = useState('');
+  const [appStudentName, setAppStudentName] = useState('');
   const [appStart, setAppStart] = useState(nairobiToday);
-  const [appEnd, setAppEnd] = useState('2026-12-20');
+  const [appEnd, setAppEnd] = useState(`${currentYear}-12-31`);
   const [appReason, setAppReason] = useState('');
 
   const [allocAppId, setAllocAppId] = useState('');
   const [allocBedId, setAllocBedId] = useState('');
   const [allocStart, setAllocStart] = useState(nairobiToday);
-  const [allocEnd, setAllocEnd] = useState('2026-12-20');
+  const [allocEnd, setAllocEnd] = useState(`${currentYear}-12-31`);
 
   const [mntTitle, setMntTitle] = useState('');
   const [mntPriority, setMntPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'>('MEDIUM');
-  const [visResident, setVisResident] = useState('HCA/STU/2026/001');
+  const [visResident, setVisResident] = useState('');
   const [visName, setVisName] = useState('');
   const [visIdNo, setVisIdNo] = useState('');
   const [visDate, setVisDate] = useState(nairobiToday);
   const [visPurpose, setVisPurpose] = useState('');
 
-  const [chgAllocId, setChgAllocId] = useState(state.allocations[0]?.id ?? '');
-  const [chgDesc, setChgDesc] = useState('Term 3 Hostel Accommodation & Utilities');
-  const [chgAmount, setChgAmount] = useState('14500');
+  const [chgAllocId, setChgAllocId] = useState('');
+  const [chgDesc, setChgDesc] = useState('');
+  const [chgAmount, setChgAmount] = useState('');
 
   const [welCategory, setWelCategory] = useState<SupportRequestCategory>('COUNSELLING');
   const [welSensitive, setWelSensitive] = useState(true);
@@ -140,17 +164,12 @@ export default function HostelsServicesPortal() {
 
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
-  const [annBranch, setAnnBranch] = useState(COLLEGE_INFO.campuses[0].name);
+  const [annBranch, setAnnBranch] = useState(defaultCampus);
   const [annAudience, setAnnAudience] = useState<AnnouncementAudience>('ALL_STUDENTS');
 
-  const refresh = (res: { ok: boolean; error?: string }, okMsg: string) => {
-    if (res.ok) {
-      setFeedback({ type: 'ok', text: okMsg });
-      setTick((t) => t + 1);
-    } else {
-      setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
-    }
-  };
+  const selectedRoomHostelId = roomHostelId || state.hostels[0]?.id || '';
+  const selectedAppHostelId = appHostelId || visibleHostels[0]?.id || '';
+  const selectedChgAllocId = chgAllocId || state.allocations[0]?.id || '';
 
   const runApi = async (
     url: string,
@@ -167,36 +186,32 @@ export default function HostelsServicesPortal() {
     }
   };
 
-  // Suppress unused variable warning for tick state trigger
-  void tick;
-
   const occupiedCount = state.beds.filter((b) => b.status === 'OCCUPIED').length;
   const availableCount = state.beds.filter((b) => b.status === 'AVAILABLE').length;
   const unassignedRestricted = state.supportRequests.filter(
     (r) => r.restricted && !r.assignedToActorId
   );
 
-  // Role-filtered student support requests
   const visibleStandardOrAssignedCases = state.supportRequests.filter((r) => {
-    if (role === 'STUDENT') return r.studentRegNo === actor.id;
-    if (role === 'STUDENT_SERVICES_OFFICER') {
-      // Unassigned restricted cases live exclusively in masked queue until assigned
-      if (r.restricted && !r.assignedToActorId) return false;
-      return true;
-    }
-    return !r.restricted;
+    if (isWelfareOfficer && r.restricted && !r.assignedToActorId) return false;
+    return true;
   });
 
-  // Announcements filtered by branch & resident allocation for Student role
+  const userRegUpper = (user?.registrationNumber ?? '').toUpperCase();
   const studentActiveHostelIds = new Set(
     state.allocations
-      .filter((a) => a.studentRegNo === 'HCA/STU/2026/001' && (a.status === 'CHECKED_IN' || a.status === 'RESERVED'))
+      .filter(
+        (a) =>
+          (!userRegUpper || a.studentRegNo.toUpperCase() === userRegUpper) &&
+          (a.status === 'CHECKED_IN' || a.status === 'RESERVED')
+      )
       .map((a) => a.hostelId)
   );
+
   const visibleAnnouncements = state.announcements.filter((ann) => {
-    if (role === 'STUDENT') {
+    if (isStudent) {
       if (ann.audience === 'STAFF_ONLY') return false;
-      if (ann.branch !== 'Nairobi Main Campus') return false;
+      if (user?.campus && ann.branch && ann.branch !== user.campus) return false;
       if (ann.audience === 'HOSTEL_RESIDENTS' && ann.hostelId && !studentActiveHostelIds.has(ann.hostelId)) {
         return false;
       }
@@ -224,29 +239,15 @@ export default function HostelsServicesPortal() {
             </p>
           </div>
 
-          {/* Role Perspective Switcher */}
-          <div className="bg-black/25 border border-white/15 rounded-xl p-3">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200 mb-1.5">
-              Active Operator Role (Enforces RBAC &amp; Separation of Duties)
+          <div className="bg-black/25 border border-white/15 rounded-xl px-4 py-3 text-right shrink-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+              Authenticated Operator
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(Object.keys(ACTOR_BY_ROLE) as HostelOperatorRole[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => {
-                    setRole(r);
-                    setFeedback(null);
-                  }}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
-                    role === r
-                      ? 'bg-amber-400 text-[#092c60] shadow'
-                      : 'bg-white/10 text-blue-100 hover:bg-white/20'
-                  }`}
-                >
-                  {ACTOR_BY_ROLE[r].label}
-                </button>
-              ))}
+            <div className="text-xs font-extrabold text-amber-300 mt-0.5">
+              {user?.fullName ?? 'Campus Account'}
+            </div>
+            <div className="text-[11px] text-blue-100">
+              {user?.roleTitle ?? user?.primaryRole ?? (isStudent ? 'Student' : 'Staff')}
             </div>
           </div>
         </div>
@@ -255,23 +256,25 @@ export default function HostelsServicesPortal() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
           <div className="bg-white/10 rounded-xl p-3 border border-white/10">
             <div className="text-[11px] text-blue-200 font-semibold">Visible Residences</div>
-            <div className="text-xl font-black mt-0.5">{visibleHostels.length}</div>
+            <div className="text-xl font-black font-mono tabular-nums mt-0.5">{visibleHostels.length}</div>
           </div>
           <div className="bg-white/10 rounded-xl p-3 border border-white/10">
             <div className="text-[11px] text-blue-200 font-semibold">Available / Occupied Beds</div>
-            <div className="text-xl font-black mt-0.5">
+            <div className="text-xl font-black font-mono tabular-nums mt-0.5">
               {availableCount} <span className="text-xs font-semibold text-blue-200">/ {occupiedCount} occ</span>
             </div>
           </div>
           <div className="bg-white/10 rounded-xl p-3 border border-white/10">
             <div className="text-[11px] text-blue-200 font-semibold">Draft / Pending Charges</div>
-            <div className="text-xl font-black mt-0.5">
+            <div className="text-xl font-black font-mono tabular-nums mt-0.5">
               {state.charges.filter((c) => c.status === 'DRAFT' || c.status === 'APPROVED').length}
             </div>
           </div>
           <div className="bg-white/10 rounded-xl p-3 border border-white/10">
             <div className="text-[11px] text-blue-200 font-semibold">Unassigned Sensitive Cases</div>
-            <div className="text-xl font-black mt-0.5 text-amber-300">{unassignedRestricted.length}</div>
+            <div className="text-xl font-black font-mono tabular-nums mt-0.5 text-amber-300">
+              {unassignedRestricted.length}
+            </div>
           </div>
         </div>
       </div>
@@ -296,7 +299,7 @@ export default function HostelsServicesPortal() {
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-xs underline opacity-75 hover:opacity-100"
+            className="text-xs underline opacity-75 hover:opacity-100 whitespace-nowrap shrink-0"
           >
             Dismiss
           </button>
@@ -320,7 +323,7 @@ export default function HostelsServicesPortal() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id as TabId)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
                 active
                   ? 'bg-[#153b70] text-white shadow-sm'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
@@ -340,11 +343,11 @@ export default function HostelsServicesPortal() {
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-base font-extrabold text-[#153b70]">
-                  {role === 'STUDENT'
+                  {isStudent
                     ? 'Student-Eligible Residence Catalogue'
                     : 'All Institutional Residences & Bed Matrix'}
                 </h2>
-                {role === 'STUDENT' && (
+                {isStudent && (
                   <span className="text-[11px] font-bold bg-blue-50 text-[#153b70] px-2.5 py-1 rounded-lg border border-blue-100">
                     STAFF_ONLY &amp; Room/Warden Details Hidden
                   </span>
@@ -352,129 +355,123 @@ export default function HostelsServicesPortal() {
               </div>
 
               <div className="space-y-4">
-                {visibleHostels.map((hostel) => {
-                  const hostelRooms = state.rooms.filter((r) => r.hostelId === hostel.id);
-                  const hostelBeds = state.beds.filter((b) => b.hostelId === hostel.id);
-                  const freeBeds = hostelBeds.filter((b) => b.status === 'AVAILABLE').length;
-                  return (
-                    <div key={hostel.id} className="rounded-xl border border-slate-200 p-4 bg-slate-50/50">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-black text-[#153b70] bg-blue-100 px-2 py-0.5 rounded">
-                              {hostel.code}
-                            </span>
-                            <h3 className="font-extrabold text-sm text-slate-900">{hostel.name}</h3>
+                {loading ? (
+                  <p className="text-xs text-slate-500 py-3">Loading residences...</p>
+                ) : visibleHostels.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-3">No residence wings registered yet.</p>
+                ) : (
+                  visibleHostels.map((hostel) => {
+                    const hostelRooms = state.rooms.filter((r) => r.hostelId === hostel.id);
+                    const hostelBeds = state.beds.filter((b) => b.hostelId === hostel.id);
+                    const freeBeds = hostelBeds.filter((b) => b.status === 'AVAILABLE').length;
+                    return (
+                      <div key={hostel.id} className="rounded-xl border border-slate-200 p-4 bg-slate-50/50">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs font-black text-[#153b70] bg-blue-100 px-2 py-0.5 rounded">
+                                {hostel.code}
+                              </span>
+                              <h3 className="font-extrabold text-sm text-slate-900">{hostel.name}</h3>
+                            </div>
+                            <p className="text-xs text-slate-600 mt-1">{hostel.shortDescription}</p>
+                            <div className="text-[11px] text-slate-500 mt-1">
+                              Campus: <strong>{hostel.branch}</strong> • Policy:{' '}
+                              <span className="font-mono font-bold text-[#153b70]">
+                                {hostel.occupancyPolicy}
+                              </span>
+                              {!isStudent && (
+                                <>
+                                  {' '}
+                                  • Warden: <strong>{hostel.wardenName}</strong>
+                                </>
+                              )}
+                            </div>
                           </div>
-                          <p className="text-xs text-slate-600 mt-1">{hostel.shortDescription}</p>
-                          <div className="text-[11px] text-slate-500 mt-1">
-                            Campus: <strong>{hostel.branch}</strong> • Policy:{' '}
-                            <span className="font-mono font-bold text-[#153b70]">
-                              {hostel.occupancyPolicy}
-                            </span>
-                            {role !== 'STUDENT' && (
-                              <>
-                                {' '}
-                                • Warden: <strong>{hostel.wardenName}</strong>
-                              </>
-                            )}
+                          <div className="text-right">
+                            <div className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-mono tabular-nums">
+                              {freeBeds} / {hostelBeds.length} Beds Available
+                            </div>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <div className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                            {freeBeds} / {hostelBeds.length} Beds Available
-                          </div>
-                        </div>
-                      </div>
 
-                      {/* Staff detailed rooms & beds */}
-                      {role !== 'STUDENT' && hostelRooms.length > 0 && (
-                        <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {hostelRooms.map((room) => {
-                            const rBeds = state.beds.filter((b) => b.roomId === room.id);
-                            return (
-                              <div
-                                key={room.id}
-                                className="bg-white rounded-lg border border-slate-200 p-2.5 text-xs"
-                              >
-                                <div className="font-bold text-slate-800 mb-1.5">
-                                  Room {room.roomCode} ({room.floor})
-                                </div>
-                                <div className="space-y-1.5">
-                                  {rBeds.map((bed) => (
-                                    <div
-                                      key={bed.id}
-                                      className="flex items-center justify-between gap-2 bg-slate-50 px-2 py-1 rounded"
-                                    >
-                                      <span className="font-mono font-bold text-slate-700">
-                                        {bed.bedCode}
-                                      </span>
-                                      <div className="flex items-center gap-1.5">
-                                        <span
-                                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                            bed.status === 'AVAILABLE'
-                                              ? 'bg-emerald-100 text-emerald-800'
-                                              : bed.status === 'OCCUPIED'
-                                              ? 'bg-blue-100 text-blue-800'
-                                              : bed.status === 'RESERVED'
-                                              ? 'bg-amber-100 text-amber-800'
-                                              : 'bg-red-100 text-red-800'
-                                          }`}
-                                        >
-                                          {bed.status}
+                        {!isStudent && hostelRooms.length > 0 && (
+                          <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {hostelRooms.map((room) => {
+                              const rBeds = state.beds.filter((b) => b.roomId === room.id);
+                              return (
+                                <div
+                                  key={room.id}
+                                  className="bg-white rounded-lg border border-slate-200 p-2.5 text-xs"
+                                >
+                                  <div className="font-bold text-slate-800 mb-1.5">
+                                    Room {room.roomCode} ({room.floor})
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    {rBeds.map((bed) => (
+                                      <div
+                                        key={bed.id}
+                                        className="flex items-center justify-between gap-2 bg-slate-50 px-2 py-1 rounded"
+                                      >
+                                        <span className="font-mono font-bold text-slate-700">
+                                          {bed.bedCode}
                                         </span>
-                                        {role === 'HOSTEL_OFFICER' &&
-                                          bed.status !== 'OCCUPIED' &&
-                                          bed.status !== 'RESERVED' && (
-                                            <select
-                                              aria-label={`Change status for ${bed.bedCode}`}
-                                              value={bed.status}
-                                              onChange={(e) => {
-                                                const nextStatus = e.target.value as BedStatus;
-                                                if (serverState !== null) {
+                                        <div className="flex items-center gap-1.5">
+                                          <span
+                                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                              bed.status === 'AVAILABLE'
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : bed.status === 'OCCUPIED'
+                                                ? 'bg-blue-100 text-blue-800'
+                                                : bed.status === 'RESERVED'
+                                                ? 'bg-amber-100 text-amber-800'
+                                                : 'bg-red-100 text-red-800'
+                                            }`}
+                                          >
+                                            {bed.status}
+                                          </span>
+                                          {isHostelOfficer &&
+                                            bed.status !== 'OCCUPIED' &&
+                                            bed.status !== 'RESERVED' && (
+                                              <select
+                                                aria-label={`Change status for ${bed.bedCode}`}
+                                                value={bed.status}
+                                                onChange={(e) => {
+                                                  const nextStatus = e.target.value as BedStatus;
                                                   void runApi(
                                                     `/api/hostels/beds/${bed.id}/status`,
                                                     'PATCH',
                                                     { status: nextStatus },
                                                     `Updated ${bed.bedCode} status.`
                                                   );
-                                                  return;
-                                                }
-                                                refresh(
-                                                  hostelsService.updateBedStatus(
-                                                    bed.id,
-                                                    nextStatus,
-                                                    actor.name
-                                                  ),
-                                                  `Updated ${bed.bedCode} status.`
-                                                );
-                                              }}
-                                              className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white"
-                                            >
-                                              <option value="AVAILABLE">AVAILABLE</option>
-                                              <option value="MAINTENANCE">MAINTENANCE</option>
-                                              <option value="OUT_OF_SERVICE">OUT_OF_SERVICE</option>
-                                            </select>
-                                          )}
+                                                }}
+                                                className="text-[10px] border border-slate-300 rounded px-1 py-0.5 bg-white"
+                                              >
+                                                <option value="AVAILABLE">AVAILABLE</option>
+                                                <option value="MAINTENANCE">MAINTENANCE</option>
+                                                <option value="OUT_OF_SERVICE">OUT_OF_SERVICE</option>
+                                              </select>
+                                            )}
+                                        </div>
                                       </div>
-                                    </div>
-                                  ))}
+                                    ))}
+                                  </div>
                                 </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>
 
           {/* Right Form: Add Hostel / Room & Bed (Staff Only) */}
           <div className="space-y-4">
-            {role === 'HOSTEL_OFFICER' ? (
+            {isHostelOfficer ? (
               <>
                 <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
                   <h3 className="text-sm font-extrabold text-[#153b70] flex items-center gap-1.5">
@@ -483,7 +480,7 @@ export default function HostelsServicesPortal() {
                   </h3>
                   <input
                     type="text"
-                    placeholder="Code e.g. HST-ELD-01"
+                    placeholder="Residence code (e.g. HST-01)"
                     value={newHostelCode}
                     onChange={(e) => setNewHostelCode(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
@@ -534,41 +531,27 @@ export default function HostelsServicesPortal() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (!newHostelCode || !newHostelName) {
+                      if (!newHostelCode.trim() || !newHostelName.trim()) {
                         setFeedback({ type: 'err', text: 'Enter hostel code and name.' });
                         return;
                       }
-                      if (serverState !== null) {
-                        void runApi(
-                          '/api/hostels/hostels',
-                          'POST',
-                          {
-                            code: newHostelCode,
-                            name: newHostelName,
-                            branch: newHostelBranch,
-                            occupancyPolicy: newHostelPolicy,
-                            shortDescription: newHostelDesc || 'Official college hostel wing.',
-                            wardenName: newHostelWarden || 'Campus Warden',
-                          },
-                          `Created hostel ${newHostelCode.toUpperCase()}.`
-                        );
-                      } else {
-                        refresh(
-                          hostelsService.createHostel({
-                            code: newHostelCode,
-                            name: newHostelName,
-                            branch: newHostelBranch,
-                            occupancyPolicy: newHostelPolicy,
-                            shortDescription: newHostelDesc || 'Official college hostel wing.',
-                            wardenName: newHostelWarden || 'Campus Warden',
-                            actor: actor.name,
-                          }),
-                          `Created hostel ${newHostelCode.toUpperCase()}.`
-                        );
-                      }
+                      void runApi(
+                        '/api/hostels/hostels',
+                        'POST',
+                        {
+                          code: newHostelCode.trim(),
+                          name: newHostelName.trim(),
+                          branch: newHostelBranch,
+                          occupancyPolicy: newHostelPolicy,
+                          shortDescription: newHostelDesc.trim() || 'Official college hostel wing.',
+                          wardenName: newHostelWarden.trim() || 'Campus Warden',
+                        },
+                        `Created hostel ${newHostelCode.trim().toUpperCase()}.`
+                      );
                       setNewHostelCode('');
                       setNewHostelName('');
                       setNewHostelDesc('');
+                      setNewHostelWarden('');
                     }}
                     className="w-full bg-[#153b70] hover:bg-[#0f274a] text-white py-2 rounded-lg text-xs font-extrabold transition"
                   >
@@ -582,20 +565,24 @@ export default function HostelsServicesPortal() {
                     <span>Add Room &amp; Bed Code</span>
                   </h3>
                   <select
-                    value={roomHostelId}
+                    value={selectedRoomHostelId}
                     onChange={(e) => setRoomHostelId(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"
                   >
-                    {state.hostels.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {h.code} — {h.name}
-                      </option>
-                    ))}
+                    {state.hostels.length === 0 ? (
+                      <option value="">No residence wings registered</option>
+                    ) : (
+                      state.hostels.map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.code} — {h.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
-                      placeholder="Room e.g. A-103"
+                      placeholder="Room code"
                       value={roomCode}
                       onChange={(e) => setRoomCode(e.target.value)}
                       className="border border-slate-300 rounded-lg px-3 py-2 text-xs"
@@ -610,7 +597,7 @@ export default function HostelsServicesPortal() {
                   </div>
                   <input
                     type="text"
-                    placeholder="Unique Bed Code e.g. A-103-B1"
+                    placeholder="Unique bed code"
                     value={bedCode}
                     onChange={(e) => setBedCode(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
@@ -618,34 +605,22 @@ export default function HostelsServicesPortal() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (!roomCode || !bedCode) {
-                        setFeedback({ type: 'err', text: 'Provide room and bed codes.' });
+                      if (!selectedRoomHostelId || !roomCode.trim() || !bedCode.trim()) {
+                        setFeedback({ type: 'err', text: 'Select residence and enter room and bed codes.' });
                         return;
                       }
-                      if (serverState !== null) {
-                        void runApi(
-                          '/api/hostels/rooms-beds',
-                          'POST',
-                          {
-                            hostelId: roomHostelId,
-                            roomCode,
-                            floor: roomFloor,
-                            capacity: 1,
-                          },
-                          `Added room ${roomCode.toUpperCase()} bed inventory.`
-                        );
-                      } else {
-                        refresh(
-                          hostelsService.addRoomAndBed({
-                            hostelId: roomHostelId,
-                            roomCode,
-                            floor: roomFloor,
-                            bedCode,
-                            actor: actor.name,
-                          }),
-                          `Added bed ${bedCode.toUpperCase()} to ${roomCode.toUpperCase()}.`
-                        );
-                      }
+                      void runApi(
+                        '/api/hostels/rooms-beds',
+                        'POST',
+                        {
+                          hostelId: selectedRoomHostelId,
+                          roomCode: roomCode.trim(),
+                          floor: roomFloor.trim() || 'Floor 1',
+                          bedCode: bedCode.trim(),
+                          capacity: 1,
+                        },
+                        `Added room ${roomCode.trim().toUpperCase()} bed inventory.`
+                      );
                       setBedCode('');
                     }}
                     className="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-2 rounded-lg text-xs font-extrabold transition"
@@ -661,9 +636,8 @@ export default function HostelsServicesPortal() {
                   <span>Inventory Governance Control</span>
                 </div>
                 <p>
-                  Only the <strong>Hostel Officer</strong> role can register new residences, edit bed
-                  serviceability statuses, or create beds. Switch role above to test Hostel Officer
-                  controls.
+                  Only authorized <strong>Hostel Officers</strong> can register new residences,
+                  edit bed serviceability statuses, or create beds.
                 </p>
               </div>
             )}
@@ -675,15 +649,15 @@ export default function HostelsServicesPortal() {
       {activeTab === 'allocations' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-5">
-            {/* Applications */}
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
               <h2 className="text-base font-extrabold text-[#153b70] mb-3">
                 Accommodation Applications
               </h2>
               <div className="space-y-3">
-                {state.applications
-                  .filter((a) => role !== 'STUDENT' || a.studentRegNo === actor.id)
-                  .map((app) => {
+                {state.applications.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-3">No accommodation applications found.</p>
+                ) : (
+                  state.applications.map((app) => {
                     const hostel = state.hostels.find((h) => h.id === app.hostelId);
                     return (
                       <div
@@ -692,7 +666,7 @@ export default function HostelsServicesPortal() {
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-[#153b70]">
+                            <span className="font-mono tabular-nums font-bold text-[#153b70]">
                               {app.reference}
                             </span>
                             <span className="font-extrabold text-slate-900">{app.studentName}</span>
@@ -720,58 +694,34 @@ export default function HostelsServicesPortal() {
                           >
                             {app.status}
                           </span>
-                          {role === 'HOSTEL_OFFICER' &&
+                          {isHostelOfficer &&
                             (app.status === 'SUBMITTED' || app.status === 'WAITLISTED') && (
                               <>
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (serverState !== null) {
-                                      void runApi(
-                                        `/api/hostels/applications/${app.id}/review`,
-                                        'POST',
-                                        { status: 'APPROVED', note: 'Verified stay dates' },
-                                        `Approved ${app.reference}.`
-                                      );
-                                      return;
-                                    }
-                                    refresh(
-                                      hostelsService.reviewApplication(
-                                        app.id,
-                                        'APPROVED',
-                                        actor.name,
-                                        'Verified stay dates'
-                                      ),
+                                    void runApi(
+                                      `/api/hostels/applications/${app.id}/review`,
+                                      'POST',
+                                      { status: 'APPROVED', note: 'Verified stay dates' },
                                       `Approved ${app.reference}.`
                                     );
                                   }}
-                                  className="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold hover:bg-emerald-700"
+                                  className="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold hover:bg-emerald-700 whitespace-nowrap shrink-0"
                                 >
                                   Approve
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (serverState !== null) {
-                                      void runApi(
-                                        `/api/hostels/applications/${app.id}/review`,
-                                        'POST',
-                                        { status: 'REJECTED', note: 'Capacity exceeded' },
-                                        `Rejected ${app.reference}.`
-                                      );
-                                      return;
-                                    }
-                                    refresh(
-                                      hostelsService.reviewApplication(
-                                        app.id,
-                                        'REJECTED',
-                                        actor.name,
-                                        'Capacity exceeded'
-                                      ),
+                                    void runApi(
+                                      `/api/hostels/applications/${app.id}/review`,
+                                      'POST',
+                                      { status: 'REJECTED', note: 'Capacity exceeded' },
                                       `Rejected ${app.reference}.`
                                     );
                                   }}
-                                  className="px-2.5 py-1 rounded bg-red-600 text-white font-bold hover:bg-red-700"
+                                  className="px-2.5 py-1 rounded bg-red-600 text-white font-bold hover:bg-red-700 whitespace-nowrap shrink-0"
                                 >
                                   Reject
                                 </button>
@@ -780,19 +730,20 @@ export default function HostelsServicesPortal() {
                         </div>
                       </div>
                     );
-                  })}
+                  })
+                )}
               </div>
             </div>
 
-            {/* Active / Reserved Allocations */}
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
               <h2 className="text-base font-extrabold text-[#153b70] mb-3">
                 Bed Allocations &amp; Check-In / Check-Out
               </h2>
               <div className="space-y-3">
-                {state.allocations
-                  .filter((al) => role !== 'STUDENT' || al.studentRegNo === actor.id)
-                  .map((al) => {
+                {state.allocations.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-3">No active or past bed allocations found.</p>
+                ) : (
+                  state.allocations.map((al) => {
                     const bed = state.beds.find((b) => b.id === al.bedId);
                     const hostel = state.hostels.find((h) => h.id === al.hostelId);
                     return (
@@ -806,7 +757,7 @@ export default function HostelsServicesPortal() {
                               {bed?.bedCode ?? al.bedId}
                             </span>
                             <span className="font-extrabold text-slate-900">{al.studentName}</span>
-                            <span className="text-slate-500">({al.studentRegNo})</span>
+                            <span className="text-slate-500 font-mono">({al.studentRegNo})</span>
                           </div>
                           <div className="text-slate-600 mt-1">
                             {hostel?.name} • Stay Window: <strong>{al.startDate}</strong> to{' '}
@@ -825,48 +776,34 @@ export default function HostelsServicesPortal() {
                           >
                             {al.status}
                           </span>
-                          {role === 'HOSTEL_OFFICER' && al.status === 'RESERVED' && (
+                          {isHostelOfficer && al.status === 'RESERVED' && (
                             <button
                               type="button"
                               onClick={() => {
-                                if (serverState !== null) {
-                                  void runApi(
-                                    `/api/hostels/allocations/${al.id}/check-in`,
-                                    'POST',
-                                    {},
-                                    `Checked in ${al.studentRegNo}.`
-                                  );
-                                  return;
-                                }
-                                refresh(
-                                  hostelsService.checkInAllocation(al.id, actor.name),
+                                void runApi(
+                                  `/api/hostels/allocations/${al.id}/check-in`,
+                                  'POST',
+                                  {},
                                   `Checked in ${al.studentRegNo}.`
                                 );
                               }}
-                              className="px-2.5 py-1 rounded bg-[#153b70] text-white font-bold hover:bg-[#0f274a]"
+                              className="px-2.5 py-1 rounded bg-[#153b70] text-white font-bold hover:bg-[#0f274a] whitespace-nowrap shrink-0"
                             >
                               Check In
                             </button>
                           )}
-                          {role === 'HOSTEL_OFFICER' && al.status === 'CHECKED_IN' && (
+                          {isHostelOfficer && al.status === 'CHECKED_IN' && (
                             <button
                               type="button"
                               onClick={() => {
-                                if (serverState !== null) {
-                                  void runApi(
-                                    `/api/hostels/allocations/${al.id}/check-out`,
-                                    'POST',
-                                    {},
-                                    `Checked out ${al.studentRegNo}.`
-                                  );
-                                  return;
-                                }
-                                refresh(
-                                  hostelsService.checkOutAllocation(al.id, actor.name),
+                                void runApi(
+                                  `/api/hostels/allocations/${al.id}/check-out`,
+                                  'POST',
+                                  {},
                                   `Checked out ${al.studentRegNo}.`
                                 );
                               }}
-                              className="px-2.5 py-1 rounded bg-red-600 text-white font-bold hover:bg-red-700"
+                              className="px-2.5 py-1 rounded bg-red-600 text-white font-bold hover:bg-red-700 whitespace-nowrap shrink-0"
                             >
                               Check Out
                             </button>
@@ -874,27 +811,49 @@ export default function HostelsServicesPortal() {
                         </div>
                       </div>
                     );
-                  })}
+                  })
+                )}
               </div>
             </div>
           </div>
 
-          {/* Right Form: Student Application OR Officer Bed Allocation */}
           <div className="space-y-4">
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
               <h3 className="text-sm font-extrabold text-[#153b70]">
                 Submit Accommodation Application
               </h3>
+              {isHostelOfficer && (
+                <>
+                  <input
+                    type="text"
+                    placeholder="Student admission number"
+                    value={appStudentRegNo}
+                    onChange={(e) => setAppStudentRegNo(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Student full name"
+                    value={appStudentName}
+                    onChange={(e) => setAppStudentName(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                  />
+                </>
+              )}
               <select
-                value={appHostelId}
+                value={selectedAppHostelId}
                 onChange={(e) => setAppHostelId(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"
               >
-                {visibleHostels.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.name} ({h.occupancyPolicy})
-                  </option>
-                ))}
+                {visibleHostels.length === 0 ? (
+                  <option value="">No residences available</option>
+                ) : (
+                  visibleHostels.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name} ({h.occupancyPolicy})
+                    </option>
+                  ))
+                )}
               </select>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -926,37 +885,31 @@ export default function HostelsServicesPortal() {
               <button
                 type="button"
                 onClick={() => {
-                  if (serverState !== null) {
-                    void runApi(
-                      '/api/hostels/applications',
-                      'POST',
-                      {
-                        studentRegNo: 'HCA/STU/2026/001',
-                        studentName: 'Brian Omondi Otieno',
-                        branch: 'Nairobi Main Campus',
-                        hostelId: appHostelId,
-                        startDate: appStart,
-                        endDate: appEnd,
-                        reason: appReason || 'Trimester academic accommodation',
-                      },
-                      'Accommodation application submitted.'
-                    );
-                    setAppReason('');
+                  if (!selectedAppHostelId) {
+                    setFeedback({ type: 'err', text: 'Select a residence first.' });
                     return;
                   }
-                  refresh(
-                    hostelsService.submitApplication({
-                      studentRegNo: 'HCA/STU/2026/001',
-                      studentName: 'Brian Omondi Otieno',
-                      branch: 'Nairobi Main Campus',
-                      hostelId: appHostelId,
+                  void runApi(
+                    '/api/hostels/applications',
+                    'POST',
+                    {
+                      studentRegNo: isHostelOfficer && appStudentRegNo.trim()
+                        ? appStudentRegNo.trim()
+                        : user?.registrationNumber,
+                      studentName: isHostelOfficer && appStudentName.trim()
+                        ? appStudentName.trim()
+                        : user?.fullName,
+                      branch: defaultCampus,
+                      hostelId: selectedAppHostelId,
                       startDate: appStart,
                       endDate: appEnd,
-                      reason: appReason || 'Trimester academic accommodation',
-                    }),
+                      reason: appReason.trim() || 'Academic term accommodation request',
+                    },
                     'Accommodation application submitted.'
                   );
                   setAppReason('');
+                  setAppStudentRegNo('');
+                  setAppStudentName('');
                 }}
                 className="w-full bg-[#d92332] hover:bg-[#b81d2a] text-white py-2 rounded-lg text-xs font-extrabold transition"
               >
@@ -964,7 +917,7 @@ export default function HostelsServicesPortal() {
               </button>
             </div>
 
-            {role === 'HOSTEL_OFFICER' && (
+            {isHostelOfficer && (
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
                 <h3 className="text-sm font-extrabold text-[#153b70]">
                   Allocate Serviceable Bed (Overlap-Safe)
@@ -1016,28 +969,15 @@ export default function HostelsServicesPortal() {
                       setFeedback({ type: 'err', text: 'Select an approved application and bed.' });
                       return;
                     }
-                    if (serverState !== null) {
-                      void runApi(
-                        '/api/hostels/allocations',
-                        'POST',
-                        {
-                          applicationId: allocAppId,
-                          bedId: allocBedId,
-                          startDate: allocStart,
-                          endDate: allocEnd,
-                        },
-                        'Allocated bed cleanly inside overlap-checked window.'
-                      );
-                      return;
-                    }
-                    refresh(
-                      hostelsService.allocateBed({
+                    void runApi(
+                      '/api/hostels/allocations',
+                      'POST',
+                      {
                         applicationId: allocAppId,
                         bedId: allocBedId,
                         startDate: allocStart,
                         endDate: allocEnd,
-                        actor: actor.name,
-                      }),
+                      },
                       'Allocated bed cleanly inside overlap-checked window.'
                     );
                   }}
@@ -1081,53 +1021,41 @@ export default function HostelsServicesPortal() {
                 type="button"
                 onClick={() => {
                   if (!mntTitle.trim()) return;
-                  if (serverState !== null) {
-                    void runApi(
-                      '/api/hostels/maintenance',
-                      'POST',
-                      {
-                        issueTitle: mntTitle,
-                        priority: mntPriority,
-                        hostelId: state.hostels[0]?.id,
-                        roomId: state.rooms[0]?.id,
-                      },
-                      'Maintenance ticket logged.'
-                    );
-                    setMntTitle('');
-                    return;
-                  }
-                  refresh(
-                    hostelsService.reportMaintenance({
-                      studentRegNo: role === 'STUDENT' ? actor.id : 'HCA/STU/2026/001',
-                      studentName: actor.name,
-                      issueTitle: mntTitle,
+                  void runApi(
+                    '/api/hostels/maintenance',
+                    'POST',
+                    {
+                      issueTitle: mntTitle.trim(),
                       priority: mntPriority,
-                      isStaff: role !== 'STUDENT',
                       hostelId: state.hostels[0]?.id,
                       roomId: state.rooms[0]?.id,
-                    }),
+                    },
                     'Maintenance ticket logged.'
                   );
                   setMntTitle('');
                 }}
-                className="bg-[#153b70] text-white px-4 py-2 rounded-lg text-xs font-extrabold"
+                className="bg-[#153b70] text-white px-4 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0"
               >
                 Log Ticket
               </button>
             </div>
             <div className="space-y-2.5">
-              {state.maintenance.map((m) => (
-                <div key={m.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-[#153b70]">{m.reference}</span>
-                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
-                      {m.priority} • {m.status}
-                    </span>
+              {state.maintenance.length === 0 ? (
+                <p className="text-xs text-slate-500">No maintenance requests logged.</p>
+              ) : (
+                state.maintenance.map((m) => (
+                  <div key={m.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-bold text-[#153b70]">{m.reference}</span>
+                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                        {m.priority} • {m.status}
+                      </span>
+                    </div>
+                    <div className="font-bold text-slate-900 mt-1">{m.issueTitle}</div>
+                    <div className="text-slate-500 mt-0.5">Reported by {m.reportedByName}</div>
                   </div>
-                  <div className="font-bold text-slate-900 mt-1">{m.issueTitle}</div>
-                  <div className="text-slate-500 mt-0.5">Reported by {m.reportedByName}</div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
@@ -1139,10 +1067,11 @@ export default function HostelsServicesPortal() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="text"
-                placeholder="Resident Reg No (e.g. HCA/STU/2026/001)"
-                value={visResident}
+                placeholder="Resident admission number"
+                value={visResident || (isStudent ? user?.registrationNumber ?? '' : '')}
                 onChange={(e) => setVisResident(e.target.value)}
-                className="border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                disabled={isStudent && Boolean(user?.registrationNumber)}
+                className="border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono disabled:bg-slate-100"
               />
               <input
                 type="date"
@@ -1176,118 +1105,95 @@ export default function HostelsServicesPortal() {
               <button
                 type="button"
                 onClick={() => {
-                  if (!visName || !visIdNo) return;
-                  if (serverState !== null) {
-                    void runApi(
-                      '/api/hostels/visitors',
-                      'POST',
-                      {
-                        residentRegNo: visResident,
-                        visitorName: visName,
-                        visitorIdNo: visIdNo,
-                        expectedDate: visDate,
-                        purpose: visPurpose || 'Academic / family visit',
-                      },
-                      'Visitor registered for active resident stay window.'
-                    );
-                    setVisName('');
-                    setVisIdNo('');
-                    setVisPurpose('');
+                  const targetResident = (visResident || (isStudent ? user?.registrationNumber ?? '' : '')).trim();
+                  if (!visName.trim() || !visIdNo.trim() || !targetResident) {
+                    setFeedback({ type: 'err', text: 'Enter resident number, visitor name, and ID number.' });
                     return;
                   }
-                  refresh(
-                    hostelsService.registerVisitor({
-                      residentRegNo: visResident,
-                      visitorName: visName,
-                      visitorIdNo: visIdNo,
+                  void runApi(
+                    '/api/hostels/visitors',
+                    'POST',
+                    {
+                      residentRegNo: targetResident,
+                      visitorName: visName.trim(),
+                      visitorIdNo: visIdNo.trim(),
                       expectedDate: visDate,
-                      purpose: visPurpose || 'Academic / family visit',
-                      actor: actor.name,
-                    }),
+                      purpose: visPurpose.trim() || 'Academic / family visit',
+                    },
                     'Visitor registered for active resident stay window.'
                   );
                   setVisName('');
                   setVisIdNo('');
                   setVisPurpose('');
                 }}
-                className="bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-extrabold"
+                className="bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0"
               >
                 Register Visitor
               </button>
             </div>
             <div className="space-y-2.5">
-              {state.visitors.map((v) => (
-                <div
-                  key={v.id}
-                  className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs"
-                >
-                  <div>
-                    <div className="font-bold text-slate-900">
-                      {v.visitorName} <span className="font-mono text-slate-500">({v.visitorIdNo})</span>
+              {state.visitors.length === 0 ? (
+                <p className="text-xs text-slate-500">No visitor entries found.</p>
+              ) : (
+                state.visitors.map((v) => (
+                  <div
+                    key={v.id}
+                    className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">
+                        {v.visitorName} <span className="font-mono text-slate-500">({v.visitorIdNo})</span>
+                      </div>
+                      <div className="text-slate-600">
+                        Visiting {v.residentName} • {v.expectedDate} • {v.purpose}
+                      </div>
                     </div>
-                    <div className="text-slate-600">
-                      Visiting {v.residentName} • {v.expectedDate} • {v.purpose}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
-                      {v.status}
-                    </span>
-                    {role === 'HOSTEL_OFFICER' && v.status === 'EXPECTED' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (serverState !== null) {
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
+                        {v.status}
+                      </span>
+                      {isHostelOfficer && v.status === 'EXPECTED' && (
+                        <button
+                          type="button"
+                          onClick={() => {
                             void runApi(
                               `/api/hostels/visitors/${v.id}/transition`,
                               'POST',
                               { status: 'CHECKED_IN' },
                               `${v.visitorName} checked in.`
                             );
-                            return;
-                          }
-                          refresh(
-                            hostelsService.transitionVisitor(v.id, 'CHECKED_IN', actor.name),
-                            `${v.visitorName} checked in.`
-                          );
-                        }}
-                        className="px-2 py-1 rounded bg-[#153b70] text-white font-bold"
-                      >
-                        Check In
-                      </button>
-                    )}
-                    {role === 'HOSTEL_OFFICER' && v.status === 'CHECKED_IN' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (serverState !== null) {
+                          }}
+                          className="px-2 py-1 rounded bg-[#153b70] text-white font-bold whitespace-nowrap shrink-0"
+                        >
+                          Check In
+                        </button>
+                      )}
+                      {isHostelOfficer && v.status === 'CHECKED_IN' && (
+                        <button
+                          type="button"
+                          onClick={() => {
                             void runApi(
                               `/api/hostels/visitors/${v.id}/transition`,
                               'POST',
                               { status: 'CHECKED_OUT' },
                               `${v.visitorName} checked out.`
                             );
-                            return;
-                          }
-                          refresh(
-                            hostelsService.transitionVisitor(v.id, 'CHECKED_OUT', actor.name),
-                            `${v.visitorName} checked out.`
-                          );
-                        }}
-                        className="px-2 py-1 rounded bg-slate-700 text-white font-bold"
-                      >
-                        Check Out
-                      </button>
-                    )}
+                          }}
+                          className="px-2 py-1 rounded bg-slate-700 text-white font-bold whitespace-nowrap shrink-0"
+                        >
+                          Check Out
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 4: ACCOMMODATION CHARGES (MAKER-CHECKER) */}
+      {/* TAB 4: ACCOMMODATION CHARGES */}
       {activeTab === 'billing' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
@@ -1300,9 +1206,10 @@ export default function HostelsServicesPortal() {
               </span>
             </div>
 
-            {state.charges
-              .filter((c) => role !== 'STUDENT' || c.studentRegNo === actor.id)
-              .map((chg) => (
+            {state.charges.length === 0 ? (
+              <p className="text-xs text-slate-500 py-3">No accommodation charges raised yet.</p>
+            ) : (
+              state.charges.map((chg) => (
                 <div
                   key={chg.id}
                   className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
@@ -1310,7 +1217,7 @@ export default function HostelsServicesPortal() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-[#153b70]">{chg.chargeRef}</span>
-                      <span className="font-extrabold text-slate-900">
+                      <span className="font-extrabold font-mono tabular-nums text-slate-900">
                         KES {chg.amount.toLocaleString()}
                       </span>
                       {chg.draftInvoiceRef && (
@@ -1336,73 +1243,64 @@ export default function HostelsServicesPortal() {
                     <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-bold text-[10px]">
                       {chg.status}
                     </span>
-                    {chg.status === 'DRAFT' && role !== 'STUDENT' && (
+                    {chg.status === 'DRAFT' && !isStudent && (
                       <button
                         type="button"
                         onClick={() => {
-                          if (serverState !== null) {
-                            void runApi(
-                              `/api/hostels/charges/${chg.id}/approve`,
-                              'POST',
-                              { decision: 'APPROVE' },
-                              `Approved charge ${chg.chargeRef}.`
-                            );
-                            return;
-                          }
-                          refresh(
-                            hostelsService.approveCharge(chg.id, actor.id, actor.name),
+                          void runApi(
+                            `/api/hostels/charges/${chg.id}/approve`,
+                            'POST',
+                            { decision: 'APPROVE' },
                             `Approved charge ${chg.chargeRef}.`
                           );
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold whitespace-nowrap shrink-0"
                       >
                         Approve Charge
                       </button>
                     )}
-                    {chg.status === 'APPROVED' && role === 'FINANCE_OFFICER' && (
+                    {chg.status === 'APPROVED' && isFinanceOfficer && (
                       <button
                         type="button"
                         onClick={() => {
-                          if (serverState !== null) {
-                            void runApi(
-                              `/api/hostels/charges/${chg.id}/invoice`,
-                              'POST',
-                              {},
-                              `Generated draft invoice for ${chg.chargeRef}.`
-                            );
-                            return;
-                          }
-                          refresh(
-                            hostelsService.generateDraftInvoice(chg.id, actor.name),
+                          void runApi(
+                            `/api/hostels/charges/${chg.id}/invoice`,
+                            'POST',
+                            {},
                             `Generated draft invoice for ${chg.chargeRef}.`
                           );
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#153b70] hover:bg-[#0f274a] text-white font-bold"
+                        className="px-3 py-1.5 rounded-lg bg-[#153b70] hover:bg-[#0f274a] text-white font-bold whitespace-nowrap shrink-0"
                       >
                         Generate Draft Invoice
                       </button>
                     )}
                   </div>
                 </div>
-              ))}
+              ))
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 h-fit">
             <h3 className="text-sm font-extrabold text-[#153b70]">
               Raise Draft Hostel Charge (Hostel Officer)
             </h3>
-            {role === 'HOSTEL_OFFICER' ? (
+            {isHostelOfficer ? (
               <>
                 <select
-                  value={chgAllocId}
+                  value={selectedChgAllocId}
                   onChange={(e) => setChgAllocId(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"
                 >
-                  {state.allocations.map((al) => (
-                    <option key={al.id} value={al.id}>
-                      {al.studentRegNo} — {al.studentName}
-                    </option>
-                  ))}
+                  {state.allocations.length === 0 ? (
+                    <option value="">No active allocations found</option>
+                  ) : (
+                    state.allocations.map((al) => (
+                      <option key={al.id} value={al.id}>
+                        {al.studentRegNo} — {al.studentName}
+                      </option>
+                    ))
+                  )}
                 </select>
                 <input
                   type="text"
@@ -1421,32 +1319,25 @@ export default function HostelsServicesPortal() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (serverState !== null) {
-                      const alloc = state.allocations.find((a) => a.id === chgAllocId) ?? state.allocations[0];
-                      void runApi(
-                        '/api/hostels/charges',
-                        'POST',
-                        {
-                          allocationId: alloc?.id ?? chgAllocId,
-                          studentRegNo: alloc?.studentRegNo ?? 'HCA/STU/2026/001',
-                          studentName: alloc?.studentName ?? 'Hostel Resident',
-                          description: chgDesc,
-                          amount: Number(chgAmount),
-                        },
-                        'Draft accommodation charge created.'
-                      );
+                    const alloc = state.allocations.find((a) => a.id === selectedChgAllocId);
+                    if (!alloc || !chgDesc.trim() || !chgAmount) {
+                      setFeedback({ type: 'err', text: 'Select resident allocation and enter description and amount.' });
                       return;
                     }
-                    refresh(
-                      hostelsService.createDraftCharge({
-                        allocationId: chgAllocId,
-                        description: chgDesc,
+                    void runApi(
+                      '/api/hostels/charges',
+                      'POST',
+                      {
+                        allocationId: alloc.id,
+                        studentRegNo: alloc.studentRegNo,
+                        studentName: alloc.studentName,
+                        description: chgDesc.trim(),
                         amount: Number(chgAmount),
-                        actorId: actor.id,
-                        actorName: actor.name,
-                      }),
-                      'Draft accommodation charge created; switch to Finance Officer to approve.'
+                      },
+                      'Draft accommodation charge created.'
                     );
+                    setChgDesc('');
+                    setChgAmount('');
                   }}
                   className="w-full bg-[#153b70] hover:bg-[#0f274a] text-white py-2 rounded-lg text-xs font-extrabold"
                 >
@@ -1455,8 +1346,8 @@ export default function HostelsServicesPortal() {
               </>
             ) : (
               <p className="text-xs text-slate-600">
-                Switch to <strong>Hostel Officer</strong> to originate draft charges, then switch to{' '}
-                <strong>Finance Officer</strong> to approve and issue draft invoices.
+                Authorized <strong>Hostel Officers</strong> originate draft charges, and{' '}
+                <strong>Finance Officers</strong> independently approve and issue draft invoices.
               </p>
             )}
           </div>
@@ -1467,8 +1358,7 @@ export default function HostelsServicesPortal() {
       {activeTab === 'welfare' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">
-            {/* Unassigned Sensitive Queue (Masked Descriptions) */}
-            {(role === 'STUDENT_SERVICES_OFFICER' || role === 'HOSTEL_OFFICER') && (
+            {(isWelfareOfficer || isHostelOfficer) && (
               <div className="bg-amber-50/70 rounded-2xl border border-amber-200 p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-extrabold text-amber-950 flex items-center gap-2">
@@ -1502,25 +1392,18 @@ export default function HostelsServicesPortal() {
                           [Sensitive subject and narrative masked prior to case handler assignment]
                         </div>
                       </div>
-                      {role === 'STUDENT_SERVICES_OFFICER' && (
+                      {isWelfareOfficer && (
                         <button
                           type="button"
                           onClick={() => {
-                            if (serverState !== null) {
-                              void runApi(
-                                `/api/hostels/support-cases/${req.id}/assign`,
-                                'POST',
-                                {},
-                                `Assigned restricted case ${req.caseRef}.`
-                              );
-                              return;
-                            }
-                            refresh(
-                              hostelsService.assignSupportRequest(req.id, actor.id, actor.name),
-                              `Assigned restricted case ${req.caseRef} to ${actor.name}.`
+                            void runApi(
+                              `/api/hostels/support-cases/${req.id}/assign`,
+                              'POST',
+                              {},
+                              `Assigned restricted case ${req.caseRef}.`
                             );
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white font-bold hover:bg-[#0f274a]"
+                          className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white font-bold hover:bg-[#0f274a] whitespace-nowrap shrink-0"
                         >
                           Assign to Me &amp; Unmask
                         </button>
@@ -1531,58 +1414,59 @@ export default function HostelsServicesPortal() {
               </div>
             )}
 
-            {/* Assigned / Visible Welfare Cases */}
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
               <h2 className="text-base font-extrabold text-[#153b70]">
                 Active Student Support Cases
               </h2>
-              {visibleStandardOrAssignedCases.map((req) => (
-                <div key={req.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-[#153b70]">{req.caseRef}</span>
-                      <span className="font-extrabold text-slate-900">{req.subject}</span>
-                      {req.restricted && (
-                        <span className="px-2 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-bold">
-                          RESTRICTED
-                        </span>
-                      )}
+              {visibleStandardOrAssignedCases.length === 0 ? (
+                <p className="text-xs text-slate-500">No support cases visible in your current scope.</p>
+              ) : (
+                visibleStandardOrAssignedCases.map((req) => (
+                  <div key={req.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-[#153b70]">{req.caseRef}</span>
+                        <span className="font-extrabold text-slate-900">{req.subject}</span>
+                        {req.restricted && (
+                          <span className="px-2 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-bold">
+                            RESTRICTED
+                          </span>
+                        )}
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 text-[10px] font-bold">
+                        {req.status}
+                      </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 text-[10px] font-bold">
-                      {req.status}
-                    </span>
-                  </div>
-                  <p className="text-slate-700">{req.description}</p>
-                  <div className="text-[11px] text-slate-500">
-                    Requester: {req.studentName} ({req.studentRegNo}) • Handler:{' '}
-                    <strong>{req.assignedToName ?? 'Unassigned'}</strong>
-                  </div>
-                  {req.updates.length > 0 && (
-                    <div className="space-y-1 pt-2 border-t border-slate-200">
-                      {req.updates.map((u) => (
-                        <div key={u.id} className="bg-white p-2 rounded border border-slate-200">
-                          <span className="font-bold text-[#153b70]">{u.author}: </span>
-                          <span>{u.note}</span>
-                        </div>
-                      ))}
+                    <p className="text-slate-700">{req.description}</p>
+                    <div className="text-[11px] text-slate-500">
+                      Requester: {req.studentName} ({req.studentRegNo}) • Handler:{' '}
+                      <strong>{req.assignedToName ?? 'Unassigned'}</strong>
                     </div>
-                  )}
-                  {role === 'STUDENT_SERVICES_OFFICER' && (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      <input
-                        type="text"
-                        placeholder="Add confidential case note..."
-                        value={welUpdateNote[req.id] || ''}
-                        onChange={(e) =>
-                          setWelUpdateNote((prev) => ({ ...prev, [req.id]: e.target.value }))
-                        }
-                        className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const note = welUpdateNote[req.id] || 'Case follow-up logged.';
-                          if (serverState !== null) {
+                    {req.updates.length > 0 && (
+                      <div className="space-y-1 pt-2 border-t border-slate-200">
+                        {req.updates.map((u) => (
+                          <div key={u.id} className="bg-white p-2 rounded border border-slate-200">
+                            <span className="font-bold text-[#153b70]">{u.author}: </span>
+                            <span>{u.note}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {isWelfareOfficer && (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <input
+                          type="text"
+                          placeholder="Add confidential case note..."
+                          value={welUpdateNote[req.id] || ''}
+                          onChange={(e) =>
+                            setWelUpdateNote((prev) => ({ ...prev, [req.id]: e.target.value }))
+                          }
+                          className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const note = welUpdateNote[req.id] || 'Case follow-up logged.';
                             void runApi(
                               `/api/hostels/support-cases/${req.id}/updates`,
                               'POST',
@@ -1590,53 +1474,30 @@ export default function HostelsServicesPortal() {
                               `Updated ${req.caseRef}.`
                             );
                             setWelUpdateNote((prev) => ({ ...prev, [req.id]: '' }));
-                            return;
-                          }
-                          refresh(
-                            hostelsService.addSupportUpdate(
-                              req.id,
-                              actor.name,
-                              note,
-                              'IN_PROGRESS'
-                            ),
-                            `Updated ${req.caseRef}.`
-                          );
-                          setWelUpdateNote((prev) => ({ ...prev, [req.id]: '' }));
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white font-bold"
-                      >
-                        Post Update
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (serverState !== null) {
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white font-bold whitespace-nowrap shrink-0"
+                        >
+                          Post Update
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             void runApi(
                               `/api/hostels/support-cases/${req.id}/updates`,
                               'POST',
-                              { note: 'Support plan completed and closed.', status: 'RESOLVED' },
+                              { note: 'Support plan completed and closed.', status: 'RESOLVED' as SupportRequestStatus },
                               `Resolved ${req.caseRef}.`
                             );
-                            return;
-                          }
-                          refresh(
-                            hostelsService.addSupportUpdate(
-                              req.id,
-                              actor.name,
-                              'Support plan completed and closed.',
-                              'RESOLVED' as SupportRequestStatus
-                            ),
-                            `Resolved ${req.caseRef}.`
-                          );
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold"
-                      >
-                        Resolve
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold whitespace-nowrap shrink-0"
+                        >
+                          Resolve
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -1682,33 +1543,16 @@ export default function HostelsServicesPortal() {
             <button
               type="button"
               onClick={() => {
-                if (!welSubject || !welDesc) return;
-                if (serverState !== null) {
-                  void runApi(
-                    '/api/hostels/support-cases',
-                    'POST',
-                    {
-                      category: welCategory,
-                      restricted: welSensitive,
-                      subject: welSubject,
-                      description: welDesc,
-                    },
-                    'Support case submitted cleanly.'
-                  );
-                  setWelSubject('');
-                  setWelDesc('');
-                  return;
-                }
-                refresh(
-                  hostelsService.submitSupportRequest({
-                    studentRegNo: 'HCA/STU/2026/001',
-                    studentName: 'Brian Omondi Otieno',
-                    branch: 'Nairobi Main Campus',
+                if (!welSubject.trim() || !welDesc.trim()) return;
+                void runApi(
+                  '/api/hostels/support-cases',
+                  'POST',
+                  {
                     category: welCategory,
-                    explicitSensitive: welSensitive,
-                    subject: welSubject,
-                    description: welDesc,
-                  }),
+                    restricted: welSensitive,
+                    subject: welSubject.trim(),
+                    description: welDesc.trim(),
+                  },
                   'Support case submitted cleanly.'
                 );
                 setWelSubject('');
@@ -1729,7 +1573,7 @@ export default function HostelsServicesPortal() {
             <h2 className="text-base font-extrabold text-[#153b70]">
               Campus &amp; Residence Announcements
             </h2>
-            {role !== 'STUDENT' && (
+            {!isStudent && (
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -1770,39 +1614,23 @@ export default function HostelsServicesPortal() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!annTitle || !annBody) return;
-                    if (serverState !== null) {
-                      void runApi(
-                        '/api/hostels/announcements',
-                        'POST',
-                        {
-                          title: annTitle,
-                          body: annBody,
-                          branch: annBranch,
-                          hostelId: annAudience === 'HOSTEL_RESIDENTS' ? state.hostels[0]?.id : undefined,
-                          audience: annAudience,
-                        },
-                        'Announcement published.'
-                      );
-                      setAnnTitle('');
-                      setAnnBody('');
-                      return;
-                    }
-                    refresh(
-                      hostelsService.publishAnnouncement({
-                        title: annTitle,
-                        body: annBody,
+                    if (!annTitle.trim() || !annBody.trim()) return;
+                    void runApi(
+                      '/api/hostels/announcements',
+                      'POST',
+                      {
+                        title: annTitle.trim(),
+                        body: annBody.trim(),
                         branch: annBranch,
                         hostelId: annAudience === 'HOSTEL_RESIDENTS' ? state.hostels[0]?.id : undefined,
                         audience: annAudience,
-                        actor: actor.name,
-                      }),
+                      },
                       'Announcement published.'
                     );
                     setAnnTitle('');
                     setAnnBody('');
                   }}
-                  className="bg-[#153b70] text-white px-4 py-2 rounded-lg text-xs font-extrabold"
+                  className="bg-[#153b70] text-white px-4 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0"
                 >
                   Publish Notice
                 </button>
@@ -1810,20 +1638,24 @@ export default function HostelsServicesPortal() {
             )}
 
             <div className="space-y-2.5">
-              {visibleAnnouncements.map((ann) => (
-                <div key={ann.id} className="p-3.5 rounded-xl border border-slate-200 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-[#153b70]">{ann.title}</span>
-                    <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 text-[10px] font-bold">
-                      {ann.audience}
-                    </span>
+              {visibleAnnouncements.length === 0 ? (
+                <p className="text-xs text-slate-500">No announcements published for your campus yet.</p>
+              ) : (
+                visibleAnnouncements.map((ann) => (
+                  <div key={ann.id} className="p-3.5 rounded-xl border border-slate-200 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-[#153b70]">{ann.title}</span>
+                      <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 text-[10px] font-bold">
+                        {ann.audience}
+                      </span>
+                    </div>
+                    <p className="text-slate-600 mt-1">{ann.body}</p>
+                    <div className="text-[11px] text-slate-400 mt-1">
+                      {ann.branch} • {ann.publishedBy}
+                    </div>
                   </div>
-                  <p className="text-slate-600 mt-1">{ann.body}</p>
-                  <div className="text-[11px] text-slate-400 mt-1">
-                    {ann.branch} • {ann.publishedBy}
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
@@ -1832,14 +1664,18 @@ export default function HostelsServicesPortal() {
               Residence &amp; Welfare Audit Trail
             </h2>
             <div className="space-y-2 max-h-96 overflow-y-auto">
-              {state.auditLog.map((ev) => (
-                <div key={ev.id} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-                  <div className="font-bold text-slate-800">{ev.action}</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">
-                    {ev.actor} • {new Date(ev.timestamp).toLocaleString()}
+              {state.auditLog.length === 0 ? (
+                <p className="text-xs text-slate-500">No audit entries available for your role scope.</p>
+              ) : (
+                state.auditLog.map((ev) => (
+                  <div key={ev.id} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                    <div className="font-bold text-slate-800">{ev.action}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      {ev.actor} • {new Date(ev.timestamp).toLocaleString()}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>

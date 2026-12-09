@@ -234,3 +234,41 @@ export interface FinanceAuditLogRecord {
   detail: string;
   createdAt: string;
 }
+
+export interface FeeTermInvoiceItem {
+  id: string;
+  category: string;
+  description: string;
+  amount: number;
+  postedAt: string;
+}
+
+export interface FeeTermInvoiceSummary {
+  invoiceNumber: string;
+  termLabel: string;
+  academicYear: string;
+  dueDate: string;
+  totalBilled: number;
+  totalCredited: number;
+  balanceDue: number;
+  status: 'PAID' | 'PARTIAL' | 'DUE';
+  items: FeeTermInvoiceItem[];
+}
+
+export interface MpesaVerificationReceiptView {
+  paymentId: string;
+  mpesaReceiptNumber: string;
+  receiptNumber: string;
+  verificationCode: string;
+  checkoutRequestId: string;
+  merchantRequestId?: string;
+  phoneNumber?: string;
+  amount: number;
+  accountReference: string;
+  paidAt: string;
+  callbackReceivedAt?: string;
+  resultCode?: number;
+  resultDesc?: string;
+  mode: 'LIVE_DARAJA' | 'SANDBOX_SIMULATOR';
+  status: 'CONFIRMED' | 'PENDING' | 'FAILED' | 'CANCELLED' | 'TIMEOUT';
+}

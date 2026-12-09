@@ -325,8 +325,12 @@ export default function StaffSidebar({
           onClick={() => handleSelectPath(item.path)}
           title={collapsed ? `${item.label} — ${item.description}` : item.description}
           aria-current={isActive ? 'page' : undefined}
-          className={`flex flex-1 min-w-0 items-center gap-2.5 rounded-xl text-left transition-colors ${
-            density === 'compact' ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-xs sm:text-[13px]'
+          className={`flex flex-1 min-w-0 items-center gap-2.5 rounded-xl text-left transition-all duration-150 motion-reduce:transition-none ${
+            collapsed
+              ? 'justify-center px-0 py-2.5 min-h-[42px]'
+              : density === 'compact'
+              ? 'px-2.5 py-1.5 text-xs'
+              : 'px-3 py-2 text-xs sm:text-[13px]'
           } ${
             isActive
               ? 'bg-[#1769AA] ring-1 ring-white/25 font-semibold text-white shadow-xs'
@@ -359,6 +363,18 @@ export default function StaffSidebar({
             <span className="absolute right-1.5 top-1 h-2 w-2 rounded-sm bg-[#E8B44A]" />
           )}
         </button>
+
+        {collapsed && (
+          <div
+            role="tooltip"
+            className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/nav:opacity-100 group-hover/nav:scale-100 group-focus-within/nav:opacity-100 group-focus-within/nav:scale-100"
+          >
+            <span>{item.label}</span>
+            {badgeCount > 0 && (
+              <span className="ml-1.5 font-mono text-[10px] text-[#E8B44A]">({badgeCount})</span>
+            )}
+          </div>
+        )}
 
         {!collapsed && onToggleFavorite && (
           <button
@@ -400,7 +416,7 @@ export default function StaffSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/15 bg-[#102D50] text-white transition-all duration-200 lg:static lg:translate-x-0 ${widthClass} ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/15 bg-[#102D50] text-white transition-[width,transform] duration-200 ease-out motion-reduce:transition-none lg:static lg:translate-x-0 ${widthClass} ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -474,7 +490,9 @@ export default function StaffSidebar({
           ref={navContainerRef}
           onKeyDown={handleKeyNavigation}
           aria-label="Staff navigation"
-          className="scrollview-dark flex-1 space-y-3 overflow-y-auto p-3"
+          className={`scrollview-dark flex-1 space-y-3 overflow-y-auto p-3 ${
+            collapsed ? 'lg:overflow-visible' : ''
+          }`}
         >
           {/* PINNED FAVORITES */}
           {!collapsed && favoriteNodes.length > 0 && (

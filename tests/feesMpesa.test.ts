@@ -83,6 +83,10 @@ const { default: RefundRequestsPage } = await import(
 const { default: FinancePortal } = await import(
   '../src/modules/finance/FinancePortal.tsx'
 );
+const {
+  exportMpesaVerificationReceiptPdfBytes,
+  exportTermInvoicePdfBytes,
+} = await import('../src/modules/student/fees/feeDocumentsPdf.ts');
 const { ToastProvider } = await import('../src/shared/components/toast/ToastProvider.tsx');
 const { AutoSaveToast } = await import('../src/shared/components/auto-save/AutoSaveToast.tsx');
 
@@ -329,4 +333,55 @@ test('Fees & Payments routes, StudentSidebar submenu, ToastProvider/AutoSaveToas
   );
   assertNoAntiPatterns(toastWrapHtml, 'ToastProvider+AutoSaveToast');
   assert.match(toastWrapHtml, /Saved/);
+});
+
+test('Fee statement exposes M-Pesa verification receipts, downloadable term invoices, and valid PDF exports', () => {
+  const identity = {
+    studentId: 'stu-sample-001',
+    studentRegNo: 'HCA/STU/2026/001',
+    studentName: 'Amina Wanjiku',
+  };
+
+  const statement = financeService.getStudentStatement(identity);
+  assert.ok(Array.isArray(statement.termInvoices) && statement.termInvoices.length >= 1);
+  assert.ok(
+    Array.isArray(statement.mpesaVerifications) && statement.mpesaVerifications.length >= 2
+  );
+
+  const paymentRow = statement.entries.find((e) => e.entryType === 'PAYMENT');
+  assert.ok(paymentRow?.mpesaReceiptNumber);
+  assert.ok(paymentRow?.verificationCode);
+  assert.equal(paymentRow?.verificationStatus, 'VERIFIED_MPESA');
+
+  const verified = financeService.verifyMpesaReceiptForStudent(identity, 'QWE82KLM');
+  assert.equal(verified.mpesaReceiptNumber, 'QWE82KLM');
+  assert.equal(verified.amount, 10000);
+  assert.ok(verified.checkoutRequestId);
+
+  assert.throws(
+    () =>
+      financeService.verifyMpesaReceiptForStudent(
+        {
+          studentId: 'stu-other-999',
+          studentRegNo: 'HCA/STU/2026/999',
+          studentName: 'Other Student',
+        },
+        'QWE82KLM'
+      ),
+    (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 404
+  );
+
+  const invoicePdf = exportTermInvoicePdfBytes(statement.account, statement.termInvoices[0]);
+  assert.equal(Buffer.from(invoicePdf.slice(0, 5)).toString('ascii'), '%PDF-');
+  assert.ok(Buffer.from(invoicePdf).toString('latin1').includes(statement.termInvoices[0].invoiceNumber));
+
+  const mpesaPdf = exportMpesaVerificationReceiptPdfBytes(statement.account, verified);
+  assert.equal(Buffer.from(mpesaPdf.slice(0, 5)).toString('ascii'), '%PDF-');
+  assert.ok(Buffer.from(mpesaPdf).toString('latin1').includes('QWE82KLM'));
+
+  const stmtHtml = renderToStaticMarkup(React.createElement(FeeStatementPage, {}));
+  assertNoAntiPatterns(stmtHtml, 'FeeStatementPage Detailed');
+  assert.match(stmtHtml, /M-Pesa Transaction Verification Receipts/);
+  assert.match(stmtHtml, /Downloadable Term Invoices/);
+  assert.match(stmtHtml, /QWE82KLM/);
 });

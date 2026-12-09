@@ -6,7 +6,6 @@ import {
   Bell,
   BookMarked,
   BookOpen,
-  Briefcase,
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
@@ -19,31 +18,24 @@ import {
   FileText,
   GraduationCap,
   Headphones,
-  HeartHandshake,
   Home,
   Laptop,
   LogOut,
   MapPin,
   Menu,
-  MessageCircle,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Receipt,
   Scale,
   Search,
   Settings,
   ShieldCheck,
   Smartphone,
   Sparkles,
-  Star,
   Sun,
   UploadCloud,
   User,
   UserCheck,
   UserRound,
   Users,
-  Vote,
   Wallet,
   X,
 } from 'lucide-react';
@@ -53,14 +45,11 @@ import libraryPromoUrl from '../../assets/images/student_library_promo_179458729
 import studentAvatarUrl from '../../assets/images/student_profile_portrait_1794587291385.jpg';
 import { AuthContext } from '../../auth/AuthProvider';
 import { useTheme } from '../../context/ThemeContext';
-import { subscribeErpSync } from '../../services/collegeErpService';
-import { engagementService } from '../../services/engagementService';
 import {
-  PortalOnboardingStage,
   STUDENT_SECTION_PATHS,
-  studentPortalService,
   StudentPortalSection,
-} from '../../services/studentPortalService';
+} from '../../types/studentPortal';
+import type { UnitCourse } from '../../types';
 import ScrollView from '../../components/ScrollView';
 import { PortalConfirmDialog } from '../../components/ui/PortalUI';
 import { MobileCompanionTab } from './components/MobileStudentCompanion';
@@ -85,6 +74,155 @@ interface StudentTaskSummaryItem {
   completionEvidence?: string[];
 }
 
+interface LiveNotificationItem {
+  id: string;
+  category: string;
+  title: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+interface LiveFeeOverview {
+  totalFees: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  progressPercent: number;
+  recentTransactions?: Array<{
+    id: string;
+    receiptNumber?: string;
+    referenceNumber: string;
+    description: string;
+    amount: number;
+    paidAt?: string;
+    createdAt?: string;
+    status?: string;
+  }>;
+}
+
+interface LiveUnitRow {
+  id?: string;
+  code: string;
+  title: string;
+  credits: number;
+  lecturerName?: string | null;
+}
+
+interface LiveTimetableSlot {
+  id: string;
+  unitCode: string;
+  unitTitle: string;
+  lecturerName: string;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  roomName: string;
+}
+
+interface LiveAttendanceUnit {
+  unitCode: string;
+  unitTitle?: string;
+  attendanceRatePct?: number;
+  lecturerName?: string;
+  roomName?: string;
+}
+
+interface LiveAssessmentItem {
+  id: string;
+  code: string;
+  title: string;
+  unitCode: string;
+  kind: string;
+  endsAt?: string;
+  startsAt?: string;
+  status: string;
+}
+
+interface LiveExamResultItem {
+  id: string;
+  examTitle: string;
+  moduleCode: string;
+  totalScore: number;
+  totalMarks: number;
+  percentage: number;
+  grade: string;
+  releasedAt: string | null;
+}
+
+interface LiveExamTimetableItem {
+  id: string;
+  title: string;
+  moduleCode: string;
+  scheduledDate: string;
+  startTime: string;
+  room: string;
+  campusName: string;
+}
+
+interface LiveAcademicProgress {
+  gpa?: number | null;
+  attendanceRatePct?: number | null;
+  registeredUnitsCount?: number | null;
+  totalRegisteredCredits?: number | null;
+  semesterGpaTrend?: Array<{
+    semesterKey: string;
+    semesterLabel: string;
+    academicYear?: string;
+    termGpa: number;
+    cumulativeGpa: number;
+    creditsCompleted?: number;
+    coursesCount?: number;
+    averagePercentage?: number;
+    standing?: string;
+    completed?: boolean;
+  }>;
+}
+
+interface LiveDmsDocument {
+  id: string;
+  title?: string;
+  category?: string;
+  referenceNumber?: string;
+  fileName?: string;
+  originalFileName?: string;
+}
+
+interface LiveSisMe {
+  profile?: {
+    id: string;
+    status?: string;
+    profileCompleted?: boolean;
+  };
+  statusHistory?: Array<{
+    id: string;
+    previousStatus?: string | null;
+    newStatus: string;
+    reason: string;
+    changedByName: string;
+    effectiveAt: string;
+  }>;
+}
+
+async function fetchDashboardApi<T>(url: string, init?: RequestInit): Promise<T | null> {
+  if (typeof fetch !== 'function') return null;
+  try {
+    const res = await fetch(url, {
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        ...(init?.headers ?? {}),
+      },
+      ...init,
+    });
+    if (!res.ok) return null;
+    const json = (await res.json().catch(() => null)) as { success?: boolean; data?: T } | null;
+    if (json && json.success === false) return null;
+    return (json?.data ?? null) as T | null;
+  } catch {
+    return null;
+  }
+}
+
 function StudentTaskSummary() {
   const [tasks, setTasks] = useState<StudentTaskSummaryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,6 +232,10 @@ function StudentTaskSummary() {
   const [noteInput, setNoteInput] = useState('');
 
   const loadTasks = () => {
+    if (typeof fetch !== 'function') {
+      setLoading(false);
+      return;
+    }
     fetch('/api/task-centre?assignedToMe=true', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
@@ -110,6 +252,7 @@ function StudentTaskSummary() {
   }, []);
 
   const updateStatus = async (taskId: string, status: 'IN_PROGRESS' | 'SUBMITTED') => {
+    if (typeof fetch !== 'function') return;
     setNotice(null);
     const res = await fetch(`/api/task-centre/${taskId}/status`, {
       method: 'POST',
@@ -127,6 +270,7 @@ function StudentTaskSummary() {
   };
 
   const attachEvidenceOrNote = async (taskId: string) => {
+    if (typeof fetch !== 'function') return;
     setNotice(null);
     if (docIdInput.trim()) {
       const evRes = await fetch(`/api/task-centre/${taskId}/evidence`, {
@@ -162,7 +306,7 @@ function StudentTaskSummary() {
   };
 
   const openTasks = tasks.filter(
-    (task) => task.status !== 'COMPLETED' && task.status !== 'CANCELLED',
+    (task) => task.status !== 'COMPLETED' && task.status !== 'CANCELLED'
   );
 
   return (
@@ -360,7 +504,7 @@ const QUICK_ACTIONS: {
 
 const SEARCH_DIRECTORY: { label: string; keywords: string; section: StudentPortalSection }[] = [
   { label: 'My Profile & Next of Kin', keywords: 'profile contact phone email kin avatar', section: 'profile' },
-  { label: 'My Programme & Onboarding Steps', keywords: 'programme degree onboarding registration status', section: 'programme' },
+  { label: 'My Programme & Academic Standing', keywords: 'programme degree registration status', section: 'programme' },
   { label: 'Course Registration, Nominal Roll & Deferment', keywords: 'courses units add drop nominal roll report deferment leave transfer', section: 'course-registration' },
   { label: 'Weekly Timetable & Assignments', keywords: 'timetable classes schedule assignment submit', section: 'timetable' },
   { label: 'Class Attendance & QR Check-In', keywords: 'attendance register qr checkin roll percentage', section: 'attendance' },
@@ -417,6 +561,7 @@ export default function StudentDashboard({
     authCtx?.isAuthenticated ?? false,
     authCtx?.isLoading ?? true
   );
+
   const isDark = theme === 'dark';
   const [activePage, setActivePage] = useState<StudentPortalSection>(initialSection ?? 'dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -430,7 +575,22 @@ export default function StudentDashboard({
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [activeModal, setActiveModal] = useState<'privacy' | 'terms' | 'logout' | null>(null);
   const [activeSecureExamSession, setActiveSecureExamSession] = useState<ExamSession | null>(null);
-  const [, setVersionTick] = useState(0);
+  const [versionTick, setVersionTick] = useState(0);
+
+  // Live backend states (populated on mount via /api/* endpoints)
+  const [liveDataLoaded, setLiveDataLoaded] = useState(false);
+  const [feeOverview, setFeeOverview] = useState<LiveFeeOverview | null>(null);
+  const [academicUnits, setAcademicUnits] = useState<LiveUnitRow[]>([]);
+  const [hasRegistration, setHasRegistration] = useState<boolean>(true);
+  const [timetableSlots, setTimetableSlots] = useState<LiveTimetableSlot[]>([]);
+  const [attendanceUnits, setAttendanceUnits] = useState<LiveAttendanceUnit[]>([]);
+  const [assessments, setAssessments] = useState<LiveAssessmentItem[]>([]);
+  const [examResults, setExamResults] = useState<LiveExamResultItem[]>([]);
+  const [academicProgress, setAcademicProgress] = useState<LiveAcademicProgress | null>(null);
+  const [examTimetable, setExamTimetable] = useState<LiveExamTimetableItem[]>([]);
+  const [notifications, setNotifications] = useState<LiveNotificationItem[]>([]);
+  const [dmsDocs, setDmsDocs] = useState<LiveDmsDocument[]>([]);
+  const [sisMe, setSisMe] = useState<LiveSisMe | null>(null);
 
   const refresh = () => setVersionTick((n) => n + 1);
   const notify = (type: 'ok' | 'err', text: string) => setBanner({ type, text });
@@ -442,8 +602,69 @@ export default function StudentDashboard({
   }, [initialSection]);
 
   useEffect(() => {
-    return subscribeErpSync(refresh);
-  }, []);
+    if (typeof fetch !== 'function' || !liveStudentProfile?.registrationNumber) return;
+    let active = true;
+
+    const loadDashboardData = async () => {
+      const [
+        feesRes,
+        unitsRes,
+        ttRes,
+        attRes,
+        assRes,
+        resData,
+        progRes,
+        exTtRes,
+        notifRes,
+        docsRes,
+        sisRes,
+      ] = await Promise.all([
+        fetchDashboardApi<LiveFeeOverview>('/api/student/fees/overview'),
+        fetchDashboardApi<{
+          units?: LiveUnitRow[];
+          registrations?: Array<{ units?: LiveUnitRow[]; approvalStatus?: string }>;
+        }>('/api/student/academic/units'),
+        fetchDashboardApi<{ slots?: LiveTimetableSlot[] }>('/api/student/academic/timetable'),
+        fetchDashboardApi<{ units?: LiveAttendanceUnit[] }>('/api/student/academic/attendance'),
+        fetchDashboardApi<{ assessments?: LiveAssessmentItem[] }>('/api/student/academic/assessments'),
+        fetchDashboardApi<{ results?: LiveExamResultItem[] }>('/api/student/academic/results'),
+        fetchDashboardApi<LiveAcademicProgress>('/api/student/academic/progress'),
+        fetchDashboardApi<{ entries?: LiveExamTimetableItem[] }>('/api/student/academic/exam-timetable'),
+        fetchDashboardApi<{ items?: LiveNotificationItem[] }>('/api/notifications'),
+        fetchDashboardApi<{ items?: LiveDmsDocument[] }>('/api/documents?pageSize=25'),
+        fetchDashboardApi<LiveSisMe>('/api/sis/students/me'),
+      ]);
+
+      if (!active) return;
+
+      if (feesRes) setFeeOverview(feesRes);
+      if (unitsRes) {
+        const flatRegUnits =
+          unitsRes.registrations?.flatMap((reg) => reg.units ?? []) ?? [];
+        const unitList =
+          unitsRes.units && unitsRes.units.length > 0 ? unitsRes.units : flatRegUnits;
+        setAcademicUnits(unitList);
+        setHasRegistration(
+          (unitsRes.registrations?.length ?? 0) > 0 || unitList.length > 0
+        );
+      }
+      if (ttRes?.slots) setTimetableSlots(ttRes.slots);
+      if (attRes?.units) setAttendanceUnits(attRes.units);
+      if (assRes?.assessments) setAssessments(assRes.assessments);
+      if (resData?.results) setExamResults(resData.results);
+      if (progRes) setAcademicProgress(progRes);
+      if (exTtRes?.entries) setExamTimetable(exTtRes.entries);
+      if (notifRes?.items) setNotifications(notifRes.items);
+      if (docsRes?.items) setDmsDocs(docsRes.items);
+      if (sisRes) setSisMe(sisRes);
+      setLiveDataLoaded(true);
+    };
+
+    void loadDashboardData();
+    return () => {
+      active = false;
+    };
+  }, [liveStudentProfile?.registrationNumber, versionTick]);
 
   useEffect(() => {
     if (activeModal !== 'privacy' && activeModal !== 'terms' && !mobileSheetOpen) return;
@@ -456,8 +677,6 @@ export default function StudentDashboard({
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [activeModal, mobileSheetOpen]);
-
-  const state = studentPortalService.getState();
 
   if (studentProfileLoading) {
     return (
@@ -512,11 +731,61 @@ export default function StudentDashboard({
   }
 
   const profile = liveStudentProfile;
-  const fin = studentPortalService.getFinancialSummary();
-  const engState = engagementService.getState();
+  const unreadNotifications = notifications.filter((n) => !n.readAt);
+  const pendingAssessments = assessments.filter(
+    (a) => !['COMPLETED', 'MARKED', 'GRADED', 'SUBMITTED'].includes((a.status || '').toUpperCase())
+  );
 
-  const unreadNotifications = engState.notifications.filter((n) => !n.read);
-  const pendingAssignments = state.assignments.filter((a) => a.status === 'PENDING');
+  const feeBalance = feeOverview?.outstandingBalance ?? 0;
+  const feeTotalBilled = feeOverview?.totalFees ?? 0;
+  const feePercentPaid = feeOverview?.progressPercent ?? 0;
+  const recentTx = feeOverview?.recentTransactions ?? [];
+
+  const liveGpa =
+    typeof academicProgress?.gpa === 'number' ? academicProgress.gpa : profile.gpa;
+  const liveAttendanceRate =
+    typeof academicProgress?.attendanceRatePct === 'number'
+      ? academicProgress.attendanceRatePct
+      : profile.attendanceRate;
+  const registeredUnitsCount =
+    academicUnits.length || academicProgress?.registeredUnitsCount || profile.registeredCourses;
+
+  const analyticsUnits: UnitCourse[] = academicUnits.map((unit) => {
+    const slot = timetableSlots.find((s) => s.unitCode === unit.code);
+    const att = attendanceUnits.find((a) => a.unitCode === unit.code);
+    const res = examResults.find((r) => r.moduleCode === unit.code);
+    return {
+      id: unit.id ?? unit.code,
+      code: unit.code,
+      title: unit.title,
+      credits: unit.credits,
+      lecturerName: unit.lecturerName || slot?.lecturerName || att?.lecturerName || 'Assigned Lecturer',
+      room: slot?.roomName || att?.roomName || 'Campus Hall',
+      day: slot?.dayOfWeek || 'Scheduled',
+      time: slot ? `${slot.startTime} – ${slot.endTime}` : 'TBA',
+      attendance:
+        typeof att?.attendanceRatePct === 'number' ? Math.round(att.attendanceRatePct) : liveAttendanceRate,
+      score: res?.percentage,
+      grade: res?.grade,
+    };
+  });
+
+  const markNotificationRead = async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, readAt: n.readAt ?? new Date().toISOString() } : n))
+    );
+    await fetchDashboardApi(`/api/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+    });
+    refresh();
+  };
+
+  const markAllNotificationsRead = async () => {
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })));
+    await fetchDashboardApi('/api/notifications/read-all', { method: 'POST' });
+    refresh();
+  };
 
   const resolveNotificationSection = (category: string, title: string): StudentPortalSection => {
     const t = title.toLowerCase();
@@ -572,17 +841,19 @@ export default function StudentDashboard({
   };
 
   const progressWidthClass =
-    fin.percentPaid >= 100
+    feePercentPaid >= 100
       ? 'w-full'
-      : fin.percentPaid >= 90
+      : feePercentPaid >= 90
       ? 'w-11/12'
-      : fin.percentPaid >= 80
+      : feePercentPaid >= 80
       ? 'w-4/5'
-      : fin.percentPaid >= 70
+      : feePercentPaid >= 70
       ? 'w-3/4'
-      : fin.percentPaid >= 50
+      : feePercentPaid >= 50
       ? 'w-1/2'
-      : 'w-1/4';
+      : feePercentPaid > 0
+      ? 'w-1/4'
+      : 'w-0';
 
   const trimmedQuery = searchValue.trim().toLowerCase();
   const searchMatches: { key: string; label: string; category: string; section: StudentPortalSection }[] =
@@ -598,7 +869,7 @@ export default function StudentDashboard({
             category: 'Portal Section',
             section: item.section,
           })),
-          ...state.units
+          ...analyticsUnits
             .filter(
               (u) =>
                 u.code.toLowerCase().includes(trimmedQuery) ||
@@ -611,28 +882,29 @@ export default function StudentDashboard({
               category: 'Course Unit',
               section: 'course-registration' as StudentPortalSection,
             })),
-          ...state.transactions
+          ...recentTx
             .filter(
               (tx) =>
-                tx.receiptNumber.toLowerCase().includes(trimmedQuery) ||
+                (tx.receiptNumber ?? '').toLowerCase().includes(trimmedQuery) ||
                 tx.referenceNumber.toLowerCase().includes(trimmedQuery) ||
                 tx.description.toLowerCase().includes(trimmedQuery)
             )
             .map((tx) => ({
               key: `tx-${tx.id}`,
-              label: `${tx.receiptNumber} · KES ${tx.amount.toLocaleString()}`,
+              label: `${tx.receiptNumber || tx.referenceNumber} · KES ${tx.amount.toLocaleString()}`,
               category: 'Fee Receipt',
               section: 'receipts' as StudentPortalSection,
             })),
-          ...state.uploadedDocuments
+          ...dmsDocs
             .filter(
               (doc) =>
-                doc.docType.toLowerCase().includes(trimmedQuery) ||
-                doc.fileName.toLowerCase().includes(trimmedQuery)
+                (doc.title ?? '').toLowerCase().includes(trimmedQuery) ||
+                (doc.category ?? '').toLowerCase().includes(trimmedQuery) ||
+                (doc.fileName || doc.originalFileName || '').toLowerCase().includes(trimmedQuery)
             )
             .map((doc) => ({
               key: `doc-${doc.id}`,
-              label: `${doc.docType} (${doc.fileName})`,
+              label: `${doc.title || doc.category || 'Document'}`,
               category: 'Document',
               section: 'documents' as StudentPortalSection,
             })),
@@ -640,34 +912,50 @@ export default function StudentDashboard({
       : [];
 
   const upcomingEvents = [
-    {
-      day: '14',
-      month: 'NOV',
-      title: pendingAssignments[0]?.title ?? 'Assignment Deadline – Web Technologies',
-      time: pendingAssignments[0]?.dueLabel ?? '11:59 PM',
-      location: 'LMS Portal',
-      actionSection: 'timetable' as StudentPortalSection,
-    },
-    {
-      day: '19',
-      month: 'NOV',
-      title: 'Distributed Database Systems Case Study',
-      time: '10:00 AM – 5:00 PM',
-      location: 'Lecture Hall 102',
-      actionSection: 'timetable' as StudentPortalSection,
-    },
-    {
-      day: '24',
-      month: 'MAR',
-      title: 'CSC 301 Final Examination — Data Structures',
-      time: '9:00 AM – 12:00 PM',
-      location: 'Exam Room A-1',
-      actionSection: 'examinations' as StudentPortalSection,
-    },
-  ];
+    ...examTimetable.map((ex) => {
+      const parsed = new Date(ex.scheduledDate);
+      const valid = !Number.isNaN(parsed.getTime());
+      return {
+        id: `extt-${ex.id}`,
+        day: valid ? String(parsed.getDate()).padStart(2, '0') : '--',
+        month: valid ? parsed.toLocaleString('en-US', { month: 'short' }).toUpperCase() : 'EXAM',
+        title: `${ex.moduleCode} — ${ex.title}`,
+        time: ex.startTime || 'Scheduled',
+        location: `${ex.room}${ex.campusName ? ` · ${ex.campusName}` : ''}`,
+        actionSection: 'exams-timetable' as StudentPortalSection,
+      };
+    }),
+    ...pendingAssessments.map((ass) => {
+      const parsed = ass.endsAt ? new Date(ass.endsAt) : null;
+      const valid = parsed && !Number.isNaN(parsed.getTime());
+      return {
+        id: `ass-${ass.id}`,
+        day: valid ? String(parsed.getDate()).padStart(2, '0') : '--',
+        month: valid ? parsed.toLocaleString('en-US', { month: 'short' }).toUpperCase() : 'TASK',
+        title: `${ass.unitCode} · ${ass.title}`,
+        time: ass.kind || ass.status,
+        location: 'Student Assessment Desk',
+        actionSection: 'exams-assessments' as StudentPortalSection,
+      };
+    }),
+  ].slice(0, 4);
 
-  const resources = studentPortalService.getStaticResources();
-  const examSummary = studentPortalService.getExamDashboardSummary();
+  const recentActivities = [
+    ...(sisMe?.statusHistory ?? []).map((st) => ({
+      id: `sis-${st.id}`,
+      module: 'ACADEMIC STATUS',
+      timestampIso: st.effectiveAt,
+      detail: `${st.newStatus}${st.reason ? ` — ${st.reason}` : ''}`,
+    })),
+    ...recentTx.map((tx) => ({
+      id: `fee-${tx.id}`,
+      module: 'FINANCE LEDGER',
+      timestampIso: tx.paidAt || tx.createdAt || new Date().toISOString(),
+      detail: `${tx.description || 'Fee payment'} · KES ${tx.amount.toLocaleString()} (${tx.status ?? 'RECORDED'})`,
+    })),
+  ]
+    .sort((a, b) => new Date(b.timestampIso).getTime() - new Date(a.timestampIso).getTime())
+    .slice(0, 4);
 
   if (activeSecureExamSession) {
     return (
@@ -686,6 +974,14 @@ export default function StudentDashboard({
       />
     );
   }
+
+  const profileIncomplete = sisMe?.profile?.profileCompleted === false;
+  const showReadinessStrip =
+    profile.status === 'SUSPENDED' ||
+    profile.status === 'GRADUATED' ||
+    profileIncomplete ||
+    (liveDataLoaded && !hasRegistration) ||
+    feeBalance > 0;
 
   return (
     <div className="min-h-screen bg-[#F6F8FB] dark:bg-[#0B1322] text-[#102D50] dark:text-slate-100 font-sans flex flex-col transition-colors">
@@ -806,7 +1102,7 @@ export default function StudentDashboard({
             type="button"
             onClick={() => ctx?.openSwitcher?.()}
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-slate-700 text-[#092c60] dark:text-blue-200 text-xs font-bold border border-blue-200 dark:border-slate-700 transition"
-            title="Browse all 20 institutional portals"
+            title="Browse all institutional portals"
           >
             <Sparkles size={14} className="text-amber-500" />
             <span>Campus Portals</span>
@@ -849,16 +1145,13 @@ export default function StudentDashboard({
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                   <div>
                     <strong className="text-xs text-slate-900 dark:text-white block">Notifications</strong>
-                    <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                    <span className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
                       {unreadNotifications.length} unread
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      engagementService.markAllRead();
-                      refresh();
-                    }}
+                    onClick={() => void markAllNotificationsRead()}
                     className="text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 hover:underline"
                   >
                     Mark all read
@@ -866,23 +1159,37 @@ export default function StudentDashboard({
                 </div>
 
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 scrollview-y pr-1">
-                  {engState.notifications.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        engagementService.markNotificationRead(item.id);
-                        refresh();
-                        navigate(resolveNotificationSection(item.category, item.title));
-                      }}
-                      className="w-full text-left py-2.5 px-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg text-xs space-y-0.5"
-                    >
-                      <strong className={`block ${item.read ? 'text-slate-600 dark:text-slate-300' : 'text-slate-900 dark:text-white'}`}>
-                        {item.title}
-                      </strong>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">{item.message}</p>
-                    </button>
-                  ))}
+                  {notifications.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No unread notifications right now.
+                    </p>
+                  ) : (
+                    notifications.map((item) => {
+                      const isRead = Boolean(item.readAt);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            void markNotificationRead(item.id);
+                            navigate(resolveNotificationSection(item.category, item.title));
+                          }}
+                          className="w-full text-left py-2.5 px-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg text-xs space-y-0.5"
+                        >
+                          <strong
+                            className={`block ${
+                              isRead ? 'text-slate-600 dark:text-slate-300' : 'text-slate-900 dark:text-white'
+                            }`}
+                          >
+                            {item.title}
+                          </strong>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">
+                            {item.message}
+                          </p>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             )}
@@ -979,7 +1286,9 @@ export default function StudentDashboard({
           {
             label: 'Exams',
             page: 'examinations' as StudentPortalSection,
-            active: activePage.startsWith('exam') || ['results', 'clearance', 'appeals', 'academic-progress', 'certification-hub'].includes(activePage),
+            active:
+              activePage.startsWith('exam') ||
+              ['results', 'clearance', 'appeals', 'academic-progress', 'certification-hub'].includes(activePage),
           },
           {
             label: 'Finance',
@@ -989,7 +1298,16 @@ export default function StudentDashboard({
           {
             label: 'Services',
             page: 'library' as StudentPortalSection,
-            active: ['library', 'support', 'events', 'campus-life', 'student-id', 'documents', 'attachment', 'settings'].includes(activePage),
+            active: [
+              'library',
+              'support',
+              'events',
+              'campus-life',
+              'student-id',
+              'documents',
+              'attachment',
+              'settings',
+            ].includes(activePage),
           },
         ].map((navItem) => (
           <button
@@ -1070,7 +1388,7 @@ export default function StudentDashboard({
           studentName={profile.fullName}
           registrationNumber={profile.registrationNumber}
           unreadNotificationsCount={unreadNotifications.length}
-          pendingAssessmentsCount={examSummary.pendingAssessments}
+          pendingAssessmentsCount={pendingAssessments.length}
           sidebarOpen={sidebarOpen}
           sidebarCollapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
@@ -1140,8 +1458,8 @@ export default function StudentDashboard({
                     </h2>
                     <p className="text-sm sm:text-base text-blue-100 font-medium">
                       {profile.campus} · {profile.academicYear} {profile.semester} —{' '}
-                      {pendingAssignments.length} pending assignment(s) · Nominal Roll:{' '}
-                      {state.semesterReported ? 'Reported' : 'Action Required'}
+                      {pendingAssessments.length} active assessment(s) · Registered Units:{' '}
+                      {registeredUnitsCount}
                     </p>
                     <div className="pt-1 flex flex-wrap gap-3">
                       <button
@@ -1154,9 +1472,9 @@ export default function StudentDashboard({
                       <button
                         type="button"
                         onClick={() => navigate('finance')}
-                        className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-lg border border-white/25 whitespace-nowrap shrink-0 transition-colors"
+                        className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-lg border border-white/25 whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                       >
-                        Balance: KES {fin.balance.toLocaleString()}
+                        Balance: KES {feeBalance.toLocaleString()}
                       </button>
                     </div>
                   </div>
@@ -1176,7 +1494,14 @@ export default function StudentDashboard({
                     >
                       <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 36 36" className="w-12 h-12 -rotate-90" aria-hidden="true">
-                          <circle cx="18" cy="18" r="15.5" fill="none" strokeWidth="3.5" className="stroke-slate-200 dark:stroke-slate-800" />
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r="15.5"
+                            fill="none"
+                            strokeWidth="3.5"
+                            className="stroke-slate-200 dark:stroke-slate-800"
+                          />
                           <circle
                             cx="18"
                             cy="18"
@@ -1185,19 +1510,21 @@ export default function StudentDashboard({
                             strokeWidth="3.5"
                             pathLength={100}
                             strokeDasharray="100"
-                            strokeDashoffset={100 - Math.min(100, Math.round(profile.attendanceRate))}
+                            strokeDashoffset={100 - Math.min(100, Math.round(liveAttendanceRate))}
                             strokeLinecap="round"
                             className="stroke-emerald-600 dark:stroke-emerald-400"
                           />
                         </svg>
                         <span className="absolute text-[11px] font-extrabold font-mono text-slate-900 dark:text-white">
-                          {profile.attendanceRate}%
+                          {liveAttendanceRate}%
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">Attendance</span>
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
+                          Attendance
+                        </span>
                         <strong className="text-xs font-extrabold text-[#102D50] dark:text-white block truncate">
-                          {profile.attendanceRate >= 75 ? 'Exam Cleared' : 'Action Needed'}
+                          {liveAttendanceRate >= 75 ? 'Exam Cleared' : 'Action Needed'}
                         </strong>
                       </div>
                     </button>
@@ -1209,7 +1536,14 @@ export default function StudentDashboard({
                     >
                       <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 36 36" className="w-12 h-12 -rotate-90" aria-hidden="true">
-                          <circle cx="18" cy="18" r="15.5" fill="none" strokeWidth="3.5" className="stroke-slate-200 dark:stroke-slate-800" />
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r="15.5"
+                            fill="none"
+                            strokeWidth="3.5"
+                            className="stroke-slate-200 dark:stroke-slate-800"
+                          />
                           <circle
                             cx="18"
                             cy="18"
@@ -1218,19 +1552,21 @@ export default function StudentDashboard({
                             strokeWidth="3.5"
                             pathLength={100}
                             strokeDasharray="100"
-                            strokeDashoffset={100 - Math.min(100, Math.round(fin.percentPaid))}
+                            strokeDashoffset={100 - Math.min(100, Math.round(feePercentPaid))}
                             strokeLinecap="round"
                             className="stroke-[#1769AA] dark:stroke-blue-400"
                           />
                         </svg>
                         <span className="absolute text-[11px] font-extrabold font-mono text-slate-900 dark:text-white">
-                          {fin.percentPaid}%
+                          {feePercentPaid}%
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">Fees Paid</span>
-                        <strong className="text-xs font-extrabold text-[#102D50] dark:text-white block truncate">
-                          KES {fin.balance.toLocaleString()}
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
+                          Fees Paid
+                        </span>
+                        <strong className="text-xs font-extrabold text-[#102D50] dark:text-white block truncate font-mono tabular-nums">
+                          KES {feeBalance.toLocaleString()}
                         </strong>
                       </div>
                     </button>
@@ -1249,124 +1585,72 @@ export default function StudentDashboard({
                   </button>
                 </section>
 
-                {/* STATUS-AWARE STUDENT READINESS STRIP (ALL 8 LIFECYCLE STATES) */}
-                {(() => {
-                  const completion = studentPortalService.getProfileCompletion();
-                  const effectiveStage: PortalOnboardingStage =
-                    profile.status === 'SUSPENDED'
-                      ? 'SUSPENDED'
-                      : profile.status === 'GRADUATED'
-                      ? 'GRADUATED'
-                      : state.onboardingStage;
-
-                  const stageMessages: Record<
-                    PortalOnboardingStage,
-                    { headline: string; ctaLabel?: string; ctaSection?: StudentPortalSection; tone: string }
-                  > = {
-                    INVITED: {
-                      headline:
-                        'Portal invitation activated. Complete your personal contacts, Next of Kin, and admission documents to unlock full semester registration.',
-                      ctaLabel: 'Start Student Onboarding',
-                      ctaSection: 'profile',
-                      tone: 'border-blue-300 dark:border-blue-800',
-                    },
-                    PENDING: {
-                      headline:
-                        'Student onboarding is pending completion. Review your personal details and upload required KCSE and National ID copies.',
-                      ctaLabel: 'Complete Profile & Docs',
-                      ctaSection: 'profile',
-                      tone: 'border-blue-300 dark:border-blue-800',
-                    },
-                    INCOMPLETE: {
-                      headline: `Saved onboarding draft is ${completion.percent}% complete (${completion.completedCount}/${completion.totalCount} items). Missing: ${
-                        completion.missingFields.slice(0, 3).join(', ') || 'Registrar submission'
-                      }.`,
-                      ctaLabel: 'Resume Saved Draft',
-                      ctaSection: 'profile',
-                      tone: 'border-amber-300 dark:border-amber-700',
-                    },
-                    SUBMITTED: {
-                      headline:
-                        'Your onboarding profile and verification documents have been submitted and are queued for Academic Registrar approval.',
-                      ctaLabel: 'Track Verification Status',
-                      ctaSection: 'profile',
-                      tone: 'border-sky-300 dark:border-sky-800',
-                    },
-                    RETURNED: {
-                      headline:
-                        state.onboardingReviewerNote ||
-                        'Registrar returned your onboarding submission for correction. Update the highlighted profile or document items and resubmit.',
-                      ctaLabel: 'Fix & Resubmit Profile',
-                      ctaSection: 'profile',
-                      tone: 'border-red-300 dark:border-red-800',
-                    },
-                    VERIFIED: {
-                      headline: !state.semesterReported
-                        ? 'Nominal roll reporting is pending for this semester. Confirm attendance to keep exam card eligibility.'
-                        : fin.balance > 0
-                        ? `Profile verified. Remaining fee balance of KES ${fin.balance.toLocaleString()} must be cleared before final KNEC/CDACC examination sitting.`
-                        : 'Academic identity, fee clearance, and semester unit registration are verified.',
-                      tone: 'border-slate-200 dark:border-slate-800',
-                    },
-                    SUSPENDED: {
-                      headline:
-                        state.onboardingReviewerNote ||
-                        'Portal academic services are currently restricted due to administrative or disciplinary hold. Contact the Dean of Students or Registrar.',
-                      ctaLabel: 'Contact Student Support',
-                      ctaSection: 'support',
-                      tone: 'border-red-400 dark:border-red-700',
-                    },
-                    GRADUATED: {
-                      headline:
-                        'Programme requirements completed (Alumni standing). You retain read-only access to official transcripts, certificates, and fee receipts.',
-                      ctaLabel: 'Download Transcripts & Clearance',
-                      ctaSection: 'results',
-                      tone: 'border-emerald-300 dark:border-emerald-800',
-                    },
-                  };
-
-                  const info = stageMessages[effectiveStage];
-                  const showStrip =
-                    effectiveStage !== 'VERIFIED' ||
-                    profile.status !== 'ACTIVE' ||
-                    !state.semesterReported ||
-                    fin.balance > 0;
-
-                  if (!showStrip) return null;
-
-                  return (
-                    <section
-                      aria-label="Student readiness status"
-                      className={`bg-white dark:bg-slate-900 border ${info.tone} rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs`}
-                    >
-                      <div className="space-y-0.5">
-                        <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
-                          PORTAL READINESS · ONBOARDING: {effectiveStage} · STANDING: {profile.status}
-                        </p>
-                        <p className="text-slate-700 dark:text-slate-200">{info.headline}</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {info.ctaLabel && info.ctaSection && (
-                          <button
-                            type="button"
-                            onClick={() => navigate(info.ctaSection!)}
-                            className="px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-semibold rounded-xl whitespace-nowrap"
-                          >
-                            {info.ctaLabel}
-                          </button>
-                        )}
-                        {effectiveStage === 'VERIFIED' && !state.semesterReported && (
-                          <button
-                            type="button"
-                            onClick={() => navigate('course-registration')}
-                            className="px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-semibold rounded-xl whitespace-nowrap"
-                          >
-                            Report &amp; Register Units
-                          </button>
-                        )}
-                        {effectiveStage !== 'SUSPENDED' &&
-                          effectiveStage !== 'GRADUATED' &&
-                          fin.balance > 0 && (
+                {/* STATUS-AWARE STUDENT READINESS STRIP (LIVE BACKEND SIGNALS) */}
+                {showReadinessStrip && (
+                  <section
+                    aria-label="Student readiness status"
+                    className={`bg-white dark:bg-slate-900 border ${
+                      profile.status === 'SUSPENDED'
+                        ? 'border-red-400 dark:border-red-700'
+                        : profile.status === 'GRADUATED'
+                        ? 'border-emerald-300 dark:border-emerald-800'
+                        : 'border-slate-200 dark:border-slate-800'
+                    } rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs`}
+                  >
+                    <div className="space-y-0.5">
+                      <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                        PORTAL READINESS · STANDING: {profile.status}
+                      </p>
+                      <p className="text-slate-700 dark:text-slate-200">
+                        {profile.status === 'SUSPENDED'
+                          ? 'Portal academic services are currently restricted due to administrative hold. Contact the Dean of Students or Registrar.'
+                          : profile.status === 'GRADUATED'
+                          ? 'Programme requirements completed (Alumni standing). You retain read-only access to official transcripts, certificates, and fee receipts.'
+                          : profileIncomplete
+                          ? 'Complete your personal contacts, Next of Kin, and admission verification documents in My Profile.'
+                          : !hasRegistration
+                          ? 'Nominal roll reporting and semester unit registration are pending. Confirm your active units to keep exam card eligibility.'
+                          : `Remaining fee balance of KES ${feeBalance.toLocaleString()} must be cleared before final KNEC/CDACC examination sitting.`}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {profile.status === 'SUSPENDED' ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('support')}
+                          className="px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-semibold rounded-xl whitespace-nowrap"
+                        >
+                          Contact Student Support
+                        </button>
+                      ) : profile.status === 'GRADUATED' ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('results')}
+                          className="px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-semibold rounded-xl whitespace-nowrap"
+                        >
+                          View Transcripts &amp; Clearance
+                        </button>
+                      ) : (
+                        <>
+                          {profileIncomplete && (
+                            <button
+                              type="button"
+                              onClick={() => navigate('profile')}
+                              className="px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-semibold rounded-xl whitespace-nowrap"
+                            >
+                              Complete My Profile
+                            </button>
+                          )}
+                          {liveDataLoaded && !hasRegistration && (
+                            <button
+                              type="button"
+                              onClick={() => navigate('course-registration')}
+                              className="px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-semibold rounded-xl whitespace-nowrap"
+                            >
+                              Report &amp; Register Units
+                            </button>
+                          )}
+                          {feeBalance > 0 && (
                             <button
                               type="button"
                               onClick={() => navigate('finance')}
@@ -1375,12 +1659,13 @@ export default function StudentDashboard({
                               Settle via M-Pesa
                             </button>
                           )}
-                      </div>
-                    </section>
-                  );
-                })()}
+                        </>
+                      )}
+                    </div>
+                  </section>
+                )}
 
-                {/* 6 QUICK ACTION ITEMS (SINGLE-ELEVATION ARCHITECTURAL RAIL) */}
+                {/* 6 QUICK ACTION ITEMS */}
                 <section aria-label="Quick student actions">
                   <ScrollView
                     direction="horizontal"
@@ -1422,7 +1707,7 @@ export default function StudentDashboard({
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                   {/* LEFT 2 COLUMNS */}
                   <div className="lg:col-span-2 space-y-6">
-                    {/* ACADEMIC OVERVIEW (UNIFIED FLAT ARCHITECTURAL SURFACE) */}
+                    {/* ACADEMIC OVERVIEW */}
                     <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
                       <div className="px-5 py-4 border-b border-slate-200/75 dark:border-slate-800 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
@@ -1473,7 +1758,7 @@ export default function StudentDashboard({
                             Registered Units
                           </span>
                           <strong className="text-2xl font-bold text-[#102D50] dark:text-white font-mono tabular-nums mt-1 block">
-                            {state.units.length}
+                            {registeredUnitsCount}
                           </strong>
                         </div>
                         <div className="p-4 sm:p-5">
@@ -1481,7 +1766,7 @@ export default function StudentDashboard({
                             Attendance Rate
                           </span>
                           <strong className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1 block">
-                            {profile.attendanceRate}%
+                            {liveAttendanceRate}%
                           </strong>
                         </div>
                         <div className="p-4 sm:p-5">
@@ -1489,17 +1774,20 @@ export default function StudentDashboard({
                             Cumulative GPA
                           </span>
                           <strong className="text-2xl font-bold text-[#1769AA] dark:text-blue-400 font-mono tabular-nums mt-1 block">
-                            {profile.gpa.toFixed(2)}
+                            {liveGpa.toFixed(2)}
                           </strong>
                         </div>
                       </div>
                     </section>
 
-                    {/* INTERACTIVE ATTENDANCE & ACADEMIC PERFORMANCE CHARTS */}
+                    {/* INTERACTIVE ATTENDANCE & CUMULATIVE GPA CHARTS */}
                     <StudentAnalyticsRow
-                      units={state.units}
-                      gpa={profile.gpa}
-                      attendanceRate={profile.attendanceRate}
+                      units={analyticsUnits}
+                      gpa={liveGpa}
+                      attendanceRate={liveAttendanceRate}
+                      results={examResults}
+                      semesterGpaTrend={academicProgress?.semesterGpaTrend ?? []}
+                      termLabel={profile.semester}
                       onNavigateResults={() => navigate('results')}
                       onNavigateAttendance={() => navigate('attendance')}
                     />
@@ -1507,7 +1795,7 @@ export default function StudentDashboard({
                     {/* STUDENT ASSIGNED TASK CENTRE SUMMARY */}
                     <StudentTaskSummary />
 
-                    {/* TODAY'S TIMETABLE & RECENT EXAM RESULTS */}
+                    {/* WEEKLY TIMETABLE & RECENT EXAM RESULTS */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
                         <div className="flex items-center justify-between">
@@ -1524,21 +1812,43 @@ export default function StudentDashboard({
                           </button>
                         </div>
                         <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                          {state.units.slice(0, 4).map((u) => (
-                            <div key={u.code} className="py-2.5 flex items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
-                                  {u.day} · {u.time}
-                                </p>
-                                <strong className="text-slate-900 dark:text-slate-100 block truncate">
-                                  {u.code} — {u.title}
-                                </strong>
+                          {timetableSlots.length > 0 ? (
+                            timetableSlots.slice(0, 4).map((slot) => (
+                              <div key={slot.id} className="py-2.5 flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                                    {slot.dayOfWeek} · {slot.startTime}–{slot.endTime}
+                                  </p>
+                                  <strong className="text-slate-900 dark:text-slate-100 block truncate">
+                                    {slot.unitCode} — {slot.unitTitle}
+                                  </strong>
+                                </div>
+                                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 shrink-0">
+                                  {slot.roomName}
+                                </span>
                               </div>
-                              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 shrink-0">
-                                {u.room}
-                              </span>
-                            </div>
-                          ))}
+                            ))
+                          ) : academicUnits.length > 0 ? (
+                            academicUnits.slice(0, 4).map((u) => (
+                              <div key={u.code} className="py-2.5 flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                                    {u.code} · {u.credits} Credits
+                                  </p>
+                                  <strong className="text-slate-900 dark:text-slate-100 block truncate">
+                                    {u.title}
+                                  </strong>
+                                </div>
+                                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 shrink-0">
+                                  {u.lecturerName || 'Assigned'}
+                                </span>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="py-4 text-xs text-slate-500 dark:text-slate-400">
+                              No timetable sessions published for your registered units yet.
+                            </p>
+                          )}
                         </div>
                       </section>
 
@@ -1557,26 +1867,32 @@ export default function StudentDashboard({
                           </button>
                         </div>
                         <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                          {state.units.slice(0, 4).map((u) => (
-                            <div key={u.code} className="py-2.5 flex items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <strong className="text-slate-900 dark:text-slate-100 block truncate">
-                                  {u.title}
-                                </strong>
-                                <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                                  {u.code} · {u.credits} Credits
-                                </span>
+                          {examResults.length > 0 ? (
+                            examResults.slice(0, 4).map((r) => (
+                              <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <strong className="text-slate-900 dark:text-slate-100 block truncate">
+                                    {r.examTitle}
+                                  </strong>
+                                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                                    {r.moduleCode} · {r.totalScore}/{r.totalMarks} marks
+                                  </span>
+                                </div>
+                                <div className="text-right font-mono tabular-nums shrink-0">
+                                  <strong className="text-[#102D50] dark:text-white block">
+                                    {Math.round(r.percentage)}%
+                                  </strong>
+                                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                                    Grade {r.grade}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="text-right font-mono tabular-nums shrink-0">
-                                <strong className="text-[#102D50] dark:text-white block">
-                                  {u.score ?? '-'}%
-                                </strong>
-                                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                                  Grade {u.grade ?? 'IP'}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
+                            ))
+                          ) : (
+                            <p className="py-4 text-xs text-slate-500 dark:text-slate-400">
+                              Released examination results will display here once moderated by the Academic Board.
+                            </p>
+                          )}
                         </div>
                       </section>
                     </div>
@@ -1597,42 +1913,55 @@ export default function StudentDashboard({
                         </button>
                       </div>
 
-                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {upcomingEvents.map((ev) => (
+                      {upcomingEvents.length === 0 ? (
+                        <div className="py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <span>No upcoming exam sittings or assessment deadlines scheduled yet.</span>
                           <button
-                            key={ev.title}
                             type="button"
-                            onClick={() => navigate(ev.actionSection)}
-                            className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/60 rounded-xl px-1.5 transition-colors"
+                            onClick={() => navigate('examinations')}
+                            className="font-bold text-[#1769AA] dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
                           >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-12 h-11 rounded-xl bg-[#e6f0ff] dark:bg-blue-950/70 text-[#102D50] dark:text-blue-300 flex flex-col items-center justify-center shrink-0">
-                                <span className="text-[9px] font-extrabold">{ev.month}</span>
-                                <strong className="text-base font-extrabold leading-none font-mono tabular-nums">
-                                  {ev.day}
-                                </strong>
-                              </div>
-                              <div className="min-w-0">
-                                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block truncate">
-                                  {ev.title}
-                                </strong>
-                                <span className="text-[11px] text-slate-600 dark:text-slate-300 inline-flex items-center gap-3 mt-0.5">
-                                  <span className="inline-flex items-center gap-1">
-                                    <Clock size={12} /> {ev.time}
-                                  </span>
-                                  <span className="hidden sm:inline-flex items-center gap-1">
-                                    <MapPin size={12} /> {ev.location}
-                                  </span>
-                                </span>
-                              </div>
-                            </div>
-                            <ArrowRight size={14} className="text-slate-600 dark:text-slate-300 shrink-0" />
+                            Open Examinations
                           </button>
-                        ))}
-                      </div>
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {upcomingEvents.map((ev) => (
+                            <button
+                              key={ev.id}
+                              type="button"
+                              onClick={() => navigate(ev.actionSection)}
+                              className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/60 rounded-xl px-1.5 transition-colors"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-12 h-11 rounded-xl bg-[#e6f0ff] dark:bg-blue-950/70 text-[#102D50] dark:text-blue-300 flex flex-col items-center justify-center shrink-0">
+                                  <span className="text-[9px] font-extrabold">{ev.month}</span>
+                                  <strong className="text-base font-extrabold leading-none font-mono tabular-nums">
+                                    {ev.day}
+                                  </strong>
+                                </div>
+                                <div className="min-w-0">
+                                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block truncate">
+                                    {ev.title}
+                                  </strong>
+                                  <span className="text-[11px] text-slate-600 dark:text-slate-300 inline-flex items-center gap-3 mt-0.5">
+                                    <span className="inline-flex items-center gap-1">
+                                      <Clock size={12} /> {ev.time}
+                                    </span>
+                                    <span className="hidden sm:inline-flex items-center gap-1">
+                                      <MapPin size={12} /> {ev.location}
+                                    </span>
+                                  </span>
+                                </div>
+                              </div>
+                              <ArrowRight size={14} className="text-slate-600 dark:text-slate-300 shrink-0" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </section>
 
-                    {/* STUDENT SERVICES SHORTCUTS (FLAT HAIRLINE GRID) */}
+                    {/* STUDENT SERVICES SHORTCUTS */}
                     <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
                       <div className="px-5 py-4 border-b border-slate-200/75 dark:border-slate-800 flex items-center justify-between gap-2 text-[#102D50] dark:text-white">
                         <div className="flex items-center gap-2">
@@ -1734,44 +2063,55 @@ export default function StudentDashboard({
                         ariaLabel="Student notifications scrollview"
                       >
                         <div className="divide-y divide-slate-100 dark:divide-slate-800 pr-1.5">
-                          {engState.notifications.map((item) => (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => {
-                                engagementService.markNotificationRead(item.id);
-                                refresh();
-                                navigate(resolveNotificationSection(item.category, item.title));
-                              }}
-                              className={`w-full py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg px-2 transition-colors ${
-                                item.read ? 'bg-slate-50/60 dark:bg-slate-800/35' : ''
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-600 dark:text-slate-300">
-                                <span className="font-semibold">{item.category}</span>
-                                <span>{new Date(item.createdAt).toLocaleDateString()}</span>
-                              </div>
-                              <strong className={`text-xs font-bold block mt-0.5 ${item.read ? 'text-slate-700 dark:text-slate-200' : 'text-slate-900 dark:text-white'}`}>
-                                {item.title}
-                              </strong>
-                              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2">
-                                {item.message}
-                              </p>
-                            </button>
-                          ))}
+                          {notifications.length === 0 ? (
+                            <p className="py-4 text-xs text-slate-500 dark:text-slate-400">
+                              All caught up — no notifications right now.
+                            </p>
+                          ) : (
+                            notifications.map((item) => {
+                              const isRead = Boolean(item.readAt);
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => {
+                                    void markNotificationRead(item.id);
+                                    navigate(resolveNotificationSection(item.category, item.title));
+                                  }}
+                                  className={`w-full py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg px-2 transition-colors ${
+                                    isRead ? 'bg-slate-50/60 dark:bg-slate-800/35' : ''
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                                    <span className="font-semibold">{item.category}</span>
+                                    <span>{new Date(item.createdAt).toLocaleDateString()}</span>
+                                  </div>
+                                  <strong
+                                    className={`text-xs font-bold block mt-0.5 ${
+                                      isRead ? 'text-slate-700 dark:text-slate-200' : 'text-slate-900 dark:text-white'
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </strong>
+                                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2">
+                                    {item.message}
+                                  </p>
+                                </button>
+                              );
+                            })
+                          )}
                         </div>
                       </ScrollView>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          engagementService.markAllRead();
-                          refresh();
-                        }}
-                        className="w-full py-1.5 text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline"
-                      >
-                        Mark all notifications as read
-                      </button>
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void markAllNotificationsRead()}
+                          className="w-full py-1.5 text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline"
+                        >
+                          Mark all notifications as read
+                        </button>
+                      )}
                     </section>
 
                     {/* LIVE FEE SUMMARY */}
@@ -1795,10 +2135,10 @@ export default function StudentDashboard({
                           Outstanding Balance
                         </span>
                         <strong className="text-2xl font-bold text-[#102D50] dark:text-white font-mono tabular-nums block">
-                          KES {fin.balance.toLocaleString()}.00
+                          KES {feeBalance.toLocaleString()}.00
                         </strong>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-mono tabular-nums">
-                          {state.transactions.length} Verified Receipt(s) · Billed KES {fin.totalBilled.toLocaleString()}
+                          {recentTx.length} Recent Settlement(s) · Billed KES {feeTotalBilled.toLocaleString()}
                         </span>
                       </div>
 
@@ -1806,12 +2146,12 @@ export default function StudentDashboard({
                         <div className="flex justify-between text-xs">
                           <span className="text-slate-600 dark:text-slate-400">Fee clearance progress</span>
                           <strong className="text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
-                            {fin.percentPaid}%
+                            {feePercentPaid}%
                           </strong>
                         </div>
                         <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                           <div
-                            className={`h-full rounded-full bg-emerald-600 transition-all duration-300 ${progressWidthClass}`}
+                            className={`h-full rounded-full bg-emerald-600 transition-all duration-300 motion-reduce:transition-none ${progressWidthClass}`}
                           />
                         </div>
                       </div>
@@ -1844,17 +2184,27 @@ export default function StudentDashboard({
                         </button>
                       </div>
                       <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
-                        {state.auditLog.slice(0, 4).map((ev) => (
-                          <div key={ev.id} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
-                            <div className="flex items-center justify-between font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                              <span className="font-semibold text-[#1769AA] dark:text-blue-400">{ev.module}</span>
-                              <span className="tabular-nums">{new Date(ev.timestampIso).toLocaleTimeString()}</span>
+                        {recentActivities.length === 0 ? (
+                          <p className="py-3 text-xs text-slate-500 dark:text-slate-400">
+                            No recent ledger or academic status changes recorded.
+                          </p>
+                        ) : (
+                          recentActivities.map((ev) => (
+                            <div key={ev.id} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
+                              <div className="flex items-center justify-between font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                <span className="font-semibold text-[#1769AA] dark:text-blue-400">
+                                  {ev.module}
+                                </span>
+                                <span className="tabular-nums">
+                                  {new Date(ev.timestampIso).toLocaleDateString()}
+                                </span>
+                              </div>
+                              <p className="font-medium text-slate-800 dark:text-slate-100 line-clamp-1">
+                                {ev.detail}
+                              </p>
                             </div>
-                            <p className="font-medium text-slate-800 dark:text-slate-100 line-clamp-1">
-                              {ev.detail}
-                            </p>
-                          </div>
-                        ))}
+                          ))
+                        )}
                       </div>
                     </section>
 
@@ -1874,8 +2224,8 @@ export default function StudentDashboard({
                         <h3 className="text-lg font-extrabold leading-snug">
                           Build Your Future with <span className="text-[#E8B44A]">HI-TECH College</span>
                         </h3>
-                        <p className="text-[11px] text-blue-100">
-                          Explore labs, exam cards &amp; campus facilities ({resources.exams.length} scheduled exams).
+                        <p className="text-[11px] text-blue-100 font-mono tabular-nums">
+                          Explore labs, exam cards &amp; campus facilities ({assessments.length + examTimetable.length} active schedules).
                         </p>
                         <button
                           type="button"
@@ -1950,7 +2300,7 @@ export default function StudentDashboard({
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (THUMB-ZONE ERGONOMIC) */}
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
       <nav
         aria-label="Mobile student navigation"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1.5 grid grid-cols-5 items-center no-print"
@@ -2027,7 +2377,7 @@ export default function StudentDashboard({
         </button>
       </nav>
 
-      {/* PHASE 5 MOBILE QUICK ACTION BOTTOM SHEET */}
+      {/* MOBILE QUICK ACTION BOTTOM SHEET */}
       {mobileSheetOpen && (
         <div
           className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end"
@@ -2043,7 +2393,7 @@ export default function StudentDashboard({
                   Student Mobile Quick Hub
                 </strong>
                 <span className="text-xs text-slate-600 dark:text-slate-300">
-                  Direct thumb access to all Phase 5 student workflows
+                  Direct access to your active student workflows
                 </span>
               </div>
               <button

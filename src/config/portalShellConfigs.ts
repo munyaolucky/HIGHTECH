@@ -23,7 +23,6 @@ import {
   FileText,
   GraduationCap,
   Hash,
-  Headphones,
   Heart,
   HeartHandshake,
   HelpCircle,
@@ -48,11 +47,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import { UserPortalConfig } from '../components/UserPortalShell';
-import { collegeErpService } from '../services/collegeErpService';
-import { examAssessmentService } from '../services/examAssessmentService';
-import { hostelsService } from '../services/hostelsService';
-import { hrService } from '../services/hrService';
-import { studentPortalService } from '../services/studentPortalService';
 import { PortalRole } from '../types';
 
 export type ShellRoleKey = Exclude<
@@ -69,20 +63,14 @@ export type ShellRoleKey = Exclude<
 >;
 
 export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
-  const erpState = collegeErpService.getState();
-  const studentState = studentPortalService.getState();
-  const studentFin = studentPortalService.getFinancialSummary();
-  const examState = examAssessmentService.getState();
-  const hostelState = hostelsService.getState();
-  const hrState = hrService.getState();
   switch (role) {
     case 'registrar':
       return {
         role,
         portalTitle: 'Academic Registrar Dashboard',
         portalSubtitle: 'Student Registry, Unit/Deferment Approvals, Transcripts & Verification',
-        userName: 'Dr. Kiprop Chemweno',
-        userRegNo: 'HCA/STAFF/2026/001',
+        userName: 'Academic Registrar',
+        userRegNo: '—',
         userTitle: 'Chief Academic Registrar',
         department: 'Office of the Academic Registrar',
         campus: 'Nairobi Main Campus',
@@ -90,24 +78,22 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         quickStats: [
           {
             label: 'Enrolled Students (STU)',
-            value: '—',
+            value: 'Live Registry',
             toneClass: 'text-[#092c60]',
           },
           {
-            label: 'Pending Student Requests',
-            value: String(
-              studentState.unitChanges.length + studentState.defermentRequests.length
-            ),
+            label: 'Student Requests',
+            value: 'Live Queue',
             toneClass: 'text-amber-700',
           },
           {
             label: 'Issued Transcripts (TRX)',
-            value: String(erpState.transcripts.length),
+            value: 'Verified',
             toneClass: 'text-emerald-700',
           },
           {
             label: 'Central Reg Records',
-            value: '—',
+            value: 'Server Synced',
             toneClass: 'text-[#0866d7]',
           },
         ],
@@ -188,26 +174,26 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Finance & Cash Office Portal',
         portalSubtitle: 'Tuition Collections, Lipa na M-Pesa STK Reconciliation & Receipts',
-        userName: 'CPA Beatrice Muthoni',
-        userRegNo: 'HCA/STAFF/2026/004',
+        userName: 'Chief Finance Officer',
+        userRegNo: '—',
         userTitle: 'Chief Finance Officer & Bursar',
         department: 'Finance, Bursar & M-Pesa Treasury',
         campus: 'Nairobi Main Campus',
         defaultTab: 'overview',
         quickStats: [
           {
-            label: 'Total Fee Collections',
-            value: `KES ${erpState.transactions.reduce((s, t) => s + t.amount, 0).toLocaleString()}`,
+            label: 'Fee Ledger',
+            value: 'Live Treasury',
             toneClass: 'text-emerald-700',
           },
           {
-            label: 'Issued Receipts',
-            value: `${erpState.transactions.length} RCT`,
+            label: 'Official Receipts',
+            value: 'RCT Register',
             toneClass: 'text-[#092c60]',
           },
           {
-            label: 'Amina Wanjiku Balance',
-            value: `KES ${studentFin.balance.toLocaleString()}`,
+            label: 'Reconciliation',
+            value: 'Bank & M-Pesa',
             toneClass: 'text-[#0866d7]',
           },
           {
@@ -246,7 +232,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
           },
           {
             id: 'stk_push',
-            label: 'Lipa na M-Pesa STK Simulator',
+            label: 'Lipa na M-Pesa STK Desk',
             description: 'Dispatch STK payment and post live receipt to student accounts',
             keywords: 'mpesa stk push daraja pay settlement',
             icon: Smartphone,
@@ -275,33 +261,31 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Admissions & Enrolment Desk',
         portalSubtitle: 'Applicant Pipeline, Offer Letters & One-Click Student Registration',
-        userName: 'Grace Wangari',
-        userRegNo: 'HCA/STAFF/2026/007',
+        userName: 'Admissions Officer',
+        userRegNo: '—',
         userTitle: 'Senior Admissions Officer',
         department: 'Admissions & Marketing',
         campus: 'Nairobi Main Campus',
         defaultTab: 'applications',
         quickStats: [
           {
-            label: 'Total Applications',
-            value: String(erpState.applications.length),
+            label: 'Applicant Pipeline',
+            value: 'Live Intake',
             toneClass: 'text-[#092c60]',
           },
           {
-            label: 'Under Review',
-            value: String(erpState.applications.filter((a) => a.status === 'UNDER_REVIEW').length),
+            label: 'Review Queue',
+            value: 'Active',
             toneClass: 'text-amber-700',
           },
           {
-            label: 'Offers / Accepted',
-            value: String(
-              erpState.applications.filter((a) => a.status === 'OFFER_MADE' || a.status === 'ACCEPTED').length
-            ),
+            label: 'Offers & Acceptance',
+            value: 'Tracked',
             toneClass: 'text-purple-700',
           },
           {
-            label: 'Converted to STU',
-            value: String(erpState.applications.filter((a) => a.status === 'REGISTERED').length),
+            label: 'STU Conversion',
+            value: 'Atomic Registry',
             toneClass: 'text-emerald-700',
           },
         ],
@@ -355,31 +339,31 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Central Library Management',
         portalSubtitle: 'Physical Book Inventory, Circulation Borrowing, Holds & E-Library',
-        userName: 'Samuel Ochieng',
-        userRegNo: 'HCA/LIB/2026/002',
+        userName: 'College Librarian',
+        userRegNo: '—',
         userTitle: 'Chief College Librarian',
         department: 'Library & Information Services',
         campus: 'Nairobi Main Campus',
         defaultTab: 'catalogue',
         quickStats: [
           {
-            label: 'Catalogue Titles',
-            value: String(erpState.books.length),
+            label: 'Holdings Register',
+            value: 'Live Catalogue',
             toneClass: 'text-[#092c60]',
           },
           {
-            label: 'Available Copies',
-            value: String(erpState.books.reduce((s, b) => s + b.availableCopies, 0)),
+            label: 'Circulation Desk',
+            value: 'Barcode Sync',
             toneClass: 'text-emerald-700',
           },
           {
-            label: 'Active Student Loans',
-            value: String(erpState.loans.filter((l) => l.status === 'BORROWED').length),
+            label: 'Borrowing & Holds',
+            value: 'Active Loans',
             toneClass: 'text-amber-700',
           },
           {
-            label: 'Total Returned',
-            value: String(erpState.loans.filter((l) => l.status === 'RETURNED').length),
+            label: 'Digital E-Library',
+            value: 'Online Access',
             toneClass: 'text-purple-700',
           },
         ],
@@ -423,31 +407,31 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Examinations & CBT Engine',
         portalSubtitle: '63 Question Formats, Seating Permits, Live CBT Runner & Moderation',
-        userName: 'Prof. Mary Wangui',
-        userRegNo: 'HCA/STAFF/2026/003',
+        userName: 'Examinations Officer',
+        userRegNo: '—',
         userTitle: 'Chief Examinations & Moderation Officer',
         department: 'Examinations & Assessment Directorate',
         campus: 'Nairobi Main Campus',
         defaultTab: 'questions',
         quickStats: [
           {
-            label: 'Question Bank Items',
-            value: String(examState.questions.length),
+            label: 'Question Bank',
+            value: '63 Formats',
             toneClass: 'text-[#092c60]',
           },
           {
-            label: 'Published Assessments',
-            value: String(examState.assessments.length),
+            label: 'Assessments',
+            value: 'Blueprint Engine',
             toneClass: 'text-blue-700',
           },
           {
-            label: 'Candidate Attempts',
-            value: String(examState.attempts.length),
+            label: 'CBT Delivery',
+            value: 'Timed Runner',
             toneClass: 'text-emerald-700',
           },
           {
-            label: 'Seat Allocations',
-            value: String(examState.seatingAllocations.length),
+            label: 'Moderation',
+            value: 'Anonymous Script',
             toneClass: 'text-purple-700',
           },
         ],
@@ -528,31 +512,31 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Hostels & Student Welfare',
         portalSubtitle: 'Residence Inventory, Bed Allocations, Charges & Confidential Counselling',
-        userName: 'Faith Njoroge',
-        userRegNo: 'HCA/STAFF/2026/009',
+        userName: 'Hostels & Welfare Warden',
+        userRegNo: '—',
         userTitle: 'Hostels Warden & Student Welfare Lead',
         department: 'Accommodation & Dean of Students',
         campus: 'Nairobi Main Campus',
         defaultTab: 'inventory',
         quickStats: [
           {
-            label: 'Active Residences',
-            value: String(hostelState.hostels.length),
+            label: 'Residences',
+            value: 'Live Inventory',
             toneClass: 'text-[#092c60]',
           },
           {
-            label: 'Bed Inventory',
-            value: String(hostelState.beds.length),
+            label: 'Bed Check-In',
+            value: 'Overlap-Safe',
             toneClass: 'text-emerald-700',
           },
           {
-            label: 'Hostel Applications',
-            value: String(hostelState.applications.length),
+            label: 'Billing Desk',
+            value: 'Maker-Checker',
             toneClass: 'text-blue-700',
           },
           {
             label: 'Welfare Cases',
-            value: String(hostelState.supportRequests.length),
+            value: 'Confidential',
             toneClass: 'text-purple-700',
           },
         ],
@@ -623,31 +607,31 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'HR & Staff People Operations',
         portalSubtitle: 'Staff Registry, Contract Governance, Leave Approvals & Teaching Workloads',
-        userName: 'Beatrice Wanjiku',
-        userRegNo: 'HCA/STAFF/2026/005',
+        userName: 'HR & People Operations',
+        userRegNo: '—',
         userTitle: 'Senior HR & People Operations Officer',
         department: 'Human Resources Directorate',
         campus: 'Nairobi Main Campus',
         defaultTab: 'directory',
         quickStats: [
           {
-            label: 'Active Staff Members',
-            value: String(hrState.staff.length),
+            label: 'Staff Directory',
+            value: 'HCA/STAFF',
             toneClass: 'text-[#092c60]',
           },
           {
-            label: 'Employment Contracts',
-            value: String(hrState.contracts.length),
+            label: 'Contract Governance',
+            value: 'Independent Review',
             toneClass: 'text-blue-700',
           },
           {
-            label: 'Leave Applications',
-            value: String(hrState.leaveRequests.length),
+            label: 'Leave Approvals',
+            value: 'Active Desk',
             toneClass: 'text-amber-700',
           },
           {
-            label: 'Assigned Workloads',
-            value: String(hrState.workloads.length),
+            label: 'Faculty Workloads',
+            value: 'Contact Hours',
             toneClass: 'text-emerald-700',
           },
         ],
@@ -718,16 +702,16 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'SRC Elections & Campus Community',
         portalSubtitle: 'Secret-Ballot SRC Voting, Student Societies, Events & Alumni Mentorship',
-        userName: 'Alex Kipchoge',
-        userRegNo: 'HCA/STU/2026/014',
+        userName: 'SRC Electoral & Community Desk',
+        userRegNo: '—',
         userTitle: 'SRC Electoral Chair & Clubs Coordinator',
         department: 'Student Representative Council & Deanery',
         campus: 'Nairobi Main Campus',
         defaultTab: 'elections',
         quickStats: [
           {
-            label: 'Ballots Recorded',
-            value: String(0),
+            label: 'Ballot Integrity',
+            value: 'Secret Ballot',
             toneClass: 'text-emerald-700',
           },
           {
@@ -736,8 +720,8 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
             toneClass: 'text-[#092c60]',
           },
           {
-            label: 'SRC Voting Protocol',
-            value: 'Secret Ballot',
+            label: 'Dispute Desk',
+            value: 'Monitored',
             toneClass: 'text-blue-700',
           },
           {
@@ -795,8 +779,8 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Notices, Parent Consent & Careers',
         portalSubtitle: 'Stakeholder Messaging, Revocable Guardian Links & Attachment Placements',
-        userName: 'Mercy Cheptoo',
-        userRegNo: 'HCA/STAFF/2026/011',
+        userName: 'Stakeholder Engagement Desk',
+        userRegNo: '—',
         userTitle: 'Student Engagement & Industry Liaison Officer',
         department: 'Stakeholder Relations & Career Services',
         campus: 'Nairobi Main Campus',
@@ -863,8 +847,8 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Quality Assurance, Vault & Reports',
         portalSubtitle: 'TVETA Accreditation Self-Audit, Document Vault & Safe CSV Exports',
-        userName: 'Dr. Benson Mwangi',
-        userRegNo: 'HCA/STAFF/2026/006',
+        userName: 'Quality Assurance Directorate',
+        userRegNo: '—',
         userTitle: 'Director of Quality Assurance & Institutional Research',
         department: 'Quality Assurance & Regulatory Affairs',
         campus: 'Nairobi Main Campus',
@@ -931,8 +915,8 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'AI Support & Helpdesk Centre',
         portalSubtitle: 'Role-Scoped Assistants, PII Masking, Knowledge Guides & Ticket Queue',
-        userName: 'Dennis Kemboi',
-        userRegNo: 'HCA/STAFF/2026/008',
+        userName: 'Campus Support & Helpdesk',
+        userRegNo: '—',
         userTitle: 'Lead Campus Support & Helpdesk Officer',
         department: 'ICT & Student Support Services',
         campus: 'Nairobi Main Campus',
@@ -1009,8 +993,8 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Credentials, CRM & Appointments',
         portalSubtitle: 'QR Certificate Authenticator, Admissions CRM & Campus Booking Queue',
-        userName: 'Miriam Akinyi',
-        userRegNo: 'HCA/STAFF/2026/012',
+        userName: 'Campus Services Desk',
+        userRegNo: '—',
         userTitle: 'Campus Records & Services Coordinator',
         department: 'Registrar & Front-Desk Operations',
         campus: 'Nairobi Main Campus',
@@ -1086,8 +1070,8 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'Chatbot & Controlled RAG Desk',
         portalSubtitle: 'Curate Knowledge Base Articles, Resolve Escalations & Tune Responses',
-        userName: 'Dennis Kemboi',
-        userRegNo: 'HCA/ADMIN/2026/002',
+        userName: 'RAG Content & Escalations Lead',
+        userRegNo: '—',
         userTitle: 'Conversational AI & RAG Content Lead',
         department: 'Digital Campus Experience Unit',
         campus: 'Nairobi Main Campus',
@@ -1163,8 +1147,8 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         role,
         portalTitle: 'AI Governance & Prompt Control',
         portalSubtitle: 'Quotas, Prompt Version Rollback, Vector Indexing & Cost Telemetry',
-        userName: 'Eng. Grace Kamau',
-        userRegNo: 'HCA/ADMIN/2026/001',
+        userName: 'AI Governance Controller',
+        userRegNo: '—',
         userTitle: 'Chief AI Governance & Platform Architect',
         department: 'Institutional Digital Governance',
         campus: 'Nairobi Main Campus',
@@ -1250,7 +1234,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         portalTitle: 'Central Reg Number Generator',
         portalSubtitle: 'Atomic HCA/<TYPE>/<YEAR>/<SEQ> Authority Across 11 Institutional Types',
         userName: 'Central Registry Controller',
-        userRegNo: 'HCA/ADMIN/2026/003',
+        userRegNo: '—',
         userTitle: 'Identity & Certification Issuance Controller',
         department: 'Central Registration Authority',
         campus: 'All Campuses',
@@ -1263,7 +1247,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
           },
           {
             label: 'Total Issued IDs',
-            value: '—',
+            value: 'Live Sequence',
             toneClass: 'text-emerald-700',
           },
           {
@@ -1319,7 +1303,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         portalTitle: 'Staff User Management',
         portalSubtitle: 'Platform Account Administration, Role Assignment & Access Governance',
         userName: 'System Administrator',
-        userRegNo: 'HCA/ADMIN/2026/010',
+        userRegNo: '—',
         userTitle: 'Platform User Administration Lead',
         department: 'ICT & Systems Administration',
         campus: 'Nairobi Main Campus',
@@ -1387,7 +1371,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         portalTitle: 'Master Architecture Blueprint',
         portalSubtitle: 'Complete 84-Module Digital Specification, 44 DB Domains, 63 Question Types & RBAC Matrix',
         userName: 'Lead Systems Architect',
-        userRegNo: 'HCA/ADMIN/2026/000',
+        userRegNo: '—',
         userTitle: 'Enterprise Architecture & Delivery Lead',
         department: 'HI-TECH Digital Transformation Office',
         campus: 'Executive Boardroom',

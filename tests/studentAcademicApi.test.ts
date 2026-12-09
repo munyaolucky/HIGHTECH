@@ -22,6 +22,8 @@ import {
 } from '../server/modules/student/studentAcademic.service.ts';
 import { isPostgresConfigured } from '../src/db/index.ts';
 import CloudSqlAcademicRegistrationCard from '../src/modules/student/components/CloudSqlAcademicRegistrationCard.tsx';
+import CumulativeGpaChart from '../src/modules/student/components/CumulativeGpaChart.tsx';
+import AcademicProgressPage from '../src/modules/student/pages/exams/AcademicProgressPage.tsx';
 import { getMyRegisteredUnits } from '../src/modules/student/services/studentAcademicApi.ts';
 import {
   buildOfficialRegistrationFilename,
@@ -254,6 +256,10 @@ test('getProgress calculates GPA strictly from released results only', async () 
   assert.equal(progress.gpa, 4.0);
   assert.equal(progress.averagePercentage, 76);
   assert.ok(progress.registeredUnitsCount > 0);
+  assert.equal(Array.isArray(progress.semesterGpaTrend), true);
+  assert.equal(progress.semesterGpaTrend.length, 1);
+  assert.equal(progress.semesterGpaTrend[0].termGpa, 4.0);
+  assert.equal(progress.semesterGpaTrend[0].cumulativeGpa, 4.0);
 });
 
 test('getAttendance returns read-only attendance scoped strictly to authenticated student', async () => {
@@ -648,4 +654,53 @@ test('Official registration PDF rejects export when only PENDING or REJECTED reg
 
   assert.throws(() => extractApprovedRegistrations(noApprovedInput), /APPROVED/);
   assert.throws(() => exportOfficialRegistrationPdfBytes(noApprovedInput), /APPROVED/);
+});
+
+test('CumulativeGpaChart and AcademicProgressPage render cleanly via SSR with multi-semester GPA trends', () => {
+  const chartHtml = renderToStaticMarkup(
+    React.createElement(CumulativeGpaChart, {
+      series: [
+        {
+          semesterKey: '2025::Semester 2',
+          semesterLabel: 'Semester 2 (2025)',
+          academicYear: '2025',
+          termGpa: 3.2,
+          cumulativeGpa: 3.2,
+          creditsCompleted: 12,
+          coursesCount: 4,
+          averagePercentage: 65,
+          standing: 'Credit',
+          completed: true,
+        },
+        {
+          semesterKey: '2026::Semester 1',
+          semesterLabel: 'Semester 1 (2026)',
+          academicYear: '2026',
+          termGpa: 3.8,
+          cumulativeGpa: 3.5,
+          creditsCompleted: 12,
+          coursesCount: 4,
+          averagePercentage: 74,
+          standing: 'Distinction',
+          completed: true,
+        },
+      ],
+    })
+  );
+  assert.equal(chartHtml.includes('animate-pulse'), false);
+  assert.equal(/\sstyle="/i.test(chartHtml), false);
+  assert.match(chartHtml, /3\.50 \/ 4\.00/);
+  assert.match(chartHtml, /Semester 2 \(2025\)/);
+  assert.match(chartHtml, /Semester 1 \(2026\)/);
+
+  const progressPageHtml = renderToStaticMarkup(
+    React.createElement(AcademicProgressPage, {
+      onNavigate: () => {},
+      onNotify: () => {},
+      onRefresh: () => {},
+    })
+  );
+  assert.equal(progressPageHtml.includes('animate-pulse'), false);
+  assert.equal(/\sstyle="/i.test(progressPageHtml), false);
+  assert.match(progressPageHtml, /Cumulative GPA Trend Across Completed Semesters/);
 });

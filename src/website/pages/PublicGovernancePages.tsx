@@ -15,7 +15,6 @@ import {
   Wallet,
 } from 'lucide-react';
 import { COLLEGE_INFO, COURSES_CATALOGUE } from '../../data/college';
-import { campusServicesService } from '../../services/campusServicesService';
 import {
   CONSENT_VERSION,
   STORAGE_INVENTORY,
@@ -57,7 +56,7 @@ export default function PublicGovernancePages({
   onOpenCookieSettings,
   onSwitchToERP,
 }: PublicGovernancePagesProps) {
-  const [verifyCode, setVerifyCode] = useState('HCA-SIG-9A41C7E2');
+  const [verifyCode, setVerifyCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyState | null>(null);
   const [liveProgrammes, setLiveProgrammes] = useState<
@@ -75,9 +74,9 @@ export default function PublicGovernancePages({
     if (!clean) return;
     setVerifying(true);
     try {
-      const res = await fetch(`/api/platform/verify/${encodeURIComponent(clean)}`);
-      if (res.ok) {
-        const json = await res.json();
+      const platformRes = await fetch(`/api/platform/verify/${encodeURIComponent(clean)}`);
+      if (platformRes.ok) {
+        const json = await platformRes.json().catch(() => null);
         const data = json?.data;
         if (data?.verified) {
           const kindLabel =
@@ -96,31 +95,61 @@ export default function PublicGovernancePages({
             detail: data.reference ? `${kindLabel} · ${data.reference}` : kindLabel,
             meta: `Code: ${data.code || clean} · Issued: ${
               String(data.issuedAt || '').slice(0, 10) || 'Verified'
-            } · Cloud SQL Registry`,
+            } · Institutional Registry`,
           });
           return;
         }
       }
+
+      const credRes = await fetch(
+        `/api/campus-services/public/verify/${encodeURIComponent(clean)}`
+      );
+      if (credRes.ok) {
+        const json = await credRes.json().catch(() => null);
+        const data = json?.data;
+        if (data?.found) {
+          setVerifyResult({
+            found: true,
+            code: data.verificationCode || clean,
+            kind: data.awardType || 'Credential',
+            title: data.programme,
+            holder: data.maskedHolderName,
+            status: data.status,
+            detail: `Award: ${data.awardType} · Issued: ${data.issueDate}`,
+            meta: `Verification Count: ${data.verificationCount}`,
+          });
+          return;
+        }
+      }
+
+      const certRes = await fetch(
+        `/api/public/verify-certificate/${encodeURIComponent(clean)}`
+      );
+      if (certRes.ok) {
+        const json = await certRes.json().catch(() => null);
+        const data = json?.data;
+        if (data?.valid) {
+          setVerifyResult({
+            found: true,
+            code: data.serialNumber || clean,
+            kind: 'Official Digital Certificate',
+            title: data.programmeName || 'Certified Programme Award',
+            holder: data.holderName || 'Verified Graduate',
+            status: data.status || 'VALID',
+            detail: `Award: ${data.classification || 'Certified'} · Issued: ${
+              String(data.issuedAt || '').slice(0, 10) || 'Verified'
+            }`,
+            meta: `Serial: ${data.serialNumber || clean} · Digital Certification Ledger`,
+          });
+          return;
+        }
+      }
+
+      setVerifyResult({ found: false, code: clean });
     } catch {
-      // Fallback cleanly
+      setVerifyResult({ found: false, code: clean });
     } finally {
       setVerifying(false);
-    }
-
-    const localMatch = campusServicesService.verifyPublicCredential(clean);
-    if (localMatch.found) {
-      setVerifyResult({
-        found: true,
-        code: localMatch.verificationCode || clean,
-        kind: localMatch.awardType || 'Credential',
-        title: localMatch.programme,
-        holder: localMatch.maskedHolderName,
-        status: localMatch.status,
-        detail: `Award: ${localMatch.awardType} · Issued: ${localMatch.issueDate}`,
-        meta: `Verification Count: ${localMatch.verificationCount}`,
-      });
-    } else {
-      setVerifyResult({ found: false, code: clean });
     }
   }, []);
 
@@ -168,37 +197,18 @@ export default function PublicGovernancePages({
               type="text"
               value={verifyCode}
               onChange={(e) => setVerifyCode(e.target.value)}
-              placeholder="Enter Signature ID (HCA-SIG-...), Student Reg (HCA/STU/...), or Credential Code"
+              placeholder="Enter Signature ID, Student Reg Number, or Credential Code"
               className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-mono uppercase focus:border-[#1769AA] outline-none"
             />
             <button
               type="button"
-              disabled={verifying}
+              disabled={verifying || !verifyCode.trim()}
               onClick={() => void handleVerify(verifyCode)}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1769AA] hover:bg-[#102D50] px-6 py-2.5 text-sm font-extrabold text-white transition disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1769AA] hover:bg-[#102D50] px-6 py-2.5 text-sm font-extrabold text-white transition disabled:opacity-60 whitespace-nowrap shrink-0"
             >
               {verifying && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>Verify Record</span>
             </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span className="font-semibold">Quick lookup samples:</span>
-            {['HCA-SIG-9A41C7E2', 'HCA/STU/2026/001', 'HTC-2026-8419-Y7'].map(
-              (sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  onClick={() => {
-                    setVerifyCode(sample);
-                    void handleVerify(sample);
-                  }}
-                  className="rounded-lg border border-slate-200 bg-[#F4F7FB] px-2.5 py-1 font-mono text-[11px] font-bold text-[#102D50] hover:border-[#1769AA]"
-                >
-                  {sample}
-                </button>
-              )
-            )}
           </div>
 
           {verifyResult && (
