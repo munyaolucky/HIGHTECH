@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
 import type { Request, Response } from 'express';
-import { db } from '../../../src/db/index.ts';
+import { db, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
   authSecurityAuditLogs,
   emailVerificationTokens,
@@ -366,8 +366,6 @@ export const authService = {
     res: Response,
     input: { identifier: string; password: string; rememberMe?: boolean }
   ) {
-    await ensurePostgresSeeded();
-
     const identifier = input.identifier.trim();
     const password = input.password;
     const ipAddress = req.ip || '127.0.0.1';
@@ -377,6 +375,52 @@ export const authService = {
     if (!identifier || !password) {
       throw new AuthHttpError(400, 'Please enter your email or registration number and password.');
     }
+
+    if (!isPostgresConfigured()) {
+      const store = getDb();
+      const clean = identifier.toLowerCase();
+      const staff = store.staffAccounts.find(
+        (account) =>
+          account.status !== 'SUSPENDED' &&
+          (account.email.toLowerCase() === clean ||
+            account.employeeNumber.toLowerCase() === clean)
+      );
+      if (!staff) {
+        throw new AuthHttpError(401, 'Invalid email/registration number or password.');
+      }
+
+      const seedPassword = process.env.SEED_DEFAULT_PASSWORD;
+      if (!seedPassword || password !== seedPassword) {
+        throw new AuthHttpError(401, 'Invalid email/registration number or password.');
+      }
+
+      setSessionCookie(res, staff.id, staff.role);
+      return {
+        sessionId: `legacy-${staff.id}`,
+        destination: resolveDestinationForRole(staff.role),
+        securityRedirect: resolveDestinationForRole(staff.role),
+        mfaPolicyRecommended: false,
+        user: {
+          uid: staff.id,
+          email: staff.email,
+          registrationNumber: staff.employeeNumber,
+          fullName: staff.fullName,
+          primaryRole: staff.role,
+          accountStatus: 'ACTIVE',
+          mustChangePassword: false,
+          passwordChangedAt: null,
+          emailVerified: true,
+          emailVerifiedAt: null,
+          emailVerificationRequired: false,
+          requiresProfileCompletion: false,
+          mfaEnabled: false,
+          campusId: staff.campusId,
+          departmentId: staff.departmentId,
+        },
+      };
+    }
+
+    await ensurePostgresSeeded();
 
     const cleanLower = identifier.toLowerCase();
     const cleanUpper = identifier.toUpperCase();
