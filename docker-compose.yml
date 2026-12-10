@@ -9,6 +9,8 @@ services:
       - PORT=8080
       - NODE_ENV=production
       - SQL_HOST=db
+      - SQL_PORT=5432
+      - SQL_DB_NAME=hitech_college
     depends_on:
       db:
         condition: service_healthy
@@ -19,12 +21,12 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: hitech
-      POSTGRES_PASSWORD: hitech
-      POSTGRES_DB: hitech_portal
+      POSTGRES_PASSWORD: 54c7116876102dc1ab14217ce708f9b74224d6d96beaa260
+      POSTGRES_DB: hitech_college
     volumes:
       - pg-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hitech -d hitech_portal"]
+      test: ["CMD-SHELL", "pg_isready -U hitech -d hitech_college"]
       interval: 10s
       timeout: 5s
       retries: 5
