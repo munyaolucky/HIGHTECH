@@ -891,7 +891,7 @@ async function runSeed(): Promise<void> {
         {
           id: 'areg-seed-001',
           studentProfileId: 'sis-acc-stu-001',
-          academicPeriodId: 'term-2026-may',
+          academicPeriodId: 'period-2026-t2',
           unitsJson: [
             { code: 'ICT-201', title: 'Database Systems & PostgreSQL Administration', credits: 4 },
             { code: 'ICT-204', title: 'Web Systems Engineering & REST APIs', credits: 4 },
@@ -905,7 +905,7 @@ async function runSeed(): Promise<void> {
         {
           id: 'areg-seed-002',
           studentProfileId: 'sis-acc-stu-amina',
-          academicPeriodId: 'term-2026-may',
+          academicPeriodId: 'period-2026-t2',
           unitsJson: [
             { code: 'ICT-201', title: 'Database Systems & PostgreSQL Administration', credits: 4 },
             { code: 'ICT-204', title: 'Web Systems Engineering & REST APIs', credits: 4 },
