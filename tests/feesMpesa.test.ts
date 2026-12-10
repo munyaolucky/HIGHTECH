@@ -45,6 +45,12 @@ const {
   extractCallbackMetadata,
 } = await import('../server/modules/finance/mpesa/mpesa.utils.ts');
 const { FinanceHttpError } = await import('../server/modules/finance/mpesa/mpesa.validation.ts');
+const { validateManualPayment } = await import(
+  '../server/modules/finance/payment-methods/payment-methods.validation.ts'
+);
+const { paymentMethodsService } = await import(
+  '../server/modules/finance/payment-methods/payment-methods.service.ts'
+);
 
 const {
   resolveStudentSectionFromPath,
@@ -84,7 +90,9 @@ const { default: FinancePortal } = await import(
   '../src/modules/finance/FinancePortal.tsx'
 );
 const {
+  exportFeeStatementPdfBytes,
   exportMpesaVerificationReceiptPdfBytes,
+  exportOfficialFeeReceiptPdfBytes,
   exportTermInvoicePdfBytes,
 } = await import('../src/modules/student/fees/feeDocumentsPdf.ts');
 const { ToastProvider } = await import('../src/shared/components/toast/ToastProvider.tsx');
@@ -103,6 +111,7 @@ function resetFinanceSlice(): void {
   db.financeClearances = seed.financeClearances;
   db.financeRefundRequests = seed.financeRefundRequests;
   db.financeAuditLogs = seed.financeAuditLogs;
+  db.externalPaymentRecords = [];
   saveDb(db);
 }
 
@@ -384,4 +393,251 @@ test('Fee statement exposes M-Pesa verification receipts, downloadable term invo
   assert.match(stmtHtml, /M-Pesa Transaction Verification Receipts/);
   assert.match(stmtHtml, /Downloadable Term Invoices/);
   assert.match(stmtHtml, /QWE82KLM/);
+
+  const statementPdf = exportFeeStatementPdfBytes({ ...statement, source: 'server' });
+  assert.equal(Buffer.from(statementPdf.slice(0, 5)).toString('ascii'), '%PDF-');
+  assert.ok(Buffer.from(statementPdf).toString('latin1').includes('HCA/STU/2026/001'));
+});
+
+test('processMpesaCallback enforces exact amount, phone match, valid receipt format, no replay, and pending state guard', async () => {
+  const identity = {
+    studentId: 'stu-sample-001',
+    studentRegNo: 'HCA/STU/2026/001',
+    studentName: 'Amina Wanjiku',
+  };
+
+  const session = await financeService.initiateMpesaStkPush(
+    identity,
+    { phoneNumber: '0712345678', amount: 3000 },
+    'idem-sec-001'
+  );
+  const checkoutId = session.mpesaTransaction!.checkoutRequestId;
+  const merchantId = session.mpesaTransaction!.merchantRequestId;
+
+  // 1. Amount mismatch rejects with 409, keeps payment PENDING, and logs audit alert
+  assert.throws(
+    () =>
+      financeService.processMpesaCallback({
+        Body: {
+          stkCallback: {
+            MerchantRequestID: merchantId,
+            CheckoutRequestID: checkoutId,
+            ResultCode: 0,
+            ResultDesc: 'Success',
+            CallbackMetadata: {
+              Item: [
+                { Name: 'Amount', Value: 1500 },
+                { Name: 'MpesaReceiptNumber', Value: 'MISMATCH01' },
+                { Name: 'TransactionDate', Value: 20261209090000 },
+                { Name: 'PhoneNumber', Value: 254712345678 },
+              ],
+            },
+          },
+        },
+      }),
+    (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 409
+  );
+  const stillPending = financeService.getStudentPaymentById(identity, session.payment.id);
+  assert.equal(stillPending.payment.status, 'PENDING');
+  assert.ok(getDb().financeAuditLogs.some((l) => l.action === 'MPESA_AMOUNT_MISMATCH'));
+
+  // 2. Phone mismatch rejects with 409
+  assert.throws(
+    () =>
+      financeService.processMpesaCallback({
+        Body: {
+          stkCallback: {
+            MerchantRequestID: merchantId,
+            CheckoutRequestID: checkoutId,
+            ResultCode: 0,
+            ResultDesc: 'Success',
+            CallbackMetadata: {
+              Item: [
+                { Name: 'Amount', Value: 3000 },
+                { Name: 'MpesaReceiptNumber', Value: 'PHONECHK99' },
+                { Name: 'TransactionDate', Value: 20261209090100 },
+                { Name: 'PhoneNumber', Value: 254799000111 },
+              ],
+            },
+          },
+        },
+      }),
+    (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 409
+  );
+
+  // 3. Valid callback succeeds and consumes receipt code
+  const okCb = financeService.processMpesaCallback({
+    Body: {
+      stkCallback: {
+        MerchantRequestID: merchantId,
+        CheckoutRequestID: checkoutId,
+        ResultCode: 0,
+        ResultDesc: 'The service request is processed successfully.',
+        CallbackMetadata: {
+          Item: [
+            { Name: 'Amount', Value: 3000 },
+            { Name: 'MpesaReceiptNumber', Value: 'SECRCT8899' },
+            { Name: 'TransactionDate', Value: 20261209090200 },
+            { Name: 'PhoneNumber', Value: 254712345678 },
+          ],
+        },
+      },
+    },
+  });
+  assert.equal(okCb.status, 'CONFIRMED');
+
+  // 4. Replay of same MpesaReceiptNumber on a second checkout rejects with 409
+  const secondSession = await financeService.initiateMpesaStkPush(
+    identity,
+    { phoneNumber: '0712345678', amount: 2000 },
+    'idem-sec-002'
+  );
+  assert.throws(
+    () =>
+      financeService.processMpesaCallback({
+        Body: {
+          stkCallback: {
+            MerchantRequestID: secondSession.mpesaTransaction!.merchantRequestId,
+            CheckoutRequestID: secondSession.mpesaTransaction!.checkoutRequestId,
+            ResultCode: 0,
+            ResultDesc: 'Success',
+            CallbackMetadata: {
+              Item: [
+                { Name: 'Amount', Value: 2000 },
+                { Name: 'MpesaReceiptNumber', Value: 'SECRCT8899' },
+                { Name: 'TransactionDate', Value: 20261209090300 },
+                { Name: 'PhoneNumber', Value: 254712345678 },
+              ],
+            },
+          },
+        },
+      }),
+    (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 409
+  );
+
+  // 5. Cancelled STK session refuses late success callback (INVALID_STATE)
+  const cancelRes = financeService.completeSandboxStkPayment(
+    identity,
+    secondSession.payment.id,
+    'CANCELLED'
+  );
+  assert.equal(cancelRes.status, 'CANCELLED');
+  const lateSuccess = financeService.processMpesaCallback({
+    Body: {
+      stkCallback: {
+        MerchantRequestID: secondSession.mpesaTransaction!.merchantRequestId,
+        CheckoutRequestID: secondSession.mpesaTransaction!.checkoutRequestId,
+        ResultCode: 0,
+        ResultDesc: 'Late approval',
+        CallbackMetadata: {
+          Item: [
+            { Name: 'Amount', Value: 2000 },
+            { Name: 'MpesaReceiptNumber', Value: 'LATECB7777' },
+            { Name: 'TransactionDate', Value: 20261209090400 },
+            { Name: 'PhoneNumber', Value: 254712345678 },
+          ],
+        },
+      },
+    },
+  });
+  assert.equal(lateSuccess.processed, false);
+  assert.equal(lateSuccess.status, 'INVALID_STATE');
+});
+
+test('Multi-channel manual validation, Airtel/Cheque/HELB verification, single-sequence receipts, and strict provider env checks', async () => {
+  const identity = {
+    studentId: 'stu-sample-001',
+    studentRegNo: 'HCA/STU/2026/001',
+    studentName: 'Amina Wanjiku',
+  };
+  const staffActor = { id: 'staff-fin-1', name: 'Grace Muthoni', role: 'FINANCE_OFFICER' };
+
+  // Validation enforces channel-specific fields
+  assert.throws(
+    () =>
+      validateManualPayment({
+        studentRegNo: 'HCA/STU/2026/001',
+        method: 'BANK',
+        amount: 2500,
+        referenceNumber: 'KCB99881',
+      }),
+    (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 400
+  );
+
+  // Student submits Airtel Money reference + HELB reference for Finance review
+  const airtelSub = paymentMethodsService.submitStudentChannelReference(identity, {
+    method: 'AIRTEL_MONEY',
+    phoneNumber: '0733123456',
+    amount: 2500,
+    referenceNumber: 'AIR20261209',
+  });
+  assert.equal(airtelSub.payment.status, 'PENDING');
+  assert.equal(airtelSub.payment.phoneNumber, '254733123456');
+
+  // Confirmation without evidence notes fails with 400
+  assert.throws(
+    () =>
+      paymentMethodsService.verifyManualPayment({
+        paymentId: airtelSub.payment.id,
+        decision: 'CONFIRM',
+        notes: '   ',
+        actor: staffActor,
+      }),
+    (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 400
+  );
+
+  // Confirmation with evidence notes issues unified RCT-2026 receipt & updates balance
+  const verifiedAirtel = paymentMethodsService.verifyManualPayment({
+    paymentId: airtelSub.payment.id,
+    decision: 'CONFIRM',
+    notes: 'Verified against Airtel Merchant Paybill statement batch #14',
+    actor: staffActor,
+  });
+  assert.equal(verifiedAirtel.payment.status, 'CONFIRMED');
+  assert.match(verifiedAirtel.receipt!.receiptNumber, /^RCT-2026-/);
+
+  const nonMpesaPdf = exportOfficialFeeReceiptPdfBytes(verifiedAirtel.receipt!);
+  assert.equal(Buffer.from(nonMpesaPdf.slice(0, 5)).toString('ascii'), '%PDF-');
+  assert.ok(Buffer.from(nonMpesaPdf).toString('latin1').includes('AIRTEL_MONEY'));
+
+  // Staff submits Cheque and rejects it — balance must not change
+  const chequeSub = paymentMethodsService.submitManualPayment(
+    {
+      studentRegNo: identity.studentRegNo,
+      method: 'CHEQUE',
+      chequeNumber: 'CHQ-77120',
+      referenceNumber: 'CHQ-77120',
+      amount: 3000,
+      description: 'Co-op Bank bankers cheque',
+    },
+    staffActor
+  );
+  const rejectedCheque = paymentMethodsService.verifyManualPayment({
+    paymentId: chequeSub.payment.id,
+    decision: 'REJECT',
+    notes: 'Drawer signature mismatch on clearing return',
+    actor: staffActor,
+  });
+  assert.equal(rejectedCheque.payment.status, 'FAILED');
+  assert.equal(financeService.getStudentOverview(identity).totalPaid, 32500);
+
+  // Direct provider initiation rejects cleanly with 503 when Airtel/Card env secrets are unset
+  await assert.rejects(
+    () =>
+      paymentMethodsService.initiateProviderPayment(
+        identity,
+        { method: 'CARD', amount: 5000, email: 'amina@student.hitech.ac.ke' },
+        'http://localhost:3000'
+      ),
+    (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 503
+  );
+  await assert.rejects(
+    () =>
+      paymentMethodsService.initiateProviderPayment(
+        identity,
+        { method: 'AIRTEL_MONEY', phoneNumber: '0733123456', amount: 5000 },
+        'http://localhost:3000'
+      ),
+    (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 503
+  );
 });

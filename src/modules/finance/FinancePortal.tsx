@@ -20,6 +20,7 @@ import { useToast } from '../../shared/components/toast/useToast';
 import FeeReceiptModal from '../../components/FeeReceiptModal';
 import MpesaStkPromptModal from '../../components/MpesaStkPromptModal';
 import type {
+  FeePaymentMethod,
   FinanceAuditLogRecord,
   FinanceFeeStructureRecord,
   FinancePaymentPlanRecord,
@@ -98,12 +99,36 @@ interface StaffFinanceDashboardPayload {
   };
   payments: FinancePaymentRecord[];
   mpesaTransactions: MpesaTransactionRecord[];
+  externalPaymentRecords?: unknown[];
   feeStructures: FinanceFeeStructureRecord[];
   paymentPlans: FinancePaymentPlanRecord[];
   refundRequests: FinanceRefundRequestRecord[];
   reconciliationBatches?: FinanceReconciliationBatchItem[];
   adjustments?: FinanceAdjustmentItem[];
   auditLogs: FinanceAuditLogRecord[];
+}
+
+function mapPaymentMethodToLegacy(method: FeePaymentMethod): FeeTransaction['paymentMethod'] {
+  switch (method) {
+    case 'MPESA':
+      return 'M-PESA';
+    case 'AIRTEL_MONEY':
+      return 'AIRTEL_MONEY';
+    case 'BANK':
+      return 'BANK_TRANSFER';
+    case 'CARD':
+      return 'CARD';
+    case 'CASH':
+      return 'CASH';
+    case 'CHEQUE':
+      return 'CHEQUE';
+    case 'HELB':
+      return 'HELB';
+    case 'SCHOLARSHIP':
+      return 'SCHOLARSHIP';
+    case 'SPONSOR':
+      return 'SPONSOR';
+  }
 }
 
 function mapPaymentToTransaction(p: FinancePaymentRecord): FeeTransaction {
@@ -113,14 +138,7 @@ function mapPaymentToTransaction(p: FinancePaymentRecord): FeeTransaction {
     studentRegNo: p.studentRegNo,
     studentName: p.studentName,
     amount: p.amount,
-    paymentMethod:
-      p.method === 'MPESA'
-        ? 'M-PESA'
-        : p.method === 'BANK'
-        ? 'BANK_TRANSFER'
-        : p.method === 'SCHOLARSHIP'
-        ? 'EQUITY_BILL'
-        : 'CHEQUE',
+    paymentMethod: mapPaymentMethodToLegacy(p.method),
     referenceNumber: p.referenceNumber,
     description: p.description,
     status: p.status === 'CONFIRMED' ? 'COMPLETED' : 'PENDING',
@@ -156,10 +174,18 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
   // Manual Payment Desk State
   const [manualRegNo, setManualRegNo] = useState('');
   const [manualAmount, setManualAmount] = useState('');
-  const [manualMethod, setManualMethod] = useState<'BANK' | 'MPESA' | 'CASH' | 'SCHOLARSHIP'>('BANK');
+  const [manualMethod, setManualMethod] = useState<FeePaymentMethod>('BANK');
   const [manualRef, setManualRef] = useState('');
+  const [manualBankName, setManualBankName] = useState('');
+  const [manualChequeNumber, setManualChequeNumber] = useState('');
+  const [manualSponsorName, setManualSponsorName] = useState('');
+  const [manualPhone, setManualPhone] = useState('');
   const [manualNotes, setManualNotes] = useState('');
+  const [manualPostMode, setManualPostMode] = useState<'MANUAL' | 'QUEUE'>('MANUAL');
   const [manualBusy, setManualBusy] = useState(false);
+
+  // Per-payment verification evidence notes for pending channel verifications
+  const [verifyNotesById, setVerifyNotesById] = useState<Record<string, string>>({});
 
   // Statement Reconciliation Import State
   const [stmtLabel, setStmtLabel] = useState('');
@@ -256,9 +282,35 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     const bankTotal = confirmed
       .filter((p) => p.method === 'BANK')
       .reduce((sum, p) => sum + p.amount, 0);
+    const mobileCardTotal = confirmed
+      .filter((p) => p.method === 'AIRTEL_MONEY' || p.method === 'CARD')
+      .reduce((sum, p) => sum + p.amount, 0);
+    const institutionalCashTotal = confirmed
+      .filter(
+        (p) =>
+          p.method === 'CASH' ||
+          p.method === 'CHEQUE' ||
+          p.method === 'HELB' ||
+          p.method === 'SCHOLARSHIP' ||
+          p.method === 'SPONSOR'
+      )
+      .reduce((sum, p) => sum + p.amount, 0);
     const mpesaPct = total > 0 ? ((mpesaTotal / total) * 100).toFixed(1) : '0.0';
     const bankPct = total > 0 ? ((bankTotal / total) * 100).toFixed(1) : '0.0';
-    return { total, mpesaTotal, bankTotal, mpesaPct, bankPct };
+    const mobileCardPct = total > 0 ? ((mobileCardTotal / total) * 100).toFixed(1) : '0.0';
+    const institutionalCashPct =
+      total > 0 ? ((institutionalCashTotal / total) * 100).toFixed(1) : '0.0';
+    return {
+      total,
+      mpesaTotal,
+      bankTotal,
+      mobileCardTotal,
+      institutionalCashTotal,
+      mpesaPct,
+      bankPct,
+      mobileCardPct,
+      institutionalCashPct,
+    };
   }, [staffData]);
 
   const monthlyCollections = useMemo(() => {
@@ -334,21 +386,30 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     }
   };
 
-  const handleVerifyBankPayment = async (
-    paymentId: string,
+  const handleVerifyChannelPayment = async (
+    payment: FinancePaymentRecord,
     decision: 'CONFIRM' | 'REJECT'
   ) => {
+    const enteredNotes = (verifyNotesById[payment.id] ?? '').trim();
+    if (decision === 'CONFIRM' && !enteredNotes) {
+      toast({
+        type: 'error',
+        title: 'Verification Evidence Required',
+        message: 'Enter bank statement, Airtel confirmation, cheque clearing, or receipt evidence before confirming.',
+      });
+      return;
+    }
+
     try {
-      const res = await fetch(`/api/finance/payments/${encodeURIComponent(paymentId)}/verify-bank`, {
+      const res = await fetch(`/api/finance/payments/${encodeURIComponent(payment.id)}/verify`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           decision,
           notes:
-            decision === 'CONFIRM'
-              ? 'Matched against KCB/Equity collection statement.'
-              : 'Reference not found on collection bank statement.',
+            enteredNotes ||
+            'Reference could not be matched on bank, mobile money, or institutional schedule.',
         }),
       });
       const payload = (await res.json().catch(() => ({}))) as {
@@ -358,17 +419,25 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
       if (!res.ok || !payload.success) {
         throw new Error(payload.error || 'Verification failed.');
       }
+      setVerifyNotesById((prev) => {
+        const next = { ...prev };
+        delete next[payment.id];
+        return next;
+      });
       toast({
         type: 'success',
-        title: decision === 'CONFIRM' ? 'Bank Payment Confirmed' : 'Bank Payment Rejected',
-        message: `Transaction ${paymentId} updated and audited.`,
+        title:
+          decision === 'CONFIRM'
+            ? `${payment.channelLabel} Verified`
+            : `${payment.channelLabel} Rejected`,
+        message: `Transaction ${payment.referenceNumber} updated and audited.`,
       });
       await loadStaffFinance();
     } catch (err) {
       toast({
         type: 'error',
-        title: 'Bank Verification',
-        message: err instanceof Error ? err.message : 'Unable to verify bank reference.',
+        title: 'Payment Verification',
+        message: err instanceof Error ? err.message : 'Unable to verify payment reference.',
       });
     }
   };
@@ -443,7 +512,11 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     e.preventDefault();
     setManualBusy(true);
     try {
-      const res = await fetch('/api/finance/payments/manual', {
+      const endpoint =
+        manualPostMode === 'QUEUE' && manualMethod !== 'MPESA'
+          ? '/api/finance/payments/submit-manual'
+          : '/api/finance/payments/manual';
+      const res = await fetch(endpoint, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -452,25 +525,52 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           amount: Number(manualAmount),
           method: manualMethod,
           referenceNumber: manualRef.trim(),
+          bankName: manualMethod === 'BANK' ? manualBankName.trim() || undefined : undefined,
+          chequeNumber:
+            manualMethod === 'CHEQUE' ? manualChequeNumber.trim() || manualRef.trim() : undefined,
+          sponsorName:
+            manualMethod === 'HELB' ||
+            manualMethod === 'SCHOLARSHIP' ||
+            manualMethod === 'SPONSOR'
+              ? manualSponsorName.trim() || undefined
+              : undefined,
+          phoneNumber:
+            manualMethod === 'AIRTEL_MONEY' ? manualPhone.trim() || undefined : undefined,
           description: manualNotes.trim() || undefined,
         }),
       });
       const payload = (await res.json().catch(() => ({}))) as {
         success?: boolean;
         error?: string;
+        data?: { payment?: FinancePaymentRecord };
       };
       if (!res.ok || !payload.success) {
-        throw new Error(payload.error || 'Unable to post manual fee settlement.');
+        throw new Error(payload.error || 'Unable to post fee settlement.');
       }
+      const postedReg = manualRegNo.trim();
+      const postedAmt = Number(manualAmount);
       setManualRegNo('');
       setManualAmount('');
       setManualRef('');
+      setManualBankName('');
+      setManualChequeNumber('');
+      setManualSponsorName('');
+      setManualPhone('');
       setManualNotes('');
       toast({
         type: 'success',
-        title: 'Manual Payment Posted',
-        message: `Credited KES ${Number(manualAmount).toLocaleString()} to ${manualRegNo}.`,
+        title:
+          endpoint === '/api/finance/payments/submit-manual'
+            ? 'Payment Queued for Verification'
+            : 'Payment Posted & Receipt Issued',
+        message:
+          endpoint === '/api/finance/payments/submit-manual'
+            ? `Queued KES ${postedAmt.toLocaleString()} (${manualMethod}) for ${postedReg}.`
+            : `Credited KES ${postedAmt.toLocaleString()} (${manualMethod}) to ${postedReg}.`,
       });
+      if (endpoint === '/api/finance/payments/manual' && payload.data?.payment) {
+        setSelectedReceipt(mapPaymentToTransaction(payload.data.payment));
+      }
       await loadStaffFinance();
     } catch (err) {
       toast({
@@ -651,8 +751,8 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
 
   const totalCollections = staffData?.metrics.totalCollections ?? 0;
 
-  const pendingBankPayments = (staffData?.payments ?? []).filter(
-    (p) => p.method === 'BANK' && p.status === 'PENDING'
+  const pendingVerificationPayments = (staffData?.payments ?? []).filter(
+    (p) => p.method !== 'MPESA' && p.status === 'PENDING'
   );
 
   return (
@@ -766,7 +866,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           [
             ['overview', 'Financial Overview & Budget', BarChart3],
             ['transactions', `Official Receipts (${transactions.length})`, Receipt],
-            ['reconciliation', `Reconciliation (${pendingBankPayments.length})`, ShieldCheck],
+            ['reconciliation', `Reconciliation (${pendingVerificationPayments.length})`, ShieldCheck],
             ['approvals', 'Plans & Refunds Approvals', CheckCircle2],
             ['feestructure', 'Fee Structures', CreditCard],
             ['stk_push', 'M-Pesa STK Desk', Smartphone],
@@ -824,8 +924,8 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           </div>
 
           <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">Collections by Payment Method</h3>
-            <div className="grid grid-cols-2 gap-4">
+            <h3 className="text-sm font-bold text-slate-900">Collections by Payment Channel</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
                 <span className="text-[10px] uppercase font-bold text-emerald-800">
                   M-Pesa Daraja
@@ -839,13 +939,35 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               </div>
               <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
                 <span className="text-[10px] uppercase font-bold text-blue-800">
-                  Direct Bank Transfer
+                  Bank Transfer (EFT / RTGS)
                 </span>
                 <strong className="text-lg font-bold font-mono tabular-nums text-blue-950 block mt-1">
                   {channelBreakdown.bankPct}%
                 </strong>
                 <span className="text-[11px] text-blue-700 font-mono tabular-nums">
                   KES {channelBreakdown.bankTotal.toLocaleString()} · Collection Accts
+                </span>
+              </div>
+              <div className="p-4 bg-rose-50 rounded-xl border border-rose-200">
+                <span className="text-[10px] uppercase font-bold text-rose-800">
+                  Airtel Money &amp; Cards
+                </span>
+                <strong className="text-lg font-bold font-mono tabular-nums text-rose-950 block mt-1">
+                  {channelBreakdown.mobileCardPct}%
+                </strong>
+                <span className="text-[11px] text-rose-700 font-mono tabular-nums">
+                  KES {channelBreakdown.mobileCardTotal.toLocaleString()} · Digital Gateways
+                </span>
+              </div>
+              <div className="p-4 bg-amber-50 rounded-xl border border-amber-200">
+                <span className="text-[10px] uppercase font-bold text-amber-800">
+                  Cash, Cheque, HELB &amp; Sponsors
+                </span>
+                <strong className="text-lg font-bold font-mono tabular-nums text-amber-950 block mt-1">
+                  {channelBreakdown.institutionalCashPct}%
+                </strong>
+                <span className="text-[11px] text-amber-700 font-mono tabular-nums">
+                  KES {channelBreakdown.institutionalCashTotal.toLocaleString()} · Counter &amp; Aid
                 </span>
               </div>
             </div>
@@ -992,49 +1114,76 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
         </div>
       )}
 
-      {/* BANK & M-PESA RECONCILIATION TAB */}
+      {/* MULTI-CHANNEL VERIFICATION & RECONCILIATION TAB */}
       {activeTab === 'reconciliation' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900">
-                Pending Bank Slips &amp; M-Pesa Callbacks
+                Pending Channel Verifications (Bank, Airtel, Cheque, HELB &amp; Sponsors)
               </h3>
               <span className="text-xs font-mono text-slate-500">
-                {pendingBankPayments.length} pending bank verification(s)
+                {pendingVerificationPayments.length} pending verification(s)
               </span>
             </div>
             <div className="divide-y divide-slate-100 text-xs">
-              {pendingBankPayments.length === 0 ? (
+              {pendingVerificationPayments.length === 0 ? (
                 <p className="p-6 text-slate-500 text-center">
-                  All submitted bank deposit slips are reconciled.
+                  All submitted bank slips, Airtel codes, cheques, and sponsor disbursements are reconciled.
                 </p>
               ) : (
-                pendingBankPayments.map((p) => (
-                  <div
-                    key={p.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <strong className="font-mono text-[#092c60] block">
-                        {p.referenceNumber} · KES {p.amount.toLocaleString()}
-                      </strong>
-                      <p className="text-slate-700">
-                        {p.studentName} ({p.studentRegNo}) · {p.channelLabel}
-                      </p>
+                pendingVerificationPayments.map((p) => (
+                  <div key={p.id} className="p-4 space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-mono font-bold text-[10px]">
+                            {p.method}
+                          </span>
+                          <strong className="font-mono text-[#092c60]">
+                            {p.referenceNumber} · KES {p.amount.toLocaleString()}
+                          </strong>
+                        </div>
+                        <p className="text-slate-700 mt-1">
+                          {p.studentName} ({p.studentRegNo}) · {p.channelLabel}
+                        </p>
+                        {(p.bankName || p.chequeNumber || p.sponsorName || p.phoneNumber) && (
+                          <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                            {[
+                              p.bankName ? `Bank: ${p.bankName}` : '',
+                              p.chequeNumber ? `Cheque: ${p.chequeNumber}` : '',
+                              p.sponsorName ? `Funder: ${p.sponsorName}` : '',
+                              p.phoneNumber ? `Phone: ${p.phoneNumber}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex gap-2">
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        placeholder="Verification evidence (statement batch, slip #, cheque clearing date)…"
+                        value={verifyNotesById[p.id] ?? ''}
+                        onChange={(e) =>
+                          setVerifyNotesById((prev) => ({ ...prev, [p.id]: e.target.value }))
+                        }
+                        aria-label={`Verification evidence for ${p.referenceNumber}`}
+                        className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                      />
                       <button
                         type="button"
-                        onClick={() => void handleVerifyBankPayment(p.id, 'CONFIRM')}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg"
+                        onClick={() => void handleVerifyChannelPayment(p, 'CONFIRM')}
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shrink-0"
                       >
                         Verify &amp; Issue Receipt
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleVerifyBankPayment(p.id, 'REJECT')}
-                        className="px-3 py-1.5 border border-red-300 text-red-700 hover:bg-red-50 font-semibold rounded-lg"
+                        onClick={() => void handleVerifyChannelPayment(p, 'REJECT')}
+                        className="px-3 py-1.5 border border-red-300 text-red-700 hover:bg-red-50 font-semibold rounded-lg shrink-0"
                       >
                         Reject
                       </button>
@@ -1049,7 +1198,9 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
             onSubmit={handleRecordManualPayment}
             className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs"
           >
-            <h3 className="text-sm font-bold text-slate-900">Post Cash / EFT / HELB Settlement</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              Multi-Channel Cashier &amp; Bursary Posting Desk
+            </h3>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Student Reg No</label>
               <input
@@ -1063,18 +1214,21 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Channel</label>
+                <label className="block font-semibold text-slate-700 mb-1">Payment Channel</label>
                 <select
                   value={manualMethod}
-                  onChange={(e) =>
-                    setManualMethod(e.target.value as 'BANK' | 'MPESA' | 'CASH' | 'SCHOLARSHIP')
-                  }
+                  onChange={(e) => setManualMethod(e.target.value as FeePaymentMethod)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                 >
-                  <option value="BANK">BANK EFT</option>
-                  <option value="MPESA">M-PESA</option>
-                  <option value="CASH">CASH DESK</option>
-                  <option value="SCHOLARSHIP">HELB / BURSARY</option>
+                  <option value="BANK">Bank Transfer (EFT / RTGS)</option>
+                  <option value="CASH">Cash Payment (Office Desk)</option>
+                  <option value="CHEQUE">Cheque Deposit</option>
+                  <option value="AIRTEL_MONEY">Airtel Money</option>
+                  <option value="CARD">Debit / Credit Card</option>
+                  <option value="HELB">HELB Disbursement</option>
+                  <option value="SCHOLARSHIP">Scholarship / Bursary</option>
+                  <option value="SPONSOR">Sponsor / Guardian</option>
+                  <option value="MPESA">M-Pesa Paybill</option>
                 </select>
               </div>
               <div>
@@ -1090,6 +1244,69 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 />
               </div>
             </div>
+
+            {manualMethod === 'BANK' && (
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Bank Name</label>
+                <input
+                  type="text"
+                  required={manualPostMode === 'QUEUE'}
+                  value={manualBankName}
+                  onChange={(e) => setManualBankName(e.target.value)}
+                  placeholder="e.g. KCB Bank Kenya / Equity Bank"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+            )}
+
+            {manualMethod === 'CHEQUE' && (
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Cheque Number</label>
+                <input
+                  type="text"
+                  required={manualPostMode === 'QUEUE'}
+                  value={manualChequeNumber}
+                  onChange={(e) => setManualChequeNumber(e.target.value)}
+                  placeholder="e.g. CHQ-004821"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+                />
+              </div>
+            )}
+
+            {(manualMethod === 'HELB' ||
+              manualMethod === 'SCHOLARSHIP' ||
+              manualMethod === 'SPONSOR') && (
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Funding / Sponsor Organisation
+                </label>
+                <input
+                  type="text"
+                  required={manualPostMode === 'QUEUE'}
+                  value={manualSponsorName}
+                  onChange={(e) => setManualSponsorName(e.target.value)}
+                  placeholder="e.g. HELB Kenya / CDF Bursary / Sponsor Name"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+            )}
+
+            {manualMethod === 'AIRTEL_MONEY' && (
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Airtel Mobile Number
+                </label>
+                <input
+                  type="text"
+                  required={manualPostMode === 'QUEUE'}
+                  value={manualPhone}
+                  onChange={(e) => setManualPhone(e.target.value)}
+                  placeholder="0733XXXXXX or 254733XXXXXX"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                />
+              </div>
+            )}
+
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Reference Number</label>
               <input
@@ -1097,17 +1314,48 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 required
                 value={manualRef}
                 onChange={(e) => setManualRef(e.target.value)}
-                placeholder="Bank slip, HELB or M-Pesa ref"
+                placeholder="Receipt, EFT, Airtel, Cheque, or HELB ref"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
               />
             </div>
+
+            {manualMethod !== 'MPESA' && (
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Posting Workflow</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setManualPostMode('MANUAL')}
+                    className={`py-2 px-2.5 rounded-lg border font-semibold text-left ${
+                      manualPostMode === 'MANUAL'
+                        ? 'bg-[#092c60] text-white border-[#092c60]'
+                        : 'bg-slate-50 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Instant Receipt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setManualPostMode('QUEUE')}
+                    className={`py-2 px-2.5 rounded-lg border font-semibold text-left ${
+                      manualPostMode === 'QUEUE'
+                        ? 'bg-amber-500 text-slate-950 border-amber-500'
+                        : 'bg-slate-50 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Queue Verification
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Notes</label>
               <input
                 type="text"
                 value={manualNotes}
                 onChange={(e) => setManualNotes(e.target.value)}
-                placeholder="Optional cashier verification remark"
+                placeholder="Cashier counter remark or schedule batch reference"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg"
               />
             </div>
@@ -1116,7 +1364,11 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               disabled={manualBusy || !serverConnected}
               className="w-full py-2.5 bg-[#092c60] hover:bg-[#1769AA] disabled:opacity-50 text-white font-bold rounded-lg"
             >
-              {manualBusy ? 'Posting Ledger Entry…' : 'Post & Issue Official Receipt'}
+              {manualBusy
+                ? 'Recording Ledger Entry…'
+                : manualPostMode === 'QUEUE' && manualMethod !== 'MPESA'
+                ? 'Submit to Verification Queue'
+                : 'Post & Issue Official Receipt'}
             </button>
           </form>
 

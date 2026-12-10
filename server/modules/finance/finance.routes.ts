@@ -8,6 +8,7 @@ import {
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import { financeService, type FinanceStudentIdentity } from './finance.service.ts';
 import { FinanceHttpError } from './mpesa/mpesa.validation.ts';
+import { paymentMethodsService } from './payment-methods/payment-methods.service.ts';
 
 function handleFinanceError(res: Response, err: unknown): void {
   if (err instanceof FinanceHttpError) {
@@ -149,6 +150,42 @@ studentFeesRoutes.post('/payments/bank-reference', (req, res) => {
   }
 });
 
+studentFeesRoutes.get('/channels/status', (_req, res) => {
+  try {
+    const status = paymentMethodsService.getChannelCapabilities();
+    res.json({ success: true, data: status });
+  } catch (err) {
+    handleFinanceError(res, err);
+  }
+});
+
+studentFeesRoutes.post('/payments/channel-reference', (req, res) => {
+  try {
+    const identity = resolveStudentIdentity(req);
+    const result = paymentMethodsService.submitStudentChannelReference(identity, req.body);
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    handleFinanceError(res, err);
+  }
+});
+
+studentFeesRoutes.post('/payments/provider/initiate', async (req, res) => {
+  try {
+    const identity = resolveStudentIdentity(req);
+    const method = String(req.body?.method ?? '').trim().toUpperCase();
+    const originUrl =
+      process.env.APP_URL?.trim() || `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+    const result = await paymentMethodsService.initiateProviderPayment(
+      identity,
+      { ...req.body, method },
+      originUrl
+    );
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    handleFinanceError(res, err);
+  }
+});
+
 studentFeesRoutes.get('/receipts', (req, res) => {
   try {
     const identity = resolveStudentIdentity(req);
@@ -241,14 +278,22 @@ mpesaWebhookRoutes.post('/mpesa/callback', (req, res) => {
     return;
   }
   try {
-    const result = financeService.processMpesaCallback(req.body);
+    financeService.processMpesaCallback(req.body);
+    // Do not disclose internal student/payment information in public provider callback responses.
     res.status(200).json({
       ResultCode: 0,
       ResultDesc: 'Accepted',
-      data: result,
     });
-  } catch (err) {
-    handleFinanceError(res, err);
+  } catch (error) {
+    // Daraja callback acknowledgement must not expose stack traces, DB details, or student info.
+    console.error(
+      '[M-PESA CALLBACK]',
+      error instanceof Error ? error.message : 'Unknown error'
+    );
+    res.status(200).json({
+      ResultCode: 0,
+      ResultDesc: 'Callback received',
+    });
   }
 });
 
@@ -285,11 +330,35 @@ staffFinanceRoutes.post(
         referenceNumber: String(req.body?.referenceNumber ?? ''),
         description:
           typeof req.body?.description === 'string' ? req.body.description : undefined,
+        bankName:
+          typeof req.body?.bankName === 'string' ? req.body.bankName : undefined,
+        chequeNumber:
+          typeof req.body?.chequeNumber === 'string' ? req.body.chequeNumber : undefined,
+        sponsorName:
+          typeof req.body?.sponsorName === 'string' ? req.body.sponsorName : undefined,
         actor: { id: actor.id, name: actor.fullName, role: actor.role },
       });
       res.status(201).json({ success: true, data });
     } catch (err) {
       handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/payments/submit-manual',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const result = paymentMethodsService.submitManualPayment(req.body, {
+        id: actor.id,
+        name: actor.fullName,
+        role: actor.role,
+      });
+      res.status(201).json({ success: true, data: result });
+    } catch (error) {
+      handleFinanceError(res, error);
     }
   }
 );
@@ -310,6 +379,26 @@ staffFinanceRoutes.post(
       res.json({ success: true, data });
     } catch (err) {
       handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/payments/:paymentId/verify',
+  requirePermission(STAFF_PERMISSIONS.PAYMENTS_RECONCILE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+      const decision = req.body?.decision === 'REJECT' ? 'REJECT' : 'CONFIRM';
+      const result = paymentMethodsService.verifyManualPayment({
+        paymentId: String(req.params.paymentId),
+        decision,
+        notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+        actor: { id: actor.id, name: actor.fullName, role: actor.role },
+      });
+      res.json({ success: true, data: result });
+    } catch (error) {
+      handleFinanceError(res, error);
     }
   }
 );

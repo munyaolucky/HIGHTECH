@@ -1036,6 +1036,142 @@ export const studentFeesApi = {
     return { payment: res.data.payment, source: res.source };
   },
 
+  async getChannelCapabilities(): Promise<{
+    mpesaMode: string;
+    airtelDirectPushConfigured: boolean;
+    cardGatewayConfigured: boolean;
+    source: 'server' | 'preview';
+  }> {
+    const res = await fetchJsonOrFallback<{
+      mpesaMode: string;
+      airtelDirectPushConfigured: boolean;
+      cardGatewayConfigured: boolean;
+    }>('/api/student/fees/channels/status', undefined, () => ({
+      mpesaMode: 'SANDBOX_SIMULATOR',
+      airtelDirectPushConfigured: false,
+      cardGatewayConfigured: false,
+    }));
+    return { ...res.data, source: res.source };
+  },
+
+  async submitChannelReference(input: {
+    method: 'AIRTEL_MONEY' | 'BANK' | 'CHEQUE' | 'HELB' | 'SCHOLARSHIP' | 'SPONSOR';
+    amount: number;
+    referenceNumber: string;
+    bankName?: string;
+    chequeNumber?: string;
+    sponsorName?: string;
+    phoneNumber?: string;
+    depositedAt?: string;
+    description?: string;
+  }): Promise<{ payment: FinancePaymentRecord; source: 'server' | 'preview' }> {
+    const res = await fetchJsonOrFallback<{ payment: FinancePaymentRecord }>(
+      '/api/student/fees/payments/channel-reference',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+      () => {
+        const refClean = input.referenceNumber.trim().toUpperCase();
+        if (refClean.length < 3) {
+          throw new Error('Payment reference must be at least 3 characters.');
+        }
+        const amount = Math.round(Number(input.amount));
+        if (!Number.isFinite(amount) || amount < 50) {
+          throw new Error('Amount must be at least KES 50.');
+        }
+        const state = readPreviewState();
+        if (
+          state.payments.some(
+            (p) =>
+              p.referenceNumber.toUpperCase() === refClean &&
+              p.status !== 'FAILED' &&
+              p.status !== 'CANCELLED'
+          )
+        ) {
+          throw new Error(`Reference ${refClean} has already been submitted.`);
+        }
+        const nowIso = new Date().toISOString();
+        const payment: FinancePaymentRecord = {
+          id: `TX-${Math.floor(100 + Math.random() * 899)}`,
+          studentId: state.account.studentId,
+          studentRegNo: state.account.studentRegNo,
+          studentName: state.account.studentName,
+          method: input.method,
+          channelLabel:
+            input.method === 'AIRTEL_MONEY'
+              ? 'Airtel Money'
+              : input.method === 'BANK'
+              ? `${input.bankName || 'Bank'} Deposit`
+              : input.method === 'CHEQUE'
+              ? 'Bankers / Institutional Cheque'
+              : input.method === 'HELB'
+              ? 'HELB Disbursement'
+              : input.method === 'SCHOLARSHIP'
+              ? `Scholarship (${input.sponsorName || 'Award'})`
+              : `Sponsor (${input.sponsorName || 'Remittance'})`,
+          bankName: input.bankName,
+          chequeNumber: input.chequeNumber,
+          sponsorName: input.sponsorName,
+          phoneNumber: input.phoneNumber,
+          referenceNumber: refClean,
+          amount,
+          status: 'PENDING',
+          description:
+            input.description?.trim() || `${input.method} payment submitted for Finance verification`,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        state.payments.unshift(payment);
+        savePreviewState(state);
+        return { payment };
+      }
+    );
+    return { payment: res.data.payment, source: res.source };
+  },
+
+  async initiateProviderCheckout(input: {
+    method: 'AIRTEL_MONEY' | 'CARD';
+    amount: number;
+    phoneNumber?: string;
+    email?: string;
+  }): Promise<{
+    payment: FinancePaymentRecord;
+    providerResult: {
+      provider: string;
+      providerReference: string;
+      status: string;
+      checkoutUrl?: string;
+      customerMessage: string;
+    };
+    source: 'server' | 'preview';
+  }> {
+    const res = await fetchJsonOrFallback<{
+      payment: FinancePaymentRecord;
+      providerResult: {
+        provider: string;
+        providerReference: string;
+        status: string;
+        checkoutUrl?: string;
+        customerMessage: string;
+      };
+    }>(
+      '/api/student/fees/payments/provider/initiate',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+      () => {
+        throw new Error(
+          input.method === 'CARD'
+            ? 'Hosted Visa/Mastercard gateway requires server credentials (CARD_GATEWAY_SECRET).'
+            : 'Direct Airtel Money gateway requires server credentials (AIRTEL_CLIENT_ID / AIRTEL_CLIENT_SECRET).'
+        );
+      }
+    );
+    return { ...res.data, source: res.source };
+  },
+
   async listReceipts(): Promise<{ receipts: FinanceReceiptRecord[]; source: 'server' | 'preview' }> {
     const res = await fetchJsonOrFallback<{ receipts: FinanceReceiptRecord[] }>(
       '/api/student/fees/receipts',

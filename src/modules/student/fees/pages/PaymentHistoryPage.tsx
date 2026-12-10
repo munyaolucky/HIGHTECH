@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { History, Receipt, Search } from 'lucide-react';
+import FeeDocumentToolbar from '../components/FeeDocumentToolbar';
+import {
+  downloadFeeStatementPdf,
+  downloadPaymentTransactionReceiptPdf,
+} from '../feeDocumentsPdf';
 import { formatKes, studentFeesApi } from '../feesApi';
 import type { StudentPaymentListItem } from '../fees.types';
 import type { StudentFeesPageProps } from './StudentFeesDashboard';
@@ -56,13 +61,31 @@ export default function PaymentHistoryPage({ onNavigate, onNotify }: StudentFees
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate?.('fees-pay')}
-          className="min-h-[40px] px-4 py-2 bg-[#092c60] hover:bg-[#1769AA] text-white text-xs font-semibold rounded-lg shrink-0"
-        >
-          Make New Payment
-        </button>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <FeeDocumentToolbar
+            compact
+            printLabel="Print History"
+            onDownloadPdf={async () => {
+              try {
+                const stmt = await studentFeesApi.getStatement();
+                const filename = downloadFeeStatementPdf(stmt);
+                onNotify?.('ok', `Fee statement PDF downloaded (${filename}).`);
+              } catch {
+                const fallback = studentFeesApi.getSyncStatement();
+                const filename = downloadFeeStatementPdf(fallback);
+                onNotify?.('ok', `Fee statement PDF downloaded (${filename}).`);
+              }
+            }}
+            pdfLabel="Statement PDF"
+          />
+          <button
+            type="button"
+            onClick={() => onNavigate?.('fees-pay')}
+            className="min-h-[34px] px-4 py-1.5 bg-[#092c60] hover:bg-[#1769AA] text-white text-xs font-semibold rounded-lg shrink-0"
+          >
+            Make New Payment
+          </button>
+        </div>
       </header>
 
       {/* Filter Bar */}
@@ -89,7 +112,14 @@ export default function PaymentHistoryPage({ onNavigate, onNotify }: StudentFees
           >
             <option value="ALL">All Channels</option>
             <option value="MPESA">M-Pesa</option>
-            <option value="BANK">Bank Deposit</option>
+            <option value="AIRTEL_MONEY">Airtel Money</option>
+            <option value="CARD">Debit / Credit Card</option>
+            <option value="BANK">Bank Deposit / EFT</option>
+            <option value="CASH">Cash Desk</option>
+            <option value="CHEQUE">Cheque</option>
+            <option value="HELB">HELB</option>
+            <option value="SCHOLARSHIP">Scholarship</option>
+            <option value="SPONSOR">Sponsor</option>
           </select>
         </div>
 
@@ -223,14 +253,25 @@ export default function PaymentHistoryPage({ onNavigate, onNotify }: StudentFees
                 </div>
               </dl>
               <p className="text-slate-600 dark:text-slate-300">{selected.description}</p>
+              {selected.status === 'CONFIRMED' && (
+                <FeeDocumentToolbar
+                  compact
+                  printLabel="Print"
+                  pdfLabel="Download PDF Receipt"
+                  onDownloadPdf={() => {
+                    const filename = downloadPaymentTransactionReceiptPdf(selected);
+                    onNotify?.('ok', `Receipt PDF downloaded (${filename}).`);
+                  }}
+                />
+              )}
               {selected.receiptNumber && (
                 <button
                   type="button"
                   onClick={() => onNavigate?.('fees-receipts')}
-                  className="w-full py-2 bg-[#092c60] hover:bg-[#1769AA] text-white font-semibold rounded-lg inline-flex items-center justify-center gap-1.5"
+                  className="w-full py-2 bg-[#092c60] hover:bg-[#1769AA] text-white font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 print:hidden"
                 >
                   <Receipt size={14} aria-hidden="true" />
-                  <span>View Receipt {selected.receiptNumber}</span>
+                  <span>Open Receipt {selected.receiptNumber}</span>
                 </button>
               )}
             </div>

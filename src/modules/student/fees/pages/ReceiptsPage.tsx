@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Download, Printer, Receipt } from 'lucide-react';
+import { CheckCircle2, Receipt } from 'lucide-react';
 import { downloadStudentDocument } from '../../../../lib/download';
+import FeeDocumentToolbar from '../components/FeeDocumentToolbar';
 import { downloadOfficialFeeReceiptPdf } from '../feeDocumentsPdf';
 import { formatKes, studentFeesApi } from '../feesApi';
 import type { FinanceReceiptRecord } from '../fees.types';
@@ -68,39 +69,16 @@ export default function ReceiptsPage({ onNotify }: StudentFeesPageProps) {
         </div>
 
         {selected && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== 'undefined' && typeof window.print === 'function') {
-                  window.print();
-                }
-              }}
-              className="min-h-[38px] px-3.5 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5"
-            >
-              <Printer size={14} aria-hidden="true" />
-              <span>Print Receipt</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const filename = downloadOfficialFeeReceiptPdf(selected);
-                onNotify?.('ok', `Official PDF receipt downloaded (${filename}).`);
-              }}
-              className="min-h-[38px] px-3.5 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5"
-            >
-              <Download size={14} aria-hidden="true" />
-              <span>Download PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDownloadReceipt(selected)}
-              className="min-h-[38px] px-3.5 py-2 bg-[#092c60] hover:bg-[#1769AA] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <Download size={14} aria-hidden="true" />
-              <span>Export Receipt</span>
-            </button>
-          </div>
+          <FeeDocumentToolbar
+            printLabel="Print Receipt"
+            onDownloadPdf={() => {
+              const filename = downloadOfficialFeeReceiptPdf(selected);
+              onNotify?.('ok', `Official PDF receipt downloaded (${filename}).`);
+            }}
+            pdfLabel="Download PDF"
+            onExportSecondary={() => handleDownloadReceipt(selected)}
+            secondaryLabel="Export TXT"
+          />
         )}
       </header>
 

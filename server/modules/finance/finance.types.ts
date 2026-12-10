@@ -1,12 +1,31 @@
-export type FeePaymentMethod = 'MPESA' | 'BANK' | 'CARD' | 'CASH' | 'SCHOLARSHIP';
+export type FeePaymentMethod =
+  | 'MPESA'
+  | 'AIRTEL_MONEY'
+  | 'BANK'
+  | 'CARD'
+  | 'CASH'
+  | 'CHEQUE'
+  | 'HELB'
+  | 'SCHOLARSHIP'
+  | 'SPONSOR';
 
 export type FeePaymentStatus =
   | 'INITIATED'
   | 'PENDING'
+  | 'PROCESSING'
   | 'CONFIRMED'
   | 'FAILED'
   | 'CANCELLED'
-  | 'REVERSED';
+  | 'REVERSED'
+  | 'REFUND_PENDING'
+  | 'PARTIALLY_REFUNDED'
+  | 'REFUNDED';
+
+export type FinanceVerificationStatus =
+  | 'UNVERIFIED'
+  | 'PENDING_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED';
 
 export interface FinanceLedgerChargeRecord {
   id: string;
@@ -45,6 +64,8 @@ export interface FinancePaymentRecord {
   idempotencyKey?: string;
   phoneNumber?: string;
   bankName?: string;
+  chequeNumber?: string;
+  sponsorName?: string;
   amount: number;
   status: FeePaymentStatus;
   description: string;
@@ -272,3 +293,56 @@ export interface MpesaVerificationReceiptView {
   mode: 'LIVE_DARAJA' | 'SANDBOX_SIMULATOR';
   status: 'CONFIRMED' | 'PENDING' | 'FAILED' | 'CANCELLED' | 'TIMEOUT';
 }
+
+export interface FinanceExternalPaymentRecord {
+  id: string;
+  paymentId: string;
+  provider: FeePaymentMethod;
+  providerReference: string;
+  providerTransactionId?: string;
+  providerStatus: string;
+  submittedAt: string;
+  verifiedAt?: string;
+  verifiedBy?: string;
+  notes?: string;
+}
+
+export interface FinanceCashierSessionRecord {
+  id: string;
+  cashierId: string;
+  cashierName: string;
+  openingFloat: number;
+  expectedCash: number;
+  countedCash?: number;
+  variance?: number;
+  status: 'OPEN' | 'CLOSED';
+  openedAt: string;
+  closedAt?: string;
+  closingNotes?: string;
+}
+
+export interface FinanceSponsorRecord {
+  id: string;
+  sponsorName: string;
+  sponsorType: 'HELB' | 'GOVERNMENT' | 'CORPORATE' | 'NGO' | 'BURSARY' | 'OTHER';
+  referenceNumber: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface FinanceSponsorAllocationRecord {
+  id: string;
+  sponsorId: string;
+  studentId: string;
+  studentRegNo: string;
+  academicYear: string;
+  termLabel: string;
+  allocatedAmount: number;
+  receivedAmount: number;
+  status: 'ALLOCATED' | 'PARTIAL' | 'RECEIVED' | 'CANCELLED';
+  createdAt: string;
+  updatedAt: string;
+}
+

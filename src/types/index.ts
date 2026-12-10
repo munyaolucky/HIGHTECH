@@ -222,7 +222,17 @@ export interface FeeTransaction {
   studentRegNo: string;
   studentName: string;
   amount: number;
-  paymentMethod: 'M-PESA' | 'BANK_TRANSFER' | 'EQUITY_BILL' | 'CHEQUE';
+  paymentMethod:
+    | 'M-PESA'
+    | 'AIRTEL_MONEY'
+    | 'BANK_TRANSFER'
+    | 'CARD'
+    | 'CASH'
+    | 'EQUITY_BILL'
+    | 'CHEQUE'
+    | 'HELB'
+    | 'SCHOLARSHIP'
+    | 'SPONSOR';
   referenceNumber: string; // e.g. "SHR76YQ12P"
   timestamp: string;
   semester: string;

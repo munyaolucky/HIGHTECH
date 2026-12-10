@@ -2,16 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
-  FileSpreadsheet,
   FileText,
-  Printer,
-  RefreshCw,
   Search,
   ShieldCheck,
   Smartphone,
   X,
 } from 'lucide-react';
+import FeeDocumentToolbar from '../components/FeeDocumentToolbar';
 import {
+  downloadFeeStatementPdf,
   downloadMpesaVerificationReceiptPdf,
   downloadTermInvoicePdf,
 } from '../feeDocumentsPdf';
@@ -192,6 +191,11 @@ export default function FeeStatementPage({ onNavigate, onNotify }: StudentFeesPa
     onNotify?.('ok', `M-Pesa verification receipt downloaded (${filename}).`);
   };
 
+  const handleDownloadStatementPdf = () => {
+    const filename = downloadFeeStatementPdf(statement);
+    onNotify?.('ok', `Official fee statement PDF downloaded (${filename}).`);
+  };
+
   return (
     <main className="space-y-6">
       <header className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -209,37 +213,16 @@ export default function FeeStatementPage({ onNavigate, onNotify }: StudentFeesPa
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <button
-            type="button"
-            onClick={() => void loadStatement(termFilter || undefined)}
-            disabled={loading}
-            className="min-h-[38px] px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
-            <span>{loading ? 'Syncing…' : 'Sync Ledger'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined' && typeof window.print === 'function') {
-                window.print();
-              }
-            }}
-            className="min-h-[38px] px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5"
-          >
-            <Printer size={14} aria-hidden="true" />
-            <span>Print</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="min-h-[38px] px-3.5 py-2 bg-[#092c60] hover:bg-[#1769AA] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <FileSpreadsheet size={14} aria-hidden="true" />
-            <span>Export CSV</span>
-          </button>
-        </div>
+        <FeeDocumentToolbar
+          onSync={() => void loadStatement(termFilter || undefined)}
+          syncing={loading}
+          syncLabel="Sync Ledger"
+          printLabel="Print Statement"
+          onDownloadPdf={handleDownloadStatementPdf}
+          pdfLabel="Download PDF"
+          onExportSecondary={handleExportCsv}
+          secondaryLabel="Export CSV"
+        />
       </header>
 
       {/* Summary Bar */}

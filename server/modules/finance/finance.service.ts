@@ -22,7 +22,10 @@ import type {
   MpesaVerificationReceiptView,
 } from './finance.types.ts';
 import { mpesaService } from './mpesa/mpesa.service.ts';
-import { extractCallbackMetadata } from './mpesa/mpesa.utils.ts';
+import {
+  extractCallbackMetadata,
+  normalizeKenyanPhoneNumber,
+} from './mpesa/mpesa.utils.ts';
 import {
   FinanceHttpError,
   validateBankReferenceInput,
@@ -240,7 +243,7 @@ function refreshClearanceStatuses(
   return existing;
 }
 
-function confirmPaymentAndIssueReceipt(
+export function confirmPaymentAndIssueReceipt(
   db: PortalDatabase,
   payment: FinancePaymentRecord,
   receiptRef: string,
@@ -750,28 +753,39 @@ export const financeService = {
     const db = getDb();
 
     const mpesaTx = db.mpesaTransactions.find(
-      (m) => m.checkoutRequestId === parsed.checkoutRequestId
+      (item) => item.checkoutRequestId === parsed.checkoutRequestId
     );
     if (!mpesaTx) {
-      // Acknowledge cleanly so Safaricom Daraja does not retry unknown synthetic tests infinitely,
-      // while reporting not-matched for audit logs
-      return { processed: false, status: 'NOT_FOUND', checkoutRequestId: parsed.checkoutRequestId };
+      return {
+        processed: false,
+        status: 'NOT_FOUND',
+        checkoutRequestId: parsed.checkoutRequestId,
+      };
     }
 
-    const payment = db.financePayments.find((p) => p.id === mpesaTx.paymentId);
+    const payment = db.financePayments.find((item) => item.id === mpesaTx.paymentId);
     if (!payment) {
       throw new FinanceHttpError(404, 'Linked fee payment record not found.');
     }
 
-    // Strict idempotency guard: never credit a ledger twice for the same M-Pesa CheckoutRequestID
+    // Strict idempotency guard: a repeated successful callback must not issue another receipt.
     if (mpesaTx.status === 'CONFIRMED' || payment.status === 'CONFIRMED') {
-      const receipt = db.financeReceipts.find((r) => r.paymentId === payment.id);
+      const receipt = db.financeReceipts.find((item) => item.paymentId === payment.id);
       return {
         processed: true,
         alreadyProcessed: true,
         status: payment.status,
         payment,
         receipt,
+      };
+    }
+
+    // Do not allow a callback to settle a failed, cancelled, reversed, or otherwise terminal payment.
+    if (payment.status !== 'PENDING' || mpesaTx.status !== 'PENDING') {
+      return {
+        processed: false,
+        status: 'INVALID_STATE',
+        paymentStatus: payment.status,
       };
     }
 
@@ -782,59 +796,115 @@ export const financeService = {
     mpesaTx.rawCallback = body;
     mpesaTx.updatedAt = nowIso;
 
-    if (parsed.resultCode === 0) {
-      const meta = extractCallbackMetadata(parsed.callbackItems);
-      const receiptNumberMpesa =
-        meta.mpesaReceiptNumber ||
-        `MP${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    if (parsed.resultCode !== 0) {
+      const cancelled = parsed.resultCode === 1032;
+      mpesaTx.status = cancelled ? 'CANCELLED' : 'FAILED';
+      payment.status = cancelled ? 'CANCELLED' : 'FAILED';
+      payment.failureReason = parsed.resultDesc;
+      payment.updatedAt = nowIso;
 
-      // Guard against duplicate M-Pesa receipt replay across distinct CheckoutRequestIDs
-      const duplicateReceipt = db.mpesaTransactions.find(
-        (m) =>
-          m.id !== mpesaTx.id &&
-          m.mpesaReceiptNumber &&
-          m.mpesaReceiptNumber === receiptNumberMpesa
+      appendFinanceAudit(
+        db,
+        { id: 'system-mpesa-callback', name: 'Safaricom Daraja Callback', role: 'SYSTEM' },
+        cancelled ? 'MPESA_STK_CANCELLED' : 'MPESA_STK_FAILED',
+        `Checkout ${mpesaTx.checkoutRequestId}: ${parsed.resultDesc}`,
+        payment.studentRegNo
       );
-      if (duplicateReceipt) {
-        throw new FinanceHttpError(409, 'Duplicate M-Pesa receipt number already settled.');
-      }
-
-      if (meta.amount !== undefined && meta.amount > 0) {
-        payment.amount = Math.round(meta.amount);
-        mpesaTx.amount = payment.amount;
-      }
-
-      mpesaTx.mpesaReceiptNumber = receiptNumberMpesa;
-      mpesaTx.transactionDate = meta.transactionDate || nowIso;
-      mpesaTx.status = 'CONFIRMED';
-
-      const receipt = confirmPaymentAndIssueReceipt(db, payment, receiptNumberMpesa, {
-        id: 'system-mpesa-callback',
-        name: 'Safaricom Daraja Callback',
-        role: 'SYSTEM',
-      });
       saveDb(db);
 
       return {
         processed: true,
         alreadyProcessed: false,
-        status: 'CONFIRMED',
+        status: payment.status,
         payment,
-        receipt,
       };
     }
 
-    const isCancelled = parsed.resultCode === 1032;
-    mpesaTx.status = isCancelled ? 'CANCELLED' : 'FAILED';
-    payment.status = isCancelled ? 'CANCELLED' : 'FAILED';
-    payment.failureReason = parsed.resultDesc;
+    // Successful callback verification: exact amount, valid M-Pesa receipt format, matching phone, no replay
+    const metadata = extractCallbackMetadata(parsed.callbackItems);
+    if (
+      metadata.amount === undefined ||
+      !Number.isFinite(metadata.amount) ||
+      metadata.amount <= 0
+    ) {
+      throw new FinanceHttpError(
+        400,
+        'Successful M-Pesa callback is missing a valid amount.'
+      );
+    }
+
+    if (Math.round(metadata.amount) !== payment.amount) {
+      appendFinanceAudit(
+        db,
+        { id: 'system-mpesa-callback', name: 'Safaricom Daraja Callback', role: 'SYSTEM' },
+        'MPESA_AMOUNT_MISMATCH',
+        `Expected KES ${payment.amount}; received KES ${metadata.amount}. Payment not settled.`,
+        payment.studentRegNo
+      );
+      saveDb(db);
+      throw new FinanceHttpError(
+        409,
+        'M-Pesa callback amount does not match the initiated payment.'
+      );
+    }
+
+    const receiptNumberMpesa = String(metadata.mpesaReceiptNumber ?? '')
+      .trim()
+      .toUpperCase();
+    if (!receiptNumberMpesa || receiptNumberMpesa.length < 6) {
+      throw new FinanceHttpError(
+        400,
+        'Successful callback is missing a valid M-Pesa receipt number.'
+      );
+    }
+    if (!/^([A-Z0-9]{6,20})$/.test(receiptNumberMpesa)) {
+      throw new FinanceHttpError(400, 'Invalid M-Pesa receipt number format.');
+    }
+
+    if (metadata.phoneNumber) {
+      const callbackPhone = normalizeKenyanPhoneNumber(String(metadata.phoneNumber));
+      const initiatedPhone = normalizeKenyanPhoneNumber(
+        payment.phoneNumber ?? mpesaTx.phoneNumber
+      );
+      if (!callbackPhone || !initiatedPhone || callbackPhone !== initiatedPhone) {
+        throw new FinanceHttpError(
+          409,
+          'M-Pesa callback phone number does not match the initiated payment.'
+        );
+      }
+    }
+
+    const duplicateReceipt = db.mpesaTransactions.find(
+      (item) =>
+        item.id !== mpesaTx.id &&
+        item.mpesaReceiptNumber?.toUpperCase() === receiptNumberMpesa
+    );
+    if (duplicateReceipt) {
+      throw new FinanceHttpError(409, 'This M-Pesa receipt has already been used.');
+    }
+
+    // Never overwrite payment.amount with callback metadata; the initiated amount is authoritative.
+    mpesaTx.mpesaReceiptNumber = receiptNumberMpesa;
+    mpesaTx.transactionDate = metadata.transactionDate || nowIso;
+    mpesaTx.status = 'CONFIRMED';
+    mpesaTx.amount = payment.amount;
+    mpesaTx.updatedAt = nowIso;
+
+    payment.status = 'CONFIRMED';
+    payment.paidAt = nowIso;
     payment.updatedAt = nowIso;
+
+    const receipt = confirmPaymentAndIssueReceipt(db, payment, receiptNumberMpesa, {
+      id: 'system-mpesa-callback',
+      name: 'Safaricom Daraja Callback',
+      role: 'SYSTEM',
+    });
 
     appendFinanceAudit(
       db,
       { id: 'system-mpesa-callback', name: 'Safaricom Daraja Callback', role: 'SYSTEM' },
-      isCancelled ? 'MPESA_STK_CANCELLED' : 'MPESA_STK_FAILED',
-      `Checkout ${mpesaTx.checkoutRequestId} ended with code ${parsed.resultCode}: ${parsed.resultDesc}.`,
+      'MPESA_PAYMENT_CONFIRMED',
+      `Confirmed KES ${payment.amount.toLocaleString()} using receipt ${receiptNumberMpesa}.`,
       payment.studentRegNo
     );
     saveDb(db);
@@ -842,8 +912,9 @@ export const financeService = {
     return {
       processed: true,
       alreadyProcessed: false,
-      status: payment.status,
+      status: 'CONFIRMED',
       payment,
+      receipt,
     };
   },
 
@@ -1167,7 +1238,7 @@ export const financeService = {
         totalOutstanding,
         confirmedReceipts: db.financeReceipts.length,
         pendingBankVerifications: db.financePayments.filter(
-          (p) => p.method === 'BANK' && p.status === 'PENDING'
+          (p) => p.method !== 'MPESA' && p.status === 'PENDING'
         ).length,
         pendingMpesaCallbacks: db.mpesaTransactions.filter((m) => m.status === 'PENDING')
           .length,
@@ -1181,6 +1252,7 @@ export const financeService = {
       studentAccounts: accountsWithTotals,
       payments: db.financePayments,
       mpesaTransactions: db.mpesaTransactions,
+      externalPaymentRecords: db.externalPaymentRecords ?? [],
       receipts: db.financeReceipts,
       feeStructures: db.financeFeeStructures,
       paymentPlans: db.financePaymentPlans,
@@ -1238,9 +1310,12 @@ export const financeService = {
   recordStaffManualPayment(input: {
     studentRegNo: string;
     amount: number;
-    method: 'MPESA' | 'BANK' | 'CASH' | 'SCHOLARSHIP';
+    method: FeePaymentMethod;
     referenceNumber: string;
     description?: string;
+    bankName?: string;
+    chequeNumber?: string;
+    sponsorName?: string;
     actor: { id: string; name: string; role: string };
   }) {
     const regNo = String(input.studentRegNo ?? '').trim().toUpperCase();
@@ -1270,6 +1345,9 @@ export const financeService = {
       method: input.method,
       channelLabel: `${input.method} · Finance Desk`,
       referenceNumber: ref,
+      bankName: input.bankName?.trim() || undefined,
+      chequeNumber: input.chequeNumber?.trim() || undefined,
+      sponsorName: input.sponsorName?.trim() || undefined,
       amount,
       status: 'PENDING',
       description:

@@ -1,0 +1,1415 @@
+I’m treating “do all” as the complete payment module, not just the next API example.
+
+One important integration correction: the uploaded archive already has student fee pages, finance routes, a finance service, M-Pesa files and a JSON-backed store. The earlier standalone Drizzle schema should **not** be added as a second, disconnected finance system. The implementation needs to extend the existing `server/modules/finance` and `src/modules/student/fees` modules, preserve their contracts, and replace demo-only payment behaviour carefully.
+
+I’m using the uploaded archive’s actual structure as the baseline. The code below continues with that structure rather than assuming the separate Prisma monorepo.
+
+# **Part 3 — M-Pesa callback security and payment verification**
+
+The existing M-Pesa implementation has a significant financial-control issue: its callback handler can replace the amount on a pending payment with the amount received in callback metadata. That must not happen. A callback must match the original payment amount, checkout request, and payer details before it can issue a receipt.
+
+## **1. Harden callback processing**
+
+In `server/modules/finance/finance.service.ts`, replace the existing `processMpesaCallback` method with this implementation.
+
+Also add `normalizeKenyanPhoneNumber` to the existing import from `./mpesa/mpesa.utils.ts`.
+
+```
+
+processMpesaCallback(body: unknown) {
+  const parsed = validateDarajaCallbackPayload(body);
+  const db = getDb();
+
+  const mpesaTx = db.mpesaTransactions.find(
+    (item) =>
+      item.checkoutRequestId === parsed.checkoutRequestId
+  );
+
+  if (!mpesaTx) {
+    return {
+      processed: false,
+      status: "NOT_FOUND",
+      checkoutRequestId: parsed.checkoutRequestId
+    };
+  }
+
+  const payment = db.financePayments.find(
+    (item) => item.id === mpesaTx.paymentId
+  );
+
+  if (!payment) {
+    throw new FinanceHttpError(
+      404,
+      "Linked fee payment record not found."
+    );
+  }
+
+  /*
+   * A repeated successful callback must not issue another receipt.
+   */
+  if (
+    mpesaTx.status === "CONFIRMED" ||
+    payment.status === "CONFIRMED"
+  ) {
+    const receipt = db.financeReceipts.find(
+      (item) => item.paymentId === payment.id
+    );
+
+    return {
+      processed: true,
+      alreadyProcessed: true,
+      status: payment.status,
+      payment,
+      receipt
+    };
+  }
+
+  /*
+   * Do not allow a callback to settle a failed, cancelled,
+   * reversed or otherwise terminal payment.
+   */
+  if (
+    payment.status !== "PENDING" ||
+    mpesaTx.status !== "PENDING"
+  ) {
+    return {
+      processed: false,
+      status: "INVALID_STATE",
+      paymentStatus: payment.status
+    };
+  }
+
+  const now = new Date().toISOString();
+
+  mpesaTx.callbackReceivedAt = now;
+  mpesaTx.resultCode = parsed.resultCode;
+  mpesaTx.resultDesc = parsed.resultDesc;
+  mpesaTx.rawCallback = body;
+  mpesaTx.updatedAt = now;
+
+  /*
+   * Non-zero result means the STK request did not complete.
+   */
+  if (parsed.resultCode !== 0) {
+    const cancelled = parsed.resultCode === 1032;
+
+    mpesaTx.status = cancelled ? "CANCELLED" : "FAILED";
+    payment.status = cancelled ? "CANCELLED" : "FAILED";
+    payment.failureReason = parsed.resultDesc;
+    payment.updatedAt = now;
+
+    appendFinanceAudit(
+      db,
+      {
+        id: "system-mpesa-callback",
+        name: "Safaricom Daraja Callback",
+        role: "SYSTEM"
+      },
+      cancelled ? "MPESA_STK_CANCELLED" : "MPESA_STK_FAILED",
+      `Checkout ${mpesaTx.checkoutRequestId}: ${parsed.resultDesc}`,
+      payment.studentRegNo
+    );
+
+    saveDb(db);
+
+    return {
+      processed: true,
+      status: payment.status,
+      payment
+    };
+  }
+
+  /*
+   * Successful callback requirements:
+   * - exact amount
+   * - valid provider receipt
+   * - payer phone matches the initiated request
+   */
+  const metadata = extractCallbackMetadata(
+    parsed.callbackItems
+  );
+
+  if (
+    metadata.amount === undefined ||
+    !Number.isFinite(metadata.amount) ||
+    metadata.amount <= 0
+  ) {
+    throw new FinanceHttpError(
+      400,
+      "Successful M-Pesa callback is missing a valid amount."
+    );
+  }
+
+  if (Math.round(metadata.amount) !== payment.amount) {
+    appendFinanceAudit(
+      db,
+      {
+        id: "system-mpesa-callback",
+        name: "Safaricom Daraja Callback",
+        role: "SYSTEM"
+      },
+      "MPESA_AMOUNT_MISMATCH",
+      `Expected KES ${payment.amount}; received KES ${metadata.amount}. Payment not settled.`,
+      payment.studentRegNo
+    );
+
+    saveDb(db);
+
+    throw new FinanceHttpError(
+      409,
+      "M-Pesa callback amount does not match the initiated payment."
+    );
+  }
+
+  const receiptNumber = String(
+    metadata.mpesaReceiptNumber ?? ""
+  ).trim().toUpperCase();
+
+  if (!receiptNumber || receiptNumber.length < 6) {
+    throw new FinanceHttpError(
+      400,
+      "Successful callback is missing a valid M-Pesa receipt number."
+    );
+  }
+
+  if (!/^([A-Z0-9]{6,20})$/.test(receiptNumber)) {
+    throw new FinanceHttpError(
+      400,
+      "Invalid M-Pesa receipt number format."
+    );
+  }
+
+  if (metadata.phoneNumber) {
+    const callbackPhone = normalizeKenyanPhoneNumber(
+      String(metadata.phoneNumber)
+    );
+
+    const initiatedPhone = normalizeKenyanPhoneNumber(
+      payment.phoneNumber ?? mpesaTx.phoneNumber
+    );
+
+    if (
+      !callbackPhone ||
+      !initiatedPhone ||
+      callbackPhone !== initiatedPhone
+    ) {
+      throw new FinanceHttpError(
+        409,
+        "M-Pesa callback phone number does not match the initiated payment."
+      );
+    }
+  }
+
+  /*
+   * Prevent one provider receipt from settling multiple payments.
+   */
+  const duplicateReceipt = db.mpesaTransactions.find(
+    (item) =>
+      item.id !== mpesaTx.id &&
+      item.mpesaReceiptNumber?.toUpperCase() === receiptNumber
+  );
+
+  if (duplicateReceipt) {
+    throw new FinanceHttpError(
+      409,
+      "This M-Pesa receipt has already been used."
+    );
+  }
+
+  /*
+   * IMPORTANT:
+   * Do not overwrite payment.amount with callback metadata.
+   * The initiated amount remains the authoritative amount.
+   */
+  mpesaTx.mpesaReceiptNumber = receiptNumber;
+  mpesaTx.transactionDate =
+    metadata.transactionDate || now;
+  mpesaTx.status = "CONFIRMED";
+  mpesaTx.amount = payment.amount;
+  mpesaTx.updatedAt = now;
+
+  payment.status = "CONFIRMED";
+  payment.paidAt = now;
+  payment.updatedAt = now;
+
+  const receipt = confirmPaymentAndIssueReceipt(
+    db,
+    payment,
+    receiptNumber,
+    {
+      id: "system-mpesa-callback",
+      name: "Safaricom Daraja Callback",
+      role: "SYSTEM"
+    }
+  );
+
+  appendFinanceAudit(
+    db,
+    {
+      id: "system-mpesa-callback",
+      name: "Safaricom Daraja Callback",
+      role: "SYSTEM"
+    },
+    "MPESA_PAYMENT_CONFIRMED",
+    `Confirmed KES ${payment.amount.toLocaleString()} using receipt ${receiptNumber}.`,
+    payment.studentRegNo
+  );
+
+  saveDb(db);
+
+  return {
+    processed: true,
+    alreadyProcessed: false,
+    status: "CONFIRMED",
+    payment,
+    receipt
+  };
+},
+
+```
+
+Add the import:
+
+```
+
+import {
+  extractCallbackMetadata,
+  normalizeKenyanPhoneNumber
+} from "./mpesa/mpesa.utils.ts";
+
+```
+
+## **2. Harden the M-Pesa webhook route**
+
+In `server/modules/finance/finance.routes.ts`, use a dedicated callback route that returns the expected Daraja response format.
+
+```
+
+import { Router } from "express";
+import { financeService } from "./finance.service.ts";
+
+export const mpesaWebhookRoutes = Router();
+
+mpesaWebhookRoutes.post("/mpesa/callback", (req, res) => {
+  try {
+    const result = financeService.processMpesaCallback(
+      req.body
+    );
+
+    /*
+     * Do not disclose internal student/payment information
+     * in the public provider callback response.
+     */
+    res.status(200).json({
+      ResultCode: 0,
+      ResultDesc: "Accepted"
+    });
+
+    return result;
+  } catch (error) {
+    /*
+     * Daraja callback acknowledgement should not expose
+     * stack traces, database details or student information.
+     */
+    console.error(
+      "[M-PESA CALLBACK]",
+      error instanceof Error ? error.message : "Unknown error"
+    );
+
+    res.status(200).json({
+      ResultCode: 0,
+      ResultDesc: "Callback received"
+    });
+  }
+});
+
+```
+
+**Production note:** This handler's response format is appropriate for a provider callback, but a public callback is not cryptographically authenticated merely because it arrived at the URL. For stronger settlement assurance, add Daraja STK Query verification and operational reconciliation before treating callback data as final. Also, the existing JSON file store cannot provide atomic multi-process financial transactions; this remains a production blocker.
+
+# **Part 4 — All payment methods**
+
+The existing project supports M-Pesa, bank, card, cash and scholarship at the type level. It needs Airtel Money, cheque, HELB and sponsor funding as distinct methods.
+
+## **1. Extend the payment types**
+
+In `server/modules/finance/finance.types.ts`, replace the existing payment method type and add the new payment statuses where needed.
+
+```
+
+export type FeePaymentMethod =
+  | "MPESA"
+  | "AIRTEL_MONEY"
+  | "BANK"
+  | "CARD"
+  | "CASH"
+  | "CHEQUE"
+  | "HELB"
+  | "SCHOLARSHIP"
+  | "SPONSOR";
+
+export type FeePaymentStatus =
+  | "INITIATED"
+  | "PENDING"
+  | "PROCESSING"
+  | "CONFIRMED"
+  | "FAILED"
+  | "CANCELLED"
+  | "REVERSED"
+  | "REFUND_PENDING"
+  | "PARTIALLY_REFUNDED"
+  | "REFUNDED";
+
+export type FinanceVerificationStatus =
+  | "UNVERIFIED"
+  | "PENDING_REVIEW"
+  | "VERIFIED"
+  | "REJECTED";
+
+export interface FinanceExternalPaymentRecord {
+  id: string;
+  paymentId: string;
+  provider: FeePaymentMethod;
+  providerReference: string;
+  providerTransactionId?: string;
+  providerStatus: string;
+  submittedAt: string;
+  verifiedAt?: string;
+  verifiedBy?: string;
+  notes?: string;
+}
+
+export interface FinanceCashierSessionRecord {
+  id: string;
+  cashierId: string;
+  cashierName: string;
+  openingFloat: number;
+  expectedCash: number;
+  countedCash?: number;
+  variance?: number;
+  status: "OPEN" | "CLOSED";
+  openedAt: string;
+  closedAt?: string;
+  closingNotes?: string;
+}
+
+export interface FinanceSponsorRecord {
+  id: string;
+  sponsorName: string;
+  sponsorType:
+    | "HELB"
+    | "GOVERNMENT"
+    | "CORPORATE"
+    | "NGO"
+    | "BURSARY"
+    | "OTHER";
+  referenceNumber: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface FinanceSponsorAllocationRecord {
+  id: string;
+  sponsorId: string;
+  studentId: string;
+  studentRegNo: string;
+  academicYear: string;
+  termLabel: string;
+  allocatedAmount: number;
+  receivedAmount: number;
+  status: "ALLOCATED" | "PARTIAL" | "RECEIVED" | "CANCELLED";
+  createdAt: string;
+  updatedAt: string;
+}
+
+```
+
+## **2. Extend the finance database store**
+
+In `server/data/store.ts`, import the new interfaces and add these fields to `PortalDatabase`.
+
+```
+
+externalPaymentRecords: FinanceExternalPaymentRecord[];
+
+cashierSessions: FinanceCashierSessionRecord[];
+
+financeSponsors: FinanceSponsorRecord[];
+
+financeSponsorAllocations: FinanceSponsorAllocationRecord[];
+
+```
+
+In the database seed object, initialise them:
+
+```
+
+externalPaymentRecords: [],
+cashierSessions: [],
+financeSponsors: [],
+financeSponsorAllocations: [],
+
+```
+
+In the JSON database loading function, use backward-compatible defaults:
+
+```
+
+externalPaymentRecords: Array.isArray(loaded.externalPaymentRecords)
+  ? loaded.externalPaymentRecords
+  : seed.externalPaymentRecords,
+
+cashierSessions: Array.isArray(loaded.cashierSessions)
+  ? loaded.cashierSessions
+  : seed.cashierSessions,
+
+financeSponsors: Array.isArray(loaded.financeSponsors)
+  ? loaded.financeSponsors
+  : seed.financeSponsors,
+
+financeSponsorAllocations: Array.isArray(loaded.financeSponsorAllocations)
+  ? loaded.financeSponsorAllocations
+  : seed.financeSponsorAllocations,
+
+```
+
+## **3. Payment method validation**
+
+Create `server/modules/finance/payment-methods/payment-methods.validation.ts`.
+
+```
+
+import { normalizeKenyanPhoneNumber } from "../mpesa/mpesa.utils.ts";
+import { FinanceHttpError } from "../mpesa/mpesa.validation.ts";
+
+export type ManualPaymentMethod =
+  | "BANK"
+  | "CASH"
+  | "CHEQUE"
+  | "SCHOLARSHIP"
+  | "HELB"
+  | "SPONSOR";
+
+export interface ManualPaymentInput {
+  studentRegNo: string;
+  method: ManualPaymentMethod;
+  amount: number;
+  referenceNumber: string;
+  description?: string;
+  bankName?: string;
+  chequeNumber?: string;
+  sponsorName?: string;
+  phoneNumber?: string;
+  depositedAt?: string;
+}
+
+const MIN_AMOUNT = 50;
+const MAX_AMOUNT = 5_000_000;
+
+export function validateManualPayment(
+  body: unknown
+): ManualPaymentInput {
+  const input = (body ?? {}) as Record<string, unknown>;
+
+  const studentRegNo = String(
+    input.studentRegNo ?? ""
+  ).trim().toUpperCase();
+
+  const method = String(
+    input.method ?? ""
+  ).trim().toUpperCase() as ManualPaymentMethod;
+
+  const amount = Number(input.amount);
+
+  const referenceNumber = String(
+    input.referenceNumber ?? ""
+  ).trim().toUpperCase();
+
+  const description =
+    typeof input.description === "string"
+      ? input.description.trim().slice(0, 500)
+      : undefined;
+
+  if (!studentRegNo) {
+    throw new FinanceHttpError(
+      400,
+      "Student registration number is required."
+    );
+  }
+
+  const allowedMethods: ManualPaymentMethod[] = [
+    "BANK",
+    "CASH",
+    "CHEQUE",
+    "SCHOLARSHIP",
+    "HELB",
+    "SPONSOR"
+  ];
+
+  if (!allowedMethods.includes(method)) {
+    throw new FinanceHttpError(
+      400,
+      "Unsupported manual payment method."
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount < MIN_AMOUNT ||
+    amount > MAX_AMOUNT
+  ) {
+    throw new FinanceHttpError(
+      400,
+      `Amount must be between KES ${MIN_AMOUNT} and KES ${MAX_AMOUNT}.`
+    );
+  }
+
+  if (referenceNumber.length < 3) {
+    throw new FinanceHttpError(
+      400,
+      "A payment reference is required."
+    );
+  }
+
+  const result: ManualPaymentInput = {
+    studentRegNo,
+    method,
+    amount,
+    referenceNumber,
+    description
+  };
+
+  if (method === "BANK") {
+    const bankName = String(
+      input.bankName ?? ""
+    ).trim();
+
+    if (bankName.length < 3) {
+      throw new FinanceHttpError(
+        400,
+        "Bank name is required."
+      );
+    }
+
+    result.bankName = bankName;
+  }
+
+  if (method === "CHEQUE") {
+    const chequeNumber = String(
+      input.chequeNumber ?? referenceNumber
+    ).trim();
+
+    if (chequeNumber.length < 3) {
+      throw new FinanceHttpError(
+        400,
+        "Cheque number is required."
+      );
+    }
+
+    result.chequeNumber = chequeNumber;
+  }
+
+  if (
+    method === "SCHOLARSHIP" ||
+    method === "HELB" ||
+    method === "SPONSOR"
+  ) {
+    const sponsorName = String(
+      input.sponsorName ?? ""
+    ).trim();
+
+    if (sponsorName.length < 2) {
+      throw new FinanceHttpError(
+        400,
+        "Funding organisation name is required."
+      );
+    }
+
+    result.sponsorName = sponsorName;
+  }
+
+  if (method === "BANK" && input.depositedAt) {
+    const depositedAt = String(input.depositedAt);
+
+    if (Number.isNaN(Date.parse(depositedAt))) {
+      throw new FinanceHttpError(
+        400,
+        "Invalid bank deposit date."
+      );
+    }
+
+    result.depositedAt = depositedAt;
+  }
+
+  if (input.phoneNumber) {
+    const phone = normalizeKenyanPhoneNumber(
+      String(input.phoneNumber)
+    );
+
+    if (!phone) {
+      throw new FinanceHttpError(
+        400,
+        "Invalid Kenyan phone number."
+      );
+    }
+
+    result.phoneNumber = phone;
+  }
+
+  return result;
+}
+
+```
+
+## **4. Record external and manual payments**
+
+Create `server/modules/finance/payment-methods/payment-methods.service.ts`.
+
+```
+
+import crypto from "node:crypto";
+
+import {
+  getDb,
+  saveDb
+} from "../../../data/store.ts";
+
+import type {
+  FinancePaymentRecord,
+  FinanceExternalPaymentRecord
+} from "../finance.types.ts";
+
+import {
+  FinanceHttpError
+} from "../mpesa/mpesa.validation.ts";
+
+import {
+  validateManualPayment
+} from "./payment-methods.validation.ts";
+
+function createId(prefix: string): string {
+  return `${prefix}-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+}
+
+export interface FinanceActor {
+  id: string;
+  name: string;
+  role: string;
+}
+
+function audit(
+  db: ReturnType<typeof getDb>,
+  actor: FinanceActor,
+  action: string,
+  detail: string,
+  studentRegNo?: string
+) {
+  db.financeAuditLogs.unshift({
+    id: createId("FINAUD"),
+    actorId: actor.id,
+    actorName: actor.name,
+    actorRole: actor.role,
+    studentRegNo,
+    action,
+    detail,
+    createdAt: new Date().toISOString()
+  });
+
+  db.financeAuditLogs = db.financeAuditLogs.slice(0, 1000);
+}
+
+export const paymentMethodsService = {
+  submitManualPayment(
+    body: unknown,
+    actor: FinanceActor
+  ) {
+    const input = validateManualPayment(body);
+    const db = getDb();
+
+    const account = db.financeStudentAccounts.find(
+      (item) =>
+        item.studentRegNo.toUpperCase() ===
+        input.studentRegNo
+    );
+
+    if (!account) {
+      throw new FinanceHttpError(
+        404,
+        "Student fee account was not found."
+      );
+    }
+
+    const duplicate = db.financePayments.find(
+      (item) =>
+        item.referenceNumber.toUpperCase() ===
+          input.referenceNumber &&
+        item.status !== "FAILED" &&
+        item.status !== "CANCELLED"
+    );
+
+    if (duplicate) {
+      throw new FinanceHttpError(
+        409,
+        "This payment reference has already been submitted."
+      );
+    }
+
+    const now = new Date().toISOString();
+
+    const payment: FinancePaymentRecord = {
+      id: createId("TX"),
+      studentId: account.studentId,
+      studentRegNo: account.studentRegNo,
+      studentName: account.studentName,
+      method: input.method === "BANK"
+        ? "BANK"
+        : input.method,
+      channelLabel: `${input.method} · Finance`,
+      referenceNumber: input.referenceNumber,
+      amount: input.amount,
+      status: "PENDING",
+      description: input.description ||
+        `${input.method} payment submitted for verification`,
+      bankName: input.bankName,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    db.financePayments.unshift(payment);
+
+    const externalRecord: FinanceExternalPaymentRecord = {
+      id: createId("EXT"),
+      paymentId: payment.id,
+      provider: input.method,
+      providerReference: input.referenceNumber,
+      providerStatus: "PENDING_REVIEW",
+      submittedAt: now,
+      notes: input.description
+    };
+
+    db.externalPaymentRecords.unshift(externalRecord);
+
+    audit(
+      db,
+      actor,
+      "MANUAL_PAYMENT_SUBMITTED",
+      `Submitted ${input.method} payment ${input.referenceNumber} for KES ${input.amount}.`,
+      account.studentRegNo
+    );
+
+    saveDb(db);
+
+    return {
+      payment,
+      verification: externalRecord
+    };
+  },
+
+  verifyManualPayment(input: {
+    paymentId: string;
+    decision: "CONFIRM" | "REJECT";
+    notes?: string;
+    actor: FinanceActor;
+  }) {
+    const db = getDb();
+
+    const payment = db.financePayments.find(
+      (item) => item.id === input.paymentId
+    );
+
+    if (!payment) {
+      throw new FinanceHttpError(
+        404,
+        "Payment not found."
+      );
+    }
+
+    if (payment.status !== "PENDING") {
+      throw new FinanceHttpError(
+        409,
+        `Payment cannot be verified from ${payment.status}.`
+      );
+    }
+
+    const external = db.externalPaymentRecords.find(
+      (item) => item.paymentId === payment.id
+    );
+
+    const now = new Date().toISOString();
+
+    if (input.decision === "REJECT") {
+      payment.status = "FAILED";
+      payment.failureReason =
+        input.notes?.trim() ||
+        "Payment reference could not be verified.";
+
+      payment.updatedAt = now;
+
+      if (external) {
+        external.providerStatus = "REJECTED";
+        external.verifiedAt = now;
+        external.verifiedBy = input.actor.id;
+        external.notes = input.notes;
+      }
+
+      audit(
+        db,
+        input.actor,
+        "PAYMENT_REJECTED",
+        `Rejected payment ${payment.referenceNumber}.`,
+        payment.studentRegNo
+      );
+
+      saveDb(db);
+
+      return { payment };
+    }
+
+    /*
+     * Confirmation must be backed by independent evidence:
+     * bank statement, cash receipt, cleared cheque, or
+     * sponsor remittance confirmation.
+     */
+    if (!input.notes?.trim()) {
+      throw new FinanceHttpError(
+        400,
+        "Verification evidence or notes are required."
+      );
+    }
+
+    const duplicateProviderReference =
+      db.financePayments.some(
+        (item) =>
+          item.id !== payment.id &&
+          item.referenceNumber.toUpperCase() ===
+            payment.referenceNumber.toUpperCase() &&
+          item.status === "CONFIRMED"
+      );
+
+    if (duplicateProviderReference) {
+      throw new FinanceHttpError(
+        409,
+        "This reference has already been used by a confirmed payment."
+      );
+    }
+
+    payment.status = "CONFIRMED";
+    payment.verifiedById = input.actor.id;
+    payment.verifiedByName = input.actor.name;
+    payment.paidAt = now;
+    payment.updatedAt = now;
+
+    if (external) {
+      external.providerStatus = "VERIFIED";
+      external.verifiedAt = now;
+      external.verifiedBy = input.actor.id;
+      external.notes = input.notes;
+    }
+
+    /*
+     * Use the existing receipt issuance function from
+     * finance.service.ts in the integration layer.
+     * Do not create a second receipt numbering system.
+     */
+
+    audit(
+      db,
+      input.actor,
+      "PAYMENT_VERIFIED",
+      `Verified ${payment.method} payment ${payment.referenceNumber} for KES ${payment.amount}. Evidence: ${input.notes}`,
+      payment.studentRegNo
+    );
+
+    saveDb(db);
+
+    return { payment, verification: external };
+  }
+};
+
+```
+
+**Integration note:** This service intentionally leaves receipt issuance to the existing finance receipt service. The `FinancePaymentRecord` interface in this archive also needs the optional `bankName` field if it does not already have it; reconcile that before compiling. The new service should replace, not duplicate, the existing staff manual-payment flow.
+
+# **Part 5 — Staff payment APIs and provider adapters**
+
+## **1. Staff routes for manual payment verification**
+
+In `server/modules/finance/finance.routes.ts`, import the new service:
+
+```
+
+import {
+  paymentMethodsService
+} from "./payment-methods/payment-methods.service.ts";
+
+```
+
+Add these routes to the existing `staffFinanceRoutes` router:
+
+```
+
+staffFinanceRoutes.post(
+  "/payments/submit-manual",
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+
+      const result =
+        paymentMethodsService.submitManualPayment(
+          req.body,
+          {
+            id: actor.id,
+            name: actor.fullName,
+            role: actor.role
+          }
+        );
+
+      res.status(201).json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      handleFinanceError(res, error);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  "/payments/:paymentId/verify",
+  requirePermission(STAFF_PERMISSIONS.PAYMENTS_RECONCILE),
+  (req, res) => {
+    try {
+      const actor = req.staffUser!;
+
+      const decision =
+        req.body?.decision === "REJECT"
+          ? "REJECT"
+          : "CONFIRM";
+
+      const result =
+        paymentMethodsService.verifyManualPayment({
+          paymentId: String(req.params.paymentId),
+          decision,
+          notes:
+            typeof req.body?.notes === "string"
+              ? req.body.notes
+              : undefined,
+          actor: {
+            id: actor.id,
+            name: actor.fullName,
+            role: actor.role
+          }
+        });
+
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      handleFinanceError(res, error);
+    }
+  }
+);
+
+```
+
+## **2. Airtel Money and card gateway adapter**
+
+Create `server/modules/finance/providers/payment-provider.types.ts`.
+
+```
+
+import type { FeePaymentMethod } from "../finance.types.ts";
+
+export interface ProviderPaymentRequest {
+  paymentId: string;
+  amount: number;
+  phoneNumber?: string;
+  email?: string;
+  reference: string;
+  description: string;
+  callbackUrl: string;
+  returnUrl?: string;
+}
+
+export interface ProviderPaymentResult {
+  provider: FeePaymentMethod;
+  providerReference: string;
+  status: "PENDING" | "PROCESSING";
+  checkoutUrl?: string;
+  customerMessage: string;
+}
+
+export interface ProviderVerificationResult {
+  verified: boolean;
+  providerReference: string;
+  providerReceipt?: string;
+  amount?: number;
+  currency?: string;
+  status: "PENDING" | "SUCCESS" | "FAILED";
+}
+
+export interface PaymentProvider {
+  readonly method: FeePaymentMethod;
+
+  initiate(
+    input: ProviderPaymentRequest
+  ): Promise<ProviderPaymentResult>;
+
+  verify(
+    providerReference: string
+  ): Promise<ProviderVerificationResult>;
+}
+
+```
+
+Create `server/modules/finance/providers/airtel-money.provider.ts`.
+
+```
+
+import type {
+  PaymentProvider,
+  ProviderPaymentRequest,
+  ProviderPaymentResult,
+  ProviderVerificationResult
+} from "./payment-provider.types.ts";
+
+export class AirtelMoneyProvider implements PaymentProvider {
+  readonly method = "AIRTEL_MONEY" as const;
+
+  async initiate(
+    input: ProviderPaymentRequest
+  ): Promise<ProviderPaymentResult> {
+    const clientId = process.env.AIRTEL_CLIENT_ID;
+    const clientSecret = process.env.AIRTEL_CLIENT_SECRET;
+    const baseUrl = process.env.AIRTEL_BASE_URL;
+    const country = process.env.AIRTEL_COUNTRY || "KE";
+    const currency = process.env.AIRTEL_CURRENCY || "KES";
+
+    if (
+      !clientId ||
+      !clientSecret ||
+      !baseUrl
+    ) {
+      throw new Error(
+        "Airtel Money credentials are not configured."
+      );
+    }
+
+    if (!input.phoneNumber) {
+      throw new Error(
+        "Airtel Money requires a customer phone number."
+      );
+    }
+
+    /*
+     * Obtain a provider token using the current Airtel
+     * merchant API contract for the configured country.
+     * Do not use a simulated response in production.
+     */
+    const tokenResponse = await fetch(
+      `${baseUrl}/auth/oauth2/token`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: "client_credentials"
+        }),
+        signal: AbortSignal.timeout(15000)
+      }
+    );
+
+    if (!tokenResponse.ok) {
+      throw new Error(
+        `Airtel authentication failed: ${tokenResponse.status}`
+      );
+    }
+
+    const tokenData = await tokenResponse.json() as {
+      access_token?: string;
+    };
+
+    if (!tokenData.access_token) {
+      throw new Error(
+        "Airtel authentication response did not contain a token."
+      );
+    }
+
+    /*
+     * The payment request contract varies by Airtel market
+     * and merchant product. Keep the request isolated here.
+     * Confirm the exact request schema with the merchant
+     * integration documentation before enabling live use.
+     */
+    const response = await fetch(
+      `${baseUrl}/merchant/v1/payments/`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          "Content-Type": "application/json",
+          "X-Country": country,
+          "X-Currency": currency
+        },
+        body: JSON.stringify({
+          reference: input.reference,
+          subscriber: {
+            country,
+            currency,
+            msisdn: input.phoneNumber.replace(/\D/g, "")
+          },
+          transaction: {
+            amount: input.amount,
+            country,
+            currency,
+            id: input.paymentId
+          }
+        }),
+        signal: AbortSignal.timeout(20000)
+      }
+    );
+
+    const data = await response.json().catch(() => ({})) as {
+      data?: { transaction?: { id?: string } };
+      status?: string;
+      message?: string;
+    };
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Airtel payment initiation failed."
+      );
+    }
+
+    const providerReference =
+      data.data?.transaction?.id;
+
+    if (!providerReference) {
+      throw new Error(
+        "Airtel response did not contain a transaction reference."
+      );
+    }
+
+    return {
+      provider: this.method,
+      providerReference,
+      status: "PENDING",
+      customerMessage:
+        "Airtel Money payment request submitted."
+    };
+  }
+
+  async verify(
+    providerReference: string
+  ): Promise<ProviderVerificationResult> {
+    /*
+     * Implement the merchant transaction-status endpoint
+     * from the actual Airtel contract before live settlement.
+     *
+     * Never treat a successful HTTP response alone as payment.
+     */
+    if (!providerReference.trim()) {
+      throw new Error(
+        "Airtel transaction reference is required."
+      );
+    }
+
+    throw new Error(
+      "Airtel transaction verification endpoint must be configured against the merchant API contract."
+    );
+  }
+}
+
+```
+
+Create `server/modules/finance/providers/card.provider.ts`.
+
+```
+
+import type {
+  PaymentProvider,
+  ProviderPaymentRequest,
+  ProviderPaymentResult,
+  ProviderVerificationResult
+} from "./payment-provider.types.ts";
+
+export class CardPaymentProvider implements PaymentProvider {
+  readonly method = "CARD" as const;
+
+  async initiate(
+    input: ProviderPaymentRequest
+  ): Promise<ProviderPaymentResult> {
+    const secretKey = process.env.CARD_GATEWAY_SECRET;
+    const baseUrl = process.env.CARD_GATEWAY_BASE_URL;
+
+    if (!secretKey || !baseUrl) {
+      throw new Error(
+        "Card payment gateway is not configured."
+      );
+    }
+
+    /*
+     * Use a hosted checkout session from the selected
+     * PCI-compliant provider. Do not collect card PAN,
+     * CVV or expiry details in the college application.
+     */
+    const response = await fetch(
+      `${baseUrl}/checkout/sessions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          amount: input.amount,
+          currency: "KES",
+          reference: input.reference,
+          description: input.description,
+          customer: {
+            email: input.email
+          },
+          callback_url: input.callbackUrl,
+          return_url: input.returnUrl
+        }),
+        signal: AbortSignal.timeout(20000)
+      }
+    );
+
+    const data = await response.json().catch(() => ({})) as {
+      id?: string;
+      checkout_url?: string;
+      message?: string;
+    };
+
+    if (!response.ok || !data.id || !data.checkout_url) {
+      throw new Error(
+        data.message || "Card checkout could not be created."
+      );
+    }
+
+    return {
+      provider: this.method,
+      providerReference: data.id,
+      status: "PENDING",
+      checkoutUrl: data.checkout_url,
+      customerMessage:
+        "Continue to the secure card payment page."
+    };
+  }
+
+  async verify(
+    providerReference: string
+  ): Promise<ProviderVerificationResult> {
+    const secretKey = process.env.CARD_GATEWAY_SECRET;
+    const baseUrl = process.env.CARD_GATEWAY_BASE_URL;
+
+    if (!secretKey || !baseUrl) {
+      throw new Error(
+        "Card gateway credentials are not configured."
+      );
+    }
+
+    const response = await fetch(
+      `${baseUrl}/checkout/sessions/${encodeURIComponent(providerReference)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${secretKey}`
+        },
+        signal: AbortSignal.timeout(15000)
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        `Card verification failed: ${response.status}`
+      );
+    }
+
+    const data = await response.json() as {
+      id?: string;
+      status?: string;
+      amount?: number;
+      currency?: string;
+      receipt?: string;
+    };
+
+    const status =
+      data.status === "paid"
+        ? "SUCCESS"
+        : data.status === "failed"
+        ? "FAILED"
+        : "PENDING";
+
+    return {
+      verified: status === "SUCCESS",
+      providerReference: data.id || providerReference,
+      providerReceipt: data.receipt,
+      amount: data.amount,
+      currency: data.currency,
+      status
+    };
+  }
+}
+
+```
+
+The Airtel and card examples are adapter scaffolding, not verified live integrations. Their request and verification contracts must be matched to the actual merchant credentials and API documentation before enabling production payments.
+
+## **3. Environment configuration**
+
+Add these variables to `.env.example`:
+
+```
+
+# M-PESA DARAJA
+MPESA_CONSUMER_KEY=
+MPESA_CONSUMER_SECRET=
+MPESA_SHORTCODE=
+MPESA_PASSKEY=
+MPESA_CALLBACK_URL=
+MPESA_BASE_URL=https://sandbox.safaricom.co.ke
+
+# AIRTEL MONEY
+AIRTEL_CLIENT_ID=
+AIRTEL_CLIENT_SECRET=
+AIRTEL_BASE_URL=
+AIRTEL_COUNTRY=KE
+AIRTEL_CURRENCY=KES
+
+# CARD GATEWAY
+CARD_GATEWAY_SECRET=
+CARD_GATEWAY_BASE_URL=
+
+# FINANCE
+FINANCE_CURRENCY=KES
+FINANCE_RECEIPT_PREFIX=HTC
+FINANCE_REFUND_APPROVAL_REQUIRED=true
+FINANCE_ALLOW_OVERPAYMENTS=false
+
+```
+
+# **Remaining implementation sections**
+
+The uploaded archive already has fee statements, payment history, payment plans, refund requests, receipts and the finance dashboard. The remaining integration work is to connect and complete these features rather than create duplicate pages.
+
+| Section | Work                                                |
+| ------- | --------------------------------------------------- |
+| 6       | Refund approvals, reversals and financial audit     |
+| 7       | Cashier sessions, cheque clearing and daily closing |
+| 8       | Sponsor, HELB and bursary allocation                |
+| 9       | Bank statement import and reconciliation            |
+| 10      | Parent portal and multi-student payment access      |
+| 11      | Student payment UI and checkout improvements        |
+| 12      | Finance dashboard and reporting                     |
+| 13      | PDF receipts and statements                         |
+| 14      | Tests, migration strategy and security checks       |
+
+**Production limitation:** the archive's JSON-backed store is not safe for concurrent production financial writes across multiple server processes. The payment module needs a transactional database ledger before it can safely handle real institutional collections. The code above is an integration foundation; it is not a claim that live Airtel, card, refund or bank integrations have been completed.

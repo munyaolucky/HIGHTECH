@@ -96,7 +96,9 @@ import { createSecureExamSeed } from '../modules/exams/secure/secureExam.seed.ts
 import type {
   FinanceAdjustmentRecord,
   FinanceAuditLogRecord,
+  FinanceCashierSessionRecord,
   FinanceClearanceRecord,
+  FinanceExternalPaymentRecord,
   FinanceFeeStructureRecord,
   FinanceLedgerChargeRecord,
   FinancePaymentPlanRecord,
@@ -104,6 +106,8 @@ import type {
   FinanceReceiptRecord,
   FinanceReconciliationBatchRecord,
   FinanceRefundRequestRecord,
+  FinanceSponsorAllocationRecord,
+  FinanceSponsorRecord,
   FinanceStudentAccountRecord,
   MpesaTransactionRecord,
 } from '../modules/finance/finance.types.ts';
@@ -960,6 +964,10 @@ export interface PortalDatabase {
   financeRefundRequests: FinanceRefundRequestRecord[];
   financeReconciliationBatches?: FinanceReconciliationBatchRecord[];
   financeAdjustments?: FinanceAdjustmentRecord[];
+  externalPaymentRecords: FinanceExternalPaymentRecord[];
+  cashierSessions: FinanceCashierSessionRecord[];
+  financeSponsors: FinanceSponsorRecord[];
+  financeSponsorAllocations: FinanceSponsorAllocationRecord[];
   financeAuditLogs: FinanceAuditLogRecord[];
   sisTranscriptRequests?: SisTranscriptRequestRecord[];
   guardianConsentPrefs?: Record<string, GuardianConsentPref>;
@@ -2560,6 +2568,10 @@ function buildFullSeedDatabase(): PortalDatabase {
         ...createFinanceModuleSeed(),
         financeReconciliationBatches: [],
         financeAdjustments: [],
+        externalPaymentRecords: [],
+        cashierSessions: [],
+        financeSponsors: [],
+        financeSponsorAllocations: [],
         sisTranscriptRequests: [],
         guardianConsentPrefs: {},
         hrState: createHrModuleSeed(),
@@ -2861,6 +2873,18 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     financeAdjustments: Array.isArray(loaded.financeAdjustments)
       ? loaded.financeAdjustments
       : [],
+    externalPaymentRecords: Array.isArray(loaded.externalPaymentRecords)
+      ? loaded.externalPaymentRecords
+      : seed.externalPaymentRecords,
+    cashierSessions: Array.isArray(loaded.cashierSessions)
+      ? loaded.cashierSessions
+      : seed.cashierSessions,
+    financeSponsors: Array.isArray(loaded.financeSponsors)
+      ? loaded.financeSponsors
+      : seed.financeSponsors,
+    financeSponsorAllocations: Array.isArray(loaded.financeSponsorAllocations)
+      ? loaded.financeSponsorAllocations
+      : seed.financeSponsorAllocations,
     financeAuditLogs: Array.isArray(loaded.financeAuditLogs)
       ? loaded.financeAuditLogs
       : seed.financeAuditLogs,

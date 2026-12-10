@@ -1,12 +1,25 @@
-export type FeePaymentMethod = 'MPESA' | 'BANK' | 'CARD' | 'CASH' | 'SCHOLARSHIP';
+export type FeePaymentMethod =
+  | 'MPESA'
+  | 'AIRTEL_MONEY'
+  | 'BANK'
+  | 'CARD'
+  | 'CASH'
+  | 'CHEQUE'
+  | 'HELB'
+  | 'SCHOLARSHIP'
+  | 'SPONSOR';
 
 export type FeePaymentStatus =
   | 'INITIATED'
   | 'PENDING'
+  | 'PROCESSING'
   | 'CONFIRMED'
   | 'FAILED'
   | 'CANCELLED'
-  | 'REVERSED';
+  | 'REVERSED'
+  | 'REFUND_PENDING'
+  | 'PARTIALLY_REFUNDED'
+  | 'REFUNDED';
 
 export interface FinanceStudentAccountRecord {
   studentId: string;
@@ -33,6 +46,8 @@ export interface FinancePaymentRecord {
   idempotencyKey?: string;
   phoneNumber?: string;
   bankName?: string;
+  chequeNumber?: string;
+  sponsorName?: string;
   amount: number;
   status: FeePaymentStatus;
   description: string;

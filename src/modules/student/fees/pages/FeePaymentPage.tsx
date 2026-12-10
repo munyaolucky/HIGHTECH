@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Award,
+  Banknote,
   Building2,
   CheckCircle2,
+  CreditCard,
+  FileCheck,
   Landmark,
   Receipt,
   ShieldCheck,
@@ -19,6 +23,14 @@ import type { FinancePaymentRecord, StudentFeesOverviewDto } from '../fees.types
 import type { StudentFeesPageProps } from './StudentFeesDashboard';
 import ModuleDocumentRepository from '../../../documents/ModuleDocumentRepository';
 
+type StudentPaymentChannelTab =
+  | 'MPESA'
+  | 'AIRTEL_MONEY'
+  | 'CARD'
+  | 'BANK'
+  | 'CHEQUE_CASH'
+  | 'SPONSOR_HELB';
+
 export default function FeePaymentPage({
   onNavigate,
   onNotify,
@@ -28,7 +40,11 @@ export default function FeePaymentPage({
   const [overview, setOverview] = useState<StudentFeesOverviewDto>(() =>
     studentFeesApi.getSyncOverview()
   );
-  const [channel, setChannel] = useState<'MPESA' | 'BANK'>('MPESA');
+  const [channel, setChannel] = useState<StudentPaymentChannelTab>('MPESA');
+  const [capabilities, setCapabilities] = useState({
+    airtelDirectPushConfigured: false,
+    cardGatewayConfigured: false,
+  });
 
   // M-Pesa STK state
   const [phone, setPhone] = useState('');
@@ -40,6 +56,18 @@ export default function FeePaymentPage({
   const [stkFeedback, setStkFeedback] = useState<string | null>(null);
   const [lastReceiptNo, setLastReceiptNo] = useState<string | null>(null);
 
+  // Airtel Money state
+  const [airtelPhone, setAirtelPhone] = useState('');
+  const [airtelAmount, setAirtelAmount] = useState('5000');
+  const [airtelRef, setAirtelRef] = useState('');
+  const [airtelBusy, setAirtelBusy] = useState(false);
+
+  // Card Checkout state
+  const [cardAmount, setCardAmount] = useState('5000');
+  const [cardEmail, setCardEmail] = useState('');
+  const [cardBusy, setCardBusy] = useState(false);
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
+
   // Bank deposit state
   const [bankName, setBankName] = useState('KCB Bank Kenya');
   const [bankRef, setBankRef] = useState('');
@@ -48,16 +76,42 @@ export default function FeePaymentPage({
   const [bankNotes, setBankNotes] = useState('');
   const [bankSubmitting, setBankSubmitting] = useState(false);
 
+  // Cheque deposit state
+  const [chequeNumber, setChequeNumber] = useState('');
+  const [chequeBank, setChequeBank] = useState('');
+  const [chequeAmount, setChequeAmount] = useState('5000');
+  const [chequeNotes, setChequeNotes] = useState('');
+  const [chequeBusy, setChequeBusy] = useState(false);
+
+  // HELB / Scholarship / Sponsor state
+  const [sponsorMethod, setSponsorMethod] = useState<'HELB' | 'SCHOLARSHIP' | 'SPONSOR'>('HELB');
+  const [sponsorName, setSponsorName] = useState('HELB Kenya');
+  const [sponsorRef, setSponsorRef] = useState('');
+  const [sponsorAmount, setSponsorAmount] = useState('10000');
+  const [sponsorNotes, setSponsorNotes] = useState('');
+  const [sponsorBusy, setSponsorBusy] = useState(false);
+
   const loadOverview = async () => {
     try {
-      const next = await studentFeesApi.getOverview();
+      const [next, caps] = await Promise.all([
+        studentFeesApi.getOverview(),
+        studentFeesApi.getChannelCapabilities().catch(() => null),
+      ]);
       setOverview(next);
+      if (caps) {
+        setCapabilities({
+          airtelDirectPushConfigured: caps.airtelDirectPushConfigured,
+          cardGatewayConfigured: caps.cardGatewayConfigured,
+        });
+      }
       if (next.outstandingBalance > 0) {
-        const suggested = String(Math.min(next.nextInstalment || next.outstandingBalance, next.outstandingBalance));
+        const suggested = String(
+          Math.min(next.nextInstalment || next.outstandingBalance, next.outstandingBalance)
+        );
         setAmount((prev) => (Number(prev) > next.outstandingBalance ? suggested : prev));
       }
     } catch {
-      // keep preview defaults
+      // keep existing state
     }
   };
 
@@ -146,6 +200,69 @@ export default function FeePaymentPage({
     }
   };
 
+  const handleAirtelSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAirtelBusy(true);
+    try {
+      if (airtelRef.trim()) {
+        const res = await studentFeesApi.submitChannelReference({
+          method: 'AIRTEL_MONEY',
+          phoneNumber: airtelPhone,
+          amount: Number(airtelAmount),
+          referenceNumber: airtelRef.trim(),
+          description: `Airtel Money payment (${airtelPhone.trim()})`,
+        });
+        setAirtelRef('');
+        await loadOverview();
+        onRefresh?.();
+        notifyUser(
+          'ok',
+          `Airtel Money transaction ${res.payment.referenceNumber} submitted for Finance Officer verification.`
+        );
+      } else {
+        const res = await studentFeesApi.initiateProviderCheckout({
+          method: 'AIRTEL_MONEY',
+          phoneNumber: airtelPhone,
+          amount: Number(airtelAmount),
+        });
+        await loadOverview();
+        onRefresh?.();
+        notifyUser('ok', res.providerResult.customerMessage);
+      }
+    } catch (err) {
+      notifyUser(
+        'err',
+        err instanceof Error ? err.message : 'Could not process Airtel Money request.'
+      );
+    } finally {
+      setAirtelBusy(false);
+    }
+  };
+
+  const handleCardCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCardBusy(true);
+    setCardCheckoutUrl(null);
+    try {
+      const res = await studentFeesApi.initiateProviderCheckout({
+        method: 'CARD',
+        amount: Number(cardAmount),
+        email: cardEmail.trim() || undefined,
+      });
+      setCardCheckoutUrl(res.providerResult.checkoutUrl ?? null);
+      await loadOverview();
+      onRefresh?.();
+      notifyUser('ok', res.providerResult.customerMessage);
+    } catch (err) {
+      notifyUser(
+        'err',
+        err instanceof Error ? err.message : 'Unable to initialize secure card checkout.'
+      );
+    } finally {
+      setCardBusy(false);
+    }
+  };
+
   const handleBankSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBankSubmitting(true);
@@ -175,18 +292,96 @@ export default function FeePaymentPage({
     }
   };
 
+  const handleChequeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChequeBusy(true);
+    try {
+      const cleanRef = chequeNumber.trim().toUpperCase();
+      const res = await studentFeesApi.submitChannelReference({
+        method: 'CHEQUE',
+        chequeNumber: cleanRef,
+        referenceNumber: cleanRef,
+        bankName: chequeBank.trim() || undefined,
+        amount: Number(chequeAmount),
+        description: chequeNotes.trim()
+          ? `Cheque #${cleanRef} (${chequeBank.trim() || 'Bankers Cheque'}): ${chequeNotes.trim()}`
+          : `Bankers / institutional cheque #${cleanRef}`,
+      });
+      setChequeNumber('');
+      setChequeBank('');
+      setChequeNotes('');
+      await loadOverview();
+      onRefresh?.();
+      notifyUser(
+        'ok',
+        `Cheque ${res.payment.referenceNumber} logged for Finance clearing & verification.`
+      );
+    } catch (err) {
+      notifyUser(
+        'err',
+        err instanceof Error ? err.message : 'Could not log cheque reference.'
+      );
+    } finally {
+      setChequeBusy(false);
+    }
+  };
+
+  const handleSponsorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSponsorBusy(true);
+    try {
+      const res = await studentFeesApi.submitChannelReference({
+        method: sponsorMethod,
+        sponsorName: sponsorName.trim(),
+        referenceNumber: sponsorRef.trim().toUpperCase(),
+        amount: Number(sponsorAmount),
+        description: sponsorNotes.trim()
+          ? `${sponsorMethod} (${sponsorName.trim()}): ${sponsorNotes.trim()}`
+          : `${sponsorMethod} disbursement (${sponsorName.trim()})`,
+      });
+      setSponsorRef('');
+      setSponsorNotes('');
+      await loadOverview();
+      onRefresh?.();
+      notifyUser(
+        'ok',
+        `${sponsorMethod} reference ${res.payment.referenceNumber} submitted for Finance approval.`
+      );
+    } catch (err) {
+      notifyUser(
+        'err',
+        err instanceof Error ? err.message : 'Could not submit sponsorship reference.'
+      );
+    } finally {
+      setSponsorBusy(false);
+    }
+  };
+
+  const channelTabs: {
+    id: StudentPaymentChannelTab;
+    label: string;
+    icon: React.ComponentType<{ size?: number; className?: string }>;
+  }[] = [
+    { id: 'MPESA', label: 'M-Pesa STK Push', icon: Smartphone },
+    { id: 'AIRTEL_MONEY', label: 'Airtel Money', icon: Smartphone },
+    { id: 'CARD', label: 'Debit / Credit Card', icon: CreditCard },
+    { id: 'BANK', label: 'Bank Transfer (EFT/RTGS)', icon: Landmark },
+    { id: 'CHEQUE_CASH', label: 'Cheque & Cash Office', icon: Banknote },
+    { id: 'SPONSOR_HELB', label: 'HELB / Scholarship / Sponsor', icon: Award },
+  ];
+
   return (
     <main className="space-y-6">
       <header className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wider text-[#1769AA] dark:text-blue-400 block">
-            Lipa na M-Pesa &amp; Bank Channels
+            Multi-Channel Fee Settlement · Nairobi Campus Finance
           </span>
           <h1 className="text-2xl font-bold text-[#092c60] dark:text-white tracking-tight">
             Pay Fees
           </h1>
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-            Pay via Safaricom M-Pesa STK Push or submit an approved bank slip reference for reconciliation.
+            Pay using M-Pesa STK Push, Airtel Money, Visa/Mastercard, Bank Transfer, Cheque, Cash Office, or HELB/Scholarship funding.
           </p>
         </div>
 
@@ -199,36 +394,33 @@ export default function FeePaymentPage({
       </header>
 
       {/* Channel Tabs */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setChannel('MPESA')}
-          className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 border ${
-            channel === 'MPESA'
-              ? 'bg-[#092c60] text-white border-[#092c60]'
-              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
-          }`}
-        >
-          <Smartphone size={15} aria-hidden="true" />
-          <span>M-Pesa STK Push</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setChannel('BANK')}
-          className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 border ${
-            channel === 'BANK'
-              ? 'bg-[#092c60] text-white border-[#092c60]'
-              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
-          }`}
-        >
-          <Landmark size={15} aria-hidden="true" />
-          <span>Bank Deposit / EFT Reference</span>
-        </button>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Payment Methods">
+        {channelTabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = channel === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setChannel(tab.id)}
+              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 border transition-colors ${
+                active
+                  ? 'bg-[#092c60] text-white border-[#092c60]'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Icon size={15} aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7">
-          {channel === 'MPESA' ? (
+          {channel === 'MPESA' && (
             <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5 text-xs">
               <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div>
@@ -242,7 +434,7 @@ export default function FeePaymentPage({
                   </p>
                 </div>
                 <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  Instant Receipt
+                  Recommended · Instant Receipt
                 </span>
               </div>
 
@@ -371,15 +563,184 @@ export default function FeePaymentPage({
                 </div>
               )}
             </section>
-          ) : (
+          )}
+
+          {channel === 'AIRTEL_MONEY' && (
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 text-xs">
+              <div className="border-b border-slate-200 dark:border-slate-800 pb-4 flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <Smartphone size={16} className="text-red-600" aria-hidden="true" />
+                    <span>Airtel Money Payment &amp; Reference Verification</span>
+                  </h2>
+                  <p className="text-slate-600 dark:text-slate-300 mt-1">
+                    {capabilities.airtelDirectPushConfigured
+                      ? 'Send an Airtel Money collection request directly to your line or submit an existing Airtel Money transaction ID.'
+                      : 'Pay via Airtel Money Paybill (Quote Reg No) and submit your Airtel transaction code for Finance Officer confirmation.'}
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleAirtelSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="airtel-phone-input"
+                      className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Airtel Phone Number
+                    </label>
+                    <input
+                      id="airtel-phone-input"
+                      type="tel"
+                      required
+                      value={airtelPhone}
+                      onChange={(e) => setAirtelPhone(e.target.value)}
+                      placeholder="0733 XXX XXX or 254733XXXXXX"
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="airtel-amount-input"
+                      className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Amount (KES)
+                    </label>
+                    <input
+                      id="airtel-amount-input"
+                      type="number"
+                      min={100}
+                      required
+                      value={airtelAmount}
+                      onChange={(e) => setAirtelAmount(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="airtel-ref-input"
+                    className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                  >
+                    Airtel Transaction Reference{' '}
+                    {capabilities.airtelDirectPushConfigured ? '(Optional if requesting prompt)' : '(Required)'}
+                  </label>
+                  <input
+                    id="airtel-ref-input"
+                    type="text"
+                    required={!capabilities.airtelDirectPushConfigured}
+                    value={airtelRef}
+                    onChange={(e) => setAirtelRef(e.target.value)}
+                    placeholder="e.g. MP261209.1142.C90122"
+                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono uppercase"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={airtelBusy}
+                  className="w-full min-h-[42px] py-2.5 bg-[#092c60] hover:bg-[#1769AA] disabled:opacity-50 text-white font-semibold rounded-lg"
+                >
+                  {airtelBusy
+                    ? 'Submitting Airtel Money Request…'
+                    : airtelRef.trim() || !capabilities.airtelDirectPushConfigured
+                    ? 'Submit Airtel Money Reference for Verification'
+                    : 'Initiate Airtel Money Payment Request'}
+                </button>
+              </form>
+            </section>
+          )}
+
+          {channel === 'CARD' && (
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 text-xs">
+              <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <CreditCard size={16} className="text-[#1769AA]" aria-hidden="true" />
+                  <span>Debit &amp; Credit Cards (Visa / Mastercard Hosted Checkout)</span>
+                </h2>
+                <p className="text-slate-600 dark:text-slate-300 mt-1">
+                  Uses PCI-compliant hosted checkout sessions. Card numbers and CVV codes are never entered or stored in the college portal.
+                </p>
+              </div>
+
+              {!capabilities.cardGatewayConfigured && (
+                <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">
+                  Live Card Gateway credentials are not configured on this server yet. Submitting below validates against the live gateway adapter, or you may use M-Pesa STK Push / Bank Transfer.
+                </div>
+              )}
+
+              <form onSubmit={handleCardCheckout} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="card-amount-input"
+                      className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Amount to Pay (KES)
+                    </label>
+                    <input
+                      id="card-amount-input"
+                      type="number"
+                      min={100}
+                      required
+                      value={cardAmount}
+                      onChange={(e) => setCardAmount(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="card-email-input"
+                      className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Receipt Email Address
+                    </label>
+                    <input
+                      id="card-email-input"
+                      type="email"
+                      value={cardEmail}
+                      onChange={(e) => setCardEmail(e.target.value)}
+                      placeholder="payer@domain.com"
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={cardBusy}
+                  className="w-full min-h-[42px] py-2.5 bg-[#092c60] hover:bg-[#1769AA] disabled:opacity-50 text-white font-semibold rounded-lg"
+                >
+                  {cardBusy ? 'Creating Hosted Card Session…' : 'Create Secure Card Checkout Session'}
+                </button>
+              </form>
+
+              {cardCheckoutUrl && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-2">
+                  <p className="font-semibold">Hosted card checkout session is ready:</p>
+                  <a
+                    href={cardCheckoutUrl}
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 text-white rounded-lg font-semibold"
+                  >
+                    Proceed to Secure Card Payment Page
+                  </a>
+                </div>
+              )}
+            </section>
+          )}
+
+          {channel === 'BANK' && (
             <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 text-xs">
               <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <Building2 size={16} className="text-[#1769AA]" aria-hidden="true" />
-                  <span>Submit Bank Deposit / EFT Slip</span>
+                  <span>Submit Bank Deposit / EFT / RTGS Slip</span>
                 </h2>
                 <p className="text-slate-600 dark:text-slate-300 mt-1">
-                  Submitted references remain PENDING until verified by the Finance Officer.
+                  Submitted references remain PENDING until verified against bank collection statements by the Finance Officer.
                 </p>
               </div>
 
@@ -463,14 +824,14 @@ export default function FeePaymentPage({
                     htmlFor="bank-notes-input"
                     className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
                   >
-                    Branch / Teller Notes (Optional)
+                    Branch / EFT / RTGS Notes (Optional)
                   </label>
                   <input
                     id="bank-notes-input"
                     type="text"
                     value={bankNotes}
                     onChange={(e) => setBankNotes(e.target.value)}
-                    placeholder="e.g. Moi Avenue Branch cash deposit"
+                    placeholder="e.g. Moi Avenue Branch EFT transfer"
                     className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg"
                   />
                 </div>
@@ -481,6 +842,227 @@ export default function FeePaymentPage({
                   className="w-full min-h-[42px] py-2.5 bg-[#092c60] hover:bg-[#1769AA] disabled:opacity-50 text-white font-semibold rounded-lg"
                 >
                   {bankSubmitting ? 'Submitting Bank Reference…' : 'Submit Bank Reference for Verification'}
+                </button>
+              </form>
+            </section>
+          )}
+
+          {channel === 'CHEQUE_CASH' && (
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5 text-xs">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                <strong className="text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Banknote size={15} className="text-emerald-600" aria-hidden="true" />
+                  <span>Cash Payment at Campus Finance Office</span>
+                </strong>
+                <p className="text-slate-600 dark:text-slate-300">
+                  Cash payments are received exclusively at the Nairobi Main Campus Cash Office Window 1–3. An official cashier receipt (<span className="font-mono">RCT-2026-xxxx</span>) is posted immediately to your statement.
+                </p>
+              </div>
+
+              <div className="border-t border-slate-200 dark:border-slate-800 pt-4">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-3">
+                  <FileCheck size={16} className="text-[#1769AA]" aria-hidden="true" />
+                  <span>Log Bankers or Institutional Cheque Reference</span>
+                </h2>
+                <form onSubmit={handleChequeSubmit} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="cheque-number-input"
+                        className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                      >
+                        Cheque Number
+                      </label>
+                      <input
+                        id="cheque-number-input"
+                        type="text"
+                        required
+                        value={chequeNumber}
+                        onChange={(e) => setChequeNumber(e.target.value)}
+                        placeholder="e.g. CHQ-402918"
+                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono uppercase"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="cheque-amount-input"
+                        className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                      >
+                        Cheque Amount (KES)
+                      </label>
+                      <input
+                        id="cheque-amount-input"
+                        type="number"
+                        min={100}
+                        required
+                        value={chequeAmount}
+                        onChange={(e) => setChequeAmount(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="cheque-bank-input"
+                        className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                      >
+                        Issuing Bank
+                      </label>
+                      <input
+                        id="cheque-bank-input"
+                        type="text"
+                        value={chequeBank}
+                        onChange={(e) => setChequeBank(e.target.value)}
+                        placeholder="e.g. Standard Chartered / KCB"
+                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="cheque-notes-input"
+                        className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                      >
+                        Drawer / Notes (Optional)
+                      </label>
+                      <input
+                        id="cheque-notes-input"
+                        type="text"
+                        value={chequeNotes}
+                        onChange={(e) => setChequeNotes(e.target.value)}
+                        placeholder="e.g. Bankers cheque dropped at Cash Office"
+                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={chequeBusy}
+                    className="w-full min-h-[42px] py-2.5 bg-[#092c60] hover:bg-[#1769AA] disabled:opacity-50 text-white font-semibold rounded-lg"
+                  >
+                    {chequeBusy ? 'Submitting Cheque…' : 'Submit Cheque for Clearing'}
+                  </button>
+                </form>
+              </div>
+            </section>
+          )}
+
+          {channel === 'SPONSOR_HELB' && (
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 text-xs">
+              <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Award size={16} className="text-[#1769AA]" aria-hidden="true" />
+                  <span>HELB, County Bursary, Scholarship &amp; Sponsor Remittance</span>
+                </h2>
+                <p className="text-slate-600 dark:text-slate-300 mt-1">
+                  Submit an official HELB batch advice, CDF/County bursary cheque code, or corporate sponsor remittance reference for verification.
+                </p>
+              </div>
+
+              <form onSubmit={handleSponsorSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="sponsor-type-select"
+                      className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Funding Channel
+                    </label>
+                    <select
+                      id="sponsor-type-select"
+                      value={sponsorMethod}
+                      onChange={(e) => {
+                        const val = e.target.value as 'HELB' | 'SCHOLARSHIP' | 'SPONSOR';
+                        setSponsorMethod(val);
+                        if (val === 'HELB') setSponsorName('HELB Kenya');
+                        else if (sponsorName === 'HELB Kenya') setSponsorName('');
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg"
+                    >
+                      <option value="HELB">HELB Loan / Tuition Disbursement</option>
+                      <option value="SCHOLARSHIP">County Bursary / Scholarship</option>
+                      <option value="SPONSOR">Corporate / NGO / Guardian Sponsor</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="sponsor-org-input"
+                      className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Funding Organisation Name
+                    </label>
+                    <input
+                      id="sponsor-org-input"
+                      type="text"
+                      required
+                      value={sponsorName}
+                      onChange={(e) => setSponsorName(e.target.value)}
+                      placeholder="e.g. HELB Kenya / Nairobi County"
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="sponsor-ref-input"
+                      className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Award / Batch / Voucher Ref
+                    </label>
+                    <input
+                      id="sponsor-ref-input"
+                      type="text"
+                      required
+                      value={sponsorRef}
+                      onChange={(e) => setSponsorRef(e.target.value)}
+                      placeholder="e.g. HELB-2026-88412"
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="sponsor-amt-input"
+                      className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Disbursed Amount (KES)
+                    </label>
+                    <input
+                      id="sponsor-amt-input"
+                      type="number"
+                      min={100}
+                      required
+                      value={sponsorAmount}
+                      onChange={(e) => setSponsorAmount(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="sponsor-notes-input"
+                    className="block font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                  >
+                    Allocation Details (Optional)
+                  </label>
+                  <input
+                    id="sponsor-notes-input"
+                    type="text"
+                    value={sponsorNotes}
+                    onChange={(e) => setSponsorNotes(e.target.value)}
+                    placeholder="e.g. Semester 1 tuition award schedule"
+                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={sponsorBusy}
+                  className="w-full min-h-[42px] py-2.5 bg-[#092c60] hover:bg-[#1769AA] disabled:opacity-50 text-white font-semibold rounded-lg"
+                >
+                  {sponsorBusy ? 'Submitting Allocation…' : 'Submit Funding Reference for Finance Verification'}
                 </button>
               </form>
             </section>
@@ -497,7 +1079,7 @@ export default function FeePaymentPage({
           <div className="space-y-3">
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
               <strong className="text-slate-900 dark:text-slate-100 block">
-                M-Pesa Paybill (Automated)
+                M-Pesa Paybill (Automated Daraja)
               </strong>
               <p className="font-mono text-slate-700 dark:text-slate-300">
                 Channel: Lipa na M-Pesa Express · Account: {overview.account.studentRegNo}
@@ -505,7 +1087,7 @@ export default function FeePaymentPage({
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
               <strong className="text-slate-900 dark:text-slate-100 block">
-                KCB Bank Kenya · Nairobi Main
+                KCB Bank Kenya · Nairobi Main (EFT/RTGS)
               </strong>
               <p className="font-mono text-slate-700 dark:text-slate-300">
                 Account: 1104829103 · HI-TECH College Fees Collection
@@ -519,12 +1101,20 @@ export default function FeePaymentPage({
                 Account: 01802994128 · Quote Reg No on deposit slip
               </p>
             </div>
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+              <strong className="text-slate-900 dark:text-slate-100 block">
+                Airtel Money, Card &amp; Institutional Funding
+              </strong>
+              <p className="font-mono text-slate-700 dark:text-slate-300">
+                Airtel Paybill, Visa/Mastercard Checkout, Cheque, Cash Office, HELB &amp; Sponsors
+              </p>
+            </div>
           </div>
 
           <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 text-slate-700 dark:text-slate-200 flex items-start gap-2">
             <CheckCircle2 size={15} className="text-[#1769AA] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              All confirmed transactions automatically generate tamper-evident official receipts and update your examination clearance standing.
+              All verified transactions automatically generate tamper-evident official receipts and update your examination clearance standing.
             </span>
           </div>
         </aside>
@@ -537,7 +1127,7 @@ export default function FeePaymentPage({
         compact={true}
         defaultRecipient="Finance & Cash Office"
         title="Payment Slips, Receipts & Bursary Evidence (Central DMS)"
-        description="Upload bank deposit slips, M-Pesa confirmation evidence, or HELB/county bursary letters for Finance Officer verification."
+        description="Upload bank deposit slips, M-Pesa/Airtel confirmation evidence, cheque copies, or HELB/county bursary letters for Finance Officer verification."
       />
     </main>
   );
