@@ -21,7 +21,7 @@ import {
   type PlatformSystemConfig,
 } from '../../config/navigationTree';
 import type { StaffUserAccount } from '../../config/staff-navigation';
-import { buildSafeCsv } from '../../services/qualityDocsReportsService';
+import { buildSafeCsv } from '../../lib/csv';
 import {
   StaffButton,
   StaffPageHeader,

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { StudentPortalSection } from '../../../services/studentPortalService';
+import type { StudentPortalSection } from '../../../types/studentPortal';
 import StudentFeesDashboard, { type StudentFeesPageProps } from './pages/StudentFeesDashboard';
 import FeeStatementPage from './pages/FeeStatementPage';
 import FeePaymentPage from './pages/FeePaymentPage';

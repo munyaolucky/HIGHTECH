@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CalendarDays,
@@ -14,25 +14,50 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Smartphone,
   Sun,
   UploadCloud,
   Users,
 } from 'lucide-react';
 import studentAvatarUrl from '../../../assets/images/student_profile_portrait_1794587291385.jpg';
 import campusHeroUrl from '../../../assets/images/campus_hero_banner_1794587290452.jpg';
+import { AuthContext } from '../../../auth/AuthProvider';
 import { useTheme } from '../../../context/ThemeContext';
-import { aiSupportCentreService } from '../../../services/aiSupportCentreService';
-import { engagementService } from '../../../services/engagementService';
-import { hostelsService } from '../../../services/hostelsService';
+import { downloadStudentDocument } from '../../../lib/download';
+import type { StudentPortalSection } from '../../../types/studentPortal';
+import type { GeneralSupportTicket as SupportTicket, SupportTicketCategory } from '../../../types/aiSupportCentre';
+import type {
+  Hostel,
+  HostelAllocation,
+  HostelApplication,
+  HostelBed,
+  HostelRoom,
+  StudentServiceRequest,
+  SupportRequestCategory,
+} from '../../../types/hostels';
+import type {
+  BookLoan,
+  LibraryBook,
+} from '../../../types';
+
+interface DigitalResource {
+  id: string;
+  title: string;
+  category?: string;
+  format?: string;
+  unitCode?: string;
+  programme?: string;
+  authorOrSource?: string;
+  accessLevel?: string;
+}
+
+interface BookReservation {
+  id: string;
+  barcode: string;
+  bookTitle: string;
+  status: string;
+  reservedAt?: string;
+}
 import {
-  downloadStudentDocument,
-  PortalOnboardingStage,
-  studentPortalService,
-  StudentPortalSection,
-} from '../../../services/studentPortalService';
-import {
-  Phase4ModuleSkeleton,
   PortalButton,
   PortalCard,
   PortalConfirmDialog,
@@ -42,34 +67,29 @@ import {
   PortalToolbar,
   SkeletonCardList,
 } from '../../../components/ui/PortalUI';
-import { SupportTicketCategory } from '../../../types/aiSupportCentre';
-import { SupportRequestCategory } from '../../../types/hostels';
-import StudentAcademicExtras from './StudentAcademicExtras';
-import CloudSqlAcademicRegistrationCard from './CloudSqlAcademicRegistrationCard';
-import MobileStudentCompanion, { MobileCompanionTab } from './MobileStudentCompanion';
-import StudentEventsPanel from './StudentEventsPanel';
-import StudentExamDashboard from '../pages/exams/StudentExamDashboard';
-import MyAssessmentsPage from '../pages/exams/MyAssessmentsPage';
+import AccountRoleWorkspace from '../../../components/portal/AccountRoleWorkspace';
+import UniversalDocumentUploader from '../../documents/UniversalDocumentUploader';
+import type { ExamSession } from '../exams/secure/examTypes';
+import { isStudentFeesSection, StudentFeesRouteView } from '../fees/feesRoutes';
+import { getMyRegisteredUnits, type StudentAcademicUnitsResponse } from '../services/studentAcademicApi';
+import { downloadOfficialRegistrationPdf } from '../services/registrationPdf';
+import AcademicProgressPage from '../pages/exams/AcademicProgressPage';
+import AppealsPage from '../pages/exams/AppealsPage';
+import AssessmentHistoryPage from '../pages/exams/AssessmentHistoryPage';
 import AssignmentsPage from '../pages/exams/AssignmentsPage';
+import CandidateCertificationPortal from '../pages/exams/CandidateCertificationPortal';
+import ExamClearancePage from '../pages/exams/ExamClearancePage';
 import ExamTimetablePage from '../pages/exams/ExamTimetablePage';
+import MyAssessmentsPage from '../pages/exams/MyAssessmentsPage';
 import OnlineExamsPage from '../pages/exams/OnlineExamsPage';
 import PracticalAssessmentsPage from '../pages/exams/PracticalAssessmentsPage';
 import ResultsPage from '../pages/exams/ResultsPage';
-import ExamClearancePage from '../pages/exams/ExamClearancePage';
-import AssessmentHistoryPage from '../pages/exams/AssessmentHistoryPage';
-import AppealsPage from '../pages/exams/AppealsPage';
-import AcademicProgressPage from '../pages/exams/AcademicProgressPage';
-import CandidateCertificationPortal from '../pages/exams/CandidateCertificationPortal';
-import { isStudentFeesSection, StudentFeesRouteView } from '../fees/feesRoutes';
-import type { ExamSession } from '../exams/secure/examTypes';
+import StudentExamDashboard from '../pages/exams/StudentExamDashboard';
+import CloudSqlAcademicRegistrationCard from './CloudSqlAcademicRegistrationCard';
+import MobileStudentCompanion, { type MobileCompanionTab } from './MobileStudentCompanion';
+import StudentAcademicExtras from './StudentAcademicExtras';
 import StudentDmsWorkspace from './StudentDmsWorkspace';
-import UniversalDocumentUploader from '../../documents/UniversalDocumentUploader';
-import AccountRoleWorkspace from '../../../components/portal/AccountRoleWorkspace';
-import {
-  getMyRegisteredUnits,
-  type StudentAcademicUnitsResponse,
-} from '../services/studentAcademicApi';
-import { downloadOfficialRegistrationPdf } from '../services/registrationPdf';
+import StudentEventsPanel from './StudentEventsPanel';
 
 interface StudentSubPagesProps {
   activeSection: StudentPortalSection;
@@ -82,14 +102,181 @@ interface StudentSubPagesProps {
   onLaunchSecureExam?: (session: ExamSession) => void;
 }
 
-const SECTION_META: Record<Exclude<StudentPortalSection, 'dashboard'>, { title: string; subtitle: string }> = {
+interface SisProfileRecord {
+  id: string;
+  registrationNumber: string;
+  fullName: string;
+  email: string;
+  phoneNumber?: string | null;
+  alternatePhone?: string | null;
+  address?: string | null;
+  nationality?: string | null;
+  nationalId?: string | null;
+  campusName?: string | null;
+  departmentName?: string | null;
+  programmeName?: string | null;
+  intakeName?: string | null;
+  status: string;
+  profileCompleted?: boolean;
+}
+
+interface SisGuardianRecord {
+  id: string;
+  fullName: string;
+  relationship: string;
+  phoneNumber: string;
+  email: string;
+  portalAccess: boolean;
+  consentPref?: {
+    portalAccess?: boolean;
+    revokedAt?: string | null;
+  } | null;
+}
+
+interface SisStatusHistoryItem {
+  id: string;
+  previousStatus?: string | null;
+  newStatus: string;
+  reason: string;
+  changedByName: string;
+  effectiveAt: string;
+}
+
+interface SisChangeRequestItem {
+  id: string;
+  changeType: string;
+  status: string;
+  reason: string;
+  reviewComment?: string | null;
+  effectiveDate?: string | null;
+  createdAt: string;
+}
+
+interface SisMePayload {
+  profile: SisProfileRecord;
+  portalAccount?: {
+    mfaEnabled?: boolean;
+    lastLoginAt?: string | null;
+  };
+  guardians: SisGuardianRecord[];
+  emergencyContacts?: Array<{ id: string; fullName: string; phoneNumber: string }>;
+  statusHistory: SisStatusHistoryItem[];
+  changeRequests: SisChangeRequestItem[];
+  registeredUnits: Array<{
+    code: string;
+    title: string;
+    credits: number;
+    grade: string | null;
+    semester?: string;
+  }>;
+}
+
+interface AcademicProgressData {
+  gpa: number;
+  averagePercentage: number;
+  releasedResultsCount: number;
+  passedAssessmentsCount: number;
+  registeredUnitsCount: number;
+  totalRegisteredCredits: number;
+  completedModulesCount: number;
+  attendanceRatePct: number;
+  meetsExamAttendanceThreshold: boolean;
+  progressPercent: number;
+}
+
+interface TimetableSlotItem {
+  id: string;
+  unitCode: string;
+  unitTitle: string;
+  lecturerName: string;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  roomName: string;
+  sessionType: string;
+}
+
+interface StudentAssessmentItem {
+  id: string;
+  code: string;
+  title: string;
+  unitCode: string;
+  subject?: string;
+  kind: string;
+  assessmentMode?: string;
+  durationMinutes?: number;
+  totalMarks?: number;
+  startsAt?: string;
+  endsAt?: string;
+  status: string;
+}
+
+interface ExamTimetableEntry {
+  id: string;
+  reference: string;
+  title: string;
+  moduleCode: string;
+  examBody: string;
+  scheduledDate: string;
+  startTime: string;
+  durationMinutes: number;
+  room: string;
+  campusName: string;
+  status: string;
+}
+
+interface DmsDocumentItem {
+  id: string;
+  title: string;
+  referenceNumber: string;
+  category: string;
+  status: string;
+  issuedAt: string;
+  fileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  createdByName?: string;
+}
+
+interface NotificationItem {
+  id: string;
+  category: string;
+  title: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+interface FeeOverviewLite {
+  totalFees: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  clearanceStatus?: string;
+}
+
+interface AuthSecurityStatus {
+  mfaEnabled?: boolean;
+  emailVerified?: boolean;
+  passwordChangedAt?: string | null;
+  recentEvents?: Array<{
+    id: string;
+    eventType: string;
+    summary?: string;
+    createdAt: string;
+  }>;
+}
+
+const SECTION_META: Record<
+  Exclude<StudentPortalSection, 'dashboard'>,
+  { title: string; subtitle: string }
+> = {
   profile: {
     title: 'My Student Profile',
     subtitle: 'Official student identity record, personal contacts, and Next of Kin details',
   },
   programme: {
     title: 'My Programme & Onboarding Status',
-    subtitle: 'School of Computing & Informatics degree structure, credits, and admission verification',
+    subtitle: 'Academic programme structure, registered credits, and status history',
   },
   'academic-progress': {
     title: 'Academic Progress & GPA Summary',
@@ -97,7 +284,7 @@ const SECTION_META: Record<Exclude<StudentPortalSection, 'dashboard'>, { title: 
   },
   'course-registration': {
     title: 'Course Registration & Unit Changes',
-    subtitle: 'Active Semester 1 course units and Registrar unit add/drop requests',
+    subtitle: 'Active semester course units and Registrar lifecycle change requests',
   },
   timetable: {
     title: 'Weekly Class Timetable & Assignments',
@@ -105,7 +292,7 @@ const SECTION_META: Record<Exclude<StudentPortalSection, 'dashboard'>, { title: 
   },
   calendar: {
     title: 'Academic Calendar & Deadlines',
-    subtitle: 'Key Trimester dates, CAT schedules, assignment deadlines, and campus events',
+    subtitle: 'Class schedules, examination sittings, and coursework deadlines',
   },
   attendance: {
     title: 'Class Attendance & QR Check-In',
@@ -245,7 +432,7 @@ const SECTION_META: Record<Exclude<StudentPortalSection, 'dashboard'>, { title: 
   },
   support: {
     title: 'Student Support, Hostels & Welfare',
-    subtitle: 'Helpdesk tickets, direct lecturer messaging, hostel applications, and counselling',
+    subtitle: 'Helpdesk tickets, lecturer inquiries, hostel applications, and counselling',
   },
   notifications: {
     title: 'Notifications Center',
@@ -253,7 +440,7 @@ const SECTION_META: Record<Exclude<StudentPortalSection, 'dashboard'>, { title: 
   },
   settings: {
     title: 'Account Security & Guardian Linking',
-    subtitle: 'Manage MFA, password rotation, revocable parent consent links, and security history',
+    subtitle: 'Manage password security, revocable parent consent links, and appearance settings',
   },
   'role-capabilities': {
     title: 'My Duties, Events, Properties & Permissions',
@@ -269,6 +456,36 @@ const SECTION_META: Record<Exclude<StudentPortalSection, 'dashboard'>, { title: 
   },
 };
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result ?? '');
+      const comma = res.indexOf(',');
+      resolve(comma >= 0 ? res.slice(comma + 1) : res);
+    };
+    reader.onerror = () => reject(new Error('Could not read selected file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+  const payload = await res.json().catch(() => null);
+  if (!res.ok || !payload?.success) {
+    throw new Error(payload?.error || `Request failed (${res.status})`);
+  }
+  return payload.data as T;
+}
+
 export default function StudentSubPages({
   activeSection,
   mobileInitialTab,
@@ -279,98 +496,81 @@ export default function StudentSubPages({
   onSwitchPortal,
   onLaunchSecureExam,
 }: StudentSubPagesProps) {
+  const authCtx = useContext(AuthContext);
+  const authUser = authCtx?.user ?? null;
   const { theme, setTheme, textScale, setTextScale, reducedMotion, setReducedMotion } = useTheme();
-  const state = studentPortalService.getState();
-  const fin = studentPortalService.getFinancialSummary();
-  const resources = studentPortalService.getStaticResources();
-  const engState = engagementService.getState();
-  const hostelsState = hostelsService.getState();
-  const profile = state.profile;
-  const regNo = profile.registrationNumber;
 
-  // Profile state
-  const [contactForm, setContactForm] = useState(state.contact);
-  const [profileFieldErrors, setProfileFieldErrors] = useState<Record<string, string>>({});
+  // Live API states
+  const [sisData, setSisData] = useState<SisMePayload | null>(null);
+  const [changeRequests, setChangeRequests] = useState<SisChangeRequestItem[]>([]);
+  const [feeOverview, setFeeOverview] = useState<FeeOverviewLite | null>(null);
+  const [academicProgress, setAcademicProgress] = useState<AcademicProgressData | null>(null);
+  const [officialUnitsData, setOfficialUnitsData] = useState<StudentAcademicUnitsResponse | null>(null);
+  const [officialUnitsLoading, setOfficialUnitsLoading] = useState(false);
+  const [officialUnitsError, setOfficialUnitsError] = useState<string | null>(null);
+  const [timetableSlots, setTimetableSlots] = useState<TimetableSlotItem[]>([]);
+  const [assessments, setAssessments] = useState<StudentAssessmentItem[]>([]);
+  const [examTimetable, setExamTimetable] = useState<ExamTimetableEntry[]>([]);
+  const [libraryState, setLibraryState] = useState<{
+    books: LibraryBook[];
+    digitalResources: DigitalResource[];
+    loans: BookLoan[];
+    reservations: BookReservation[];
+  }>({ books: [], digitalResources: [], loans: [], reservations: [] });
+  const [dmsDocuments, setDmsDocuments] = useState<DmsDocumentItem[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [hostelsState, setHostelsState] = useState<{
+    hostels: Hostel[];
+    rooms: HostelRoom[];
+    beds: HostelBed[];
+    applications: HostelApplication[];
+    allocations: HostelAllocation[];
+    supportRequests: StudentServiceRequest[];
+  }>({
+    hostels: [],
+    rooms: [],
+    beds: [],
+    applications: [],
+    allocations: [],
+    supportRequests: [],
+  });
+  const [notificationsList, setNotificationsList] = useState<NotificationItem[]>([]);
+  const [securityStatus, setSecurityStatus] = useState<AuthSecurityStatus | null>(null);
+  const [sectionLoading, setSectionLoading] = useState(false);
 
-  // Course change & academic leave / deferment state
+  // Form states (zero hardcoded demo IDs/phones/dates)
+  const [contactForm, setContactForm] = useState({
+    phoneNumber: '',
+    alternatePhone: '',
+    address: '',
+    nationality: 'Kenyan',
+  });
+  const [profileSaving, setProfileSaving] = useState(false);
   const [unitChangeForm, setUnitChangeForm] = useState({
     action: 'ADD' as 'ADD' | 'DROP' | 'SWAP',
-    unitCode: 'AI 310 — Applied Machine Learning',
+    unitCode: '',
     reason: '',
   });
   const [defermentForm, setDefermentForm] = useState({
     type: 'ACADEMIC_LEAVE' as 'ACADEMIC_LEAVE' | 'DEFERMENT' | 'CAMPUS_TRANSFER',
-    targetSemester: '2026 / Semester 2',
+    targetSemester: 'Next Academic Term',
     reason: '',
   });
-
-  // Timetable & assignment submission state
   const [dayFilter, setDayFilter] = useState<string>('ALL');
   const [activeSubmissionId, setActiveSubmissionId] = useState<string | null>(null);
   const [submissionText, setSubmissionText] = useState('');
-  const [submissionFile, setSubmissionFile] = useState<{ fileName: string; fileSize: string } | null>(null);
+  const [submissionFile, setSubmissionFile] = useState<File | null>(null);
+  const [submittingWork, setSubmittingWork] = useState(false);
 
-  // Library search
   const [libraryQuery, setLibraryQuery] = useState('');
-
-  // Documents search & upload state
   const [docSearch, setDocSearch] = useState('');
-  const [showDocUpload, setShowDocUpload] = useState(false);
-  const [replaceDocId, setReplaceDocId] = useState<string | null>(null);
-  const [uploadDocType, setUploadDocType] = useState('KCSE Result Slip / Certificate');
-  const [uploadFileName, setUploadFileName] = useState('');
-  const [uploadFileSize, setUploadFileSize] = useState<string | undefined>(undefined);
-
-  // Phase 4 module transition & refresh skeleton states
-  const PHASE_4_SECTIONS = new Set<StudentPortalSection>([
-    'examinations',
-    'results',
-    'timetable',
-    'calendar',
-    'library',
-    'documents',
-    'notifications',
-    'appeals',
-    'finance',
-    'fees-overview',
-    'fees-statement',
-    'fees-pay',
-    'fees-history',
-    'fees-receipts',
-    'fees-structure',
-    'fees-plans',
-    'fees-clearance',
-    'fees-refunds',
-    'receipts',
-    'course-registration',
-    'mobile-companion',
-  ]);
-  const [phase4Transitioning, setPhase4Transitioning] = useState(false);
-  const [syncingSection, setSyncingSection] = useState<StudentPortalSection | null>(null);
   const [docsRefreshing, setDocsRefreshing] = useState(false);
+  const [showDocUpload, setShowDocUpload] = useState(false);
+  const [uploadDocType, setUploadDocType] = useState('OTHER');
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
 
-  useEffect(() => {
-    if (reducedMotion || !PHASE_4_SECTIONS.has(activeSection)) {
-      setPhase4Transitioning(false);
-      return;
-    }
-    setPhase4Transitioning(true);
-    const timer = window.setTimeout(() => {
-      setPhase4Transitioning(false);
-    }, 160);
-    return () => window.clearTimeout(timer);
-  }, [activeSection, reducedMotion]);
-
-  const triggerSectionSync = (section: StudentPortalSection, notice: string) => {
-    setSyncingSection(section);
-    window.setTimeout(() => {
-      setSyncingSection(null);
-      onRefresh();
-      onNotify('ok', notice);
-    }, 320);
-  };
-
-  // Support tab & forms
   const [supportTab, setSupportTab] = useState<'tickets' | 'lecturers' | 'welfare'>('tickets');
   const [ticketForm, setTicketForm] = useState<{
     category: SupportTicketCategory;
@@ -382,15 +582,14 @@ export default function StudentSubPages({
     description: '',
   });
   const [msgForm, setMsgForm] = useState({
-    unitCode: state.units[0]?.code ?? 'CSC 301',
+    unitCode: '',
     subject: '',
     body: '',
   });
-  const studentHostels = hostelsState.hostels.filter((h) => h.active && h.occupancyPolicy !== 'STAFF_ONLY');
   const [hostelApp, setHostelApp] = useState({
-    hostelId: studentHostels[0]?.id ?? 'hos-nrb-1',
-    startDate: '2026-05-01',
-    endDate: '2026-08-31',
+    hostelId: '',
+    startDate: '',
+    endDate: '',
     reason: '',
   });
   const [welfareForm, setWelfareForm] = useState<{
@@ -403,18 +602,171 @@ export default function StudentSubPages({
     description: '',
   });
 
-  // Settings & Guardian form
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [guardianEmail, setGuardianEmail] = useState('');
-  const [revokeGuardianTarget, setRevokeGuardianTarget] = useState<{ id: string; parentName: string } | null>(null);
+  const [guardianForm, setGuardianForm] = useState({
+    fullName: '',
+    relationship: 'Parent / Guardian',
+    phoneNumber: '',
+    email: '',
+  });
+  const [revokeGuardianTarget, setRevokeGuardianTarget] = useState<{
+    id: string;
+    parentName: string;
+  } | null>(null);
 
-  // Official PostgreSQL Registered Units (Phase 2.3 / 2.4)
-  const [officialUnitsData, setOfficialUnitsData] = useState<StudentAcademicUnitsResponse | null>(null);
-  const [officialUnitsLoading, setOfficialUnitsLoading] = useState(false);
-  const [officialUnitsError, setOfficialUnitsError] = useState<string | null>(null);
+  const loadSectionData = useCallback(async () => {
+    if (typeof fetch !== 'function') return;
+
+    const delegatedSections = new Set<StudentPortalSection>([
+      'attendance',
+      'elearning',
+      'attachment',
+      'campus-life',
+      'examinations',
+      'exams-assessments',
+      'exams-assignments',
+      'exams-timetable',
+      'exams-online',
+      'exams-practical',
+      'exams-results',
+      'results',
+      'exams-clearance',
+      'clearance',
+      'exams-history',
+      'exams-appeals',
+      'appeals',
+      'exams-progress',
+      'academic-progress',
+      'certification-hub',
+      'mobile-companion',
+      'role-capabilities',
+      'college-information',
+    ]);
+    if (delegatedSections.has(activeSection) || isStudentFeesSection(activeSection)) {
+      return;
+    }
+
+    setSectionLoading(true);
+    try {
+      const sisPromise = apiJson<SisMePayload>('/api/sis/students/me').catch(() => null);
+      const feePromise = apiJson<FeeOverviewLite>('/api/student/fees/overview').catch(() => null);
+
+      const [sis, fee] = await Promise.all([sisPromise, feePromise]);
+      if (sis) {
+        setSisData(sis);
+        setContactForm({
+          phoneNumber: sis.profile.phoneNumber ?? '',
+          alternatePhone: sis.profile.alternatePhone ?? '',
+          address: sis.profile.address ?? '',
+          nationality: sis.profile.nationality ?? 'Kenyan',
+        });
+        if (!msgForm.unitCode && sis.registeredUnits[0]?.code) {
+          setMsgForm((prev) => ({ ...prev, unitCode: sis.registeredUnits[0].code }));
+        }
+      }
+      if (fee) setFeeOverview(fee);
+
+      if (activeSection === 'programme') {
+        const [prog, unitsResp] = await Promise.all([
+          apiJson<AcademicProgressData>('/api/student/academic/progress').catch(() => null),
+          getMyRegisteredUnits().catch(() => null),
+        ]);
+        if (prog) setAcademicProgress(prog);
+        if (unitsResp) setOfficialUnitsData(unitsResp);
+      } else if (activeSection === 'profile' || activeSection === 'course-registration') {
+        const reqs = await apiJson<SisChangeRequestItem[]>('/api/sis/change-requests').catch(() => []);
+        setChangeRequests(reqs);
+      } else if (activeSection === 'timetable' || activeSection === 'calendar') {
+        const [tt, asg, exTt] = await Promise.all([
+          apiJson<{ slots: TimetableSlotItem[] }>('/api/student/academic/timetable').catch(() => ({
+            slots: [],
+          })),
+          apiJson<{ assessments: StudentAssessmentItem[] }>('/api/student/academic/assessments').catch(
+            () => ({ assessments: [] })
+          ),
+          apiJson<{ entries: ExamTimetableEntry[] }>('/api/student/academic/exam-timetable').catch(
+            () => ({ entries: [] })
+          ),
+        ]);
+        setTimetableSlots(tt.slots ?? []);
+        setAssessments(asg.assessments ?? []);
+        setExamTimetable(exTt.entries ?? []);
+      } else if (activeSection === 'library') {
+        const lib = await apiJson<{
+          books: LibraryBook[];
+          digitalResources: DigitalResource[];
+          loans: BookLoan[];
+          reservations: BookReservation[];
+        }>('/api/library/state').catch(() => ({
+          books: [],
+          digitalResources: [],
+          loans: [],
+          reservations: [],
+        }));
+        setLibraryState(lib);
+      } else if (activeSection === 'documents') {
+        const [docsRes, prog] = await Promise.all([
+          apiJson<{ items: DmsDocumentItem[] }>('/api/documents?pageSize=50').catch(() => ({
+            items: [],
+          })),
+          apiJson<AcademicProgressData>('/api/student/academic/progress').catch(() => null),
+        ]);
+        setDmsDocuments(docsRes.items ?? []);
+        if (prog) setAcademicProgress(prog);
+      } else if (activeSection === 'support') {
+        const [sup, hst, unitsResp] = await Promise.all([
+          apiJson<{ tickets: SupportTicket[] }>('/api/support/state').catch(() => ({ tickets: [] })),
+          apiJson<{
+            hostels: Hostel[];
+            rooms: HostelRoom[];
+            beds: HostelBed[];
+            applications: HostelApplication[];
+            allocations: HostelAllocation[];
+            supportRequests: StudentServiceRequest[];
+          }>('/api/hostels/state').catch(() => ({
+            hostels: [],
+            rooms: [],
+            beds: [],
+            applications: [],
+            allocations: [],
+            supportRequests: [],
+          })),
+          getMyRegisteredUnits().catch(() => null),
+        ]);
+        setSupportTickets(sup.tickets ?? []);
+        setHostelsState(hst);
+        const firstHostel = (hst.hostels ?? []).find((h) => h.active && h.occupancyPolicy !== 'STAFF_ONLY');
+        if (firstHostel && !hostelApp.hostelId) {
+          setHostelApp((prev) => ({ ...prev, hostelId: firstHostel.id }));
+        }
+        if (unitsResp) {
+          setOfficialUnitsData(unitsResp);
+          const firstApprovedUnit = unitsResp.registrations?.[0]?.units?.[0]?.code;
+          if (firstApprovedUnit && !msgForm.unitCode) {
+            setMsgForm((prev) => ({ ...prev, unitCode: firstApprovedUnit }));
+          }
+        }
+      } else if (activeSection === 'notifications') {
+        const notif = await apiJson<{ items: NotificationItem[] }>('/api/notifications').catch(
+          () => ({ items: [] })
+        );
+        setNotificationsList(notif.items ?? []);
+      } else if (activeSection === 'settings') {
+        const sec = await apiJson<AuthSecurityStatus>('/api/auth/security/status').catch(() => null);
+        setSecurityStatus(sec);
+      }
+    } finally {
+      setSectionLoading(false);
+    }
+  }, [activeSection]);
 
   useEffect(() => {
-    if (activeSection !== 'course-registration') return;
+    void loadSectionData();
+  }, [loadSectionData]);
+
+  useEffect(() => {
+    if (activeSection !== 'course-registration' || typeof fetch !== 'function') return;
     let active = true;
     setOfficialUnitsLoading(true);
     setOfficialUnitsError(null);
@@ -441,6 +793,15 @@ export default function StudentSubPages({
   if (activeSection === 'dashboard') return null;
 
   const meta = SECTION_META[activeSection];
+  const sisProfile = sisData?.profile;
+  const studentName = sisProfile?.fullName || authUser?.fullName || 'Student';
+  const regNo =
+    sisProfile?.registrationNumber || authUser?.registrationNumber || 'Pending Registration';
+  const studentEmail = sisProfile?.email || authUser?.email || '';
+  const studentPhone = sisProfile?.phoneNumber || '';
+  const studentCampus = sisProfile?.campusName || authUser?.campus || 'Main Campus';
+  const studentProgramme = sisProfile?.programmeName || 'Enrolled Programme';
+  const studentDept = sisProfile?.departmentName || authUser?.department || 'Academic Department';
 
   const SectionShellHeader = (rightAction?: React.ReactNode) => (
     <PortalPageHeader
@@ -455,6 +816,7 @@ export default function StudentSubPages({
     </PortalPageHeader>
   );
 
+  // Self-contained delegated modules (render immediately without blocking)
   if (
     activeSection === 'attendance' ||
     activeSection === 'elearning' ||
@@ -471,18 +833,6 @@ export default function StudentSubPages({
     );
   }
 
-  if (
-    PHASE_4_SECTIONS.has(activeSection) &&
-    (phase4Transitioning || syncingSection === activeSection)
-  ) {
-    return (
-      <div className="space-y-5">
-        {SectionShellHeader()}
-        <Phase4ModuleSkeleton section={activeSection} />
-      </div>
-    );
-  }
-
   const examWorkspaceProps = {
     onNavigate,
     onNotify,
@@ -491,33 +841,19 @@ export default function StudentSubPages({
     onLaunchSecureExam,
   };
 
-  if (activeSection === 'examinations') {
-    return <StudentExamDashboard {...examWorkspaceProps} />;
-  }
-  if (activeSection === 'exams-assessments') {
-    return <MyAssessmentsPage {...examWorkspaceProps} />;
-  }
-  if (activeSection === 'exams-assignments') {
-    return <AssignmentsPage {...examWorkspaceProps} />;
-  }
-  if (activeSection === 'exams-timetable') {
-    return <ExamTimetablePage {...examWorkspaceProps} />;
-  }
-  if (activeSection === 'exams-online') {
-    return <OnlineExamsPage {...examWorkspaceProps} />;
-  }
-  if (activeSection === 'exams-practical') {
-    return <PracticalAssessmentsPage {...examWorkspaceProps} />;
-  }
+  if (activeSection === 'examinations') return <StudentExamDashboard {...examWorkspaceProps} />;
+  if (activeSection === 'exams-assessments') return <MyAssessmentsPage {...examWorkspaceProps} />;
+  if (activeSection === 'exams-assignments') return <AssignmentsPage {...examWorkspaceProps} />;
+  if (activeSection === 'exams-timetable') return <ExamTimetablePage {...examWorkspaceProps} />;
+  if (activeSection === 'exams-online') return <OnlineExamsPage {...examWorkspaceProps} />;
+  if (activeSection === 'exams-practical') return <PracticalAssessmentsPage {...examWorkspaceProps} />;
   if (activeSection === 'exams-results' || activeSection === 'results') {
     return <ResultsPage {...examWorkspaceProps} />;
   }
   if (activeSection === 'exams-clearance' || activeSection === 'clearance') {
     return <ExamClearancePage {...examWorkspaceProps} />;
   }
-  if (activeSection === 'exams-history') {
-    return <AssessmentHistoryPage {...examWorkspaceProps} />;
-  }
+  if (activeSection === 'exams-history') return <AssessmentHistoryPage {...examWorkspaceProps} />;
   if (activeSection === 'exams-appeals' || activeSection === 'appeals') {
     return <AppealsPage {...examWorkspaceProps} />;
   }
@@ -554,55 +890,61 @@ export default function StudentSubPages({
       <div className="space-y-5">
         {SectionShellHeader()}
         <StudentEventsPanel
-          studentName={profile.fullName}
+          studentName={studentName}
           registrationNumber={regNo}
-          email={state.contact.email}
-          phone={state.contact.phoneNumber}
+          email={studentEmail}
+          phone={studentPhone}
           onNotify={onNotify}
         />
       </div>
     );
   }
 
-  // 1. PROFILE & ONBOARDING
-  if (activeSection === 'profile') {
-    const completion = studentPortalService.getProfileCompletion(contactForm);
-    const onboardingStages: PortalOnboardingStage[] = [
-      'INVITED',
-      'PENDING',
-      'INCOMPLETE',
-      'SUBMITTED',
-      'RETURNED',
-      'VERIFIED',
-      'SUSPENDED',
-      'GRADUATED',
-    ];
-
+  if (isStudentFeesSection(activeSection)) {
     return (
       <div className="space-y-5">
         {SectionShellHeader()}
+        <StudentFeesRouteView
+          section={activeSection}
+          onNavigate={onNavigate}
+          onNotify={onNotify}
+          onRefresh={onRefresh}
+        />
+      </div>
+    );
+  }
 
-        {state.onboardingReviewerNote && (
-          <div
-            role={state.onboardingStage === 'RETURNED' || state.onboardingStage === 'SUSPENDED' ? 'alert' : 'status'}
-            className={`p-4 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-              state.onboardingStage === 'RETURNED' || state.onboardingStage === 'SUSPENDED'
-                ? 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200'
-                : 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200'
-            }`}
-          >
-            <div>
-              <strong className="font-mono uppercase block">
-                Onboarding Notice · {state.onboardingStage}
-              </strong>
-              <span>{state.onboardingReviewerNote}</span>
-            </div>
-            {state.onboardingDraftSavedAt && (
-              <span className="font-mono text-[11px] shrink-0">
-                Draft saved {new Date(state.onboardingDraftSavedAt).toLocaleString()}
-              </span>
-            )}
-          </div>
+  if (activeSection === 'role-capabilities') {
+    return (
+      <div className="space-y-5">
+        {SectionShellHeader()}
+        <AccountRoleWorkspace
+          roleOverride="STUDENT"
+          onNavigateStudentSection={(section) => onNavigate(section as StudentPortalSection)}
+          onSwitchPortal={(portal) => onSwitchPortal?.(portal)}
+        />
+      </div>
+    );
+  }
+
+  // 1. PROFILE & MASTER IDENTITY
+  if (activeSection === 'profile') {
+    const profileChecks = [
+      Boolean(studentEmail),
+      Boolean(contactForm.phoneNumber.trim()),
+      Boolean(contactForm.address.trim()),
+      Boolean(contactForm.nationality.trim()),
+      (sisData?.guardians?.length ?? 0) > 0 || (sisData?.emergencyContacts?.length ?? 0) > 0,
+    ];
+    const completedCount = profileChecks.filter(Boolean).length;
+    const completionPct = Math.round((completedCount / profileChecks.length) * 100);
+
+    return (
+      <div className="space-y-5">
+        {SectionShellHeader(
+          <PortalButton variant="secondary" onClick={() => void loadSectionData()}>
+            <RefreshCw size={14} /> Refresh Profile
+          </PortalButton>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -610,131 +952,96 @@ export default function StudentSubPages({
             <div className="flex items-center gap-4">
               <img
                 src={studentAvatarUrl}
-                alt={profile.fullName}
+                alt={studentName}
                 referrerPolicy="no-referrer"
-                className="w-20 h-20 rounded-xl object-cover border border-slate-200 shrink-0"
+                className="w-20 h-20 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
               />
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{profile.fullName}</h3>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{studentName}</h3>
                 <p className="text-xs font-mono font-semibold text-[#0866d7] dark:text-blue-400 mt-0.5">{regNo}</p>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{profile.programme}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{studentProgramme}</p>
               </div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-slate-800 dark:text-slate-100">
-                  Profile &amp; Onboarding Completion
+                  Profile Record Completeness
                 </span>
                 <span className="font-mono font-bold text-[#0866d7] dark:text-blue-400 tabular-nums">
-                  {completion.percent}% ({completion.completedCount}/{completion.totalCount})
+                  {completionPct}% ({completedCount}/{profileChecks.length})
                 </span>
               </div>
               <progress
-                value={completion.percent}
+                value={completionPct}
                 max={100}
-                aria-label={`Profile and onboarding completion ${completion.percent} percent`}
+                aria-label={`Profile completeness ${completionPct} percent`}
                 className="w-full h-2.5 rounded-full overflow-hidden accent-[#0866d7] bg-slate-200 dark:bg-slate-700"
               />
-              {completion.missingFields.length > 0 ? (
-                <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                  Missing: {completion.missingFields.join(', ')}
-                </p>
-              ) : (
-                <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
-                  All required contact, Next of Kin, and document items are complete.
-                </p>
-              )}
             </div>
 
             <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-2.5 text-xs">
               <div className="flex justify-between gap-2">
-                <span className="text-slate-600 dark:text-slate-300">Admission Number</span>
-                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{profile.admissionNumber}</span>
+                <span className="text-slate-600 dark:text-slate-300">Registration No.</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{regNo}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-600 dark:text-slate-300">KCSE / National ID</span>
-                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{profile.nationalId}</span>
+                <span className="text-slate-600 dark:text-slate-300">National ID</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                  {sisProfile?.nationalId || 'On file / Pending'}
+                </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-slate-600 dark:text-slate-300">Department</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100 text-right">{profile.department}</span>
+                <span className="font-medium text-slate-900 dark:text-slate-100 text-right">{studentDept}</span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-slate-600 dark:text-slate-300">Campus</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">{profile.campus}</span>
+                <span className="font-medium text-slate-900 dark:text-slate-100">{studentCampus}</span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-slate-600 dark:text-slate-300">Academic Status</span>
-                <span className="font-semibold text-emerald-700 dark:text-emerald-400">{profile.status}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-600 dark:text-slate-300">Onboarding Stage</span>
-                <PortalStatus status={state.onboardingStage} />
+                <PortalStatus status={sisProfile?.status ?? 'ACTIVE'} />
               </div>
             </div>
           </div>
 
           <form
-            noValidate
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const res = studentPortalService.submitOnboardingProfile(contactForm);
-              if (!res.ok) {
-                setProfileFieldErrors(res.fieldErrors ?? {});
-                onNotify('err', res.error ?? 'Could not submit profile changes.');
-                return;
+              setProfileSaving(true);
+              try {
+                await apiJson('/api/sis/students/me', {
+                  method: 'PATCH',
+                  body: JSON.stringify(contactForm),
+                });
+                onNotify('ok', 'Contact details updated in your official SIS student record.');
+                await loadSectionData();
+                onRefresh();
+              } catch (err) {
+                onNotify('err', err instanceof Error ? err.message : 'Unable to save profile.');
+              } finally {
+                setProfileSaving(false);
               }
-              setProfileFieldErrors({});
-              onNotify('ok', 'Contact details and Next of Kin validated and submitted.');
-              onRefresh();
             }}
             className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Contact, Residence &amp; Next of Kin Onboarding
-              </h3>
-              {state.onboardingDraftSavedAt && (
-                <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
-                  Last saved: {new Date(state.onboardingDraftSavedAt).toLocaleString()}
-                </span>
-              )}
-            </div>
-
-            {Object.keys(profileFieldErrors).length > 0 && (
-              <div
-                role="alert"
-                className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs text-red-900 dark:text-red-200"
-              >
-                Please fix the {Object.keys(profileFieldErrors).length} highlighted field(s) below before submitting. Use <strong>Save Draft</strong> if you need to pause with partial information.
-              </div>
-            )}
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Contact &amp; Residence Information
+            </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
                 <label htmlFor="profile-email" className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
-                  Student Email Address
+                  Student Email Address (Registry Managed)
                 </label>
                 <input
                   id="profile-email"
                   type="email"
-                  value={contactForm.email}
-                  aria-invalid={Boolean(profileFieldErrors.email)}
-                  aria-describedby={profileFieldErrors.email ? 'profile-email-err' : undefined}
-                  onChange={(e) => {
-                    setContactForm({ ...contactForm, email: e.target.value });
-                    if (profileFieldErrors.email) setProfileFieldErrors({ ...profileFieldErrors, email: '' });
-                  }}
-                  className={`w-full px-3 py-2 border bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:border-[#0866d7] ${
-                    profileFieldErrors.email ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
-                  }`}
+                  readOnly
+                  value={studentEmail}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 rounded-lg font-mono"
                 />
-                {profileFieldErrors.email && (
-                  <p id="profile-email-err" className="text-red-700 dark:text-red-400 font-medium mt-1">
-                    {profileFieldErrors.email}
-                  </p>
-                )}
               </div>
               <div>
                 <label htmlFor="profile-phone" className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
@@ -744,23 +1051,35 @@ export default function StudentSubPages({
                   id="profile-phone"
                   type="text"
                   value={contactForm.phoneNumber}
-                  aria-invalid={Boolean(profileFieldErrors.phoneNumber)}
-                  aria-describedby={profileFieldErrors.phoneNumber ? 'profile-phone-err' : undefined}
-                  onChange={(e) => {
-                    setContactForm({ ...contactForm, phoneNumber: e.target.value });
-                    if (profileFieldErrors.phoneNumber) {
-                      setProfileFieldErrors({ ...profileFieldErrors, phoneNumber: '' });
-                    }
-                  }}
-                  className={`w-full px-3 py-2 border bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg font-mono focus:border-[#0866d7] ${
-                    profileFieldErrors.phoneNumber ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
-                  }`}
+                  onChange={(e) => setContactForm({ ...contactForm, phoneNumber: e.target.value })}
+                  placeholder="Enter mobile phone number"
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg font-mono focus:border-[#0866d7]"
                 />
-                {profileFieldErrors.phoneNumber && (
-                  <p id="profile-phone-err" className="text-red-700 dark:text-red-400 font-medium mt-1">
-                    {profileFieldErrors.phoneNumber}
-                  </p>
-                )}
+              </div>
+              <div>
+                <label htmlFor="profile-alt-phone" className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
+                  Alternate / Emergency Phone
+                </label>
+                <input
+                  id="profile-alt-phone"
+                  type="text"
+                  value={contactForm.alternatePhone}
+                  onChange={(e) => setContactForm({ ...contactForm, alternatePhone: e.target.value })}
+                  placeholder="Enter alternate contact phone"
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg font-mono focus:border-[#0866d7]"
+                />
+              </div>
+              <div>
+                <label htmlFor="profile-nationality" className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
+                  Nationality
+                </label>
+                <input
+                  id="profile-nationality"
+                  type="text"
+                  value={contactForm.nationality}
+                  onChange={(e) => setContactForm({ ...contactForm, nationality: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:border-[#0866d7]"
+                />
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor="profile-residence" className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
@@ -769,320 +1088,227 @@ export default function StudentSubPages({
                 <input
                   id="profile-residence"
                   type="text"
-                  value={contactForm.residenceAddress}
-                  aria-invalid={Boolean(profileFieldErrors.residenceAddress)}
-                  aria-describedby={profileFieldErrors.residenceAddress ? 'profile-residence-err' : undefined}
-                  onChange={(e) => {
-                    setContactForm({ ...contactForm, residenceAddress: e.target.value });
-                    if (profileFieldErrors.residenceAddress) {
-                      setProfileFieldErrors({ ...profileFieldErrors, residenceAddress: '' });
-                    }
-                  }}
-                  className={`w-full px-3 py-2 border bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:border-[#0866d7] ${
-                    profileFieldErrors.residenceAddress ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
-                  }`}
+                  value={contactForm.address}
+                  onChange={(e) => setContactForm({ ...contactForm, address: e.target.value })}
+                  placeholder="Enter physical or postal address"
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:border-[#0866d7]"
                 />
-                {profileFieldErrors.residenceAddress && (
-                  <p id="profile-residence-err" className="text-red-700 dark:text-red-400 font-medium mt-1">
-                    {profileFieldErrors.residenceAddress}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="profile-kin-name" className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
-                  Next of Kin Full Name
-                </label>
-                <input
-                  id="profile-kin-name"
-                  type="text"
-                  value={contactForm.nextOfKinName}
-                  aria-invalid={Boolean(profileFieldErrors.nextOfKinName)}
-                  aria-describedby={profileFieldErrors.nextOfKinName ? 'profile-kin-name-err' : undefined}
-                  onChange={(e) => {
-                    setContactForm({ ...contactForm, nextOfKinName: e.target.value });
-                    if (profileFieldErrors.nextOfKinName) {
-                      setProfileFieldErrors({ ...profileFieldErrors, nextOfKinName: '' });
-                    }
-                  }}
-                  className={`w-full px-3 py-2 border bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:border-[#0866d7] ${
-                    profileFieldErrors.nextOfKinName ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
-                  }`}
-                />
-                {profileFieldErrors.nextOfKinName && (
-                  <p id="profile-kin-name-err" className="text-red-700 dark:text-red-400 font-medium mt-1">
-                    {profileFieldErrors.nextOfKinName}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="profile-kin-relation" className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
-                  Next of Kin Relationship
-                </label>
-                <input
-                  id="profile-kin-relation"
-                  type="text"
-                  placeholder="e.g. Mother / Guardian"
-                  value={contactForm.nextOfKinRelation}
-                  aria-invalid={Boolean(profileFieldErrors.nextOfKinRelation)}
-                  aria-describedby={profileFieldErrors.nextOfKinRelation ? 'profile-kin-rel-err' : undefined}
-                  onChange={(e) => {
-                    setContactForm({ ...contactForm, nextOfKinRelation: e.target.value });
-                    if (profileFieldErrors.nextOfKinRelation) {
-                      setProfileFieldErrors({ ...profileFieldErrors, nextOfKinRelation: '' });
-                    }
-                  }}
-                  className={`w-full px-3 py-2 border bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:border-[#0866d7] ${
-                    profileFieldErrors.nextOfKinRelation ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
-                  }`}
-                />
-                {profileFieldErrors.nextOfKinRelation && (
-                  <p id="profile-kin-rel-err" className="text-red-700 dark:text-red-400 font-medium mt-1">
-                    {profileFieldErrors.nextOfKinRelation}
-                  </p>
-                )}
-              </div>
-              <div className="sm:col-span-2">
-                <label htmlFor="profile-kin-phone" className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
-                  Next of Kin Emergency Phone
-                </label>
-                <input
-                  id="profile-kin-phone"
-                  type="text"
-                  value={contactForm.nextOfKinPhone}
-                  aria-invalid={Boolean(profileFieldErrors.nextOfKinPhone)}
-                  aria-describedby={profileFieldErrors.nextOfKinPhone ? 'profile-kin-phone-err' : undefined}
-                  onChange={(e) => {
-                    setContactForm({ ...contactForm, nextOfKinPhone: e.target.value });
-                    if (profileFieldErrors.nextOfKinPhone) {
-                      setProfileFieldErrors({ ...profileFieldErrors, nextOfKinPhone: '' });
-                    }
-                  }}
-                  className={`w-full px-3 py-2 border bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg font-mono focus:border-[#0866d7] ${
-                    profileFieldErrors.nextOfKinPhone ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-700'
-                  }`}
-                />
-                {profileFieldErrors.nextOfKinPhone && (
-                  <p id="profile-kin-phone-err" className="text-red-700 dark:text-red-400 font-medium mt-1">
-                    {profileFieldErrors.nextOfKinPhone}
-                  </p>
-                )}
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
               <span className="text-xs text-slate-600 dark:text-slate-300">
-                Official Registration Number and Programme edits require Registrar approval.
+                Guardian links can be managed under Account Security &amp; Guardian Linking in Settings.
               </span>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <PortalButton
-                  variant="secondary"
-                  onClick={() => {
-                    studentPortalService.saveOnboardingDraft(contactForm);
-                    setProfileFieldErrors({});
-                    onNotify('ok', 'Onboarding draft saved. You may resume later without losing progress.');
-                    onRefresh();
-                  }}
-                >
-                  Save Draft
-                </PortalButton>
-                <PortalButton type="submit">
-                  Submit Profile for Verification
-                </PortalButton>
-              </div>
+              <PortalButton type="submit" disabled={profileSaving || !sisProfile}>
+                {profileSaving ? 'Saving...' : 'Save Contact Details'}
+              </PortalButton>
             </div>
           </form>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <PortalCard
-            title="Submission & Verification History"
-            description="Chronological record of saved drafts, profile submissions, and Registrar reviews."
-          >
+        <PortalCard
+          title="Official Student Status &amp; Registry History"
+          description="Chronological record of admission, registration, and status transitions."
+        >
+          {sectionLoading && !sisData ? (
+            <SkeletonCardList items={2} columns={1} showMeta showAction={false} label="Loading status history..." />
+          ) : (sisData?.statusHistory?.length ?? 0) === 0 ? (
+            <PortalEmptyState
+              title="No status transitions recorded"
+              description="Official status milestones from the Academic Registrar appear here."
+            />
+          ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-              {state.onboardingSubmissions.map((entry) => (
+              {sisData!.statusHistory.map((entry) => (
                 <div key={entry.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <PortalStatus status={entry.stage} />
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">{entry.actor}</span>
+                      <PortalStatus status={entry.newStatus} />
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {entry.changedByName}
+                      </span>
                     </div>
-                    <p className="text-slate-700 dark:text-slate-200">{entry.summary}</p>
-                    {entry.reviewerNote && (
-                      <p className="text-amber-700 dark:text-amber-300 font-medium">Note: {entry.reviewerNote}</p>
-                    )}
+                    <p className="text-slate-700 dark:text-slate-200">{entry.reason}</p>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 shrink-0">
-                    {new Date(entry.timestampIso).toLocaleString()}
+                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 shrink-0 tabular-nums">
+                    {new Date(entry.effectiveAt).toLocaleString()}
                   </span>
                 </div>
               ))}
             </div>
-          </PortalCard>
-
-          <PortalCard
-            title="Onboarding Lifecycle Standing Switcher (QA Preview)"
-            description="Simulate all 8 portal standing states on the Student Dashboard readiness banner."
-          >
-            <div className="flex flex-wrap gap-2">
-              {onboardingStages.map((stage) => (
-                <button
-                  key={stage}
-                  type="button"
-                  aria-pressed={state.onboardingStage === stage}
-                  onClick={() => {
-                    const note =
-                      stage === 'RETURNED'
-                        ? 'Registrar requested clearer copy of National ID front & back and updated Next of Kin phone.'
-                        : stage === 'SUSPENDED'
-                        ? 'Administrative hold placed pending Academic Registry clearance interview.'
-                        : undefined;
-                    studentPortalService.setOnboardingStage(stage, note);
-                    onNotify('ok', `Portal onboarding standing set to ${stage}.`);
-                    onRefresh();
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border transition-colors ${
-                    state.onboardingStage === stage
-                      ? 'bg-[#092c60] text-white border-[#092c60] dark:bg-blue-600 dark:border-blue-600'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {stage}
-                </button>
-              ))}
-            </div>
-          </PortalCard>
-        </div>
+          )}
+        </PortalCard>
       </div>
     );
   }
 
   // 2. PROGRAMME STRUCTURE
   if (activeSection === 'programme') {
-    const totalCredits = state.units.reduce((acc, u) => acc + u.credits, 0);
+    const units = sisData?.registeredUnits ?? [];
+    const totalCredits =
+      academicProgress?.totalRegisteredCredits ??
+      units.reduce((acc, u) => acc + Number(u.credits ?? 0), 0);
+    const attendancePct = academicProgress?.attendanceRatePct ?? 0;
+    const gpa = academicProgress?.gpa ?? 0;
+
     return (
       <div className="space-y-5">
         {SectionShellHeader(
-          <button
-            type="button"
-            onClick={() => onNavigate('course-registration')}
-            className="px-4 py-2 bg-[#0866d7] hover:bg-[#0652b3] text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
-          >
+          <PortalButton onClick={() => onNavigate('course-registration')}>
             Manage Course Units
-          </button>
+          </PortalButton>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
             <span className="text-slate-600 dark:text-slate-300">Programme Track</span>
-            <strong className="block text-base font-bold text-[#092c60] dark:text-white mt-1">{profile.programme}</strong>
-          </div>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-            <span className="text-slate-600 dark:text-slate-300">Semester Credit Load</span>
-            <strong className="block text-base font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
-              {totalCredits} Credits · {state.units.length} Units
+            <strong className="block text-base font-bold text-[#092c60] dark:text-white mt-1">
+              {studentProgramme}
             </strong>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-            <span className="text-slate-600 dark:text-slate-300">Average Attendance</span>
+            <span className="text-slate-600 dark:text-slate-300">Registered Credit Load</span>
+            <strong className="block text-base font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+              {totalCredits} Credits · {units.length} Units
+            </strong>
+          </div>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+            <span className="text-slate-600 dark:text-slate-300">Attendance Standing</span>
             <strong className="block text-base font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
-              {profile.attendanceRate}% (Exam Eligible)
+              {attendancePct}% ({attendancePct >= 75 ? 'Exam Eligible' : 'Review Required'})
             </strong>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
             <span className="text-slate-600 dark:text-slate-300">Cumulative GPA</span>
             <strong className="block text-base font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
-              {profile.gpa.toFixed(2)} / 4.00
+              {gpa.toFixed(2)} / 4.00
             </strong>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">11-Step Admission &amp; Academic Onboarding</h3>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {state.onboardingSteps.map((step) => (
-                <div key={step.stepNumber} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span className="font-medium text-slate-800 dark:text-slate-100">
-                      {step.stepNumber}. {step.title}
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Admission &amp; Status Milestones
+            </h3>
+            {(sisData?.statusHistory?.length ?? 0) === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No registry status updates recorded yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {sisData!.statusHistory.map((step) => (
+                  <div key={step.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <div className="min-w-0">
+                        <span className="font-semibold text-slate-800 dark:text-slate-100 block">
+                          {step.newStatus}
+                        </span>
+                        <span className="text-slate-600 dark:text-slate-300 truncate block">
+                          {step.reason}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      {step.changedByName}
                     </span>
                   </div>
-                  <span className="text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">{step.owner}</span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Enrolled Curriculum &amp; Lecturers</h3>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {state.units.map((u) => (
-                <div key={u.code} className="py-3 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <p className="font-mono font-bold text-[#102D50] dark:text-blue-400">{u.code} · {u.credits} Credits</p>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">{u.title}</p>
-                    <p className="text-slate-600 dark:text-slate-300">{u.lecturerName}</p>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Registered Programme Units
+            </h3>
+            {units.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No registered course units on record yet. Open Course Registration to confirm units.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {units.map((u) => (
+                  <div key={`${u.code}-${u.semester ?? ''}`} className="py-3 flex items-center justify-between gap-3 text-xs">
+                    <div>
+                      <p className="font-mono font-bold text-[#102D50] dark:text-blue-400">
+                        {u.code} · {u.credits} Credits
+                      </p>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">{u.title}</p>
+                      {u.semester && (
+                        <p className="text-slate-600 dark:text-slate-300">{u.semester}</p>
+                      )}
+                    </div>
+                    <span className="font-mono text-slate-700 dark:text-slate-300 shrink-0">
+                      {u.grade ? `Grade ${u.grade}` : 'Enrolled'}
+                    </span>
                   </div>
-                  <div className="text-right font-mono tabular-nums shrink-0">
-                    <strong className="text-emerald-700 dark:text-emerald-400 block">{u.attendance}% Att.</strong>
-                    <span className="text-slate-600 dark:text-slate-300">Current: {u.grade ?? 'In Progress'}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
     );
   }
 
-  // 3. COURSE REGISTRATION, NOMINAL ROLL REPORTING & ACADEMIC LEAVE
+  // 3. COURSE REGISTRATION & CHANGE REQUESTS
   if (activeSection === 'course-registration') {
+    const registrations = officialUnitsData?.registrations ?? [];
+    const availableUnitCodes = Array.from(
+      new Set(
+        registrations.flatMap((r) => r.units.map((u) => `${u.code} — ${u.title}`))
+      )
+    );
+
     return (
       <div className="space-y-5">
         {SectionShellHeader()}
 
-        {/* Live Cloud SQL Academic Registration & Fee Clearance (FEAT-016) */}
         <CloudSqlAcademicRegistrationCard onNotify={onNotify} />
 
-        {/* Semester Nominal Roll Reporting */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
           <div>
-            <p className="font-mono text-[#0866d7] font-semibold">
-              NOMINAL ROLL · {profile.academicYear} · {profile.semester}
+            <p className="font-mono text-[#0866d7] dark:text-blue-400 font-semibold">
+              ELIGIBILITY &amp; REGISTRATION CHECK · {regNo}
             </p>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">
-              {state.semesterReported
-                ? `Semester Reporting Confirmed (${new Date(state.semesterReportedAt).toLocaleDateString()})`
-                : 'Semester Nominal Roll Reporting Required'}
+              Academic &amp; Financial Registration Threshold Check
             </h3>
             <p className="text-slate-600 dark:text-slate-300 mt-0.5">
-              All continuing and admitted students confirm session attendance on the Academic Registry nominal roll each semester.
+              Run a live clearance check against Finance fee thresholds and Academic Registry records.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              studentPortalService.confirmSemesterReporting();
-              onNotify('ok', `Nominal roll attendance re-confirmed for ${profile.academicYear} ${profile.semester}.`);
-              onRefresh();
+          <PortalButton
+            disabled={!sisProfile}
+            onClick={async () => {
+              if (!sisProfile) return;
+              try {
+                const check = await apiJson<{ eligible?: boolean; summary?: string }>(
+                  `/api/sis/students/${encodeURIComponent(sisProfile.id)}/registration-check`,
+                  { method: 'POST' }
+                );
+                onNotify(
+                  check.eligible === false ? 'err' : 'ok',
+                  check.summary || 'Registration eligibility check completed.'
+                );
+              } catch (err) {
+                onNotify(
+                  'err',
+                  err instanceof Error ? err.message : 'Could not run registration check.'
+                );
+              }
             }}
-            className={`px-4 py-2 font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              state.semesterReported
-                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                : 'bg-[#092c60] text-white hover:bg-[#061f46]'
-            }`}
           >
-            <CheckCircle2 size={15} />
-            {state.semesterReported ? 'Reported — Re-Confirm Session' : 'Confirm Semester Reporting'}
-          </button>
+            <CheckCircle2 size={15} /> Verify Registration Eligibility
+          </PortalButton>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
             {(() => {
-              const registrations = officialUnitsData?.registrations ?? [];
               const officialApprovedUnits = registrations
                 .filter((registration) => registration.approvalStatus === 'APPROVED')
                 .flatMap((registration) =>
@@ -1146,7 +1372,13 @@ export default function StudentSubPages({
 
                   {officialUnitsLoading ? (
                     <div className="p-4">
-                      <SkeletonCardList items={2} columns={1} showMeta showAction={false} label="Loading official registered units..." />
+                      <SkeletonCardList
+                        items={2}
+                        columns={1}
+                        showMeta
+                        showAction={false}
+                        label="Loading official registered units..."
+                      />
                     </div>
                   ) : officialUnitsError ? (
                     <div className="p-4 text-xs text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30">
@@ -1158,7 +1390,8 @@ export default function StudentSubPages({
                         <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-3 text-[11px]">
                           {pendingRegs.length > 0 && (
                             <span className="text-amber-700 dark:text-amber-300 font-semibold">
-                              Pending Registrar approval: {pendingRegs.map((r) => `${r.intakeCode} (${r.totalCredits} Cr)`).join(', ')}
+                              Pending Registrar approval:{' '}
+                              {pendingRegs.map((r) => `${r.intakeCode} (${r.totalCredits} Cr)`).join(', ')}
                             </span>
                           )}
                           {rejectedRegs.length > 0 && (
@@ -1224,19 +1457,40 @@ export default function StudentSubPages({
           </div>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const res = studentPortalService.submitUnitChangeRequest(unitChangeForm);
-              if (!res.ok) return onNotify('err', res.error ?? 'Failed to submit request.');
-              setUnitChangeForm({ ...unitChangeForm, reason: '' });
-              onNotify('ok', 'Unit change request submitted for Registrar review.');
-              onRefresh();
+              if (!sisProfile) {
+                return onNotify('err', 'Student master profile not loaded yet.');
+              }
+              try {
+                await apiJson(
+                  `/api/sis/students/${encodeURIComponent(sisProfile.id)}/change-requests`,
+                  {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      changeType: 'UNIT_CHANGE',
+                      reason: `${unitChangeForm.action} unit (${unitChangeForm.unitCode || 'Specified in note'}): ${unitChangeForm.reason}`,
+                      metadata: {
+                        action: unitChangeForm.action,
+                        unitCode: unitChangeForm.unitCode,
+                      },
+                    }),
+                  }
+                );
+                setUnitChangeForm({ ...unitChangeForm, unitCode: '', reason: '' });
+                onNotify('ok', 'Unit change request submitted for Registrar review.');
+                await loadSectionData();
+              } catch (err) {
+                onNotify('err', err instanceof Error ? err.message : 'Failed to submit request.');
+              }
             }}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs"
           >
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Request Unit Add / Drop / Swap</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Request Unit Add / Drop / Swap
+            </h3>
             <p className="text-slate-600 dark:text-slate-300">
-              Enrolled units cannot be altered directly after census date; submit a change request to the Registrar.
+              Submit a formal unit adjustment request to the Office of the Academic Registrar.
             </p>
             <select
               value={unitChangeForm.action}
@@ -1245,19 +1499,24 @@ export default function StudentSubPages({
               }
               className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
             >
-              <option value="ADD">Add Elective Unit</option>
+              <option value="ADD">Add Course Unit</option>
               <option value="SWAP">Swap Enrolled Unit</option>
-              <option value="DROP">Drop Unit</option>
+              <option value="DROP">Drop Course Unit</option>
             </select>
-            <select
+            <input
+              type="text"
+              required
+              list="student-unit-options"
+              placeholder="Enter unit code & title (e.g. CSC 301)"
               value={unitChangeForm.unitCode}
               onChange={(e) => setUnitChangeForm({ ...unitChangeForm, unitCode: e.target.value })}
               className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
-            >
-              <option value="AI 310 — Applied Machine Learning">AI 310 — Applied Machine Learning</option>
-              <option value="IOT 305 — Embedded IoT Systems">IOT 305 — Embedded IoT Systems</option>
-              <option value="ENT 101 — Technology Entrepreneurship">ENT 101 — Technology Entrepreneurship</option>
-            </select>
+            />
+            <datalist id="student-unit-options">
+              {availableUnitCodes.map((codeLabel) => (
+                <option key={codeLabel} value={codeLabel} />
+              ))}
+            </datalist>
             <textarea
               rows={3}
               required
@@ -1272,21 +1531,6 @@ export default function StudentSubPages({
             >
               Submit to Academic Registry
             </button>
-
-            {state.unitChanges.length > 0 && (
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                <h4 className="font-bold text-slate-800 dark:text-slate-100">Submitted Requests ({state.unitChanges.length})</h4>
-                {state.unitChanges.map((req) => (
-                  <div key={req.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                    <div className="flex justify-between font-mono text-[11px]">
-                      <span className="font-bold text-[#092c60] dark:text-blue-300">{req.action}</span>
-                      <span className="text-amber-700 dark:text-amber-400 font-semibold">{req.status}</span>
-                    </div>
-                    <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">{req.unitCode}</p>
-                  </div>
-                ))}
-              </div>
-            )}
           </form>
         </div>
 
@@ -1302,18 +1546,36 @@ export default function StudentSubPages({
           </div>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const res = studentPortalService.submitDefermentOrTransfer(defermentForm);
-              if (!res.ok) return onNotify('err', res.error ?? 'Could not submit request.');
-              setDefermentForm({ ...defermentForm, reason: '' });
-              onNotify('ok', 'Request forwarded to Academic Dean & Registrar.');
-              onRefresh();
+              if (!sisProfile) {
+                return onNotify('err', 'Student master profile not loaded yet.');
+              }
+              try {
+                await apiJson(
+                  `/api/sis/students/${encodeURIComponent(sisProfile.id)}/change-requests`,
+                  {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      changeType: defermentForm.type,
+                      reason: `${defermentForm.targetSemester}: ${defermentForm.reason}`,
+                      metadata: { targetSemester: defermentForm.targetSemester },
+                    }),
+                  }
+                );
+                setDefermentForm({ ...defermentForm, reason: '' });
+                onNotify('ok', 'Lifecycle request forwarded to Academic Dean & Registrar.');
+                await loadSectionData();
+              } catch (err) {
+                onNotify('err', err instanceof Error ? err.message : 'Could not submit request.');
+              }
             }}
             className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
           >
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">Request Type</label>
+              <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
+                Request Type
+              </label>
               <select
                 value={defermentForm.type}
                 onChange={(e) =>
@@ -1330,19 +1592,20 @@ export default function StudentSubPages({
               </select>
             </div>
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">Effective Semester / Intake</label>
-              <select
+              <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
+                Effective Term / Intake
+              </label>
+              <input
+                type="text"
                 value={defermentForm.targetSemester}
                 onChange={(e) => setDefermentForm({ ...defermentForm, targetSemester: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
-              >
-                <option value="2026 / Semester 2">2026 / Semester 2 (May Intake)</option>
-                <option value="2026 / Semester 3">2026 / Semester 3 (Sept Intake)</option>
-                <option value="2027 / Semester 1">2027 / Semester 1 (Jan Intake)</option>
-              </select>
+              />
             </div>
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">Official Reason</label>
+              <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
+                Official Reason
+              </label>
               <input
                 type="text"
                 required
@@ -1360,19 +1623,20 @@ export default function StudentSubPages({
             </button>
           </form>
 
-          {state.defermentRequests.length > 0 && (
+          {changeRequests.length > 0 && (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 pt-2">
-              {state.defermentRequests.map((req) => (
+              {changeRequests.map((req) => (
                 <div key={req.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <p className="font-mono font-bold text-[#102D50] dark:text-blue-400">
-                      {req.type.replace('_', ' ')} · {req.targetSemester}
+                      {req.changeType.replace(/_/g, ' ')}
                     </p>
                     <p className="text-slate-700 dark:text-slate-200">{req.reason}</p>
+                    {req.reviewComment && (
+                      <p className="text-slate-500 dark:text-slate-400">Review: {req.reviewComment}</p>
+                    )}
                   </div>
-                  <span className="font-mono font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
-                    {req.status.replace(/_/g, ' ')}
-                  </span>
+                  <PortalStatus status={req.status} />
                 </div>
               ))}
             </div>
@@ -1384,9 +1648,11 @@ export default function StudentSubPages({
 
   // 4. TIMETABLE, CALENDAR & ASSIGNMENTS
   if (activeSection === 'timetable' || activeSection === 'calendar') {
-    const days = ['ALL', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-    const filteredUnits =
-      dayFilter === 'ALL' ? state.units : state.units.filter((u) => u.day === dayFilter);
+    const days = ['ALL', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const filteredSlots =
+      dayFilter === 'ALL'
+        ? timetableSlots
+        : timetableSlots.filter((s) => s.dayOfWeek.toLowerCase() === dayFilter.toLowerCase());
 
     return (
       <div className="space-y-5">
@@ -1419,48 +1685,104 @@ export default function StudentSubPages({
             </div>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {filteredUnits.map((u) => (
-              <div
-                key={u.code}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-              >
-                <div className="space-y-0.5">
-                  <p className="font-mono font-bold text-[#0866d7] dark:text-blue-400">
-                    {u.day} · {u.time} · {u.code}
-                  </p>
-                  <strong className="text-sm text-slate-900 dark:text-slate-100 block">{u.title}</strong>
-                  <span className="text-slate-600 dark:text-slate-300">{u.lecturerName}</span>
+          {sectionLoading ? (
+            <SkeletonCardList items={3} columns={1} showMeta showAction={false} label="Loading class timetable..." />
+          ) : filteredSlots.length === 0 ? (
+            <PortalEmptyState
+              title="No timetable sessions scheduled"
+              description="Classes appear here once your approved units are timetabled for this day."
+            />
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {filteredSlots.map((slot) => (
+                <div
+                  key={slot.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <p className="font-mono font-bold text-[#0866d7] dark:text-blue-400">
+                      {slot.dayOfWeek} · {slot.startTime} – {slot.endTime} · {slot.unitCode}
+                    </p>
+                    <strong className="text-sm text-slate-900 dark:text-slate-100 block">
+                      {slot.unitTitle}
+                    </strong>
+                    <span className="text-slate-600 dark:text-slate-300">
+                      {slot.lecturerName} · {slot.sessionType}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-medium shrink-0">
+                    <MapPin size={14} className="text-slate-600 dark:text-slate-300" aria-hidden="true" />
+                    <span>{slot.roomName}</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-medium shrink-0">
-                  <MapPin size={14} className="text-slate-600 dark:text-slate-300" aria-hidden="true" />
-                  <span>{u.room}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Assignment Submission Panel */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Active Assignments &amp; Submissions</h3>
-          <div className="space-y-3">
-            {state.assignments.map((asg) => (
-              <div key={asg.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/70 space-y-3 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-[#092c60] dark:text-blue-300 font-bold">
-                      {asg.unitCode} · {asg.dueLabel} · {asg.status}
-                    </p>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">{asg.title}</h4>
-                    <p className="text-slate-600 dark:text-slate-300">Lecturer: {asg.lecturerName}</p>
-                    {asg.attachmentName && (
-                      <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300 mt-1">
-                        Attached file: {asg.attachmentName} ({asg.attachmentSize})
+        {activeSection === 'calendar' && (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Scheduled Examination Sittings
+            </h3>
+            {examTimetable.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No examination sittings are scheduled for your registered units right now.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                {examTimetable.map((ex) => (
+                  <div key={ex.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono font-bold text-[#0866d7] dark:text-blue-400">
+                        {ex.scheduledDate} · {ex.startTime} ({ex.durationMinutes} min) · {ex.examBody}
                       </p>
-                    )}
+                      <strong className="text-sm text-slate-900 dark:text-slate-100 block">
+                        {ex.moduleCode} — {ex.title}
+                      </strong>
+                      <span className="text-slate-600 dark:text-slate-300">
+                        {ex.campusName} · {ex.room}
+                      </span>
+                    </div>
+                    <PortalStatus status={ex.status} />
                   </div>
-                  {asg.status === 'PENDING' ? (
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Assessments & Coursework Submissions */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            Active Assessments &amp; Coursework Deadlines
+          </h3>
+          {assessments.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              No active coursework or CAT deadlines on your schedule yet.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {assessments.map((asg) => (
+                <div
+                  key={asg.id}
+                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/70 space-y-3 text-xs"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono text-[#092c60] dark:text-blue-300 font-bold">
+                        {asg.unitCode} · {asg.kind} · {asg.status}
+                        {asg.endsAt ? ` · Due ${new Date(asg.endsAt).toLocaleDateString()}` : ''}
+                      </p>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                        {asg.title}
+                      </h4>
+                      {asg.totalMarks && (
+                        <p className="text-slate-600 dark:text-slate-300">
+                          Total Marks: {asg.totalMarks}
+                        </p>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -1470,120 +1792,110 @@ export default function StudentSubPages({
                       }}
                       className="px-3.5 py-2 bg-[#0866d7] hover:bg-[#0652b3] text-white font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
-                      <UploadCloud size={14} /> Submit Assignment
+                      <UploadCloud size={14} /> Upload Submission
                     </button>
-                  ) : (
-                    <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
-                      {asg.scoreLabel ?? 'Submitted for Grading'}
-                    </span>
-                  )}
-                </div>
+                  </div>
 
-                {activeSubmissionId === asg.id && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const res = studentPortalService.submitAssignment(
-                        asg.id,
-                        submissionText,
-                        submissionFile ?? undefined
-                      );
-                      if (!res.ok) return onNotify('err', res.error ?? 'Submission failed');
-                      setActiveSubmissionId(null);
-                      setSubmissionText('');
-                      setSubmissionFile(null);
-                      onNotify('ok', `Assignment submitted for ${asg.unitCode}.`);
-                      onRefresh();
-                    }}
-                    className="space-y-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-700"
-                  >
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        placeholder="Enter Git repository URL, lab summary, or note..."
-                        aria-label="Assignment submission note or link"
-                        value={submissionText}
-                        onChange={(e) => setSubmissionText(e.target.value)}
-                        className="flex-1 px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
-                      />
-                      <label className="px-3 py-2 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0">
-                        <UploadCloud size={14} aria-hidden="true" />
-                        <span>{submissionFile ? 'Replace File' : 'Attach Lab File'}</span>
+                  {activeSubmissionId === asg.id && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!submissionFile && !submissionText.trim()) {
+                          return onNotify('err', 'Attach a file or enter submission notes.');
+                        }
+                        setSubmittingWork(true);
+                        try {
+                          const contentBase64 = submissionFile
+                            ? await fileToBase64(submissionFile)
+                            : btoa(unescape(encodeURIComponent(submissionText)));
+                          await apiJson('/api/documents/upload', {
+                            method: 'POST',
+                            body: JSON.stringify({
+                              title: `${asg.unitCode} — ${asg.title}`,
+                              fileName: submissionFile?.name ?? `${asg.code}_submission.txt`,
+                              mimeType: submissionFile?.type || 'text/plain',
+                              sizeBytes: submissionFile?.size ?? submissionText.length,
+                              contentBase64,
+                              category: 'ASSIGNMENT_SUBMISSION',
+                              recipientLabel: 'Unit Lecturer & Examinations',
+                              description: submissionText.trim() || `Coursework submission for ${asg.title}`,
+                              moduleKey: 'STUDENT',
+                              relatedEntityType: 'ASSESSMENT',
+                              relatedEntityId: asg.id,
+                              submitNow: true,
+                            }),
+                          });
+                          setActiveSubmissionId(null);
+                          setSubmissionText('');
+                          setSubmissionFile(null);
+                          onNotify('ok', `Coursework uploaded for ${asg.unitCode}.`);
+                          onRefresh();
+                        } catch (err) {
+                          onNotify('err', err instanceof Error ? err.message : 'Upload failed.');
+                        } finally {
+                          setSubmittingWork(false);
+                        }
+                      }}
+                      className="space-y-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-700"
+                    >
+                      <div className="flex flex-col sm:flex-row gap-2">
                         <input
-                          type="file"
-                          accept=".pdf,.doc,.docx,.zip,.txt,.png,.jpg"
-                          className="sr-only"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            const sizeLabel =
-                              f.size >= 1024 * 1024
-                                ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-                                : `${Math.max(1, Math.round(f.size / 1024))} KB`;
-                            setSubmissionFile({ fileName: f.name, fileSize: sizeLabel });
-                          }}
+                          type="text"
+                          placeholder="Enter repository link or lab submission notes..."
+                          aria-label="Assignment submission note or link"
+                          value={submissionText}
+                          onChange={(e) => setSubmissionText(e.target.value)}
+                          className="flex-1 px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
                         />
-                      </label>
-                      <button
-                        type="submit"
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg whitespace-nowrap shrink-0"
-                      >
-                        Confirm Submission
-                      </button>
-                    </div>
-                    {submissionFile && (
-                      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200">
-                        <span className="font-mono truncate">
-                          Selected: {submissionFile.fileName} ({submissionFile.fileSize})
-                        </span>
+                        <label className="px-3 py-2 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0">
+                          <UploadCloud size={14} aria-hidden="true" />
+                          <span>{submissionFile ? 'Replace File' : 'Attach File'}</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.doc,.docx,.zip,.txt,.png,.jpg"
+                            className="sr-only"
+                            onChange={(e) => setSubmissionFile(e.target.files?.[0] ?? null)}
+                          />
+                        </label>
                         <button
-                          type="button"
-                          onClick={() => setSubmissionFile(null)}
-                          className="font-semibold underline shrink-0"
+                          type="submit"
+                          disabled={submittingWork}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg whitespace-nowrap shrink-0 disabled:opacity-60"
                         >
-                          Remove
+                          {submittingWork ? 'Uploading...' : 'Confirm Submission'}
                         </button>
                       </div>
-                    )}
-                  </form>
-                )}
-              </div>
-            ))}
-          </div>
+                      {submissionFile && (
+                        <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
+                          Selected: {submissionFile.name}
+                        </p>
+                      )}
+                    </form>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      </div>
-    );
-  }
-
-  // 7. FEES & PAYMENTS MODULE (Overview, Statement, M-Pesa Pay, History, Receipts, Structure, Plans, Clearance, Refunds)
-  if (isStudentFeesSection(activeSection)) {
-    return (
-      <div className="space-y-5">
-        {SectionShellHeader()}
-        <StudentFeesRouteView
-          section={activeSection}
-          onNavigate={onNavigate}
-          onNotify={onNotify}
-          onRefresh={onRefresh}
-        />
       </div>
     );
   }
 
   // 8. DIGITAL LIBRARY
   if (activeSection === 'library') {
-    const filteredBooks = resources.books.filter(
+    const filteredBooks = libraryState.books.filter(
       (b) =>
         !libraryQuery.trim() ||
         b.title.toLowerCase().includes(libraryQuery.toLowerCase()) ||
         b.author.toLowerCase().includes(libraryQuery.toLowerCase()) ||
         b.category.toLowerCase().includes(libraryQuery.toLowerCase())
     );
+
     return (
       <div className="space-y-5">
         {SectionShellHeader(
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-1.5 focus-within:ring-2 focus-within:ring-[#1769AA]/25">
+            <div className="flex items-center gap-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-1.5">
               <Search size={14} className="text-slate-500 dark:text-slate-400" aria-hidden="true" />
               <input
                 type="text"
@@ -1594,10 +1906,7 @@ export default function StudentSubPages({
                 className="text-xs bg-transparent w-48 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-300"
               />
             </div>
-            <PortalButton
-              variant="secondary"
-              onClick={() => triggerSectionSync('library', 'Library holdings and loan records synchronized.')}
-            >
+            <PortalButton variant="secondary" onClick={() => void loadSectionData()}>
               <RefreshCw size={14} /> Sync Catalogue
             </PortalButton>
           </div>
@@ -1606,66 +1915,96 @@ export default function StudentSubPages({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Physical Library Catalogue &amp; Active Loans ({resources.loans.length} Loaned)
+              Library Catalogue &amp; Active Loans ({libraryState.loans.length} Loaned)
             </h3>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredBooks.map((b) => {
-                const reserved = resources.loans.some(
-                  (l) => l.barcode === b.barcode && l.status === 'BORROWED'
-                );
-                return (
-                  <div key={b.id} className="py-3 flex items-center justify-between gap-3 text-xs">
-                    <div>
-                      <strong className="text-slate-900 dark:text-slate-100 block">{b.title}</strong>
-                      <span className="text-slate-600 dark:text-slate-300">
-                        {b.author} · {b.shelfLocation} · {b.availableCopies}/{b.totalCopies} available
-                      </span>
+            {sectionLoading ? (
+              <SkeletonCardList items={3} columns={1} showMeta showAction={false} label="Loading library books..." />
+            ) : filteredBooks.length === 0 ? (
+              <PortalEmptyState
+                title="No matching library books"
+                description="Try clearing your filter or ask the librarian about new holdings."
+              />
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredBooks.map((b) => {
+                  const hasLoanOrHold =
+                    libraryState.loans.some((l) => l.barcode === b.barcode && l.status === 'BORROWED') ||
+                    libraryState.reservations.some(
+                      (r) => r.barcode === b.barcode && r.status !== 'CANCELLED' && r.status !== 'FULFILLED'
+                    );
+                  return (
+                    <div key={b.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                      <div>
+                        <strong className="text-slate-900 dark:text-slate-100 block">{b.title}</strong>
+                        <span className="text-slate-600 dark:text-slate-300">
+                          {b.author} · {b.shelfLocation} · {b.availableCopies}/{b.totalCopies} available
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={hasLoanOrHold || b.availableCopies === 0}
+                        onClick={async () => {
+                          try {
+                            await apiJson('/api/library/reservations', {
+                              method: 'POST',
+                              body: JSON.stringify({ barcode: b.barcode }),
+                            });
+                            onNotify('ok', `Hold placed on "${b.title}" for circulation desk pickup.`);
+                            await loadSectionData();
+                          } catch (err) {
+                            onNotify('err', err instanceof Error ? err.message : 'Could not reserve book.');
+                          }
+                        }}
+                        className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+                      >
+                        {hasLoanOrHold ? 'Borrowed / Hold' : 'Reserve Book'}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      disabled={reserved || b.availableCopies === 0}
-                      onClick={() => {
-                        const res = studentPortalService.reserveBook(b.id);
-                        if (!res.ok) return onNotify('err', res.error ?? 'Could not reserve');
-                        onNotify('ok', `Hold placed on "${b.title}" for circulation desk pickup.`);
-                        onRefresh();
-                      }}
-                      className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 whitespace-nowrap shrink-0"
-                    >
-                      {reserved ? 'Borrowed / Hold' : 'Reserve Book'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Digital E-Books &amp; Lecture Manuals</h3>
-            <div className="space-y-3">
-              {resources.digitalResources.map((doc) => (
-                <div key={doc.id} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs space-y-2">
-                  <p className="font-mono text-[#0866d7] dark:text-blue-400 font-semibold">
-                    {doc.type} · {doc.fileFormat} ({doc.fileSize}) · {doc.publishYear}
-                  </p>
-                  <strong className="text-sm text-slate-900 dark:text-slate-100 block">{doc.title}</strong>
-                  <p className="text-slate-600 dark:text-slate-300">{doc.description}</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      downloadStudentDocument(
-                        `${doc.id}_digital_pack.txt`,
-                        `HI-TECH DIGITAL LIBRARY\nTitle: ${doc.title}\nAuthors: ${doc.author}\nProgramme: ${doc.programme}\nSummary: ${doc.description}\n`
-                      );
-                      onNotify('ok', `Downloaded "${doc.title}".`);
-                    }}
-                    className="px-3.5 py-1.5 bg-[#092c60] hover:bg-[#061f46] text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Digital E-Books &amp; Lecture Manuals
+            </h3>
+            {libraryState.digitalResources.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No digital library packs published yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {libraryState.digitalResources.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs space-y-2"
                   >
-                    <Download size={13} /> Download Resource
-                  </button>
-                </div>
-              ))}
-            </div>
+                    <p className="font-mono text-[#0866d7] dark:text-blue-400 font-semibold">
+                      {doc.category} · {doc.format} · {doc.unitCode || doc.programme}
+                    </p>
+                    <strong className="text-sm text-slate-900 dark:text-slate-100 block">
+                      {doc.title}
+                    </strong>
+                    <p className="text-slate-600 dark:text-slate-300">{doc.authorOrSource}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadStudentDocument(
+                          `${doc.id}_digital_pack.txt`,
+                          `HI-TECH DIGITAL LIBRARY\nTitle: ${doc.title}\nSource: ${doc.authorOrSource}\nProgramme: ${doc.programme}\nAccess: ${doc.accessLevel}\n`
+                        );
+                        onNotify('ok', `Downloaded summary for "${doc.title}".`);
+                      }}
+                      className="px-3.5 py-1.5 bg-[#092c60] hover:bg-[#061f46] text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
+                    >
+                      <Download size={13} /> Download Resource
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1674,9 +2013,10 @@ export default function StudentSubPages({
 
   // 9. DIGITAL STUDENT ID CARD
   if (activeSection === 'student-id') {
+    const qrSeed = regNo || 'HCA';
     const qrCells = Array.from(
       { length: 49 },
-      (_, idx) => ((idx * 7 + regNo.charCodeAt(idx % regNo.length)) % 3) !== 0
+      (_, idx) => ((idx * 7 + qrSeed.charCodeAt(idx % qrSeed.length)) % 3) !== 0
     );
     return (
       <div className="space-y-5">
@@ -1693,26 +2033,26 @@ export default function StudentSubPages({
         <div className="max-w-md bg-[#092c60] text-white rounded-2xl p-6 space-y-5 border border-blue-900">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold tracking-wide text-amber-300">HI-TECH COLLEGE AFRICA</span>
-            <span className="font-mono">VALID {profile.academicYear}</span>
+            <span className="font-mono">{sisProfile?.intakeName || 'OFFICIAL ID'}</span>
           </div>
           <div className="flex items-center gap-4">
             <img
               src={studentAvatarUrl}
-              alt={profile.fullName}
+              alt={studentName}
               referrerPolicy="no-referrer"
               className="w-20 h-20 rounded-xl object-cover border-2 border-amber-300 shrink-0"
             />
             <div className="space-y-1">
-              <h3 className="text-lg font-bold">{profile.fullName}</h3>
+              <h3 className="text-lg font-bold">{studentName}</h3>
               <p className="text-xs font-mono text-amber-300 font-bold">{regNo}</p>
-              <p className="text-xs text-blue-100">{profile.programme}</p>
-              <p className="text-xs text-blue-200">{profile.campus}</p>
+              <p className="text-xs text-blue-100">{studentProgramme}</p>
+              <p className="text-xs text-blue-200">{studentCampus}</p>
             </div>
           </div>
           <div className="pt-4 border-t border-white/15 flex items-center justify-between">
             <div className="text-[11px] font-mono text-blue-100 space-y-0.5">
-              <div>ADMISSION: {profile.admissionNumber}</div>
-              <div>STATUS: {profile.status}</div>
+              <div>DEPARTMENT: {studentDept}</div>
+              <div>STATUS: {sisProfile?.status ?? 'ACTIVE'}</div>
             </div>
             <div className="bg-white p-1.5 rounded-lg grid grid-cols-7 gap-0.5 shrink-0" aria-label="Student QR Verification">
               {qrCells.map((filled, idx) => (
@@ -1729,44 +2069,40 @@ export default function StudentSubPages({
   if (activeSection === 'documents') {
     const officialDocs = [
       {
-        title: 'Official Admission Letter',
-        file: `Admission_${profile.admissionNumber}.txt`,
-        body: `HI-TECH COLLEGE ADMISSION LETTER\nStudent: ${profile.fullName}\nReg No: ${regNo}\nAdmission: ${profile.admissionNumber}\nProgramme: ${profile.programme}\nCampus: ${profile.campus}`,
+        title: 'Official Student Identity Record',
+        file: `Identity_${regNo.replace(/\//g, '_')}.txt`,
+        body: `HI-TECH COLLEGE STUDENT IDENTITY RECORD\nStudent: ${studentName}\nReg No: ${regNo}\nProgramme: ${studentProgramme}\nCampus: ${studentCampus}\nStatus: ${sisProfile?.status ?? 'ACTIVE'}`,
       },
       {
-        title: 'Consolidated Fee Statement',
-        file: `FeeStatement_${regNo.replace(/\//g, '_')}.txt`,
-        body: `FEE STATEMENT\nStudent: ${profile.fullName} (${regNo})\nBilled: KES ${fin.totalBilled}\nPaid: KES ${fin.totalPaid}\nBalance: KES ${fin.balance}`,
+        title: 'Fee Balance Summary Sheet',
+        file: `FeeSummary_${regNo.replace(/\//g, '_')}.txt`,
+        body: `FEE SUMMARY\nStudent: ${studentName} (${regNo})\nBilled: KES ${feeOverview?.totalFees ?? 0}\nPaid: KES ${feeOverview?.totalPaid ?? 0}\nBalance: KES ${feeOverview?.outstandingBalance ?? 0}`,
       },
       {
-        title: 'Semester 1 Examination Card',
-        file: `ExamCard_${regNo.replace(/\//g, '_')}.txt`,
-        body: `EXAMINATION PERMIT\nStudent: ${profile.fullName} (${regNo})\nAttendance: ${profile.attendanceRate}%\nBalance: KES ${fin.balance}`,
+        title: 'Examination Standing Record',
+        file: `ExamStanding_${regNo.replace(/\//g, '_')}.txt`,
+        body: `EXAMINATION STANDING\nStudent: ${studentName} (${regNo})\nAttendance: ${academicProgress?.attendanceRatePct ?? 0}%\nBalance: KES ${feeOverview?.outstandingBalance ?? 0}`,
       },
       {
         title: 'Student Academic Handbook & Integrity Code',
-        file: 'HITECH_Student_Handbook_2026.txt',
-        body: 'HI-TECH COLLEGE ACADEMIC CODE: 75% minimum class attendance, 100% final fee clearance, zero tolerance for exam malpractice, Kenya Data Protection Act compliance.',
+        file: 'HITECH_Student_Handbook.txt',
+        body: 'HI-TECH COLLEGE ACADEMIC CODE: 75% minimum class attendance, full fee clearance prior to final examinations, zero tolerance for academic malpractice, Kenya Data Protection Act compliance.',
       },
     ];
 
-    const filteredUploads = state.uploadedDocuments.filter(
+    const filteredDocs = dmsDocuments.filter(
       (d) =>
         !docSearch.trim() ||
-        d.docType.toLowerCase().includes(docSearch.toLowerCase()) ||
-        d.fileName.toLowerCase().includes(docSearch.toLowerCase())
+        d.title.toLowerCase().includes(docSearch.toLowerCase()) ||
+        d.category.toLowerCase().includes(docSearch.toLowerCase()) ||
+        (d.fileName ?? '').toLowerCase().includes(docSearch.toLowerCase())
     );
 
     return (
       <div className="space-y-5">
         {SectionShellHeader(
-          <PortalButton
-            onClick={() => {
-              setReplaceDocId(null);
-              setShowDocUpload((v) => !v);
-            }}
-          >
-            <UploadCloud size={15} /> {showDocUpload ? 'Close Legacy Form' : 'Quick Registry Upload'}
+          <PortalButton onClick={() => setShowDocUpload((v) => !v)}>
+            <UploadCloud size={15} /> {showDocUpload ? 'Close Upload Form' : 'Quick Registry Upload'}
           </PortalButton>
         )}
 
@@ -1774,30 +2110,43 @@ export default function StudentSubPages({
 
         {showDocUpload && (
           <PortalCard
-            title={replaceDocId ? 'Replace Verification Document' : 'Upload Admission / Compliance Document'}
-            description="PDF, JPG, PNG, or DOCX evidence forwarded directly to the Registrar verification queue."
+            title="Upload Admission / Compliance Document"
+            description="PDF, JPG, PNG, or DOCX evidence stored directly in the institutional DMS."
           >
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                const res = studentPortalService.uploadOrReplaceDocument(
-                  replaceDocId,
-                  uploadDocType,
-                  uploadFileName,
-                  uploadFileSize
-                );
-                if (!res.ok) return onNotify('err', res.error ?? 'Upload failed');
-                onNotify(
-                  'ok',
-                  replaceDocId
-                    ? `Document "${uploadFileName}" replaced and queued for Registrar audit.`
-                    : `Document "${uploadFileName}" uploaded successfully.`
-                );
-                setUploadFileName('');
-                setUploadFileSize(undefined);
-                setReplaceDocId(null);
-                setShowDocUpload(false);
-                onRefresh();
+                if (!uploadFile) return onNotify('err', 'Please choose a file to upload.');
+                setUploadingDoc(true);
+                try {
+                  const contentBase64 = await fileToBase64(uploadFile);
+                  await apiJson('/api/documents/upload', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      title: uploadTitle.trim() || uploadFile.name,
+                      fileName: uploadFile.name,
+                      mimeType: uploadFile.type || 'application/pdf',
+                      sizeBytes: uploadFile.size,
+                      contentBase64,
+                      category: uploadDocType,
+                      recipientLabel: 'Academic Registrar',
+                      description: `Student compliance upload by ${regNo}`,
+                      moduleKey: 'STUDENT',
+                      relatedEntityType: 'STUDENT_VERIFICATION',
+                      relatedEntityId: sisProfile?.id,
+                      submitNow: true,
+                    }),
+                  });
+                  onNotify('ok', `Document "${uploadFile.name}" uploaded successfully.`);
+                  setUploadFile(null);
+                  setUploadTitle('');
+                  setShowDocUpload(false);
+                  await loadSectionData();
+                } catch (err) {
+                  onNotify('err', err instanceof Error ? err.message : 'Upload failed.');
+                } finally {
+                  setUploadingDoc(false);
+                }
               }}
               className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs"
             >
@@ -1811,11 +2160,25 @@ export default function StudentSubPages({
                   onChange={(e) => setUploadDocType(e.target.value)}
                   className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
                 >
-                  <option value="KCSE Result Slip / Certificate">KCSE Result Slip / Certificate</option>
-                  <option value="National ID / Birth Certificate">National ID / Birth Certificate</option>
-                  <option value="Medical & Insurance Fitness Form">Medical &amp; Insurance Fitness Form</option>
-                  <option value="Industrial Attachment Insurance Letter">Attachment Insurance Letter</option>
+                  <option value="ADMISSION_VERIFICATION">KCSE / Admission Evidence</option>
+                  <option value="IDENTIFICATION_COPY">National ID / Birth Certificate</option>
+                  <option value="MEDICAL_CLEARANCE">Medical &amp; Fitness Form</option>
+                  <option value="OTHER">General Compliance Document</option>
                 </select>
+              </div>
+              <div>
+                <label htmlFor="doc-title-input" className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Document Title
+                </label>
+                <input
+                  id="doc-title-input"
+                  type="text"
+                  required
+                  placeholder="e.g. Certified KCSE Result Slip"
+                  value={uploadTitle}
+                  onChange={(e) => setUploadTitle(e.target.value)}
+                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+                />
               </div>
               <div>
                 <label htmlFor="doc-file-picker" className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -1825,43 +2188,20 @@ export default function StudentSubPages({
                   id="doc-file-picker"
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.txt"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
-                    const sizeLabel =
-                      f.size >= 1024 * 1024
-                        ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-                        : `${Math.max(1, Math.round(f.size / 1024))} KB`;
-                    setUploadFileName(f.name);
-                    setUploadFileSize(sizeLabel);
-                  }}
+                  onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#092c60] file:text-white file:text-xs file:font-semibold"
                 />
               </div>
-              <div>
-                <label htmlFor="doc-file-ref" className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  File Name / Reference
-                </label>
-                <input
-                  id="doc-file-ref"
-                  type="text"
-                  required
-                  placeholder="e.g. KCSE_Certified_Slip_2026.pdf"
-                  value={uploadFileName}
-                  onChange={(e) => setUploadFileName(e.target.value)}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono"
-                />
-              </div>
-              <PortalButton type="submit">
-                <UploadCloud size={15} /> {replaceDocId ? 'Submit Replacement' : 'Submit to Registrar'}
+              <PortalButton type="submit" disabled={uploadingDoc}>
+                <UploadCloud size={15} /> {uploadingDoc ? 'Uploading...' : 'Submit to Registrar'}
               </PortalButton>
             </form>
           </PortalCard>
         )}
 
         <PortalCard
-          title="Official Certified College Downloads"
-          description="Instant official records signed for your academic registration."
+          title="Official Student Record Summaries"
+          description="Download verified summaries built directly from your live academic and financial records."
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {officialDocs.map((doc) => (
@@ -1891,28 +2231,21 @@ export default function StudentSubPages({
         </PortalCard>
 
         <PortalCard
-          title="Uploaded Admission & Verification Documents"
-          description="Monitor Registrar verification status, download copies, or replace outdated files."
+          title="Submitted Verification &amp; DMS Documents"
+          description="Monitor Registrar review status and download copies."
         >
           <PortalToolbar
             search={docSearch}
             onSearch={setDocSearch}
-            placeholder="Filter uploaded documents by type or filename..."
+            placeholder="Filter documents by title, category, or filename..."
             isRefreshing={docsRefreshing}
-            onRefresh={() => {
+            onRefresh={async () => {
               setDocsRefreshing(true);
-              window.setTimeout(() => {
-                setDocsRefreshing(false);
-                onRefresh();
-                onNotify('ok', 'Verification document queue synchronized.');
-              }, 320);
+              await loadSectionData();
+              setDocsRefreshing(false);
+              onNotify('ok', 'Verification document queue synchronized.');
             }}
-            onAdd={() => {
-              setReplaceDocId(null);
-              setUploadFileName('');
-              setUploadFileSize(undefined);
-              setShowDocUpload(true);
-            }}
+            onAdd={() => setShowDocUpload(true)}
             addLabel="Upload Document"
           />
 
@@ -1923,54 +2256,52 @@ export default function StudentSubPages({
               showMeta
               label="Refreshing verification documents..."
             />
-          ) : filteredUploads.length === 0 ? (
+          ) : filteredDocs.length === 0 ? (
             <PortalEmptyState
               title="No matching documents found"
-              description="Try clearing your search filter or upload a required compliance file."
+              description="Try clearing your search filter or upload a compliance file."
               actionLabel="Upload New Document"
               onAction={() => setShowDocUpload(true)}
             />
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-              {filteredUploads.map((ud) => (
+              {filteredDocs.map((ud) => (
                 <div
                   key={ud.id}
                   className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-0.5 min-w-0">
                     <strong className="text-sm text-slate-900 dark:text-slate-100 block truncate">
-                      {ud.docType}
+                      {ud.title}
                     </strong>
                     <p className="font-mono text-slate-600 dark:text-slate-300">
-                      {ud.fileName}
-                      {ud.fileSize ? ` (${ud.fileSize})` : ''} · Uploaded {ud.uploadedAt} · {ud.verifiedBy}
+                      {ud.referenceNumber} · {ud.category}
+                      {ud.issuedAt ? ` · ${new Date(ud.issuedAt).toLocaleDateString()}` : ''}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <PortalStatus status={ud.verificationStatus} />
+                    <PortalStatus status={ud.status} />
                     <PortalButton
                       variant="secondary"
-                      onClick={() => {
-                        downloadStudentDocument(
-                          ud.fileName.endsWith('.txt') ? ud.fileName : `${ud.fileName}.txt`,
-                          `HI-TECH COLLEGE VERIFICATION DOCUMENT RECORD\nStudent: ${profile.fullName} (${regNo})\nDocument Type: ${ud.docType}\nFile Name: ${ud.fileName}\nUploaded: ${ud.uploadedAt}\nStatus: ${ud.verificationStatus}\nVerified By: ${ud.verifiedBy}\n`
-                        );
-                        onNotify('ok', `Downloaded record for ${ud.fileName}.`);
+                      onClick={async () => {
+                        try {
+                          const signed = await apiJson<{ downloadUrl?: string }>(
+                            `/api/documents/${encodeURIComponent(ud.id)}/download-url`
+                          );
+                          if (signed.downloadUrl && typeof window !== 'undefined') {
+                            window.location.assign(signed.downloadUrl);
+                            return;
+                          }
+                          downloadStudentDocument(
+                            `${ud.referenceNumber}.txt`,
+                            `${ud.title}\nReference: ${ud.referenceNumber}\nCategory: ${ud.category}\nStatus: ${ud.status}\n`
+                          );
+                        } catch (err) {
+                          onNotify('err', err instanceof Error ? err.message : 'Download unavailable.');
+                        }
                       }}
                     >
                       <Download size={13} /> Download
-                    </PortalButton>
-                    <PortalButton
-                      variant="secondary"
-                      onClick={() => {
-                        setReplaceDocId(ud.id);
-                        setUploadDocType(ud.docType);
-                        setUploadFileName(ud.fileName);
-                        setUploadFileSize(ud.fileSize);
-                        setShowDocUpload(true);
-                      }}
-                    >
-                      Replace
                     </PortalButton>
                   </div>
                 </div>
@@ -1982,12 +2313,20 @@ export default function StudentSubPages({
     );
   }
 
-  // 11. STUDENT SUPPORT, LECTURER MESSAGING & HOSTELS/WELFARE
+  // 11. STUDENT SUPPORT, LECTURER INQUIRIES & HOSTELS/WELFARE
   if (activeSection === 'support') {
-    const myTickets = aiSupportCentreService.getState().tickets.filter((t) => t.requesterUserId === 'stu-001');
-    const myHostelApps = hostelsState.applications.filter((a) => a.studentRegNo === regNo);
-    const myAllocs = hostelsState.allocations.filter((a) => a.studentRegNo === regNo);
-    const myWelfare = hostelsState.supportRequests.filter((w) => w.studentRegNo === regNo);
+    const studentHostels = hostelsState.hostels.filter(
+      (h) => h.active && h.occupancyPolicy !== 'STAFF_ONLY'
+    );
+    const enrolledUnits =
+      officialUnitsData?.registrations?.flatMap((r) => r.units) ??
+      sisData?.registeredUnits ??
+      [];
+    const lecturerMessages = supportTickets.filter(
+      (t) =>
+        t.subject.startsWith('[Lecturer Inquiry') ||
+        t.category === 'EXAMS_RESULTS'
+    );
 
     return (
       <div className="space-y-5">
@@ -2032,25 +2371,30 @@ export default function StudentSubPages({
         {supportTab === 'tickets' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                const res = aiSupportCentreService.createSupportTicket({
-                  role: 'STUDENT',
-                  category: ticketForm.category,
-                  subject: ticketForm.subject,
-                  description: ticketForm.description,
-                });
-                if (!res.ok) return onNotify('err', res.error ?? 'Could not create ticket');
-                setTicketForm({ ...ticketForm, subject: '', description: '' });
-                onNotify('ok', `Support ticket ${res.ticketRef} created cleanly.`);
-                onRefresh();
+                try {
+                  const created = await apiJson<SupportTicket>('/api/support/tickets', {
+                    method: 'POST',
+                    body: JSON.stringify(ticketForm),
+                  });
+                  setTicketForm({ ...ticketForm, subject: '', description: '' });
+                  onNotify('ok', `Support ticket ${created.ticketRef} created.`);
+                  await loadSectionData();
+                } catch (err) {
+                  onNotify('err', err instanceof Error ? err.message : 'Could not create ticket.');
+                }
               }}
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs"
             >
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Raise Student Helpdesk Ticket</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Raise Student Helpdesk Ticket
+              </h3>
               <select
                 value={ticketForm.category}
-                onChange={(e) => setTicketForm({ ...ticketForm, category: e.target.value as SupportTicketCategory })}
+                onChange={(e) =>
+                  setTicketForm({ ...ticketForm, category: e.target.value as SupportTicketCategory })
+                }
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
               >
                 <option value="EXAMS_RESULTS">Examinations, CATs &amp; Results</option>
@@ -2083,17 +2427,28 @@ export default function StudentSubPages({
             </form>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">My Active Support Tickets ({myTickets.length})</h3>
-              {myTickets.map((t) => (
-                <div key={t.id} className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
-                  <div className="flex justify-between font-mono text-slate-600 dark:text-slate-300">
-                    <span className="font-bold text-[#092c60] dark:text-blue-300">{t.ticketRef}</span>
-                    <span>{t.status} · Priority {t.priority}</span>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                My Support Tickets ({supportTickets.length})
+              </h3>
+              {supportTickets.length === 0 ? (
+                <p className="text-slate-500 dark:text-slate-400">
+                  No helpdesk tickets opened yet.
+                </p>
+              ) : (
+                supportTickets.map((t) => (
+                  <div
+                    key={t.id}
+                    className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1"
+                  >
+                    <div className="flex justify-between font-mono text-slate-600 dark:text-slate-300">
+                      <span className="font-bold text-[#092c60] dark:text-blue-300">{t.ticketRef}</span>
+                      <span>{t.status} · Priority {t.priority}</span>
+                    </div>
+                    <strong className="text-slate-900 dark:text-slate-100 block">{t.subject}</strong>
+                    <p className="text-slate-600 dark:text-slate-300">{t.description}</p>
                   </div>
-                  <strong className="text-slate-900 dark:text-slate-100 block">{t.subject}</strong>
-                  <p className="text-slate-600 dark:text-slate-300">{t.description}</p>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         )}
@@ -2101,27 +2456,44 @@ export default function StudentSubPages({
         {supportTab === 'lecturers' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                const res = studentPortalService.sendLecturerMessage(msgForm.unitCode, msgForm.subject, msgForm.body);
-                if (!res.ok) return onNotify('err', res.error ?? 'Could not send message');
-                setMsgForm({ ...msgForm, subject: '', body: '' });
-                onNotify('ok', `Message sent to ${msgForm.unitCode} lecturer.`);
-                onRefresh();
+                try {
+                  const unitPrefix = msgForm.unitCode ? `[Lecturer Inquiry · ${msgForm.unitCode}] ` : '[Lecturer Inquiry] ';
+                  await apiJson('/api/support/tickets', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      category: 'EXAMS_RESULTS',
+                      subject: `${unitPrefix}${msgForm.subject}`,
+                      description: msgForm.body,
+                    }),
+                  });
+                  setMsgForm({ ...msgForm, subject: '', body: '' });
+                  onNotify('ok', `Academic inquiry submitted for ${msgForm.unitCode || 'lecturer review'}.`);
+                  await loadSectionData();
+                } catch (err) {
+                  onNotify('err', err instanceof Error ? err.message : 'Could not send message.');
+                }
               }}
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs"
             >
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Message Unit Lecturer</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Message Academic Unit Desk
+              </h3>
               <select
                 value={msgForm.unitCode}
                 onChange={(e) => setMsgForm({ ...msgForm, unitCode: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
               >
-                {state.units.map((u) => (
-                  <option key={u.code} value={u.code}>
-                    {u.code} — {u.lecturerName}
-                  </option>
-                ))}
+                {enrolledUnits.length === 0 ? (
+                  <option value="">General Academic Department</option>
+                ) : (
+                  enrolledUnits.map((u) => (
+                    <option key={u.code} value={u.code}>
+                      {u.code} — {u.title}
+                    </option>
+                  ))
+                )}
               </select>
               <input
                 type="text"
@@ -2148,18 +2520,22 @@ export default function StudentSubPages({
             </form>
 
             <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-              {state.messages.map((m) => (
-                <div key={m.id} className="p-4 space-y-1 text-xs">
-                  <div className="flex justify-between font-mono text-slate-600 dark:text-slate-300">
-                    <span>
-                      {m.direction === 'OUTBOUND' ? `To ${m.recipientName}` : `From ${m.recipientName}`} · {m.unitCode}
-                    </span>
-                    <span>{new Date(m.sentAt).toLocaleDateString()}</span>
-                  </div>
-                  <strong className="text-sm text-slate-900 dark:text-slate-100 block">{m.subject}</strong>
-                  <p className="text-slate-600 dark:text-slate-300">{m.body}</p>
+              {lecturerMessages.length === 0 ? (
+                <div className="p-5 text-xs text-slate-500 dark:text-slate-400">
+                  No academic inquiries sent yet.
                 </div>
-              ))}
+              ) : (
+                lecturerMessages.map((m) => (
+                  <div key={m.id} className="p-4 space-y-1 text-xs">
+                    <div className="flex justify-between font-mono text-slate-600 dark:text-slate-300">
+                      <span>{m.ticketRef} · {m.status}</span>
+                      <span>{new Date(m.createdAt).toLocaleDateString()}</span>
+                    </div>
+                    <strong className="text-sm text-slate-900 dark:text-slate-100 block">{m.subject}</strong>
+                    <p className="text-slate-600 dark:text-slate-300">{m.description}</p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}
@@ -2167,47 +2543,62 @@ export default function StudentSubPages({
         {supportTab === 'welfare' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                const res = hostelsService.submitApplication({
-                  studentRegNo: regNo,
-                  studentName: profile.fullName,
-                  branch: profile.campus,
-                  hostelId: hostelApp.hostelId,
-                  startDate: hostelApp.startDate,
-                  endDate: hostelApp.endDate,
-                  reason: hostelApp.reason,
-                });
-                if (!res.ok) return onNotify('err', res.error ?? 'Application rejected');
-                setHostelApp({ ...hostelApp, reason: '' });
-                onNotify('ok', 'Hostel accommodation application submitted cleanly.');
-                onRefresh();
+                if (!hostelApp.hostelId) {
+                  return onNotify('err', 'No active hostel block selected.');
+                }
+                try {
+                  await apiJson('/api/hostels/applications', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      hostelId: hostelApp.hostelId,
+                      branch: studentCampus,
+                      startDate: hostelApp.startDate || undefined,
+                      endDate: hostelApp.endDate || undefined,
+                      reason: hostelApp.reason,
+                    }),
+                  });
+                  setHostelApp((prev) => ({ ...prev, reason: '' }));
+                  onNotify('ok', 'Hostel accommodation application submitted.');
+                  await loadSectionData();
+                } catch (err) {
+                  onNotify('err', err instanceof Error ? err.message : 'Application failed.');
+                }
               }}
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs"
             >
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Apply for Campus Accommodation</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Apply for Campus Accommodation
+              </h3>
               <select
                 value={hostelApp.hostelId}
                 onChange={(e) => setHostelApp({ ...hostelApp, hostelId: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
               >
-                {studentHostels.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.name} ({h.branch} · {h.occupancyPolicy})
-                  </option>
-                ))}
+                {studentHostels.length === 0 ? (
+                  <option value="">No hostels available</option>
+                ) : (
+                  studentHostels.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name} ({h.branch} · {h.occupancyPolicy})
+                    </option>
+                  ))
+                )}
               </select>
               <div className="grid grid-cols-2 gap-2.5">
                 <input
                   type="date"
                   value={hostelApp.startDate}
                   onChange={(e) => setHostelApp({ ...hostelApp, startDate: e.target.value })}
+                  aria-label="Accommodation start date"
                   className="px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg font-mono"
                 />
                 <input
                   type="date"
                   value={hostelApp.endDate}
                   onChange={(e) => setHostelApp({ ...hostelApp, endDate: e.target.value })}
+                  aria-label="Accommodation end date"
                   className="px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg font-mono"
                 />
               </div>
@@ -2219,27 +2610,40 @@ export default function StudentSubPages({
                 onChange={(e) => setHostelApp({ ...hostelApp, reason: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
               />
-              <button type="submit" className="px-4 py-2 bg-[#092c60] text-white font-semibold rounded-lg">
+              <button
+                type="submit"
+                disabled={studentHostels.length === 0}
+                className="px-4 py-2 bg-[#092c60] text-white font-semibold rounded-lg disabled:opacity-50"
+              >
                 Submit Hostel Application
               </button>
 
-              {(myAllocs.length > 0 || myHostelApps.length > 0) && (
+              {(hostelsState.allocations.length > 0 || hostelsState.applications.length > 0) && (
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                  {myAllocs.map((al) => {
+                  {hostelsState.allocations.map((al) => {
                     const hostel = hostelsState.hostels.find((h) => h.id === al.hostelId);
                     const room = hostelsState.rooms.find((r) => r.id === al.roomId);
                     const bed = hostelsState.beds.find((b) => b.id === al.bedId);
                     return (
-                      <div key={al.id} className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200">
+                      <div
+                        key={al.id}
+                        className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
+                      >
                         <strong>
-                          {hostel?.name ?? al.hostelId} · Room {room?.roomCode ?? al.roomId} · Bed {bed?.bedCode ?? al.bedId}
+                          {hostel?.name ?? al.hostelId} · Room {room?.roomCode ?? al.roomId} · Bed{' '}
+                          {bed?.bedCode ?? al.bedId}
                         </strong>
-                        <span className="block font-mono text-[11px]">{al.status} · {al.startDate} to {al.endDate}</span>
+                        <span className="block font-mono text-[11px]">
+                          {al.status} · {al.startDate} to {al.endDate}
+                        </span>
                       </div>
                     );
                   })}
-                  {myHostelApps.map((ap) => (
-                    <div key={ap.id} className="flex justify-between py-1 font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                  {hostelsState.applications.map((ap) => (
+                    <div
+                      key={ap.id}
+                      className="flex justify-between py-1 font-mono text-[11px] text-slate-700 dark:text-slate-200"
+                    >
                       <span>{ap.reference}</span>
                       <span className="text-[#0866d7] dark:text-blue-400 font-bold">{ap.status}</span>
                     </div>
@@ -2249,27 +2653,35 @@ export default function StudentSubPages({
             </form>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                hostelsService.submitSupportRequest({
-                  studentRegNo: regNo,
-                  studentName: profile.fullName,
-                  branch: profile.campus,
-                  category: welfareForm.category,
-                  explicitSensitive: true,
-                  subject: welfareForm.subject,
-                  description: welfareForm.description,
-                });
-                setWelfareForm({ ...welfareForm, subject: '', description: '' });
-                onNotify('ok', 'Confidential welfare request sent to Student Services.');
-                onRefresh();
+                try {
+                  await apiJson('/api/hostels/support-cases', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      category: welfareForm.category,
+                      restricted: true,
+                      subject: welfareForm.subject,
+                      description: welfareForm.description,
+                    }),
+                  });
+                  setWelfareForm({ ...welfareForm, subject: '', description: '' });
+                  onNotify('ok', 'Confidential welfare request sent to Student Services.');
+                  await loadSectionData();
+                } catch (err) {
+                  onNotify('err', err instanceof Error ? err.message : 'Submission failed.');
+                }
               }}
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs"
             >
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Confidential Counselling &amp; Welfare</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Confidential Counselling &amp; Welfare
+              </h3>
               <select
                 value={welfareForm.category}
-                onChange={(e) => setWelfareForm({ ...welfareForm, category: e.target.value as SupportRequestCategory })}
+                onChange={(e) =>
+                  setWelfareForm({ ...welfareForm, category: e.target.value as SupportRequestCategory })
+                }
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg"
               >
                 <option value="COUNSELLING">Confidential Counselling Appointment</option>
@@ -2298,10 +2710,13 @@ export default function StudentSubPages({
                 Submit Confidential Request
               </button>
 
-              {myWelfare.length > 0 && (
+              {hostelsState.supportRequests.length > 0 && (
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                  {myWelfare.map((w) => (
-                    <div key={w.id} className="flex justify-between font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                  {hostelsState.supportRequests.map((w) => (
+                    <div
+                      key={w.id}
+                      className="flex justify-between font-mono text-[11px] text-slate-700 dark:text-slate-200"
+                    >
                       <span>{w.caseRef} · {w.subject}</span>
                       <span className="font-bold text-[#092c60] dark:text-blue-300">{w.status}</span>
                     </div>
@@ -2357,18 +2772,20 @@ export default function StudentSubPages({
       <div className="space-y-5">
         {SectionShellHeader(
           <div className="flex flex-wrap items-center gap-2">
-            <PortalButton
-              variant="secondary"
-              onClick={() => triggerSectionSync('notifications', 'Notifications feed synchronized.')}
-            >
+            <PortalButton variant="secondary" onClick={() => void loadSectionData()}>
               <RefreshCw size={14} /> Refresh
             </PortalButton>
             <button
               type="button"
-              onClick={() => {
-                engagementService.markAllRead();
-                onNotify('ok', 'All notifications marked read.');
-                onRefresh();
+              onClick={async () => {
+                try {
+                  await apiJson('/api/notifications/read-all', { method: 'POST' });
+                  onNotify('ok', 'All notifications marked read.');
+                  await loadSectionData();
+                  onRefresh();
+                } catch (err) {
+                  onNotify('err', err instanceof Error ? err.message : 'Unable to mark read.');
+                }
               }}
               className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
             >
@@ -2376,65 +2793,91 @@ export default function StudentSubPages({
             </button>
           </div>
         )}
+
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-          {engState.notifications.map((n) => {
-            const targetSection = getNotificationTarget(n.category, n.title);
-            return (
-              <div key={n.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
-                <div>
-                  <p className="font-mono text-slate-600 dark:text-slate-300">
-                    <span className="font-bold text-[#1769AA] dark:text-blue-400">{n.category}</span> ·{' '}
-                    {new Date(n.createdAt).toLocaleString()}
-                  </p>
-                  <strong
-                    className={`block mt-0.5 text-sm ${
-                      n.read ? 'text-slate-700 dark:text-slate-200' : 'text-slate-900 dark:text-white'
-                    }`}
-                  >
-                    {n.title}
-                  </strong>
-                  <p className="text-slate-600 dark:text-slate-300 mt-0.5">{n.message}</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      engagementService.markNotificationRead(n.id);
-                      onRefresh();
-                      onNavigate(targetSection);
-                    }}
-                    className="px-3 py-1.5 bg-[#102D50] hover:bg-[#1769AA] text-white rounded-lg font-semibold whitespace-nowrap"
-                  >
-                    Open Section
-                  </button>
-                  {!n.read && (
+          {sectionLoading ? (
+            <div className="p-4">
+              <SkeletonCardList items={3} columns={1} showMeta showAction={false} label="Loading notifications..." />
+            </div>
+          ) : notificationsList.length === 0 ? (
+            <div className="p-6">
+              <PortalEmptyState
+                title="No notifications yet"
+                description="Academic updates, financial receipts, and registry notices appear here."
+              />
+            </div>
+          ) : (
+            notificationsList.map((n) => {
+              const targetSection = getNotificationTarget(n.category, n.title);
+              const isRead = Boolean(n.readAt);
+              return (
+                <div
+                  key={n.id}
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+                >
+                  <div>
+                    <p className="font-mono text-slate-600 dark:text-slate-300">
+                      <span className="font-bold text-[#1769AA] dark:text-blue-400">{n.category}</span> ·{' '}
+                      {new Date(n.createdAt).toLocaleString()}
+                    </p>
+                    <strong
+                      className={`block mt-0.5 text-sm ${
+                        isRead ? 'text-slate-700 dark:text-slate-200' : 'text-slate-900 dark:text-white'
+                      }`}
+                    >
+                      {n.title}
+                    </strong>
+                    <p className="text-slate-600 dark:text-slate-300 mt-0.5">{n.message}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => {
-                        engagementService.markNotificationRead(n.id);
-                        onRefresh();
+                      onClick={async () => {
+                        if (!isRead) {
+                          await apiJson(`/api/notifications/${encodeURIComponent(n.id)}/read`, {
+                            method: 'POST',
+                          }).catch(() => null);
+                        }
+                        onNavigate(targetSection);
                       }}
-                      className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg font-semibold whitespace-nowrap"
+                      className="px-3 py-1.5 bg-[#102D50] hover:bg-[#1769AA] text-white rounded-lg font-semibold whitespace-nowrap"
                     >
-                      Mark Read
+                      Open Section
                     </button>
-                  )}
+                    {!isRead && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await apiJson(`/api/notifications/${encodeURIComponent(n.id)}/read`, {
+                            method: 'POST',
+                          }).catch(() => null);
+                          await loadSectionData();
+                          onRefresh();
+                        }}
+                        className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg font-semibold whitespace-nowrap"
+                      >
+                        Mark Read
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </div>
     );
   }
 
-  // 13. SETTINGS, APPEARANCE, GUARDIAN LINKING & AUDIT LOG
+  // 13. SETTINGS, APPEARANCE, PASSWORD & GUARDIAN LINKING
   if (activeSection === 'settings') {
+    const guardians = sisData?.guardians ?? [];
+    const securityEvents = securityStatus?.recentEvents ?? [];
+
     return (
       <div className="space-y-5">
         {SectionShellHeader()}
 
-        {/* Appearance Theme, Text Scale & Motion Card */}
         <PortalCard
           title="Portal Appearance & Accessibility"
           description="Switch cleanly between Light and Dark themes, adjust reading text scale, or reduce motion animations across all modules."
@@ -2543,65 +2986,64 @@ export default function StudentSubPages({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ShieldCheck size={16} className="text-[#1769AA] dark:text-blue-400" /> Account Security &amp; Alerts
+              <ShieldCheck size={16} className="text-[#1769AA] dark:text-blue-400" /> Password &amp; Session Security
             </h3>
 
-            <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
-              <span>
-                <strong className="block text-slate-900 dark:text-white">Multi-Factor Verification (MFA)</strong>
-                <span className="text-slate-600 dark:text-slate-300">
-                  Require OTP code when downloading transcripts or altering contacts
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                checked={state.contact.mfaEnabled}
-                onChange={(e) => {
-                  studentPortalService.updateSecurityFlags({ mfaEnabled: e.target.checked });
-                  onNotify('ok', `MFA verification ${e.target.checked ? 'enabled' : 'disabled'}.`);
-                  onRefresh();
-                }}
-              />
-            </label>
-
-            <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
-              <span>
-                <strong className="block text-slate-900 dark:text-white">SMS Examination &amp; Fee Alerts</strong>
-                <span className="text-slate-600 dark:text-slate-300">
-                  Send instant transactional alerts to {state.contact.phoneNumber}
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                checked={state.contact.smsAlertsEnabled}
-                onChange={(e) => {
-                  studentPortalService.updateSecurityFlags({ smsAlertsEnabled: e.target.checked });
-                  onRefresh();
-                }}
-              />
-            </label>
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">Email Verification</span>
+                <strong className="text-slate-900 dark:text-white">
+                  {securityStatus?.emailVerified ? 'Verified' : 'Pending / Unverified'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">MFA Status</span>
+                <strong className="text-slate-900 dark:text-white">
+                  {securityStatus?.mfaEnabled ? 'Enabled' : 'Standard Password'}
+                </strong>
+              </div>
+            </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 if (newPassword.length < 8) {
-                  return onNotify('err', 'Password must be at least 8 characters long.');
+                  return onNotify('err', 'New password must be at least 8 characters long.');
                 }
-                studentPortalService.updateSecurityFlags({ passwordRotated: true });
-                setNewPassword('');
-                onNotify('ok', 'Portal password updated and recorded in your security audit history.');
-                onRefresh();
+                try {
+                  await apiJson('/api/auth/password/change', {
+                    method: 'POST',
+                    body: JSON.stringify({ currentPassword, newPassword }),
+                  });
+                  setCurrentPassword('');
+                  setNewPassword('');
+                  onNotify('ok', 'Portal password updated cleanly.');
+                  await loadSectionData();
+                } catch (err) {
+                  onNotify('err', err instanceof Error ? err.message : 'Password change failed.');
+                }
               }}
-              className="flex gap-2 pt-1"
+              className="space-y-2.5 pt-1"
             >
               <input
                 type="password"
-                placeholder="New password (min 8 chars)"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="flex-1 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+                required
+                placeholder="Current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
               />
-              <PortalButton type="submit">Rotate Password</PortalButton>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  required
+                  placeholder="New password (min 8 chars)"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="flex-1 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+                />
+                <PortalButton type="submit">Update Password</PortalButton>
+              </div>
             </form>
           </div>
 
@@ -2609,122 +3051,180 @@ export default function StudentSubPages({
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Users size={16} className="text-[#1769AA] dark:text-blue-400" /> Student-Authorized Guardian Access
             </h3>
-            <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
-              <span>
-                <strong className="block text-slate-900 dark:text-white">Allow Parent / Guardian Portal Access</strong>
-                <span className="text-slate-600 dark:text-slate-300">
-                  1-year consent window · revocable anytime by student
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                checked={engState.studentGuardianSharingEnabled}
-                onChange={(e) => {
-                  engagementService.setGuardianConsentEnabled(e.target.checked);
-                  onNotify('ok', `Guardian consent ${e.target.checked ? 'enabled' : 'revoked'}.`);
-                  onRefresh();
-                }}
-              />
-            </label>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                const res = engagementService.inviteGuardian(guardianEmail, ['FEES', 'ACADEMICS', 'ATTENDANCE']);
-                if (!res.ok) return onNotify('err', res.error ?? 'Could not send invite');
-                setGuardianEmail('');
-                onNotify('ok', 'One-time guardian invite sent.');
-                onRefresh();
+                if (!sisProfile) return onNotify('err', 'Student master profile unavailable.');
+                try {
+                  await apiJson(`/api/sis/students/${encodeURIComponent(sisProfile.id)}/guardians`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      fullName: guardianForm.fullName,
+                      relationship: guardianForm.relationship,
+                      phoneNumber: guardianForm.phoneNumber,
+                      email: guardianForm.email,
+                      portalAccess: true,
+                    }),
+                  });
+                  setGuardianForm({
+                    fullName: '',
+                    relationship: 'Parent / Guardian',
+                    phoneNumber: '',
+                    email: '',
+                  });
+                  onNotify('ok', 'Guardian linked and portal consent granted.');
+                  await loadSectionData();
+                } catch (err) {
+                  onNotify('err', err instanceof Error ? err.message : 'Could not link guardian.');
+                }
               }}
-              className="flex gap-2"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2"
             >
+              <input
+                type="text"
+                required
+                placeholder="Guardian full name"
+                value={guardianForm.fullName}
+                onChange={(e) => setGuardianForm({ ...guardianForm, fullName: e.target.value })}
+                className="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+              />
               <input
                 type="email"
                 required
-                placeholder="guardian.email@example.co.ke"
-                value={guardianEmail}
-                onChange={(e) => setGuardianEmail(e.target.value)}
-                className="flex-1 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+                placeholder="guardian.email@example.com"
+                value={guardianForm.email}
+                onChange={(e) => setGuardianForm({ ...guardianForm, email: e.target.value })}
+                className="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
               />
-              <PortalButton type="submit">Invite Guardian</PortalButton>
+              <input
+                type="text"
+                required
+                placeholder="Guardian phone"
+                value={guardianForm.phoneNumber}
+                onChange={(e) => setGuardianForm({ ...guardianForm, phoneNumber: e.target.value })}
+                className="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono"
+              />
+              <PortalButton type="submit">Link Guardian</PortalButton>
             </form>
 
             <div className="space-y-1.5">
-              {engState.guardianLinks.map((lnk) => (
-                <div
-                  key={lnk.id}
-                  className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between"
-                >
-                  <span>
-                    <strong className="text-slate-900 dark:text-white">{lnk.parentName}</strong> ({lnk.status})
-                  </span>
-                  {lnk.status === 'ACTIVE' && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setRevokeGuardianTarget({ id: lnk.id, parentName: lnk.parentName })
-                      }
-                      className="text-red-600 dark:text-red-400 font-semibold hover:underline"
+              {guardians.length === 0 ? (
+                <p className="text-slate-500 dark:text-slate-400">
+                  No guardians linked to your portal access yet.
+                </p>
+              ) : (
+                guardians.map((g) => {
+                  const hasConsent = g.consentPref ? Boolean(g.consentPref.portalAccess) : g.portalAccess;
+                  return (
+                    <div
+                      key={g.id}
+                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between"
                     >
-                      Revoke
-                    </button>
-                  )}
-                </div>
-              ))}
+                      <span>
+                        <strong className="text-slate-900 dark:text-white">{g.fullName}</strong> ({g.relationship} ·{' '}
+                        {hasConsent ? 'Active Access' : 'Revoked'})
+                      </span>
+                      {hasConsent ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRevokeGuardianTarget({ id: g.id, parentName: g.fullName })
+                          }
+                          className="text-red-600 dark:text-red-400 font-semibold hover:underline"
+                        >
+                          Revoke
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!sisProfile) return;
+                            await apiJson(
+                              `/api/sis/students/${encodeURIComponent(sisProfile.id)}/guardians/${encodeURIComponent(g.id)}/consent`,
+                              {
+                                method: 'PATCH',
+                                body: JSON.stringify({
+                                  portalAccess: true,
+                                  canViewAttendance: true,
+                                  canViewFees: true,
+                                  canViewResults: true,
+                                  canReceiveNotices: true,
+                                  guardianName: g.fullName,
+                                }),
+                              }
+                            ).catch(() => null);
+                            await loadSectionData();
+                          }}
+                          className="text-[#1769AA] dark:text-blue-400 font-semibold hover:underline"
+                        >
+                          Restore Access
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Lock size={15} className="text-[#1769AA] dark:text-blue-400" /> Student Security Audit History
+            <Lock size={15} className="text-[#1769AA] dark:text-blue-400" /> Account Security Events
           </h3>
-          <div className="space-y-1.5 max-h-52 overflow-y-auto text-xs font-mono">
-            {state.auditLog.map((ev) => (
-              <div
-                key={ev.id}
-                className="py-1.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap gap-2 text-slate-600 dark:text-slate-300"
-              >
-                <span className="text-slate-600 dark:text-slate-300 tabular-nums">{new Date(ev.timestampIso).toLocaleTimeString()}</span>
-                <span className="font-bold text-[#102D50] dark:text-blue-400">{ev.module}</span>
-                <span className="text-slate-800 dark:text-slate-100">{ev.action}</span>
-                <span>— {ev.detail}</span>
-              </div>
-            ))}
-          </div>
+          {securityEvents.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              No recent security audit events recorded.
+            </p>
+          ) : (
+            <div className="space-y-1.5 max-h-52 overflow-y-auto text-xs font-mono">
+              {securityEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="py-1.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap gap-2 text-slate-600 dark:text-slate-300"
+                >
+                  <span className="tabular-nums">{new Date(ev.createdAt).toLocaleString()}</span>
+                  <span className="font-bold text-[#102D50] dark:text-blue-400">{ev.eventType}</span>
+                  {ev.summary && <span>— {ev.summary}</span>}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <PortalConfirmDialog
           isOpen={Boolean(revokeGuardianTarget)}
           title="Revoke Guardian Portal Access?"
-          message={`Are you sure you want to revoke portal visibility for ${revokeGuardianTarget?.parentName}? They will no longer view your fees, grades, or attendance unless re-invited.`}
+          message={`Are you sure you want to revoke portal visibility for ${revokeGuardianTarget?.parentName}? They will no longer view your fees, grades, or attendance unless restored.`}
           confirmLabel="Revoke Access"
           cancelLabel="Keep Access"
-          onConfirm={() => {
-            if (revokeGuardianTarget) {
-              engagementService.revokeGuardianLink(
-                revokeGuardianTarget.id,
-                'Revoked by student in Settings'
-              );
-              onNotify('ok', `Revoked guardian access for ${revokeGuardianTarget.parentName}.`);
+          onConfirm={async () => {
+            if (revokeGuardianTarget && sisProfile) {
+              try {
+                await apiJson(
+                  `/api/sis/students/${encodeURIComponent(sisProfile.id)}/guardians/${encodeURIComponent(revokeGuardianTarget.id)}/consent`,
+                  {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                      portalAccess: false,
+                      canViewAttendance: false,
+                      canViewFees: false,
+                      canViewResults: false,
+                      canReceiveNotices: false,
+                      guardianName: revokeGuardianTarget.parentName,
+                    }),
+                  }
+                );
+                onNotify('ok', `Revoked guardian access for ${revokeGuardianTarget.parentName}.`);
+                await loadSectionData();
+              } catch (err) {
+                onNotify('err', err instanceof Error ? err.message : 'Unable to revoke consent.');
+              }
             }
             setRevokeGuardianTarget(null);
-            onRefresh();
           }}
           onCancel={() => setRevokeGuardianTarget(null)}
-        />
-      </div>
-    );
-  }
-
-  if (activeSection === 'role-capabilities') {
-    return (
-      <div className="space-y-5">
-        {SectionShellHeader()}
-        <AccountRoleWorkspace
-          roleOverride="STUDENT"
-          onNavigateStudentSection={(section) => onNavigate(section as StudentPortalSection)}
-          onSwitchPortal={(portal) => onSwitchPortal?.(portal)}
         />
       </div>
     );
@@ -2744,15 +3244,25 @@ export default function StudentSubPages({
           />
         </div>
         <div className="p-6 space-y-3 text-xs">
-          <p className="font-semibold text-[#0866d7] dark:text-blue-400">Nairobi Main Campus · Innovation &amp; ICT Centre</p>
-          <h3 className="text-lg font-bold text-[#092c60] dark:text-white">HI-TECH College Academic &amp; Student Services</h3>
+          <p className="font-semibold text-[#0866d7] dark:text-blue-400">
+            Nairobi Main Campus · Innovation &amp; ICT Centre
+          </p>
+          <h3 className="text-lg font-bold text-[#092c60] dark:text-white">
+            HI-TECH College Academic &amp; Student Services
+          </h3>
           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
             TVET-registered and KNEC/CDACC/KASNEB accredited examination centre equipping learners in Software Engineering, Cybersecurity, Cloud Computing, and Business Systems.
           </p>
           <div className="pt-2 space-y-1.5 text-slate-700 dark:text-slate-200 font-medium">
-            <div className="flex items-center gap-2"><Clock size={14} className="text-[#0866d7] dark:text-blue-400" /> Mon – Sat: 07:30 AM – 08:30 PM EAT</div>
-            <div className="flex items-center gap-2"><MapPin size={14} className="text-[#0866d7] dark:text-blue-400" /> Innovation Hub, Academic Wing, Nairobi</div>
-            <div className="flex items-center gap-2"><Mail size={14} className="text-[#0866d7] dark:text-blue-400" /> registrar@hitech.ac.ke</div>
+            <div className="flex items-center gap-2">
+              <Clock size={14} className="text-[#0866d7] dark:text-blue-400" /> Mon – Sat: 07:30 AM – 08:30 PM EAT
+            </div>
+            <div className="flex items-center gap-2">
+              <MapPin size={14} className="text-[#0866d7] dark:text-blue-400" /> Innovation Hub, Academic Wing, Nairobi
+            </div>
+            <div className="flex items-center gap-2">
+              <Mail size={14} className="text-[#0866d7] dark:text-blue-400" /> registrar@hitech.ac.ke
+            </div>
           </div>
         </div>
       </div>

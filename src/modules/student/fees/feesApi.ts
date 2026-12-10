@@ -1,6 +1,7 @@
-import { studentPortalService, downloadStudentDocument } from '../../../services/studentPortalService';
+import { downloadStudentDocument } from '../../../lib/download';
 import type {
   FeeStatementRow,
+  FeeTermInvoiceSummary,
   FinanceClearanceRecord,
   FinanceFeeStructureRecord,
   FinancePaymentPlanRecord,
@@ -10,6 +11,7 @@ import type {
   FinanceStudentAccountRecord,
   FinancialClearanceSummaryDto,
   MpesaTransactionRecord,
+  MpesaVerificationReceiptView,
   SandboxCompleteResponse,
   StkPushInitiateResponse,
   StudentFeeStatementDto,
@@ -37,17 +39,16 @@ interface PreviewFeesState {
 }
 
 function createPreviewState(): PreviewFeesState {
-  const profile = studentPortalService.getState().profile;
   const studentId = 'stu-sample-001';
-  const regNo = profile.registrationNumber || 'HCA/STU/2026/001';
-  const fullName = profile.fullName || 'Amina Wanjiku';
+  const regNo = 'HCA/STU/2026/001';
+  const fullName = 'Amina Wanjiku';
 
   return {
     account: {
       studentId,
       studentRegNo: regNo,
       studentName: fullName,
-      programme: profile.programme || 'BSc. Computer Science',
+      programme: 'BSc. Computer Science',
       academicYear: '2026',
       termLabel: 'Academic Year 2026 · Semester 1',
       totalFees: 45000,
@@ -176,7 +177,7 @@ function createPreviewState(): PreviewFeesState {
         studentId,
         studentRegNo: regNo,
         studentName: fullName,
-        programme: profile.programme || 'BSc. Computer Science',
+        programme: 'BSc. Computer Science',
         academicYear: '2026',
         termLabel: 'Academic Year 2026 · Semester 1',
         method: 'MPESA',
@@ -193,7 +194,7 @@ function createPreviewState(): PreviewFeesState {
         studentId,
         studentRegNo: regNo,
         studentName: fullName,
-        programme: profile.programme || 'BSc. Computer Science',
+        programme: 'BSc. Computer Science',
         academicYear: '2026',
         termLabel: 'Academic Year 2026 · Semester 1',
         method: 'MPESA',
@@ -424,6 +425,152 @@ function buildPreviewClearances(state: PreviewFeesState): FinanceClearanceRecord
   ];
 }
 
+function buildPreviewStatement(
+  state: PreviewFeesState,
+  term?: string
+): Omit<StudentFeeStatementDto, 'source'> {
+  const totals = computePreviewTotals(state);
+  const charges = term
+    ? state.charges.filter((c) => c.termLabel.toLowerCase().includes(term.toLowerCase()))
+    : state.charges;
+  const confirmed = state.payments.filter((p) => p.status === 'CONFIRMED');
+
+  const raw: Omit<FeeStatementRow, 'runningBalance'>[] = [
+    ...charges.map((c) => ({
+      id: c.id,
+      date: c.date,
+      termLabel: c.termLabel,
+      reference: c.id,
+      description: c.description,
+      entryType: 'CHARGE' as const,
+      verificationStatus: 'BILLED' as const,
+      debit: c.amount,
+      credit: 0,
+    })),
+    ...confirmed.map((p) => {
+      const mpesa = state.mpesaTransactions.find((m) => m.paymentId === p.id);
+      const receipt =
+        state.receipts.find((r) => r.paymentId === p.id) ||
+        (p.receiptId ? state.receipts.find((r) => r.id === p.receiptId) : undefined);
+      const mpesaCode =
+        mpesa?.mpesaReceiptNumber || (p.method === 'MPESA' ? p.referenceNumber : undefined);
+
+      return {
+        id: p.id,
+        date: p.paidAt || p.createdAt,
+        termLabel: receipt?.termLabel || state.account.termLabel,
+        reference: p.receiptNumber || p.referenceNumber,
+        description: `${p.description} (${p.channelLabel})`,
+        entryType: 'PAYMENT' as const,
+        paymentMethod: p.method,
+        channelLabel: p.channelLabel,
+        mpesaReceiptNumber: mpesaCode,
+        checkoutRequestId: mpesa?.checkoutRequestId,
+        merchantRequestId: mpesa?.merchantRequestId,
+        phoneNumber: mpesa?.phoneNumber || p.phoneNumber,
+        receiptNumber: receipt?.receiptNumber || p.receiptNumber,
+        verificationCode: receipt?.verificationCode,
+        verificationStatus:
+          p.method === 'MPESA' && (mpesa?.status === 'CONFIRMED' || Boolean(mpesaCode))
+            ? ('VERIFIED_MPESA' as const)
+            : ('VERIFIED_RECEIPT' as const),
+        callbackReceivedAt: mpesa?.callbackReceivedAt || p.paidAt,
+        resultDesc: mpesa?.resultDesc,
+        verificationMode: mpesa?.mode,
+        debit: 0,
+        credit: p.amount,
+      };
+    }),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+
+  let running = 0;
+  const entries: FeeStatementRow[] = raw.map((r) => {
+    running = Math.max(0, running + r.debit - r.credit);
+    return { ...r, runningBalance: running };
+  });
+
+  const groups = new Map<
+    string,
+    { termLabel: string; earliestDate: string; items: FeeTermInvoiceSummary['items'] }
+  >();
+  for (const c of charges) {
+    const bucket = groups.get(c.termLabel) ?? {
+      termLabel: c.termLabel,
+      earliestDate: c.date,
+      items: [],
+    };
+    if (c.date < bucket.earliestDate) bucket.earliestDate = c.date;
+    bucket.items.push({
+      id: c.id,
+      category: 'FEE_VOTE_HEAD',
+      description: c.description,
+      amount: c.amount,
+      postedAt: c.date,
+    });
+    groups.set(c.termLabel, bucket);
+  }
+
+  let paidPool = totals.totalPaid;
+  const termInvoices: FeeTermInvoiceSummary[] = Array.from(groups.values())
+    .sort((a, b) => a.earliestDate.localeCompare(b.earliestDate))
+    .map((group, idx) => {
+      const totalBilled = group.items.reduce((s, item) => s + item.amount, 0);
+      const totalCredited = Math.min(totalBilled, Math.max(0, paidPool));
+      paidPool = Math.max(0, paidPool - totalCredited);
+      const balanceDue = Math.max(0, totalBilled - totalCredited);
+      return {
+        invoiceNumber: `INV-${state.account.academicYear}-S${idx + 1}-0${idx + 1}`,
+        termLabel: group.termLabel,
+        academicYear: state.account.academicYear,
+        dueDate: state.account.nextInstalmentDueDate,
+        totalBilled,
+        totalCredited,
+        balanceDue,
+        status: balanceDue === 0 ? 'PAID' : totalCredited > 0 ? 'PARTIAL' : 'DUE',
+        items: group.items,
+      };
+    });
+
+  const mpesaVerifications: MpesaVerificationReceiptView[] = confirmed
+    .filter((p) => p.method === 'MPESA')
+    .map((p) => {
+      const mpesa = state.mpesaTransactions.find((m) => m.paymentId === p.id);
+      const receipt =
+        state.receipts.find((r) => r.paymentId === p.id) ||
+        (p.receiptId ? state.receipts.find((r) => r.id === p.receiptId) : undefined);
+      const code = mpesa?.mpesaReceiptNumber || p.referenceNumber;
+      return {
+        paymentId: p.id,
+        mpesaReceiptNumber: code,
+        receiptNumber: receipt?.receiptNumber || p.receiptNumber || p.id,
+        verificationCode:
+          receipt?.verificationCode || `VRF-${code.slice(-8).toUpperCase()}-MP`,
+        checkoutRequestId: mpesa?.checkoutRequestId || `CHK-${p.id}`,
+        merchantRequestId: mpesa?.merchantRequestId,
+        phoneNumber: mpesa?.phoneNumber || p.phoneNumber,
+        amount: p.amount,
+        accountReference: mpesa?.accountReference || state.account.studentRegNo,
+        paidAt: p.paidAt || p.createdAt,
+        callbackReceivedAt: mpesa?.callbackReceivedAt || p.paidAt,
+        resultCode: mpesa?.resultCode ?? 0,
+        resultDesc: mpesa?.resultDesc || 'The service request is processed successfully.',
+        mode: mpesa?.mode || 'SANDBOX_SIMULATOR',
+        status: mpesa?.status || 'CONFIRMED',
+      };
+    })
+    .sort((a, b) => b.paidAt.localeCompare(a.paidAt));
+
+  return {
+    account: state.account,
+    totalFees: totals.totalFees,
+    totalPaid: totals.totalPaid,
+    outstandingBalance: totals.outstandingBalance,
+    entries,
+    termInvoices,
+    mpesaVerifications,
+  };
+}
+
 export function formatKes(amount: number): string {
   return `KES ${Math.round(amount).toLocaleString()}`;
 }
@@ -437,7 +584,7 @@ export function normalizeKenyanPhoneClient(rawPhone: string): string {
   if (/^254[17]\d{8}$/.test(normalized)) {
     return normalized;
   }
-  throw new Error('Enter a valid Kenyan phone number (e.g. 0712345678 or 254712345678).');
+  throw new Error('Enter a valid Kenyan phone number (e.g. 07XX XXX XXX or 2547XX XXX XXX).');
 }
 
 export function generateIdempotencyKey(): string {
@@ -569,48 +716,40 @@ export const studentFeesApi = {
     const res = await fetchJsonOrFallback<Omit<StudentFeeStatementDto, 'source'>>(
       `/api/student/fees/statement${query}`,
       undefined,
-      () => {
-        const state = readPreviewState();
-        const totals = computePreviewTotals(state);
-        const charges = term
-          ? state.charges.filter((c) => c.termLabel.toLowerCase().includes(term.toLowerCase()))
-          : state.charges;
-        const confirmed = state.payments.filter((p) => p.status === 'CONFIRMED');
-        const raw = [
-          ...charges.map((c) => ({
-            id: c.id,
-            date: c.date,
-            reference: c.id,
-            description: c.description,
-            entryType: 'CHARGE' as const,
-            debit: c.amount,
-            credit: 0,
-          })),
-          ...confirmed.map((p) => ({
-            id: p.id,
-            date: p.paidAt || p.createdAt,
-            reference: p.receiptNumber || p.referenceNumber,
-            description: `${p.description} (${p.channelLabel})`,
-            entryType: 'PAYMENT' as const,
-            debit: 0,
-            credit: p.amount,
-          })),
-        ].sort((a, b) => a.date.localeCompare(b.date));
-        let running = 0;
-        const entries: FeeStatementRow[] = raw.map((r) => {
-          running = Math.max(0, running + r.debit - r.credit);
-          return { ...r, runningBalance: running };
-        });
-        return {
-          account: state.account,
-          totalFees: totals.totalFees,
-          totalPaid: totals.totalPaid,
-          outstandingBalance: totals.outstandingBalance,
-          entries,
-        };
-      }
+      () => buildPreviewStatement(readPreviewState(), term)
     );
     return { ...res.data, source: res.source };
+  },
+
+  async verifyMpesaReceipt(ref: string): Promise<{
+    verification: MpesaVerificationReceiptView;
+    source: 'server' | 'preview';
+  }> {
+    const cleanRef = ref.trim();
+    if (!cleanRef) {
+      throw new Error('Enter an M-Pesa confirmation code, CheckoutRequestID, or receipt number.');
+    }
+    const res = await fetchJsonOrFallback<{ verification: MpesaVerificationReceiptView }>(
+      `/api/student/fees/payments/verify?ref=${encodeURIComponent(cleanRef)}`,
+      undefined,
+      () => {
+        const stmt = buildPreviewStatement(readPreviewState());
+        const upper = cleanRef.toUpperCase();
+        const match = (stmt.mpesaVerifications ?? []).find(
+          (item) =>
+            item.mpesaReceiptNumber.toUpperCase() === upper ||
+            item.checkoutRequestId.toUpperCase() === upper ||
+            item.receiptNumber.toUpperCase() === upper ||
+            item.verificationCode.toUpperCase() === upper ||
+            item.paymentId.toUpperCase() === upper
+        );
+        if (!match) {
+          throw new Error(`No verified M-Pesa transaction matching "${cleanRef}" was found.`);
+        }
+        return { verification: match };
+      }
+    );
+    return { verification: res.data.verification, source: res.source };
   },
 
   async listPayments(filters?: {
@@ -823,13 +962,6 @@ export const studentFeesApi = {
         }
         state.receipts.unshift(receipt);
         savePreviewState(state);
-
-        // Mirror confirmed payment into studentPortalService so dashboard KPI stays synced in preview
-        try {
-          studentPortalService.recordMpesaPayment(payment.phoneNumber || '0712345678', payment.amount);
-        } catch {
-          // ignore if studentPortalService balance differs
-        }
 
         return {
           processed: true,
@@ -1102,40 +1234,8 @@ export const studentFeesApi = {
   },
 
   getSyncStatement(): StudentFeeStatementDto {
-    const state = readPreviewState();
-    const totals = computePreviewTotals(state);
-    const confirmed = state.payments.filter((p) => p.status === 'CONFIRMED');
-    const raw = [
-      ...state.charges.map((c) => ({
-        id: c.id,
-        date: c.date,
-        reference: c.id,
-        description: c.description,
-        entryType: 'CHARGE' as const,
-        debit: c.amount,
-        credit: 0,
-      })),
-      ...confirmed.map((p) => ({
-        id: p.id,
-        date: p.paidAt || p.createdAt,
-        reference: p.receiptNumber || p.referenceNumber,
-        description: `${p.description} (${p.channelLabel})`,
-        entryType: 'PAYMENT' as const,
-        debit: 0,
-        credit: p.amount,
-      })),
-    ].sort((a, b) => a.date.localeCompare(b.date));
-    let running = 0;
-    const entries: FeeStatementRow[] = raw.map((r) => {
-      running = Math.max(0, running + r.debit - r.credit);
-      return { ...r, runningBalance: running };
-    });
     return {
-      account: state.account,
-      totalFees: totals.totalFees,
-      totalPaid: totals.totalPaid,
-      outstandingBalance: totals.outstandingBalance,
-      entries,
+      ...buildPreviewStatement(readPreviewState()),
       source: 'preview',
     };
   },

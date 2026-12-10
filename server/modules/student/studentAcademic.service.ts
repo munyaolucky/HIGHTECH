@@ -155,6 +155,19 @@ export interface StudentExamTimetableEntry {
   workstation: string | null;
 }
 
+export interface StudentSemesterGpaPoint {
+  semesterKey: string;
+  semesterLabel: string;
+  academicYear: string;
+  termGpa: number;
+  cumulativeGpa: number;
+  creditsCompleted: number;
+  coursesCount: number;
+  averagePercentage: number;
+  standing: 'Distinction' | 'Credit' | 'Pass' | 'Active';
+  completed: boolean;
+}
+
 function normalizeCode(code: string | null | undefined): string {
   return String(code ?? '')
     .replace(/[^a-zA-Z0-9]/g, '')
@@ -748,6 +761,7 @@ export const studentAcademicService = {
     certificationStage: string | null;
     progressPercent: number;
     eligibleForCertification: boolean;
+    semesterGpaTrend: StudentSemesterGpaPoint[];
   }> {
     const store = deps?.store ?? getDb();
     const normReg = normalizeRegNo(identity.studentRegNo);
@@ -760,6 +774,9 @@ export const studentAcademicService = {
 
     const creditLookup = new Map(
       unitsData.units.map((u) => [normalizeCode(u.code), Math.max(1, u.credits)])
+    );
+    const unitLookup = new Map(
+      unitsData.units.map((u) => [normalizeCode(u.code), u])
     );
 
     let weightedPointsSum = 0;
@@ -781,6 +798,108 @@ export const studentAcademicService = {
       resultsData.results.length > 0
         ? Number((percentageSum / resultsData.results.length).toFixed(1))
         : null;
+
+    // Group released results by semester/term chronologically for cumulative GPA trend visualization
+    type Bucket = {
+      semesterKey: string;
+      semesterLabel: string;
+      academicYear: string;
+      sortOrder: string;
+      weightedPoints: number;
+      credits: number;
+      percentageSum: number;
+      coursesCount: number;
+      completed: boolean;
+    };
+
+    const resolveSemesterBucketMeta = (r: StudentReleasedResultView) => {
+      const matchedUnit = unitLookup.get(normalizeCode(r.moduleCode));
+      if (matchedUnit?.academicYear && matchedUnit.semesterName) {
+        const semNumMatch = matchedUnit.semesterName.match(/\d+/);
+        const semPad = semNumMatch ? semNumMatch[0].padStart(2, '0') : '01';
+        const yearStart = matchedUnit.academicYear.slice(0, 4);
+        return {
+          semesterKey: `${matchedUnit.academicYear}::${matchedUnit.semesterName}`,
+          semesterLabel: `${matchedUnit.semesterName} (${matchedUnit.academicYear})`,
+          academicYear: matchedUnit.academicYear,
+          sortOrder: `${yearStart}-${semPad}-${matchedUnit.semesterName}`,
+          completed: matchedUnit.moduleStatus === 'COMPLETED' || r.passed,
+        };
+      }
+
+      const iso = r.releasedAt ?? r.submittedAt ?? new Date().toISOString();
+      const year = iso.slice(0, 4) || '2026';
+      const month = Number(iso.slice(5, 7)) || 1;
+      const semNo = month <= 4 ? 1 : month <= 8 ? 2 : 3;
+      const semesterName = `Semester ${semNo}`;
+      return {
+        semesterKey: `${year}::${semesterName}`,
+        semesterLabel: `${semesterName} (${year})`,
+        academicYear: year,
+        sortOrder: `${year}-0${semNo}-${semesterName}`,
+        completed: true,
+      };
+    };
+
+    const buckets = new Map<string, Bucket>();
+    for (const r of resultsData.results) {
+      const weight = creditLookup.get(normalizeCode(r.moduleCode)) ?? 3;
+      const meta = resolveSemesterBucketMeta(r);
+      const existing = buckets.get(meta.semesterKey) ?? {
+        semesterKey: meta.semesterKey,
+        semesterLabel: meta.semesterLabel,
+        academicYear: meta.academicYear,
+        sortOrder: meta.sortOrder,
+        weightedPoints: 0,
+        credits: 0,
+        percentageSum: 0,
+        coursesCount: 0,
+        completed: true,
+      };
+      existing.weightedPoints += r.gradePoints * weight;
+      existing.credits += weight;
+      existing.percentageSum += r.percentage;
+      existing.coursesCount += 1;
+      existing.completed = existing.completed && meta.completed;
+      buckets.set(meta.semesterKey, existing);
+    }
+
+    const sortedBuckets = Array.from(buckets.values()).sort((a, b) =>
+      a.sortOrder.localeCompare(b.sortOrder)
+    );
+    let cumPoints = 0;
+    let cumCredits = 0;
+    const semesterGpaTrend: StudentSemesterGpaPoint[] = sortedBuckets.map((b) => {
+      const termGpa =
+        b.credits > 0 ? Number((b.weightedPoints / b.credits).toFixed(2)) : 0;
+      cumPoints += b.weightedPoints;
+      cumCredits += b.credits;
+      const cumulativeGpa =
+        cumCredits > 0 ? Number((cumPoints / cumCredits).toFixed(2)) : termGpa;
+      const avgPct =
+        b.coursesCount > 0 ? Number((b.percentageSum / b.coursesCount).toFixed(1)) : 0;
+      const standing: StudentSemesterGpaPoint['standing'] =
+        cumulativeGpa >= 3.5
+          ? 'Distinction'
+          : cumulativeGpa >= 3.0
+          ? 'Credit'
+          : cumulativeGpa >= 2.0
+          ? 'Pass'
+          : 'Active';
+
+      return {
+        semesterKey: b.semesterKey,
+        semesterLabel: b.semesterLabel,
+        academicYear: b.academicYear,
+        termGpa,
+        cumulativeGpa,
+        creditsCompleted: b.credits,
+        coursesCount: b.coursesCount,
+        averagePercentage: avgPct,
+        standing,
+        completed: b.completed,
+      };
+    });
 
     const progression = store.certificationState.progressions.find(
       (p) => normalizeRegNo(p.studentRegNo) === normReg
@@ -813,6 +932,7 @@ export const studentAcademicService = {
       certificationStage: progression?.stage ?? null,
       progressPercent,
       eligibleForCertification: Boolean(progression?.eligibleForCertification),
+      semesterGpaTrend,
     };
   },
 

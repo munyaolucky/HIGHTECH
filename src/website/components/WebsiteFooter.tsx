@@ -1,4 +1,4 @@
-import React, { useState, type FormEvent } from "react";
+import React, { useEffect, useState, type FormEvent } from "react";
 import {
   GraduationCap,
   BookOpen,
@@ -63,6 +63,26 @@ export default function WebsiteFooter({
     null
   );
   const [campusImageError, setCampusImageError] = useState(false);
+  const [liveStats, setLiveStats] = useState<{
+    studentsEnrolled: number;
+    academicProgrammes: number;
+    activeCampuses: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/public/overview")
+      .then((res) => res.json())
+      .then((json) => {
+        if (active && json?.success && json?.data?.stats) {
+          setLiveStats(json.data.stats);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const quickLinks: { label: string; href: string; target: FooterNavTarget }[] = [
     { label: "Home", href: "/", target: { page: "home" } },
@@ -275,24 +295,24 @@ export default function WebsiteFooter({
             <div className="grid grid-cols-3 border border-white/25 rounded-2xl py-3.5 px-2 bg-white/[0.035] divide-x divide-white/30 tabular-nums">
               <div className="flex flex-col items-center justify-center text-center px-2 gap-1">
                 <GraduationCap className="w-6 h-6 text-[#ffc928]" />
-                <strong className="text-lg sm:text-xl font-black text-white">
-                  {COLLEGE_INFO.stats.studentsEnrolled.toLocaleString()}+
+                <strong className="text-lg sm:text-xl font-black text-white font-mono tabular-nums">
+                  {liveStats ? liveStats.studentsEnrolled.toLocaleString() : "—"}
                 </strong>
                 <span className="text-[11px] text-[#c5d0e1]">Enrolled Students</span>
               </div>
 
               <div className="flex flex-col items-center justify-center text-center px-2 gap-1">
-                <Award className="w-6 h-6 text-[#ffc928]" />
-                <strong className="text-lg sm:text-xl font-black text-white">
-                  {COLLEGE_INFO.stats.knecCdaccPassRate}%
+                <Building2 className="w-6 h-6 text-[#ffc928]" />
+                <strong className="text-lg sm:text-xl font-black text-white font-mono tabular-nums">
+                  {liveStats ? liveStats.activeCampuses : "—"}
                 </strong>
-                <span className="text-[11px] text-[#c5d0e1]">Success Rate</span>
+                <span className="text-[11px] text-[#c5d0e1]">Active Campuses</span>
               </div>
 
               <div className="flex flex-col items-center justify-center text-center px-2 gap-1">
                 <BookOpen className="w-6 h-6 text-[#ffc928]" />
-                <strong className="text-lg sm:text-xl font-black text-white">
-                  {COLLEGE_INFO.stats.academicProgrammes}+
+                <strong className="text-lg sm:text-xl font-black text-white font-mono tabular-nums">
+                  {liveStats ? liveStats.academicProgrammes : "—"}
                 </strong>
                 <span className="text-[11px] text-[#c5d0e1]">Programmes</span>
               </div>

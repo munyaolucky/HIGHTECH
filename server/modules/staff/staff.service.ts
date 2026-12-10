@@ -7,6 +7,7 @@ import {
   type ServerStaffTask,
   type StaffAccountRecord,
   type StaffAuditLogRecord,
+  type StaffInternalMessageRecord,
   type StaffTaskStatus,
 } from '../../data/store.ts';
 import type { AuthenticatedSessionUser } from '../../middleware/auth.ts';
@@ -844,6 +845,69 @@ export const staffService = {
     );
     saveDb(db);
     return wf;
+  },
+
+  listMessages(user: AuthenticatedSessionUser): StaffInternalMessageRecord[] {
+    const db = getDb();
+    const list = Array.isArray(db.staffMessages) ? db.staffMessages : [];
+    return list.filter(
+      (m) =>
+        m.fromUserId === user.id ||
+        m.fromRole === user.role ||
+        m.toRole === user.role ||
+        user.role === 'ADMIN'
+    );
+  },
+
+  sendMessage(
+    user: AuthenticatedSessionUser,
+    input: { toRole: StaffRoleCode; subject: string; body: string }
+  ): StaffInternalMessageRecord {
+    const db = getDb();
+    if (!Array.isArray(db.staffMessages)) {
+      db.staffMessages = [];
+    }
+    const msg: StaffInternalMessageRecord = {
+      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      fromUserId: user.id,
+      fromRole: user.role,
+      fromName: user.fullName,
+      toRole: input.toRole,
+      subject: input.subject,
+      body: input.body,
+      read: false,
+      readAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    db.staffMessages.unshift(msg);
+    recordAudit(
+      db,
+      user,
+      'STAFF_MESSAGE_SENT',
+      `Dispatched internal memo "${msg.subject}" to ${msg.toRole}.`
+    );
+    saveDb(db);
+    return msg;
+  },
+
+  markMessageRead(
+    user: AuthenticatedSessionUser,
+    messageId: string
+  ): StaffInternalMessageRecord | null {
+    const db = getDb();
+    const list = Array.isArray(db.staffMessages) ? db.staffMessages : [];
+    const target = list.find(
+      (m) =>
+        m.id === messageId &&
+        (m.toRole === user.role || m.fromUserId === user.id || user.role === 'ADMIN')
+    );
+    if (!target) return null;
+    if (!target.read) {
+      target.read = true;
+      target.readAt = new Date().toISOString();
+      saveDb(db);
+    }
+    return target;
   },
 };
 

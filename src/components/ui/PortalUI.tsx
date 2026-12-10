@@ -286,19 +286,7 @@ export function PortalToolbar({
 export function PortalStatus({
   status,
 }: {
-  status:
-    | 'Approved'
-    | 'Pending'
-    | 'Rejected'
-    | 'Under Review'
-    | 'INVITED'
-    | 'PENDING'
-    | 'INCOMPLETE'
-    | 'SUBMITTED'
-    | 'RETURNED'
-    | 'VERIFIED'
-    | 'SUSPENDED'
-    | 'GRADUATED';
+  status: string;
 }) {
   return <StatusBadge status={status} />;
 }

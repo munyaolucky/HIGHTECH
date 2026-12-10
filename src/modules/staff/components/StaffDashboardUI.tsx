@@ -10,7 +10,16 @@ import {
   Plus,
   Search,
 } from 'lucide-react';
-import type { StaffTaskStatus } from '../../../services/staffPortalService';
+
+export type StaffTaskStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'URGENT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'REJECTED'
+  | 'CANCELLED';
 
 export function StaffPageHeader({
   title,

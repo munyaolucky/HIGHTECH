@@ -1,103 +1,189 @@
-import React, { useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   CalendarDays,
-  CheckCircle2,
   Download,
   FileCheck,
   Monitor,
+  RefreshCw,
 } from 'lucide-react';
+import { AuthContext } from '../../../../auth/AuthProvider';
 import { PortalCard, PortalPageHeader } from '../../../../components/ui/PortalUI';
-import { examAssessmentService } from '../../../../services/examAssessmentService';
-import {
-  downloadStudentDocument,
-  studentPortalService,
-  StudentAssessmentItem,
-} from '../../../../services/studentPortalService';
+import { downloadStudentDocument } from '../../../../lib/download';
 import {
   ExamWorkspaceProps,
+  examWorkspaceFetch,
   formatCountdownLabel,
   getStatusTextClasses,
 } from './examWorkspaceUtils';
 
+interface DashboardState {
+  assessments: Array<{
+    id: string;
+    code: string;
+    title: string;
+    unitCode: string;
+    subject: string;
+    kind: string;
+    totalMarks: number | null;
+    endsAt: string | null;
+    status: string;
+  }>;
+  timetableEntries: Array<{
+    id: string;
+    reference: string;
+    title: string;
+    moduleCode: string;
+    examBody: string;
+    scheduledDate: string;
+    startTime: string;
+    room: string;
+    workstation: string | null;
+  }>;
+  results: Array<{
+    id: string;
+    examTitle: string;
+    moduleCode: string;
+    totalScore: number;
+    totalMarks: number;
+    percentage: number;
+    grade: string;
+    lecturerFeedback: string;
+  }>;
+  progress: {
+    programmeName: string | null;
+    gpa: number | null;
+    averagePercentage: number | null;
+    releasedResultsCount: number;
+    totalRegisteredCredits: number;
+    completedModulesCount: number;
+    attendanceRatePct: number;
+    meetsExamAttendanceThreshold: boolean;
+  } | null;
+  fees: {
+    outstandingBalance: number;
+    progressPercent: number;
+    clearanceStatus: string;
+  } | null;
+  libraryCleared: boolean | null;
+  unreadNotices: Array<{
+    id: string;
+    category: string;
+    title: string;
+    message: string;
+    createdAt: string;
+    readAt: string | null;
+  }>;
+}
+
 export function StudentExamDashboard({
   onNavigate,
   onNotify,
-  onRefresh,
 }: ExamWorkspaceProps) {
-  const state = studentPortalService.getState();
-  const fin = studentPortalService.getFinancialSummary();
-  const resources = studentPortalService.getStaticResources();
-  const metrics = studentPortalService.getExamDashboardSummary();
-  const engineState = examAssessmentService.getState();
-  const profile = state.profile;
-  const regNo = profile.registrationNumber;
+  const auth = useContext(AuthContext);
+  const user = auth?.user ?? null;
 
-  const [selectedAssessment, setSelectedAssessment] = useState<StudentAssessmentItem | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<DashboardState>({
+    assessments: [],
+    timetableEntries: [],
+    results: [],
+    progress: null,
+    fees: null,
+    libraryCleared: null,
+    unreadNotices: [],
+  });
 
-  const upcomingRows = state.assessments.filter(
-    (a) =>
-      a.status === 'Pending' ||
-      a.status === 'In progress' ||
-      a.status === 'Upcoming' ||
-      a.status === 'Submitted'
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const regNo = user?.registrationNumber || '';
+      const [asmRes, ttRes, resRes, progRes, feeRes, libRes, notifRes] = await Promise.all([
+        examWorkspaceFetch<{ assessments?: DashboardState['assessments'] }>(
+          '/api/student/academic/assessments'
+        ),
+        examWorkspaceFetch<{ entries?: DashboardState['timetableEntries'] }>(
+          '/api/student/academic/exam-timetable'
+        ),
+        examWorkspaceFetch<{ results?: DashboardState['results'] }>(
+          '/api/student/academic/results'
+        ),
+        examWorkspaceFetch<DashboardState['progress']>('/api/student/academic/progress'),
+        examWorkspaceFetch<{
+          outstandingBalance?: number;
+          progressPercent?: number;
+          clearanceStatus?: string;
+        }>('/api/student/fees/overview'),
+        regNo
+          ? examWorkspaceFetch<{ cleared?: boolean }>(
+              `/api/library/clearance/${encodeURIComponent(regNo)}`
+            )
+          : Promise.resolve(null),
+        examWorkspaceFetch<{ items?: DashboardState['unreadNotices'] }>(
+          '/api/notifications?category=ACADEMIC&unreadOnly=true'
+        ),
+      ]);
+
+      setData({
+        assessments: asmRes?.assessments ?? [],
+        timetableEntries: ttRes?.entries ?? [],
+        results: resRes?.results ?? [],
+        progress: progRes ?? null,
+        fees: feeRes
+          ? {
+              outstandingBalance: Number(feeRes.outstandingBalance ?? 0),
+              progressPercent: Number(feeRes.progressPercent ?? 0),
+              clearanceStatus: String(feeRes.clearanceStatus ?? 'PROVISIONAL'),
+            }
+          : null,
+        libraryCleared: typeof libRes?.cleared === 'boolean' ? libRes.cleared : null,
+        unreadNotices: notifRes?.items ?? [],
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.registrationNumber]);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const pendingAssessments = data.assessments.filter(
+    (a) => !['RELEASED', 'COMPLETED', 'SUBMITTED', 'MARKED'].includes(a.status.toUpperCase())
   );
-  const pendingAssignmentTasks = state.assignments.filter((a) => a.status === 'PENDING');
-  const missingOrOverdue = state.assessments.filter((a) => a.status === 'Overdue');
-  const markedAssessments = state.assessments.filter((a) => a.status === 'Marked');
-  const mySeatings = engineState.seatingAllocations.filter(
-    (s) => s.studentRegNo.toUpperCase() === regNo.toUpperCase()
-  );
-  const unreadNotices = state.examNotices.filter((n) => !n.acknowledged);
-  const completedCredits = state.units
-    .filter((u) => typeof u.score === 'number')
-    .reduce((s, u) => s + u.credits, 0);
-  const totalCredits = state.units.reduce((s, u) => s + u.credits, 0);
-
-  const openAssessmentTarget = (item: StudentAssessmentItem) => {
-    if (
-      item.cbtAssessmentId ||
-      item.assessmentType === 'Quiz' ||
-      item.assessmentType === 'Mock exam'
-    ) {
-      onNavigate('exams-online');
-      return;
-    }
-    if (
-      item.assessmentType === 'Practical' ||
-      item.assessmentType === 'Competency assessment'
-    ) {
-      onNavigate('exams-practical');
-      return;
-    }
-    if (item.assessmentType === 'Assignment' || item.assessmentType === 'Project') {
-      onNavigate('exams-assignments');
-      return;
-    }
-    if (
-      item.assessmentType === 'End-term exam' ||
-      item.assessmentType === 'Supplementary exam'
-    ) {
-      onNavigate('exams-timetable');
-      return;
-    }
-    setSelectedAssessment(item);
-  };
+  const upcomingExamsCount = data.timetableEntries.length;
+  const averageScore = data.progress?.averagePercentage ?? 0;
+  const releasedResultsCount = data.progress?.releasedResultsCount ?? data.results.length;
+  const gpaLabel =
+    typeof data.progress?.gpa === 'number' ? data.progress.gpa.toFixed(2) : '—';
+  const feeCleared = data.fees ? data.fees.outstandingBalance <= 0 : false;
+  const attendancePct = data.progress?.attendanceRatePct ?? 100;
+  const regNo = user?.registrationNumber || 'STUDENT';
 
   return (
     <div className="space-y-6">
       <PortalPageHeader
         breadcrumbSection="Exams & Assessments"
         title="Exams & Assessments"
-        description={`Assessment workspace · ${profile.academicYear} ${profile.semester} · ${profile.programme}`}
+        description={
+          data.progress?.programmeName
+            ? `Assessment workspace · ${data.progress.programmeName}`
+            : 'Assessment, CBT examination, timetable, clearance, and transcript workspace.'
+        }
       >
+        <button
+          type="button"
+          onClick={() => void loadDashboard().then(() => onNotify('ok', 'Assessment workspace refreshed.'))}
+          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+        >
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Sync
+        </button>
         <button
           type="button"
           onClick={() => onNavigate('exams-assessments')}
           className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 transition-colors"
         >
-          All Assessments ({state.assessments.length})
+          All Assessments ({data.assessments.length})
         </button>
         <button
           type="button"
@@ -111,7 +197,7 @@ export function StudentExamDashboard({
           onClick={() => {
             downloadStudentDocument(
               `Exam_Summary_${regNo.replace(/\//g, '_')}.txt`,
-              `HI-TECH COLLEGE STUDENT ASSESSMENT OVERVIEW\nStudent: ${profile.fullName} (${regNo})\nTerm: ${profile.academicYear} ${profile.semester}\nPending: ${metrics.pendingAssessments}\nUpcoming Exams: ${metrics.upcomingExams}\nAverage Score: ${metrics.averageScore}%\nReleased Results: ${metrics.releasedResults}\n`
+              `HI-TECH COLLEGE STUDENT ASSESSMENT OVERVIEW\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\nPending: ${pendingAssessments.length}\nUpcoming Exams: ${upcomingExamsCount}\nAverage Score: ${averageScore}%\nReleased Results: ${releasedResultsCount}\n`
             );
             onNotify('ok', 'Assessment summary report downloaded.');
           }}
@@ -121,7 +207,6 @@ export function StudentExamDashboard({
         </button>
       </PortalPageHeader>
 
-      {/* Unified 4-Column Architectural Metric Strip */}
       <section
         aria-label="Assessment key metrics"
         className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 overflow-hidden"
@@ -135,10 +220,10 @@ export function StudentExamDashboard({
             Pending Assessments
           </span>
           <strong className="text-3xl font-bold text-[#102D50] dark:text-white font-mono tabular-nums mt-1.5 block">
-            {metrics.pendingAssessments}
+            {pendingAssessments.length}
           </strong>
           <span className="text-xs text-amber-700 dark:text-amber-400 font-medium mt-1 block">
-            To complete · {metrics.overdueCount} overdue
+            Active &amp; scheduled items
           </span>
         </button>
 
@@ -151,10 +236,10 @@ export function StudentExamDashboard({
             Upcoming Exams
           </span>
           <strong className="text-3xl font-bold text-[#102D50] dark:text-white font-mono tabular-nums mt-1.5 block">
-            {metrics.upcomingExams}
+            {upcomingExamsCount}
           </strong>
           <span className="text-xs text-[#1769AA] dark:text-blue-400 font-medium mt-1 block">
-            Scheduled · {resources.exams.length} final sittings
+            Scheduled examination sittings
           </span>
         </button>
 
@@ -167,10 +252,10 @@ export function StudentExamDashboard({
             Average Score
           </span>
           <strong className="text-3xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1.5 block">
-            {metrics.averageScore}%
+            {averageScore}%
           </strong>
           <span className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-1 block">
-            Graded work · GPA {profile.gpa.toFixed(2)}
+            GPA {gpaLabel}
           </span>
         </button>
 
@@ -183,7 +268,7 @@ export function StudentExamDashboard({
             Released Results
           </span>
           <strong className="text-3xl font-bold text-[#102D50] dark:text-white font-mono tabular-nums mt-1.5 block">
-            {metrics.releasedResults}
+            {releasedResultsCount}
           </strong>
           <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1 block">
             Published · Registrar verified
@@ -191,49 +276,11 @@ export function StudentExamDashboard({
         </button>
       </section>
 
-      {/* Overdue / Missing Submissions Alert Strip */}
-      {missingOrOverdue.length > 0 && (
-        <div
-          role="alert"
-          className="bg-red-50/80 dark:bg-red-950/35 border border-red-200 dark:border-red-900/70 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-        >
-          <div className="flex items-start gap-3">
-            <AlertTriangle size={17} className="text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-sm font-semibold text-red-900 dark:text-red-200 block">
-                Missing / Overdue Assessment Alert ({missingOrOverdue.length})
-              </strong>
-              <p className="text-red-800 dark:text-red-300 mt-0.5">
-                {missingOrOverdue.map((m) => `${m.unitCode}: ${m.title} (${m.deadline})`).join(' · ')}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigate('exams-appeals')}
-              className="px-3.5 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white font-semibold whitespace-nowrap shrink-0 transition-colors"
-            >
-              Request Makeup / Appeal
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('exams-assessments')}
-              className="px-3.5 py-2 rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-slate-900 text-red-800 dark:text-red-200 font-semibold whitespace-nowrap shrink-0 transition-colors"
-            >
-              View Details
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Main Split Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Left 8 columns */}
         <div className="xl:col-span-8 space-y-6">
           <PortalCard
             title="Upcoming Assessment Schedule"
-            description="Active CATs, practicals, assignments, and end-term exams ordered by submission deadline."
+            description="Published CBT windows and module evaluations ordered chronologically."
             action={
               <button
                 type="button"
@@ -245,195 +292,79 @@ export function StudentExamDashboard({
               </button>
             }
           >
-            {/* Mobile Stacked Schedule Rows */}
-            <div className="md:hidden divide-y divide-slate-200/75 dark:divide-slate-800 text-xs">
-              {upcomingRows.slice(0, 6).map((item) => (
-                <div key={item.id} className="py-3 first:pt-0 last:pb-0 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="font-mono text-[11px] font-semibold text-[#102D50] dark:text-blue-400 block">
-                        {item.unitCode} · {item.assessmentType}
-                      </span>
-                      <strong className="font-semibold text-slate-900 dark:text-slate-100 block">
-                        {item.title}
-                      </strong>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {item.unitTitle}
-                      </span>
-                    </div>
-                    <span
-                      className={`text-xs font-semibold shrink-0 ${getStatusTextClasses(item.status)}`}
-                    >
-                      {item.status}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <div className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300">
-                      <span>Due {item.deadline}</span>
-                      <span className="text-slate-400 dark:text-slate-500"> · </span>
-                      <span>{formatCountdownLabel(item.deadlineIso)}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openAssessmentTarget(item)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#1769AA] hover:text-[#1769AA] dark:hover:text-blue-400 text-slate-800 dark:text-slate-200 font-semibold whitespace-nowrap shrink-0 transition-colors"
-                    >
-                      Open
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-              <table className="w-full text-xs text-left">
-                <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                  <tr>
-                    <th className="py-2.5 pr-3 font-medium">Assessment</th>
-                    <th className="py-2.5 px-3 font-medium">Unit</th>
-                    <th className="py-2.5 px-3 font-medium">Due date</th>
-                    <th className="py-2.5 px-3 font-medium">Status</th>
-                    <th className="py-2.5 pl-3 font-medium text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
-                  {upcomingRows.slice(0, 6).map((item) => (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="py-3 pr-3">
-                        <strong className="font-semibold text-slate-900 dark:text-slate-100 block">
-                          {item.title}
-                        </strong>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {item.assessmentType} · {item.totalMarks} marks · {item.weightPercent}% weight
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="font-mono font-semibold text-[#102D50] dark:text-blue-400 block">
-                          {item.unitCode}
-                        </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {item.unitTitle}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 font-mono tabular-nums whitespace-nowrap">
-                        <span className="text-slate-900 dark:text-slate-100 font-medium block">
-                          {item.deadline}
-                        </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {formatCountdownLabel(item.deadlineIso)}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span
-                          className={`text-xs font-semibold ${getStatusTextClasses(item.status)}`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="py-3 pl-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => openAssessmentTarget(item)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#1769AA] hover:text-[#1769AA] dark:hover:text-blue-400 text-slate-800 dark:text-slate-200 font-semibold transition-colors"
-                        >
-                          Open
-                        </button>
-                      </td>
+            {data.assessments.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {loading
+                  ? 'Loading published assessments...'
+                  : 'No published assessments are currently open for your units.'}
+              </p>
+            ) : (
+              <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
+                <table className="w-full text-xs text-left">
+                  <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <tr>
+                      <th className="py-2.5 pr-3 font-medium">Assessment</th>
+                      <th className="py-2.5 px-3 font-medium">Unit</th>
+                      <th className="py-2.5 px-3 font-medium">Window / Due</th>
+                      <th className="py-2.5 px-3 font-medium">Status</th>
+                      <th className="py-2.5 pl-3 font-medium text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </PortalCard>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <PortalCard
-              title="Pending Assignment Submissions"
-              description="Coursework & lab reports awaiting upload."
-              action={
-                <button
-                  type="button"
-                  onClick={() => onNavigate('exams-assignments')}
-                  className="text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:underline whitespace-nowrap"
-                >
-                  All Assignments
-                </button>
-              }
-            >
-              {pendingAssignmentTasks.length === 0 ? (
-                <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1.5">
-                  <CheckCircle2 size={15} /> All active assignments submitted.
-                </p>
-              ) : (
-                <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
-                  {pendingAssignmentTasks.map((asg) => (
-                    <div key={asg.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <span className="font-mono text-[11px] font-semibold text-[#1769AA] dark:text-blue-400">
-                          {asg.unitCode} · {asg.dueLabel}
-                        </span>
-                        <strong className="block font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
-                          {asg.title}
-                        </strong>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('exams-assignments')}
-                        className="px-3 py-1.5 rounded-lg bg-[#1769AA] hover:bg-[#12568E] text-white font-semibold shrink-0 whitespace-nowrap transition-colors"
-                      >
-                        Submit
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </PortalCard>
-
-            <PortalCard
-              title="Examination Timetable"
-              description="Confirmed dates, halls, and seat allocations."
-              action={
-                <button
-                  type="button"
-                  onClick={() => onNavigate('exams-timetable')}
-                  className="text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:underline whitespace-nowrap"
-                >
-                  Full Timetable
-                </button>
-              }
-            >
-              <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
-                {resources.exams.map((ex) => {
-                  const seat = mySeatings.find((s) => s.examId === ex.id);
-                  return (
-                    <div key={ex.id} className="py-3 first:pt-0 last:pb-0 space-y-0.5">
-                      <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
-                        <span className="font-semibold text-[#102D50] dark:text-blue-400">
-                          {ex.courseCode} · {ex.examBody}
-                        </span>
-                        <span className="text-slate-500 dark:text-slate-400">{ex.examDate}</span>
-                      </div>
-                      <strong className="font-semibold text-slate-900 dark:text-slate-100 block truncate">
-                        {ex.courseTitle}
-                      </strong>
-                      <span className="text-slate-500 dark:text-slate-400 block">
-                        {ex.time} · {ex.room}
-                        {seat ? ` · Seat ${seat.seatNumber}` : ''}
-                      </span>
-                    </div>
-                  );
-                })}
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
+                    {data.assessments.slice(0, 6).map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="py-3 pr-3">
+                          <strong className="font-semibold text-slate-900 dark:text-slate-100 block">
+                            {item.title}
+                          </strong>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {item.kind === 'CBT_EXAM' ? 'Online CBT' : 'Module Assessment'} ·{' '}
+                            {item.totalMarks ?? 100} marks
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className="font-mono font-semibold text-[#102D50] dark:text-blue-400 block">
+                            {item.unitCode}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {item.subject}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 font-mono tabular-nums whitespace-nowrap">
+                          <span className="text-slate-900 dark:text-slate-100 font-medium block">
+                            {item.endsAt ? new Date(item.endsAt).toLocaleDateString() : 'Scheduled'}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {formatCountdownLabel(item.endsAt)}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className={`text-xs font-semibold ${getStatusTextClasses(item.status)}`}>
+                            {item.status}
+                          </span>
+                        </td>
+                        <td className="py-3 pl-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigate(item.kind === 'CBT_EXAM' ? 'exams-online' : 'exams-practical')
+                            }
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#1769AA] text-slate-800 dark:text-slate-200 font-semibold"
+                          >
+                            Open
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </PortalCard>
-          </div>
+            )}
+          </PortalCard>
 
           <PortalCard
             title="Latest Results & Lecturer Feedback"
-            description="Moderated CATs, midterms, presentations, and evaluator notes."
+            description="Officially moderated and Registrar-released examination outcomes."
             action={
               <button
                 type="button"
@@ -444,42 +375,47 @@ export function StudentExamDashboard({
               </button>
             }
           >
-            <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
-              {markedAssessments.slice(0, 4).map((res) => (
-                <div
-                  key={res.id}
-                  className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                >
-                  <div className="space-y-0.5">
-                    <span className="font-mono text-[11px] font-semibold text-[#1769AA] dark:text-blue-400">
-                      {res.unitCode} · {res.assessmentType}
-                    </span>
-                    <strong className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {res.title}
-                    </strong>
-                    {res.lecturerFeedback && (
-                      <p className="text-slate-600 dark:text-slate-300">
-                        {res.lecturerName}: “{res.lecturerFeedback}”
-                      </p>
-                    )}
+            {data.results.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Released results and evaluator comments will appear here once approved by the Registrar.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
+                {data.results.slice(0, 4).map((res) => (
+                  <div
+                    key={res.id}
+                    className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="space-y-0.5">
+                      <span className="font-mono text-[11px] font-semibold text-[#1769AA] dark:text-blue-400">
+                        {res.moduleCode}
+                      </span>
+                      <strong className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {res.examTitle}
+                      </strong>
+                      {res.lecturerFeedback && (
+                        <p className="text-slate-600 dark:text-slate-300">{res.lecturerFeedback}</p>
+                      )}
+                    </div>
+                    <div className="sm:text-right font-mono tabular-nums shrink-0">
+                      <strong className="text-base font-bold text-emerald-700 dark:text-emerald-400 block">
+                        {res.totalScore} / {res.totalMarks}
+                      </strong>
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Grade {res.grade} ({res.percentage}%)
+                      </span>
+                    </div>
                   </div>
-                  <div className="sm:text-right font-mono tabular-nums shrink-0">
-                    <strong className="text-base font-bold text-emerald-700 dark:text-emerald-400 block">
-                      {res.scoreObtained} / {res.totalMarks}
-                    </strong>
-                    <span className="text-slate-500 dark:text-slate-400">{res.gradeLabel}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </PortalCard>
         </div>
 
-        {/* Right 4 columns */}
         <div className="xl:col-span-4 space-y-6">
           <PortalCard
             title="Exam Eligibility & Clearance"
-            description="Attendance, fee balance & registry permit checks."
+            description="Live attendance, finance & library permit verification."
             action={
               <button
                 type="button"
@@ -494,29 +430,35 @@ export function StudentExamDashboard({
               <div className="flex items-center justify-between py-2.5 first:pt-0">
                 <span className="text-slate-600 dark:text-slate-300">Attendance Standing</span>
                 <strong className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
-                  {profile.attendanceRate}% (Min 75% Met)
+                  {attendancePct}%
                 </strong>
               </div>
               <div className="flex items-center justify-between py-2.5">
                 <span className="text-slate-600 dark:text-slate-300">Fee Clearance</span>
                 <strong
                   className={`font-mono tabular-nums font-semibold ${
-                    fin.examCleared
+                    feeCleared
                       ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-amber-700 dark:text-amber-400'
                   }`}
                 >
-                  {fin.percentPaid}% (Bal KES {fin.balance.toLocaleString()})
+                  {data.fees
+                    ? `${data.fees.progressPercent}% (Bal KES ${data.fees.outstandingBalance.toLocaleString()})`
+                    : '—'}
                 </strong>
               </div>
               <div className="flex items-center justify-between py-2.5">
-                <span className="text-slate-600 dark:text-slate-300">Library Fines</span>
+                <span className="text-slate-600 dark:text-slate-300">Library Clearance</span>
                 <strong className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
-                  KES {profile.libraryFines} (Cleared)
+                  {data.libraryCleared === null
+                    ? '—'
+                    : data.libraryCleared
+                    ? 'Cleared'
+                    : 'Pending Return'}
                 </strong>
               </div>
             </div>
-            <div className="pt-4 flex flex-col gap-2">
+            <div className="pt-4">
               <button
                 type="button"
                 onClick={() => onNavigate('exams-clearance')}
@@ -524,193 +466,75 @@ export function StudentExamDashboard({
               >
                 <FileCheck size={14} /> Open Exam Permit &amp; Clearance
               </button>
-              {!fin.examCleared && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('finance')}
-                  className="w-full py-2 px-3 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-semibold transition-colors"
-                >
-                  Settle Balance via M-Pesa
-                </button>
-              )}
             </div>
           </PortalCard>
 
           <PortalCard
-            title={`Exam Notices (${unreadNotices.length} New)`}
-            description="Schedule changes, room updates & exam hall rules."
+            title={`Academic & Exam Notices (${data.unreadNotices.length})`}
+            description="Unread registry announcements and schedule alerts."
           >
-            <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
-              {state.examNotices.map((notice) => (
-                <div key={notice.id} className="py-3.5 first:pt-0 last:pb-0 space-y-1">
-                  <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                    <span
-                      className={`font-semibold ${
-                        notice.urgent
-                          ? 'text-red-700 dark:text-red-400'
-                          : 'text-[#1769AA] dark:text-blue-400'
-                      }`}
-                    >
-                      {notice.unitCode} · {notice.noticeType.replace(/_/g, ' ')}
-                    </span>
-                    <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-                      {new Date(notice.publishedAt).toLocaleDateString()}
-                    </span>
+            {data.unreadNotices.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">No unread exam notices.</p>
+            ) : (
+              <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
+                {data.unreadNotices.slice(0, 4).map((notice) => (
+                  <div key={notice.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                      <span className="font-semibold text-[#1769AA] dark:text-blue-400">
+                        {notice.category}
+                      </span>
+                      <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                        {new Date(notice.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <strong className="text-slate-900 dark:text-slate-100 font-semibold block">
+                      {notice.title}
+                    </strong>
+                    <p className="text-slate-600 dark:text-slate-300">{notice.message}</p>
                   </div>
-                  <strong className="text-slate-900 dark:text-slate-100 font-semibold block">
-                    {notice.title}
-                  </strong>
-                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {notice.message}
-                  </p>
-                  {!notice.acknowledged && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        studentPortalService.acknowledgeExamNotice(notice.id);
-                        onNotify('ok', `Acknowledged notice: ${notice.title}`);
-                        onRefresh();
-                      }}
-                      className="text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 hover:underline pt-0.5"
-                    >
-                      Mark notice read
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </PortalCard>
 
           <PortalCard
-            title="Academic Progress & Calendar"
-            description="Credit accumulation and upcoming assessment dates."
+            title="Exam Calendar Preview"
+            description="Upcoming examination timetable slots."
             action={
               <button
                 type="button"
-                onClick={() => onNavigate('exams-progress')}
+                onClick={() => onNavigate('exams-timetable')}
                 className="text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:underline whitespace-nowrap"
               >
-                Certificates
+                Full Timetable
               </button>
             }
           >
-            <div className="space-y-4 text-xs">
-              <div className="space-y-1.5">
-                <div className="flex justify-between font-mono tabular-nums">
-                  <span className="text-slate-600 dark:text-slate-300">Term Credit Progress</span>
-                  <strong className="text-[#102D50] dark:text-white">
-                    {completedCredits} / {totalCredits} Credits
-                  </strong>
-                </div>
-                <progress
-                  value={completedCredits}
-                  max={Math.max(1, totalCredits)}
-                  aria-label="Term credit progress"
-                  className="w-full h-2 rounded-full overflow-hidden accent-[#1769AA] bg-slate-200 dark:bg-slate-800"
-                />
+            <div className="space-y-2.5 text-xs">
+              <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-semibold">
+                <CalendarDays size={14} className="text-[#1769AA]" />
+                <span>Next Confirmed Sittings</span>
               </div>
-
-              <div className="border-t border-slate-200/75 dark:border-slate-800 pt-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <strong className="text-slate-900 dark:text-slate-100 font-semibold flex items-center gap-1.5">
-                    <CalendarDays size={14} className="text-[#1769AA]" /> Exam Calendar Preview
-                  </strong>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('exams-timetable')}
-                    className="text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 hover:underline whitespace-nowrap"
-                  >
-                    Calendar View
-                  </button>
-                </div>
+              {data.timetableEntries.length === 0 ? (
+                <p className="text-slate-500 dark:text-slate-400">No upcoming exam dates published yet.</p>
+              ) : (
                 <div className="divide-y divide-slate-200/70 dark:divide-slate-800">
-                  {upcomingRows.slice(0, 4).map((cal) => (
-                    <div
-                      key={cal.id}
-                      className="flex items-center justify-between gap-2 py-2 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <span className="font-mono text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 block">
-                          {cal.deadline} · {cal.unitCode}
-                        </span>
-                        <span className="text-slate-800 dark:text-slate-200 truncate block">
-                          {cal.title}
-                        </span>
-                      </div>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
-                        {cal.assessmentType}
+                  {data.timetableEntries.slice(0, 4).map((cal) => (
+                    <div key={cal.id} className="py-2 last:pb-0">
+                      <span className="font-mono text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 block">
+                        {cal.scheduledDate} {cal.startTime} · {cal.moduleCode}
+                      </span>
+                      <span className="text-slate-800 dark:text-slate-200 block truncate">
+                        {cal.title}
                       </span>
                     </div>
                   ))}
                 </div>
-              </div>
+              )}
             </div>
           </PortalCard>
         </div>
       </div>
-
-      {/* Inline Assessment Quick-Detail Modal */}
-      {selectedAssessment && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="exam-overview-modal-title"
-          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-        >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl text-xs">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="font-mono font-semibold text-[#1769AA] dark:text-blue-400">
-                  {selectedAssessment.unitCode} · {selectedAssessment.assessmentType}
-                </span>
-                <h3
-                  id="exam-overview-modal-title"
-                  className="text-base font-bold text-[#102D50] dark:text-white mt-0.5"
-                >
-                  {selectedAssessment.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedAssessment(null)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold"
-              >
-                Close
-              </button>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-              {selectedAssessment.instructions ||
-                'Review rubric criteria and submit before the published deadline.'}
-            </p>
-            <div className="grid grid-cols-2 gap-3 py-3 border-y border-slate-200/80 dark:border-slate-800 font-mono tabular-nums">
-              <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Deadline</span>
-                <strong className="text-slate-900 dark:text-white">
-                  {selectedAssessment.deadline}
-                </strong>
-              </div>
-              <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Marks &amp; Weight</span>
-                <strong className="text-slate-900 dark:text-white">
-                  {selectedAssessment.totalMarks} marks ({selectedAssessment.weightPercent}%)
-                </strong>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedAssessment(null);
-                  onNavigate('exams-assessments');
-                }}
-                className="px-4 py-2 rounded-lg bg-[#1769AA] hover:bg-[#12568E] text-white font-semibold"
-              >
-                Open in My Assessments
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

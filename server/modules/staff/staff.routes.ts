@@ -97,6 +97,28 @@ router.get(
   staffController.getDirectory
 );
 
+// Internal Staff Messages
+router.get(
+  '/messages',
+  requireStaffPortalAuth,
+  requirePermission(STAFF_PERMISSIONS.PROFILE_VIEW),
+  staffController.getMessages
+);
+
+router.post(
+  '/messages',
+  requireStaffPortalAuth,
+  requirePermission(STAFF_PERMISSIONS.PROFILE_VIEW),
+  staffController.createMessage
+);
+
+router.patch(
+  '/messages/:id/read',
+  requireStaffPortalAuth,
+  requirePermission(STAFF_PERMISSIONS.PROFILE_VIEW),
+  staffController.markMessageRead
+);
+
 // Administration
 router.get(
   '/admin/overview',

@@ -33,14 +33,11 @@ import {
   type StaffUserAccount,
 } from '../../config/staff-navigation';
 import { useTheme } from '../../context/ThemeContext';
-import { aiSupportCentreService } from '../../services/aiSupportCentreService';
-import { engagementService } from '../../services/engagementService';
-import { buildSafeCsv, qualityDocsReportsService } from '../../services/qualityDocsReportsService';
-import {
-  staffPortalService,
-  type StaffTaskStatus,
-} from '../../services/staffPortalService';
-import type { SupportAssistantRole, SupportTicketCategory } from '../../types/aiSupportCentre';
+import { buildSafeCsv } from '../../lib/csv';
+import type {
+  GeneralSupportTicket,
+  SupportTicketCategory,
+} from '../../types/aiSupportCentre';
 import AccountRoleWorkspace from '../../components/portal/AccountRoleWorkspace';
 import {
   StaffButton,
@@ -48,6 +45,7 @@ import {
   StaffPermissionNotice,
   StaffSearchToolbar,
   StaffStatusTag,
+  type StaffTaskStatus,
 } from './components/StaffDashboardUI';
 import TaskAssigneeAutocomplete, {
   type AssignableUserOption,
@@ -56,22 +54,47 @@ import TaskPerformanceDashboard, {
   type TaskPerformanceReport,
 } from './components/TaskPerformanceDashboard';
 
-function mapStaffRoleToSupportRole(role: StaffRole): SupportAssistantRole {
-  if (role === 'LECTURER' || role === 'HOD') return 'LECTURER';
-  if (role === 'REGISTRAR' || role === 'ADMISSIONS_OFFICER' || role === 'EXAMINATIONS_OFFICER')
-    return 'REGISTRAR';
-  if (role === 'FINANCE_OFFICER') return 'FINANCE_OFFICER';
-  if (role === 'HR') return 'HR_OFFICER';
-  if (role === 'LIBRARIAN') return 'LIBRARIAN';
-  return 'IT_SUPPORT';
+interface ServerStaffMessageItem {
+  id: string;
+  fromUserId: string;
+  fromRole: StaffRole;
+  fromName: string;
+  toRole: StaffRole;
+  subject: string;
+  body: string;
+  read: boolean;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+interface ServerNotificationItem {
+  id: string;
+  category: string;
+  priority: string;
+  title: string;
+  message: string;
+  actionUrl?: string | null;
+  senderName?: string | null;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+interface ServerDocumentItem {
+  id: string;
+  referenceNumber?: string;
+  documentNumber?: string;
+  title: string;
+  category: string;
+  confidentiality: string;
+  status: string;
+  campusName?: string;
+  ownerId?: string;
 }
 
 export function StaffProfilePage({ user }: { user: StaffUserAccount }) {
-  const [phone, setPhone] = useState('+254 700 100 200');
-  const [office, setOffice] = useState(`${user.campus} · Block A`);
-  const [bio, setBio] = useState(
-    `Authorized ${user.roleTitle} serving in ${user.department}.`
-  );
+  const [phone, setPhone] = useState('');
+  const [office, setOffice] = useState(user.campus);
+  const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
@@ -82,8 +105,8 @@ export function StaffProfilePage({ user }: { user: StaffUserAccount }) {
       .then((res) => res.json())
       .then((json) => {
         if (!active || !json?.success || !json.data) return;
-        setPhone(json.data.phone ?? '+254 700 100 200');
-        setOffice(json.data.officeLocation ?? `${user.campus} · Block A`);
+        setPhone(json.data.phone ?? '');
+        setOffice(json.data.officeLocation ?? user.campus);
         setBio(json.data.bio ?? '');
       })
       .catch(() => {});
@@ -1468,14 +1491,32 @@ export function StaffTasksPage({
 }
 
 export function StaffMessagesPage({ user }: { user: StaffUserAccount }) {
-  const [tick, setTick] = useState(0);
+  const [messages, setMessages] = useState<ServerStaffMessageItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
   const [toRole, setToRole] = useState<StaffRole>('REGISTRAR');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  void tick;
-  const messages = staffPortalService.getMessagesForRole(user.role);
+  const loadMessages = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/staff/messages', { credentials: 'include' });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && Array.isArray(json.data?.items)) {
+        setMessages(json.data.items);
+      }
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMessages();
+  }, [loadMessages]);
 
   return (
     <div className="space-y-6">
@@ -1496,7 +1537,11 @@ export function StaffMessagesPage({ user }: { user: StaffUserAccount }) {
           <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
             <Mail size={17} /> Inbox &amp; Sent Threads
           </h2>
-          {messages.length === 0 ? (
+          {loading ? (
+            <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              Loading staff correspondence...
+            </p>
+          ) : messages.length === 0 ? (
             <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
               No messages for {user.roleTitle} yet.
             </p>
@@ -1526,8 +1571,20 @@ export function StaffMessagesPage({ user }: { user: StaffUserAccount }) {
                     <button
                       type="button"
                       onClick={() => {
-                        staffPortalService.markMessageRead(m.id);
-                        setTick((n) => n + 1);
+                        void fetch(`/api/staff/messages/${encodeURIComponent(m.id)}/read`, {
+                          method: 'PATCH',
+                          credentials: 'include',
+                        })
+                          .then((res) => res.json())
+                          .then((json) => {
+                            if (json?.success) {
+                              setMessages((prev) =>
+                                prev.map((item) =>
+                                  item.id === m.id ? { ...item, read: true } : item
+                                )
+                              );
+                            }
+                          });
                       }}
                       className="text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:underline"
                     >
@@ -1579,24 +1636,34 @@ export function StaffMessagesPage({ user }: { user: StaffUserAccount }) {
             />
           </label>
           <StaffButton
-            onClick={() => {
-              const res = staffPortalService.sendMessage({
-                fromRole: user.role,
-                toRole,
-                subject,
-                body,
-              });
-              if (res.ok) {
-                setSubject('');
-                setBody('');
-                setFeedback('Internal memo dispatched.');
-                setTick((n) => n + 1);
-              } else {
-                setFeedback(res.error ?? 'Unable to send message.');
+            disabled={sending}
+            onClick={async () => {
+              setSending(true);
+              setFeedback(null);
+              try {
+                const res = await fetch('/api/staff/messages', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ toRole, subject, body }),
+                });
+                const json = await res.json().catch(() => null);
+                if (res.ok && json?.success) {
+                  setSubject('');
+                  setBody('');
+                  setFeedback('Internal memo dispatched.');
+                  await loadMessages();
+                } else {
+                  setFeedback(json?.error ?? 'Unable to send message.');
+                }
+              } catch {
+                setFeedback('Network error while dispatching internal memo.');
+              } finally {
+                setSending(false);
               }
             }}
           >
-            <Send size={14} /> Send Memo
+            <Send size={14} /> {sending ? 'Sending...' : 'Send Memo'}
           </StaffButton>
         </section>
       </div>
@@ -1605,9 +1672,27 @@ export function StaffMessagesPage({ user }: { user: StaffUserAccount }) {
 }
 
 export function StaffNotificationsPage() {
-  const [tick, setTick] = useState(0);
-  void tick;
-  const engagement = engagementService.getState();
+  const [items, setItems] = useState<ServerNotificationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadNotifications = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/notifications?archived=false', { credentials: 'include' });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && Array.isArray(json.data?.items)) {
+        setItems(json.data.items);
+      }
+    } catch {
+      // ignore transient error
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
 
   return (
     <div className="space-y-6">
@@ -1618,9 +1703,16 @@ export function StaffNotificationsPage() {
         actions={
           <StaffButton
             variant="secondary"
-            onClick={() => {
-              engagementService.markAllRead();
-              setTick((n) => n + 1);
+            disabled={items.every((n) => Boolean(n.readAt))}
+            onClick={async () => {
+              const res = await fetch('/api/notifications/read-all', {
+                method: 'POST',
+                credentials: 'include',
+              });
+              if (res.ok) {
+                const nowIso = new Date().toISOString();
+                setItems((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })));
+              }
             }}
           >
             Mark All Read
@@ -1629,45 +1721,76 @@ export function StaffNotificationsPage() {
       />
 
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {engagement.notifications.map((n) => (
-            <div
-              key={n.id}
-              className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-3">
-                <div className="rounded-lg bg-[#eef4fd] dark:bg-slate-800 p-2 text-[#1769AA] dark:text-blue-400">
-                  <Bell size={16} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span>{n.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">{n.createdAt.slice(0, 10)}</span>
+        {loading ? (
+          <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            Loading notifications...
+          </p>
+        ) : items.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            No notifications found for your account.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {items.map((n) => {
+              const isRead = Boolean(n.readAt);
+              return (
+                <div
+                  key={n.id}
+                  className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-lg bg-[#eef4fd] dark:bg-slate-800 p-2 text-[#1769AA] dark:text-blue-400">
+                      <Bell size={16} />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <span>{n.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          {String(n.createdAt ?? '').slice(0, 10)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
+                        {n.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                        {n.message}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
-                    {n.title}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{n.message}</p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <StaffStatusTag status={isRead ? 'READ' : 'UNREAD'} />
+                    {!isRead && (
+                      <StaffButton
+                        variant="secondary"
+                        onClick={async () => {
+                          const res = await fetch(
+                            `/api/notifications/${encodeURIComponent(n.id)}/read`,
+                            {
+                              method: 'POST',
+                              credentials: 'include',
+                            }
+                          );
+                          if (res.ok) {
+                            setItems((prev) =>
+                              prev.map((item) =>
+                                item.id === n.id
+                                  ? { ...item, readAt: new Date().toISOString() }
+                                  : item
+                              )
+                            );
+                          }
+                        }}
+                      >
+                        Mark read
+                      </StaffButton>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <StaffStatusTag status={n.read ? 'READ' : 'UNREAD'} />
-                {!n.read && (
-                  <StaffButton
-                    variant="secondary"
-                    onClick={() => {
-                      engagementService.markNotificationRead(n.id);
-                      setTick((k) => k + 1);
-                    }}
-                  >
-                    Mark read
-                  </StaffButton>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );
@@ -1675,27 +1798,48 @@ export function StaffNotificationsPage() {
 
 export function StaffDocumentsPage({ user }: { user: StaffUserAccount }) {
   const [search, setSearch] = useState('');
+  const [docs, setDocs] = useState<ServerDocumentItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
-  const docs = qualityDocsReportsService.getState().documents;
 
-  // Respect confidentiality: OWNER_ONLY confidential files belong strictly to their owner/Student Affairs
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetch('/api/documents?pageSize=50', { credentials: 'include' })
+      .then((res) => res.json())
+      .then((json) => {
+        if (!active) return;
+        if (json?.success && Array.isArray(json.data?.items)) {
+          setDocs(json.data.items);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user.id]);
+
   const visibleDocs = docs.filter((d) => {
-    const canSeeConfidential =
-      d.accessPolicy !== 'OWNER_ONLY' ||
-      d.ownerUserId === user.id ||
-      user.role === 'STUDENT_AFFAIRS';
-    if (!canSeeConfidential) return false;
     if (!search.trim()) return true;
-    return (
-      d.title.toLowerCase().includes(search.toLowerCase()) ||
-      d.reference.toLowerCase().includes(search.toLowerCase())
-    );
+    const q = search.toLowerCase();
+    const ref = (d.referenceNumber || d.documentNumber || d.id).toLowerCase();
+    return d.title.toLowerCase().includes(q) || ref.includes(q);
   });
 
   const exportCsv = () => {
     const csv = buildSafeCsv(
-      ['Reference', 'Title', 'Category', 'Access Policy', 'Status', 'Branch'],
-      visibleDocs.map((d) => [d.reference, d.title, d.category, d.accessPolicy, d.status, d.branch])
+      ['Reference', 'Title', 'Category', 'Confidentiality', 'Status', 'Campus'],
+      visibleDocs.map((d) => [
+        d.referenceNumber || d.documentNumber || d.id,
+        d.title,
+        d.category,
+        d.confidentiality,
+        d.status,
+        d.campusName || 'Institution-wide',
+      ])
     );
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1733,58 +1877,86 @@ export function StaffDocumentsPage({ user }: { user: StaffUserAccount }) {
           placeholder="Search document reference or title..."
         />
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                <th className="py-3 pr-4">Reference</th>
-                <th className="py-3 pr-4">Title</th>
-                <th className="py-3 pr-4">Category</th>
-                <th className="py-3 pr-4">Access Policy</th>
-                <th className="py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {visibleDocs.map((d) => (
-                <tr key={d.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                  <td className="py-3 pr-4 font-mono text-xs font-semibold text-[#1769AA] dark:text-blue-400">
-                    {d.reference}
-                  </td>
-                  <td className="py-3 pr-4">
-                    <div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white">
-                      <FileText size={15} className="text-slate-400 shrink-0" />
-                      <span>{d.title}</span>
-                    </div>
-                  </td>
-                  <td className="py-3 pr-4 text-xs text-slate-600 dark:text-slate-300">
-                    {d.category}
-                  </td>
-                  <td className="py-3 pr-4 font-mono text-xs text-slate-600 dark:text-slate-300">
-                    {d.accessPolicy}
-                  </td>
-                  <td className="py-3">
-                    <StaffStatusTag status={d.status} />
-                  </td>
+        {loading ? (
+          <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            Loading authorized documents...
+          </p>
+        ) : visibleDocs.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            No matching documents available for your role scope.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <th className="py-3 pr-4">Reference</th>
+                  <th className="py-3 pr-4">Title</th>
+                  <th className="py-3 pr-4">Category</th>
+                  <th className="py-3 pr-4">Confidentiality</th>
+                  <th className="py-3">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {visibleDocs.map((d) => (
+                  <tr key={d.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="py-3 pr-4 font-mono text-xs font-semibold text-[#1769AA] dark:text-blue-400">
+                      {d.referenceNumber || d.documentNumber || d.id}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white">
+                        <FileText size={15} className="text-slate-400 shrink-0" />
+                        <span>{d.title}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4 text-xs text-slate-600 dark:text-slate-300">
+                      {d.category}
+                    </td>
+                    <td className="py-3 pr-4 font-mono text-xs text-slate-600 dark:text-slate-300">
+                      {d.confidentiality}
+                    </td>
+                    <td className="py-3">
+                      <StaffStatusTag status={d.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );
 }
 
 export function StaffSupportPage({ user }: { user: StaffUserAccount }) {
-  const [tick, setTick] = useState(0);
+  void user;
+  const [tickets, setTickets] = useState<GeneralSupportTicket[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [category, setCategory] = useState<SupportTicketCategory>('PORTAL_TECH');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  void tick;
-  const supportRole = mapStaffRoleToSupportRole(user.role);
-  const state = aiSupportCentreService.getState();
+  const loadTickets = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/support/state', { credentials: 'include' });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && Array.isArray(json.data?.tickets)) {
+        setTickets(json.data.tickets);
+      }
+    } catch {
+      // ignore transient error
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTickets();
+  }, [loadTickets]);
 
   return (
     <div className="space-y-6">
@@ -1806,13 +1978,17 @@ export function StaffSupportPage({ user }: { user: StaffUserAccount }) {
             <LifeBuoy size={17} /> Active Support Tickets
           </h2>
 
-          <div className="space-y-3">
-            {state.tickets.map((t) => {
-              const visibleMessages = aiSupportCentreService.getVisibleTicketMessages(
-                t,
-                supportRole
-              );
-              return (
+          {loading ? (
+            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              Loading support tickets...
+            </p>
+          ) : tickets.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              No active support tickets in your queue.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {tickets.map((t) => (
                 <div
                   key={t.id}
                   className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2"
@@ -1831,12 +2007,12 @@ export function StaffSupportPage({ user }: { user: StaffUserAccount }) {
                   <p className="text-xs text-slate-600 dark:text-slate-300">{t.description}</p>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     Requester: {t.requesterName} · Priority: {t.priority} · Visible replies:{' '}
-                    {visibleMessages.length}
+                    {t.messages.length}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="h-fit rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
@@ -1853,8 +2029,10 @@ export function StaffSupportPage({ user }: { user: StaffUserAccount }) {
               <option value="PORTAL_TECH">Portal &amp; Network Technical</option>
               <option value="ACCOUNT_ACCESS">Account Access &amp; MFA</option>
               <option value="EXAMS_RESULTS">Examinations &amp; CBT</option>
-              <option value="FEES_FINANCE">Fees &amp; Billing</option>
+              <option value="FEES_INVOICING">Fees &amp; Billing</option>
               <option value="HOSTEL_GENERAL">Facilities &amp; Campus</option>
+              <option value="DOCUMENTS">Documents &amp; Records</option>
+              <option value="LIBRARY_ELEARNING">Library &amp; E-Learning</option>
             </select>
           </label>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -1878,26 +2056,40 @@ export function StaffSupportPage({ user }: { user: StaffUserAccount }) {
             />
           </label>
           <StaffButton
-            onClick={() => {
+            disabled={submitting}
+            onClick={async () => {
               if (!subject.trim() || !description.trim()) {
                 setFeedback('Provide a ticket subject and description.');
                 return;
               }
-              const res = aiSupportCentreService.createSupportTicket({
-                role: supportRole,
-                category,
-                subject,
-                description,
-              });
-              if (res.ok) {
-                setSubject('');
-                setDescription('');
-                setFeedback(`Ticket ${res.ticketRef} logged with system-assigned priority.`);
-                setTick((n) => n + 1);
+              setSubmitting(true);
+              setFeedback(null);
+              try {
+                const res = await fetch('/api/support/tickets', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ category, subject, description }),
+                });
+                const json = await res.json().catch(() => null);
+                if (res.ok && json?.success) {
+                  setSubject('');
+                  setDescription('');
+                  setFeedback(
+                    `Ticket ${json.data?.ticketRef ?? ''} logged with system-assigned priority.`
+                  );
+                  await loadTickets();
+                } else {
+                  setFeedback(json?.error ?? 'Unable to create support ticket.');
+                }
+              } catch {
+                setFeedback('Network error while submitting support ticket.');
+              } finally {
+                setSubmitting(false);
               }
             }}
           >
-            Submit Support Ticket
+            {submitting ? 'Submitting...' : 'Submit Support Ticket'}
           </StaffButton>
         </section>
       </div>

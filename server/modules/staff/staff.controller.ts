@@ -7,6 +7,7 @@ import {
   validateProfilePatch,
   validateStaffAccessUpdate,
   validateStaffInvitation,
+  validateStaffMessageCreate,
   validateStudentCreate,
   validateTaskCreate,
   validateTaskUpdate,
@@ -266,5 +267,29 @@ export const staffController = {
         error: err instanceof Error ? err.message : 'Unable to decide workflow.',
       });
     }
+  },
+
+  getMessages(req: Request, res: Response): void {
+    const items = staffService.listMessages(req.staffUser!);
+    res.json({ success: true, data: { items } });
+  },
+
+  createMessage(req: Request, res: Response): void {
+    const parsed = validateStaffMessageCreate(req.body);
+    if (!parsed.ok) {
+      res.status(400).json({ success: false, error: parsed.error });
+      return;
+    }
+    const msg = staffService.sendMessage(req.staffUser!, parsed.data);
+    res.status(201).json({ success: true, data: msg });
+  },
+
+  markMessageRead(req: Request, res: Response): void {
+    const msg = staffService.markMessageRead(req.staffUser!, String(req.params.id));
+    if (!msg) {
+      res.status(404).json({ success: false, error: 'Message not found in your inbox scope.' });
+      return;
+    }
+    res.json({ success: true, data: msg });
   },
 };

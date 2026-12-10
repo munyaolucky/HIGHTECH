@@ -97,6 +97,7 @@ async function startServer() {
   const server = http.createServer(app);
   const PORT = Number(process.env.PORT ?? 3000);
   const isProd = process.env.NODE_ENV === 'production';
+  const serverStartedAt = new Date().toISOString();
 
   // Fail fast on unsafe production configuration; log everything else loudly.
   const configIssues = checkProductionConfig();
@@ -123,7 +124,17 @@ async function startServer() {
 
   // Healthcheck
   app.get('/api/health', (_req, res) => {
-    res.json({ success: true, status: 'ok', service: 'hi-tech-college-portal' });
+    const databaseConfigured = isPostgresConfigured();
+    res.json({
+      success: true,
+      status: 'ok',
+      service: 'hi-tech-college-portal',
+      uptimeSeconds: Math.floor(process.uptime()),
+      startedAt: serverStartedAt,
+      timestamp: new Date().toISOString(),
+      storage: databaseConfigured ? 'postgres' : 'local',
+      databaseConfigured,
+    });
   });
 
   app.get('/api/ready', async (_req, res) => {

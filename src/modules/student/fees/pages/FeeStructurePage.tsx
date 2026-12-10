@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Layers } from 'lucide-react';
-import { downloadStudentDocument } from '../../../../services/studentPortalService';
+import { downloadStudentDocument } from '../../../../lib/download';
 import { formatKes, studentFeesApi } from '../feesApi';
 import type { FinanceFeeStructureRecord } from '../fees.types';
 import type { StudentFeesPageProps } from './StudentFeesDashboard';

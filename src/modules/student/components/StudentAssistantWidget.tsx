@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Bot,
@@ -7,10 +7,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import {
-  studentPortalService,
-  StudentPortalSection,
-} from '../../../services/studentPortalService';
+import type { StudentPortalSection } from '../../../types/studentPortal';
+import { getMyRegisteredUnits } from '../services/studentAcademicApi';
 
 interface AssistantMessage {
   id: string;
@@ -24,101 +22,236 @@ interface StudentAssistantWidgetProps {
   onNavigate: (page: StudentPortalSection) => void;
 }
 
+interface LiveAssistantContext {
+  loaded: boolean;
+  regNo: string;
+  totalFees: number;
+  outstandingBalance: number;
+  progressPercent: number;
+  examCleared: boolean;
+  attendanceRatePct: number;
+  registeredUnitsCount: number;
+  pendingAssessmentsCount: number;
+  nextAssessmentTitle: string | null;
+  nextAssessmentEndsAt: string | null;
+}
+
 export default function StudentAssistantWidget({ onNavigate }: StudentAssistantWidgetProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [liveCtx, setLiveCtx] = useState<LiveAssistantContext>({
+    loaded: false,
+    regNo: '',
+    totalFees: 0,
+    outstandingBalance: 0,
+    progressPercent: 0,
+    examCleared: false,
+    attendanceRatePct: 0,
+    registeredUnitsCount: 0,
+    pendingAssessmentsCount: 0,
+    nextAssessmentTitle: null,
+    nextAssessmentEndsAt: null,
+  });
   const [messages, setMessages] = useState<AssistantMessage[]>([
     {
       id: 'init-1',
       sender: 'assistant',
-      text: 'Hello! I can check your live fee balance, exam card eligibility, class attendance, or point you to any HI-TECH Student Portal workflow.',
+      text: 'Hello! I can check your live fee balance, exam clearance, class attendance, or guide you to any HI-TECH Student Portal workflow.',
     },
   ]);
 
-  const buildGroundedReply = (query: string): AssistantMessage => {
+  useEffect(() => {
+    if (!open || typeof fetch !== 'function') return;
+    let cancelled = false;
+
+    async function loadLiveContext() {
+      const [feeRes, progressRes, assessmentsRes, unitsData] = await Promise.all([
+        fetch('/api/student/fees/overview', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/student/academic/progress', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('/api/student/academic/assessments', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        getMyRegisteredUnits().catch(() => null),
+      ]);
+
+      if (cancelled) return;
+
+      const feeData = feeRes?.data ?? {};
+      const progData = progressRes?.data ?? {};
+      const assessmentsList = Array.isArray(assessmentsRes?.data?.assessments)
+        ? (assessmentsRes.data.assessments as {
+            title?: string;
+            endsAt?: string | null;
+            status?: string;
+          }[])
+        : [];
+      const pendingList = assessmentsList.filter(
+        (a) => a.status && a.status !== 'COMPLETED' && a.status !== 'SUBMITTED' && a.status !== 'GRADED'
+      );
+
+      const approvedUnitsCount = (unitsData?.registrations ?? [])
+        .filter((r) => r.approvalStatus === 'APPROVED')
+        .reduce((sum, r) => sum + r.units.length, 0);
+
+      setLiveCtx({
+        loaded: true,
+        regNo: String(feeData.account?.studentRegNo ?? unitsData?.student?.registrationNumber ?? ''),
+        totalFees: Number(feeData.totalFees ?? 0),
+        outstandingBalance: Number(feeData.outstandingBalance ?? 0),
+        progressPercent: Number(feeData.progressPercent ?? 0),
+        examCleared:
+          String(feeData.clearanceStatus?.exam ?? '').toUpperCase() === 'CLEARED' ||
+          Number(feeData.outstandingBalance ?? 0) === 0,
+        attendanceRatePct: Number(progData.attendanceRatePct ?? 0),
+        registeredUnitsCount: Number(progData.registeredUnitsCount ?? approvedUnitsCount),
+        pendingAssessmentsCount: pendingList.length,
+        nextAssessmentTitle: pendingList[0]?.title ?? null,
+        nextAssessmentEndsAt: pendingList[0]?.endsAt ?? null,
+      });
+    }
+
+    void loadLiveContext();
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  const resolveIntentAction = (
+    query: string
+  ): {
+    summary: string;
+    actionLabel: string;
+    actionPage: StudentPortalSection;
+  } => {
     const q = query.toLowerCase();
-    const state = studentPortalService.getState();
-    const fin = studentPortalService.getFinancialSummary();
-    const pendingTasks = state.assignments.filter((a) => a.status === 'PENDING');
 
     if (q.includes('fee') || q.includes('mpesa') || q.includes('balance') || q.includes('pay')) {
+      const summary = liveCtx.loaded
+        ? `Your live fee balance is KES ${liveCtx.outstandingBalance.toLocaleString()} (${liveCtx.progressPercent}% paid of KES ${liveCtx.totalFees.toLocaleString()}).${
+            liveCtx.regNo ? ` Account reference: ${liveCtx.regNo}.` : ''
+          }`
+        : 'Open Fees & Payments to check your real-time balance and initiate an M-Pesa STK payment.';
       return {
-        id: `ast-${Date.now()}`,
-        sender: 'assistant',
-        text: `Your current balance is KES ${fin.balance.toLocaleString()} (${fin.percentPaid}% paid of KES ${fin.totalBilled.toLocaleString()}). You can pay instantly via Lipa na M-Pesa Paybill 890123 using account ${state.profile.registrationNumber}.`,
+        summary,
         actionLabel: 'Open Fees & M-Pesa',
-        actionPage: 'finance',
+        actionPage: 'fees-pay',
       };
     }
 
     if (q.includes('exam') || q.includes('card') || q.includes('permit') || q.includes('eligib')) {
+      const summary = liveCtx.loaded
+        ? `Attendance standing is ${liveCtx.attendanceRatePct}% (minimum 75% required). ${
+            liveCtx.examCleared && liveCtx.attendanceRatePct >= 75
+              ? 'Your fees and attendance meet Exam Clearance requirements.'
+              : `Outstanding fee balance: KES ${liveCtx.outstandingBalance.toLocaleString()}.`
+          }`
+        : 'Open Examinations & Clearance to inspect your live attendance and fee clearance standing.';
       return {
-        id: `ast-${Date.now()}`,
-        sender: 'assistant',
-        text: `Attendance is currently ${state.profile.attendanceRate}% (required >=75%). ${
-          fin.examCleared
-            ? 'All semester fees are cleared — your Examination Card is unlocked for printing.'
-            : `Note: KES ${fin.balance.toLocaleString()} balance remains before final Exam Card clearance.`
-        }`,
+        summary,
         actionLabel: 'Check Examinations & Card',
-        actionPage: 'examinations',
+        actionPage: 'exams-clearance',
       };
     }
 
     if (q.includes('assignment') || q.includes('deadline') || q.includes('task')) {
+      const summary = liveCtx.loaded
+        ? liveCtx.pendingAssessmentsCount > 0
+          ? `You have ${liveCtx.pendingAssessmentsCount} active assessment/coursework item(s)${
+              liveCtx.nextAssessmentTitle ? `, starting with "${liveCtx.nextAssessmentTitle}"` : ''
+            }${
+              liveCtx.nextAssessmentEndsAt
+                ? ` (due ${new Date(liveCtx.nextAssessmentEndsAt).toLocaleDateString()})`
+                : ''
+            }.`
+          : 'All current semester coursework and assessments are completed or submitted.'
+        : 'Check Assignments & Assessments for live submission deadlines.';
       return {
-        id: `ast-${Date.now()}`,
-        sender: 'assistant',
-        text:
-          pendingTasks.length > 0
-            ? `You have ${pendingTasks.length} pending assignment(s), starting with "${pendingTasks[0].title}" (${pendingTasks[0].dueLabel}).`
-            : 'All coursework assignments for this semester are currently submitted or graded.',
-        actionLabel: 'Open Timetable & Tasks',
-        actionPage: 'timetable',
+        summary,
+        actionLabel: 'Open Assignments',
+        actionPage: 'exams-assignments',
       };
     }
 
     if (q.includes('appeal') || q.includes('remark') || q.includes('correction')) {
       return {
-        id: `ast-${Date.now()}`,
-        sender: 'assistant',
-        text: 'You can file a formal Grade Remarking, Attendance Correction, or Exam Waiver Appeal directly from Academic Appeals with supporting evidence.',
+        summary:
+          'You can file a formal Grade Remarking, Attendance Correction, or Exam Waiver Appeal directly from Appeals & Remarking.',
         actionLabel: 'Open Academic Appeals',
-        actionPage: 'appeals',
+        actionPage: 'exams-appeals',
       };
     }
 
     if (q.includes('unit') || q.includes('register') || q.includes('defer') || q.includes('leave')) {
+      const summary = liveCtx.loaded
+        ? `You currently have ${liveCtx.registeredUnitsCount} registered academic unit(s). You can review registrations or submit lifecycle change requests in Course Registration.`
+        : 'Manage your semester units and Registrar requests in Course Registration.';
       return {
-        id: `ast-${Date.now()}`,
-        sender: 'assistant',
-        text: `You currently have ${state.units.length} registered units and your Nominal Roll status is ${
-          state.semesterReported ? 'Reported' : 'Action Required'
-        }. You can request unit add/drop or academic deferment under Course Registration.`,
+        summary,
         actionLabel: 'Open Academic Registration',
         actionPage: 'course-registration',
       };
     }
 
     return {
-      id: `ast-${Date.now()}`,
-      sender: 'assistant',
-      text: `For "${query}", your Student Support Centre lets you raise an official ticket or message unit lecturers directly.`,
+      summary: `For "${query}", your Student Support Centre lets you open an official helpdesk ticket or browse institutional policies.`,
       actionLabel: 'Go to Support Centre',
       actionPage: 'support',
     };
   };
 
-  const handleSend = (text: string) => {
-    if (!text.trim()) return;
+  const handleSend = async (rawText: string) => {
+    const query = rawText.trim();
+    if (!query || sending) return;
+
     const userMsg: AssistantMessage = {
       id: `stu-${Date.now()}`,
       sender: 'student',
-      text: text.trim(),
+      text: query,
     };
-    const reply = buildGroundedReply(text);
-    setMessages((prev) => [...prev, userMsg, reply]);
+    setMessages((prev) => [...prev, userMsg]);
     setInput('');
+    setSending(true);
+
+    const intent = resolveIntentAction(query);
+    let replyText = intent.summary;
+
+    try {
+      const res = await fetch('/api/support/assistant/message', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: query }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && Array.isArray(json.data?.messages)) {
+        const lastAssistant = [...json.data.messages]
+          .reverse()
+          .find((m: { role?: string; content?: string }) => m.role === 'ASSISTANT');
+        if (lastAssistant?.content && intent.actionPage === 'support') {
+          replyText = String(lastAssistant.content);
+        } else if (lastAssistant?.content && liveCtx.loaded) {
+          replyText = `${intent.summary}\n\nPolicy Note: ${String(lastAssistant.content).slice(0, 220)}`;
+        }
+      }
+    } catch {
+      // Keep live grounded summary when support assistant endpoint is unavailable
+    } finally {
+      setSending(false);
+    }
+
+    const reply: AssistantMessage = {
+      id: `ast-${Date.now()}`,
+      sender: 'assistant',
+      text: replyText,
+      actionLabel: intent.actionLabel,
+      actionPage: intent.actionPage,
+    };
+    setMessages((prev) => [...prev, reply]);
   };
 
   const quickPrompts = [
@@ -161,7 +294,7 @@ export default function StudentAssistantWidget({ onNavigate }: StudentAssistantW
                 className={`flex flex-col ${msg.sender === 'student' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                  className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
                     msg.sender === 'student'
                       ? 'bg-[#1769AA] text-white'
                       : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100'
@@ -192,8 +325,9 @@ export default function StudentAssistantWidget({ onNavigate }: StudentAssistantW
               <button
                 key={p}
                 type="button"
-                onClick={() => handleSend(p)}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-[#eef4fd] dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 transition-colors"
+                disabled={sending}
+                onClick={() => void handleSend(p)}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-[#eef4fd] dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 transition-colors disabled:opacity-60"
               >
                 {p}
               </button>
@@ -204,7 +338,7 @@ export default function StudentAssistantWidget({ onNavigate }: StudentAssistantW
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              handleSend(input);
+              void handleSend(input);
             }}
             className="p-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2"
           >
@@ -216,8 +350,9 @@ export default function StudentAssistantWidget({ onNavigate }: StudentAssistantW
             />
             <button
               type="submit"
+              disabled={sending}
               aria-label="Send query"
-              className="p-2 rounded-xl bg-[#1769AA] hover:bg-[#12568E] text-white shrink-0"
+              className="p-2 rounded-xl bg-[#1769AA] hover:bg-[#12568E] text-white shrink-0 disabled:opacity-60"
             >
               <Send size={15} />
             </button>

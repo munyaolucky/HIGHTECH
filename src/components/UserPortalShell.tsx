@@ -273,9 +273,10 @@ export default function UserPortalShell({
 
           <button
             type="button"
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => ctx?.toggleSidebarCollapsed?.()}
-            className="hidden lg:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="hidden lg:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors motion-reduce:transition-none"
           >
             {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
@@ -519,8 +520,10 @@ export default function UserPortalShell({
       <div className="flex flex-1 min-h-0">
         {/* DARK NAVY SIDEBAR MENU */}
         <aside
-          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col overflow-y-auto scrollview-dark transition-all duration-200 ${
-            sidebarCollapsed ? 'lg:w-20 w-64' : 'w-64'
+          className={`fixed lg:sticky top-16 left-0 z-30 bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col scrollview-dark transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
+            sidebarCollapsed
+              ? 'lg:w-20 lg:overflow-visible lg:min-h-[calc(100vh-4rem)] lg:h-auto w-64 h-[calc(100vh-4rem)] overflow-y-auto'
+              : 'w-64 h-[calc(100vh-4rem)] overflow-y-auto'
           } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         >
           {!sidebarCollapsed && (
@@ -548,22 +551,34 @@ export default function UserPortalShell({
           )}
 
           <nav aria-label={`${config.portalTitle} navigation`} className="space-y-1">
-            <button
-              type="button"
-              onClick={openOverview}
-              title={sidebarCollapsed ? 'My Dashboard Overview' : undefined}
-              aria-current={isOverview ? 'page' : undefined}
-              className={`w-full min-h-[40px] px-3 rounded-lg flex items-center gap-3 text-xs font-semibold text-left transition-colors ${
-                isOverview
-                  ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
-                  : 'text-blue-50 hover:bg-white/10'
-              }`}
-            >
-              <Home size={16} className="shrink-0" />
-              {!sidebarCollapsed && (
-                <span className="flex-1 whitespace-nowrap truncate">My Dashboard Overview</span>
+            <div className="group/uover relative">
+              <button
+                type="button"
+                onClick={openOverview}
+                title={sidebarCollapsed ? 'My Dashboard Overview' : undefined}
+                aria-current={isOverview ? 'page' : undefined}
+                className={`w-full min-h-[40px] px-3 rounded-lg flex items-center gap-3 text-xs font-semibold text-left transition-all duration-150 motion-reduce:transition-none ${
+                  sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+                } ${
+                  isOverview
+                    ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
+                    : 'text-blue-50 hover:bg-white/10'
+                }`}
+              >
+                <Home size={16} className="shrink-0" />
+                {!sidebarCollapsed && (
+                  <span className="flex-1 whitespace-nowrap truncate">My Dashboard Overview</span>
+                )}
+              </button>
+              {sidebarCollapsed && (
+                <div
+                  role="tooltip"
+                  className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/uover:opacity-100 group-hover/uover:scale-100 group-focus-within/uover:opacity-100 group-focus-within/uover:scale-100"
+                >
+                  My Dashboard Overview
+                </div>
               )}
-            </button>
+            </div>
           </nav>
 
           {/* FAVORITES */}
@@ -629,23 +644,35 @@ export default function UserPortalShell({
                       const active = !isOverview && activeTab === item.id;
                       const isFav = favorites.includes(item.id);
                       return (
-                        <div key={item.id} className="group/uitem flex items-center gap-1">
+                        <div key={item.id} className="group/uitem relative flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => selectTab(item.id)}
                             title={sidebarCollapsed ? `${item.label} — ${item.description}` : item.description}
                             aria-current={active ? 'page' : undefined}
-                            className={`flex-1 min-w-0 min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-semibold text-left transition-colors ${
+                            className={`flex-1 min-w-0 min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-semibold text-left transition-all duration-150 motion-reduce:transition-none ${
+                              sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+                            } ${
                               active
                                 ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
                                 : 'text-blue-50 hover:bg-white/10'
                             }`}
                           >
-                            <Icon size={16} />
+                            <span className="shrink-0">
+                              <Icon size={16} />
+                            </span>
                             {!sidebarCollapsed && (
                               <span className="flex-1 whitespace-nowrap truncate">{item.label}</span>
                             )}
                           </button>
+                          {sidebarCollapsed && (
+                            <div
+                              role="tooltip"
+                              className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/uitem:opacity-100 group-hover/uitem:scale-100 group-focus-within/uitem:opacity-100 group-focus-within/uitem:scale-100"
+                            >
+                              {item.label}
+                            </div>
+                          )}
                           {!sidebarCollapsed && ctx?.toggleFavoriteTab && (
                             <button
                               type="button"
@@ -739,15 +766,27 @@ export default function UserPortalShell({
               </div>
             )}
 
-            <button
-              type="button"
-              title={sidebarCollapsed ? 'Return to Public Website' : undefined}
-              onClick={() => setLogoutModalOpen(true)}
-              className="w-full py-2.5 px-3 border-t border-white/15 flex items-center gap-2.5 text-xs font-semibold text-blue-100 hover:text-red-200"
-            >
-              <LogOut size={16} className="shrink-0" />
-              {!sidebarCollapsed && <span>Return to Public Website</span>}
-            </button>
+            <div className="group/ulogout relative">
+              <button
+                type="button"
+                title={sidebarCollapsed ? 'Return to Public Website' : undefined}
+                onClick={() => setLogoutModalOpen(true)}
+                className={`w-full py-2.5 px-3 border-t border-white/15 flex items-center gap-2.5 text-xs font-semibold text-blue-100 hover:text-red-200 transition-colors motion-reduce:transition-none ${
+                  sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+                }`}
+              >
+                <LogOut size={16} className="shrink-0" />
+                {!sidebarCollapsed && <span>Return to Public Website</span>}
+              </button>
+              {sidebarCollapsed && (
+                <div
+                  role="tooltip"
+                  className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/ulogout:opacity-100 group-hover/ulogout:scale-100 group-focus-within/ulogout:opacity-100 group-focus-within/ulogout:scale-100"
+                >
+                  Return to Public Website
+                </div>
+              )}
+            </div>
           </div>
         </aside>
 

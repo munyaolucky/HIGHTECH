@@ -78,12 +78,28 @@ export interface PartnerProgrammeReportRecord {
   updatedAt: string;
 }
 
+export interface CareerApplicationRecord {
+  id: string;
+  placementId: string;
+  companyName: string;
+  roleTitle: string;
+  studentUserId: string;
+  studentName: string;
+  studentRegNo: string;
+  coverLetter: string;
+  status: 'SUBMITTED' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED';
+  reviewNote?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StakeholderModuleState {
   parentLinks: ParentGuardianLinkRecord[];
   alumniRequests: AlumniCredentialRequestRecord[];
   employerPlacements: EmployerPlacementRecord[];
   contractorDeliverables: ContractorDeliverableRecord[];
   partnerReports: PartnerProgrammeReportRecord[];
+  careerApplications?: CareerApplicationRecord[];
 }
 
 function createInitialStakeholderState(): StakeholderModuleState {
@@ -492,6 +508,131 @@ router.post('/partner/reports', requirePortalAuth, (req: Request, res: Response)
   state.partnerReports.unshift(report);
   saveDb(getDb());
   res.status(201).json({ success: true, data: report });
+});
+
+router.get('/careers', requirePortalAuth, (req: Request, res: Response) => {
+  const state = getStakeholderState();
+  const apps = state.careerApplications ?? [];
+  const role = (req.portalUser?.primaryRole ?? req.staffUser?.role ?? '').toUpperCase();
+  const userKey = resolveUserKey(req);
+  const canViewAll =
+    ['ADMIN', 'PRINCIPAL', 'REGISTRAR', 'STUDENT_AFFAIRS', 'COMMUNICATIONS_OFFICER', 'EMPLOYER'].includes(
+      role
+    ) || Boolean(req.staffUser);
+
+  const visibleApps = canViewAll
+    ? apps
+    : apps.filter(
+        (a) =>
+          a.studentUserId === userKey ||
+          (req.portalUser?.registrationNumber &&
+            a.studentRegNo.toUpperCase() === req.portalUser.registrationNumber.toUpperCase())
+      );
+
+  res.json({
+    success: true,
+    data: {
+      placements: state.employerPlacements,
+      applications: visibleApps,
+    },
+  });
+});
+
+router.post('/careers/:placementId/apply', requirePortalAuth, (req: Request, res: Response) => {
+  const state = getStakeholderState();
+  const placement = state.employerPlacements.find((p) => p.id === String(req.params.placementId));
+  if (!placement) {
+    res.status(404).json({ success: false, error: 'Career opportunity not found.' });
+    return;
+  }
+  if (placement.status !== 'ACTIVE') {
+    res.status(409).json({ success: false, error: 'This opportunity is no longer accepting applications.' });
+    return;
+  }
+
+  const coverLetter = String(req.body?.coverLetter ?? '').trim();
+  if (coverLetter.length < 10) {
+    res.status(400).json({
+      success: false,
+      error: 'Please enter a short cover note or technical summary (minimum 10 characters).',
+    });
+    return;
+  }
+
+  const userKey = resolveUserKey(req);
+  const studentRegNo = req.portalUser?.registrationNumber ?? req.staffUser?.employeeNumber ?? 'UNASSIGNED';
+  const studentName = req.portalUser?.fullName ?? req.staffUser?.fullName ?? 'Applicant';
+  if (!state.careerApplications) {
+    state.careerApplications = [];
+  }
+
+  const duplicate = state.careerApplications.find(
+    (a) => a.placementId === placement.id && a.studentUserId === userKey
+  );
+  if (duplicate) {
+    res.status(409).json({
+      success: false,
+      error: 'You have already submitted an application for this placement.',
+    });
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  const app: CareerApplicationRecord = {
+    id: `capp-${crypto.randomUUID().slice(0, 8)}`,
+    placementId: placement.id,
+    companyName: placement.companyName,
+    roleTitle: placement.roleTitle,
+    studentUserId: userKey,
+    studentName,
+    studentRegNo,
+    coverLetter,
+    status: 'SUBMITTED',
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  state.careerApplications.unshift(app);
+  placement.sharedApplicantsCount += 1;
+  saveDb(getDb());
+  res.status(201).json({ success: true, data: app });
+});
+
+router.patch('/careers/applications/:appId/status', requirePortalAuth, (req: Request, res: Response) => {
+  const role = (req.portalUser?.primaryRole ?? req.staffUser?.role ?? '').toUpperCase();
+  const allowed = new Set([
+    'ADMIN',
+    'PRINCIPAL',
+    'REGISTRAR',
+    'STUDENT_AFFAIRS',
+    'COMMUNICATIONS_OFFICER',
+    'EMPLOYER',
+  ]);
+  if (!allowed.has(role)) {
+    res.status(403).json({
+      success: false,
+      error: 'Only authorized Careers staff or verified Employers can review applications.',
+    });
+    return;
+  }
+
+  const state = getStakeholderState();
+  const app = (state.careerApplications ?? []).find((a) => a.id === String(req.params.appId));
+  if (!app) {
+    res.status(404).json({ success: false, error: 'Career application not found.' });
+    return;
+  }
+
+  const nextStatus = String(req.body?.status ?? '').toUpperCase() as CareerApplicationRecord['status'];
+  if (!['SHORTLISTED', 'ACCEPTED', 'REJECTED'].includes(nextStatus)) {
+    res.status(400).json({ success: false, error: 'Invalid status transition.' });
+    return;
+  }
+
+  app.status = nextStatus;
+  app.reviewNote = req.body?.reviewNote ? String(req.body.reviewNote).trim() : app.reviewNote;
+  app.updatedAt = new Date().toISOString();
+  saveDb(getDb());
+  res.json({ success: true, data: app });
 });
 
 export default router;

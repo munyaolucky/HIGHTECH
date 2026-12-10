@@ -41,7 +41,7 @@ import {
 import {
   STUDENT_SECTION_PATHS,
   StudentPortalSection,
-} from '../../../services/studentPortalService';
+} from '../../../types/studentPortal';
 
 export interface ExamSubmenuItem {
   label: string;
@@ -330,34 +330,46 @@ export default function StudentSidebar({
     const unread = item.page === 'notifications' ? unreadNotificationsCount : 0;
 
     return (
-      <a
-        key={item.page}
-        href={item.path}
-        aria-current={isActive ? 'page' : undefined}
-        title={sidebarCollapsed ? item.label : undefined}
-        onClick={(e) => handleNavClick(e, item.page)}
-        className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-colors duration-150 whitespace-nowrap focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
-          isActive
-            ? 'bg-[#1769aa] text-white font-semibold'
-            : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white font-medium'
-        } ${sidebarCollapsed ? 'justify-center px-0 min-h-[44px]' : ''}`}
-      >
-        <Icon size={17} className="shrink-0 opacity-90" />
-        {!sidebarCollapsed && (
-          <>
-            <span className="flex-1 truncate">{item.label}</span>
-            {unread > 0 ? (
-              <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">
-                {unread}
-              </span>
-            ) : (
-              item.badgeText && (
-                <span className="text-[11px] font-medium text-[#9ec0e6]">{item.badgeText}</span>
-              )
+      <div key={item.page} className="group/snav relative">
+        <a
+          href={item.path}
+          aria-current={isActive ? 'page' : undefined}
+          title={sidebarCollapsed ? item.label : undefined}
+          onClick={(e) => handleNavClick(e, item.page)}
+          className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-all duration-150 motion-reduce:transition-none whitespace-nowrap focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
+            isActive
+              ? 'bg-[#1769aa] text-white font-semibold'
+              : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white font-medium'
+          } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
+        >
+          <Icon size={17} className="shrink-0 opacity-90" />
+          {!sidebarCollapsed && (
+            <>
+              <span className="flex-1 truncate">{item.label}</span>
+              {unread > 0 ? (
+                <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">
+                  {unread}
+                </span>
+              ) : (
+                item.badgeText && (
+                  <span className="text-[11px] font-medium text-[#9ec0e6]">{item.badgeText}</span>
+                )
+              )}
+            </>
+          )}
+        </a>
+        {sidebarCollapsed && (
+          <div
+            role="tooltip"
+            className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/snav:opacity-100 group-hover/snav:scale-100 group-focus-within/snav:opacity-100 group-focus-within/snav:scale-100"
+          >
+            <span>{item.label}</span>
+            {unread > 0 && (
+              <span className="ml-1.5 font-mono text-[10px] text-[#f2b84b]">({unread})</span>
             )}
-          </>
+          </div>
         )}
-      </a>
+      </div>
     );
   };
 
@@ -379,8 +391,10 @@ export default function StudentSidebar({
 
       <aside
         aria-label="HI-TECH College Student Sidebar"
-        className={`fixed lg:sticky top-[64px] left-0 z-30 h-[calc(100vh-64px)] bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-all duration-200 ${
-          sidebarCollapsed ? 'lg:w-[74px]' : 'w-[264px] min-w-[264px]'
+        className={`fixed lg:sticky top-[64px] left-0 z-30 bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
+          sidebarCollapsed
+            ? 'lg:w-[74px] lg:min-h-[calc(100vh-64px)] lg:h-auto h-[calc(100vh-64px)]'
+            : 'w-[264px] min-w-[264px] h-[calc(100vh-64px)]'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         {/* Brand Anchor & Collapse Control */}
@@ -401,14 +415,25 @@ export default function StudentSidebar({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="hidden lg:grid place-items-center w-8 h-8 rounded-lg hover:bg-white/10 text-[#cbd9e8] hover:text-white ml-auto transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b]"
-          >
-            {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-          </button>
+          <div className="group/stoggle relative hidden lg:block ml-auto">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="grid place-items-center w-8 h-8 rounded-lg hover:bg-white/10 text-[#cbd9e8] hover:text-white transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b]"
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            </button>
+            {sidebarCollapsed && (
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/stoggle:opacity-100 group-hover/stoggle:scale-100 group-focus-within/stoggle:opacity-100 group-focus-within/stoggle:scale-100"
+              >
+                Expand sidebar
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -449,7 +474,9 @@ export default function StudentSidebar({
         {/* Navigation Links */}
         <nav
           aria-label="Student portal navigation"
-          className="flex-1 overflow-y-auto scrollview-dark px-3 py-3.5 space-y-1"
+          className={`flex-1 scrollview-dark px-3 py-3.5 space-y-1 ${
+            sidebarCollapsed ? 'lg:overflow-visible overflow-y-auto' : 'overflow-y-auto'
+          }`}
         >
           {!sidebarCollapsed && (
             <div className="px-2.5 pb-1 text-[11px] font-medium text-[#95aec9]">
@@ -461,7 +488,7 @@ export default function StudentSidebar({
 
           {/* Collapsible Exams & Assessments Menu */}
           {(!q || visibleExams.length > 0 || 'exams & assessments'.includes(q)) && (
-            <div className="pt-0.5">
+            <div className="pt-0.5 group/sexam relative">
               <button
                 type="button"
                 onClick={() => {
@@ -474,13 +501,13 @@ export default function StudentSidebar({
                 title={sidebarCollapsed ? 'Exams & Assessments' : undefined}
                 aria-expanded={showExamSubmenu}
                 aria-controls="student-exam-submenu"
-                className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
+                className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
                   isExamGroupActive && !showExamSubmenu
                     ? 'bg-[#1769aa] text-white font-semibold'
                     : isExamGroupActive
                     ? 'bg-white/10 text-white font-semibold'
                     : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white'
-                } ${sidebarCollapsed ? 'justify-center px-0 min-h-[44px]' : ''}`}
+                } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
               >
                 <ClipboardCheck size={17} className="shrink-0 opacity-90" />
                 {!sidebarCollapsed && (
@@ -500,6 +527,15 @@ export default function StudentSidebar({
                   </>
                 )}
               </button>
+
+              {sidebarCollapsed && (
+                <div
+                  role="tooltip"
+                  className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/sexam:opacity-100 group-hover/sexam:scale-100 group-focus-within/sexam:opacity-100 group-focus-within/sexam:scale-100"
+                >
+                  Exams &amp; Assessments
+                </div>
+              )}
 
               {!sidebarCollapsed && showExamSubmenu && (
                 <div
@@ -536,7 +572,7 @@ export default function StudentSidebar({
 
           {/* Collapsible Fees & Payments Menu */}
           {(!q || visibleFees.length > 0 || 'fees & payments'.includes(q)) && (
-            <div className="pt-0.5">
+            <div className="pt-0.5 group/sfees relative">
               <button
                 type="button"
                 onClick={() => {
@@ -549,13 +585,13 @@ export default function StudentSidebar({
                 title={sidebarCollapsed ? 'Fees & Payments' : undefined}
                 aria-expanded={showFeesSubmenu}
                 aria-controls="student-fees-submenu"
-                className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
+                className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
                   isFeesGroupActive && !showFeesSubmenu
                     ? 'bg-[#1769aa] text-white font-semibold'
                     : isFeesGroupActive
                     ? 'bg-white/10 text-white font-semibold'
                     : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white'
-                } ${sidebarCollapsed ? 'justify-center px-0 min-h-[44px]' : ''}`}
+                } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
               >
                 <Wallet size={17} className="shrink-0 opacity-90" />
                 {!sidebarCollapsed && (
@@ -570,6 +606,15 @@ export default function StudentSidebar({
                   </>
                 )}
               </button>
+
+              {sidebarCollapsed && (
+                <div
+                  role="tooltip"
+                  className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/sfees:opacity-100 group-hover/sfees:scale-100 group-focus-within/sfees:opacity-100 group-focus-within/sfees:scale-100"
+                >
+                  Fees &amp; Payments
+                </div>
+              )}
 
               {!sidebarCollapsed && showFeesSubmenu && (
                 <div
@@ -653,17 +698,27 @@ export default function StudentSidebar({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onLogoutClick}
-            title={sidebarCollapsed ? 'Log out' : undefined}
-            className={`w-full min-h-[38px] px-3 rounded-lg hover:bg-red-500/20 text-[#d5e1ee] hover:text-white flex items-center gap-2.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] ${
-              sidebarCollapsed ? 'justify-center px-0 min-h-[44px]' : ''
-            }`}
-          >
-            <LogOut size={15} />
-            {!sidebarCollapsed && <span>Log Out</span>}
-          </button>
+          <div className="group/slogout relative">
+            <button
+              type="button"
+              onClick={onLogoutClick}
+              title={sidebarCollapsed ? 'Log out' : undefined}
+              className={`w-full min-h-[38px] px-3 rounded-lg hover:bg-red-500/20 text-[#d5e1ee] hover:text-white flex items-center gap-2.5 text-xs font-medium transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] ${
+                sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''
+              }`}
+            >
+              <LogOut size={15} />
+              {!sidebarCollapsed && <span>Log Out</span>}
+            </button>
+            {sidebarCollapsed && (
+              <div
+                role="tooltip"
+                className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/slogout:opacity-100 group-hover/slogout:scale-100 group-focus-within/slogout:opacity-100 group-focus-within/slogout:scale-100"
+              >
+                Log Out
+              </div>
+            )}
+          </div>
         </div>
       </aside>
     </>

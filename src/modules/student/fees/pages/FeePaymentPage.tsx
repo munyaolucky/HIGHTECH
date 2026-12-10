@@ -31,7 +31,7 @@ export default function FeePaymentPage({
   const [channel, setChannel] = useState<'MPESA' | 'BANK'>('MPESA');
 
   // M-Pesa STK state
-  const [phone, setPhone] = useState('0712345678');
+  const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('5000');
   const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey());
   const [stkLoading, setStkLoading] = useState(false);
@@ -237,7 +237,7 @@ export default function FeePaymentPage({
                     <span>Safaricom M-Pesa Express (STK Push)</span>
                   </h2>
                   <p className="text-slate-600 dark:text-slate-300 mt-1">
-                    Paybill <strong className="font-mono">890123</strong> · Account{' '}
+                    Lipa na M-Pesa Express · Account{' '}
                     <strong className="font-mono">{overview.account.studentRegNo}</strong>
                   </p>
                 </div>
@@ -260,7 +260,7 @@ export default function FeePaymentPage({
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0712345678 or 254712345678"
+                    placeholder="07XX XXX XXX or 2547XX XXX XXX"
                     className="w-full px-3.5 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg font-mono text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -500,7 +500,7 @@ export default function FeePaymentPage({
                 M-Pesa Paybill (Automated)
               </strong>
               <p className="font-mono text-slate-700 dark:text-slate-300">
-                Business No: 890123 · Account: {overview.account.studentRegNo}
+                Channel: Lipa na M-Pesa Express · Account: {overview.account.studentRegNo}
               </p>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">

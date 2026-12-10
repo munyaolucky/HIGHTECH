@@ -179,12 +179,63 @@ export interface StudentFeesOverviewDto {
 export interface FeeStatementRow {
   id: string;
   date: string;
+  termLabel?: string;
   reference: string;
   description: string;
   entryType: 'CHARGE' | 'PAYMENT' | 'CREDIT';
+  paymentMethod?: FeePaymentMethod;
+  channelLabel?: string;
+  mpesaReceiptNumber?: string;
+  checkoutRequestId?: string;
+  merchantRequestId?: string;
+  phoneNumber?: string;
+  receiptNumber?: string;
+  verificationCode?: string;
+  verificationStatus?: 'VERIFIED_MPESA' | 'VERIFIED_RECEIPT' | 'BILLED' | 'CREDIT_NOTE';
+  callbackReceivedAt?: string;
+  resultDesc?: string;
+  verificationMode?: 'LIVE_DARAJA' | 'SANDBOX_SIMULATOR';
   debit: number;
   credit: number;
   runningBalance: number;
+}
+
+export interface FeeTermInvoiceItem {
+  id: string;
+  category: string;
+  description: string;
+  amount: number;
+  postedAt: string;
+}
+
+export interface FeeTermInvoiceSummary {
+  invoiceNumber: string;
+  termLabel: string;
+  academicYear: string;
+  dueDate: string;
+  totalBilled: number;
+  totalCredited: number;
+  balanceDue: number;
+  status: 'PAID' | 'PARTIAL' | 'DUE';
+  items: FeeTermInvoiceItem[];
+}
+
+export interface MpesaVerificationReceiptView {
+  paymentId: string;
+  mpesaReceiptNumber: string;
+  receiptNumber: string;
+  verificationCode: string;
+  checkoutRequestId: string;
+  merchantRequestId?: string;
+  phoneNumber?: string;
+  amount: number;
+  accountReference: string;
+  paidAt: string;
+  callbackReceivedAt?: string;
+  resultCode?: number;
+  resultDesc?: string;
+  mode: 'LIVE_DARAJA' | 'SANDBOX_SIMULATOR';
+  status: 'CONFIRMED' | 'PENDING' | 'FAILED' | 'CANCELLED' | 'TIMEOUT';
 }
 
 export interface StudentFeeStatementDto {
@@ -193,6 +244,8 @@ export interface StudentFeeStatementDto {
   totalPaid: number;
   outstandingBalance: number;
   entries: FeeStatementRow[];
+  termInvoices?: FeeTermInvoiceSummary[];
+  mpesaVerifications?: MpesaVerificationReceiptView[];
   source: 'server' | 'preview';
 }
 

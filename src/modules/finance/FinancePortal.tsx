@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -14,8 +14,6 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { collegeErpService, subscribeErpSync } from '../../services/collegeErpService';
-import { studentPortalService } from '../../services/studentPortalService';
 import { FeeTransaction, PortalRole } from '../../types';
 import { useSyncedPortalTab } from '../../context/PortalShellContext';
 import { useToast } from '../../shared/components/toast/useToast';
@@ -108,6 +106,29 @@ interface StaffFinanceDashboardPayload {
   auditLogs: FinanceAuditLogRecord[];
 }
 
+function mapPaymentToTransaction(p: FinancePaymentRecord): FeeTransaction {
+  return {
+    id: p.id,
+    receiptNumber: p.receiptNumber ?? p.referenceNumber,
+    studentRegNo: p.studentRegNo,
+    studentName: p.studentName,
+    amount: p.amount,
+    paymentMethod:
+      p.method === 'MPESA'
+        ? 'M-PESA'
+        : p.method === 'BANK'
+        ? 'BANK_TRANSFER'
+        : p.method === 'SCHOLARSHIP'
+        ? 'EQUITY_BILL'
+        : 'CHEQUE',
+    referenceNumber: p.referenceNumber,
+    description: p.description,
+    status: p.status === 'CONFIRMED' ? 'COMPLETED' : 'PENDING',
+    timestamp: p.paidAt ?? p.createdAt,
+    semester: 'Academic Year 2026',
+  };
+}
+
 export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useSyncedPortalTab<
@@ -121,9 +142,6 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     | 'audit'
   >('finance', 'overview');
 
-  const [transactions, setTransactions] = useState<FeeTransaction[]>(
-    () => collegeErpService.getState().transactions
-  );
   const [staffData, setStaffData] = useState<StaffFinanceDashboardPayload | null>(null);
   const [ageingReport, setAgeingReport] = useState<DebtorsAgeingPayload | null>(null);
   const [serverConnected, setServerConnected] = useState(false);
@@ -136,31 +154,31 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
   const [isStkPromptOpen, setIsStkPromptOpen] = useState(false);
 
   // Manual Payment Desk State
-  const [manualRegNo, setManualRegNo] = useState('HCA/STU/2026/001');
-  const [manualAmount, setManualAmount] = useState('5000');
+  const [manualRegNo, setManualRegNo] = useState('');
+  const [manualAmount, setManualAmount] = useState('');
   const [manualMethod, setManualMethod] = useState<'BANK' | 'MPESA' | 'CASH' | 'SCHOLARSHIP'>('BANK');
   const [manualRef, setManualRef] = useState('');
   const [manualNotes, setManualNotes] = useState('');
   const [manualBusy, setManualBusy] = useState(false);
 
   // Statement Reconciliation Import State
-  const [stmtLabel, setStmtLabel] = useState('KCB & M-Pesa Daily Collection Statement');
+  const [stmtLabel, setStmtLabel] = useState('');
   const [stmtChannel, setStmtChannel] = useState<'BANK' | 'MPESA'>('BANK');
-  const [stmtLines, setStmtLines] = useState('EQTY-99210, 15000, Amina Wanjiku');
+  const [stmtLines, setStmtLines] = useState('');
   const [stmtBusy, setStmtBusy] = useState(false);
 
   // Fee Adjustment (Waiver / Bursary / Credit Note) State
-  const [adjRegNo, setAdjRegNo] = useState('HCA/STU/2026/001');
+  const [adjRegNo, setAdjRegNo] = useState('');
   const [adjType, setAdjType] = useState<'WAIVER' | 'BURSARY' | 'CREDIT_NOTE' | 'SCHOLARSHIP'>('BURSARY');
-  const [adjAmount, setAdjAmount] = useState('5000');
+  const [adjAmount, setAdjAmount] = useState('');
   const [adjReason, setAdjReason] = useState('');
   const [adjBusy, setAdjBusy] = useState(false);
 
   // STK Push State
-  const [stkPhone, setStkPhone] = useState('0712345678');
-  const [stkAmount, setStkAmount] = useState('15000');
-  const [stkStudentReg, setStkStudentReg] = useState('HCA/STU/2026/001');
-  const [stkStudentName, setStkStudentName] = useState('Amina Wanjiku');
+  const [stkPhone, setStkPhone] = useState('');
+  const [stkAmount, setStkAmount] = useState('');
+  const [stkStudentReg, setStkStudentReg] = useState('');
+  const [stkStudentName, setStkStudentName] = useState('');
   const [stkState, setStkState] = useState<'IDLE' | 'PENDING' | 'CONFIRMED'>('IDLE');
 
   const loadStaffFinance = useCallback(async () => {
@@ -201,55 +219,118 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
 
   useEffect(() => {
     void loadStaffFinance();
-    return subscribeErpSync(() => {
-      setTransactions([...collegeErpService.getState().transactions]);
-    });
   }, [loadStaffFinance]);
 
-  const primaryStudentFin = studentPortalService.getFinancialSummary();
+  const transactions = useMemo<FeeTransaction[]>(
+    () => (staffData?.payments ?? []).map(mapPaymentToTransaction),
+    [staffData]
+  );
 
-  const feeStructures = [
-    { programme: 'BSc. Computer Science', tuition: 32000, lab: 7500, exam: 5500, total: 45000 },
-    { programme: 'Diploma in Cyber Security', tuition: 26000, lab: 6500, exam: 5500, total: 38000 },
-    { programme: 'Certificate in IT', tuition: 19000, lab: 4500, exam: 4500, total: 28000 },
-    { programme: 'TVET CDACC Modular', tuition: 18000, lab: 4000, exam: 3000, total: 25000 },
-  ];
+  const feeStructures = useMemo(() => {
+    return (staffData?.feeStructures ?? []).map((fs) => {
+      let tuition = 0;
+      let lab = 0;
+      let exam = 0;
+      for (const item of fs.items ?? []) {
+        const lower = (item.label || '').toLowerCase();
+        if (lower.includes('tuition')) tuition += item.amount;
+        else if (lower.includes('lab') || lower.includes('ict')) lab += item.amount;
+        else exam += item.amount;
+      }
+      return {
+        programme: fs.programmeName,
+        tuition,
+        lab,
+        exam,
+        total: fs.totalAmount,
+      };
+    });
+  }, [staffData]);
+
+  const channelBreakdown = useMemo(() => {
+    const confirmed = (staffData?.payments ?? []).filter((p) => p.status === 'CONFIRMED');
+    const total = confirmed.reduce((sum, p) => sum + p.amount, 0);
+    const mpesaTotal = confirmed
+      .filter((p) => p.method === 'MPESA')
+      .reduce((sum, p) => sum + p.amount, 0);
+    const bankTotal = confirmed
+      .filter((p) => p.method === 'BANK')
+      .reduce((sum, p) => sum + p.amount, 0);
+    const mpesaPct = total > 0 ? ((mpesaTotal / total) * 100).toFixed(1) : '0.0';
+    const bankPct = total > 0 ? ((bankTotal / total) * 100).toFixed(1) : '0.0';
+    return { total, mpesaTotal, bankTotal, mpesaPct, bankPct };
+  }, [staffData]);
+
+  const monthlyCollections = useMemo(() => {
+    const confirmed = (staffData?.payments ?? []).filter((p) => p.status === 'CONFIRMED');
+    const byMonth = new Map<string, number>();
+    for (const p of confirmed) {
+      const dt = new Date(p.paidAt ?? p.createdAt);
+      const label = Number.isNaN(dt.getTime())
+        ? '2026'
+        : dt.toLocaleDateString('en-KE', { month: 'long', year: 'numeric' });
+      byMonth.set(label, (byMonth.get(label) ?? 0) + p.amount);
+    }
+    const maxVal = Math.max(1, ...byMonth.values());
+    return Array.from(byMonth.entries()).map(([month, amount]) => ({
+      month,
+      amount,
+      pct: Math.round((amount / maxVal) * 100),
+    }));
+  }, [staffData]);
 
   const handleOpenStkPrompt = (e: React.FormEvent) => {
     e.preventDefault();
     setIsStkPromptOpen(true);
   };
 
-  const handleConfirmMpesaPayment = (mpesaCode: string) => {
+  const handleConfirmMpesaPayment = async (mpesaCode: string) => {
     setIsStkPromptOpen(false);
     setStkState('PENDING');
 
-    const posted = collegeErpService.recordFeePayment({
-      studentRegNo: stkStudentReg,
-      studentName: stkStudentName,
-      amount: Number(stkAmount),
-      paymentMethod: 'M-PESA',
-      phoneOrRef: `${mpesaCode} · ${stkPhone}`,
-      description: `Tuition & Lab Fee Payment (M-Pesa STK Push · ${mpesaCode})`,
-    });
-
-    if (posted.ok && posted.transaction) {
-      setTransactions([...collegeErpService.getState().transactions]);
+    try {
+      const res = await fetch('/api/finance/payments/manual', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentRegNo: stkStudentReg.trim(),
+          amount: Number(stkAmount),
+          method: 'MPESA',
+          referenceNumber: mpesaCode,
+          description: `Tuition & Lab Fee Payment (M-Pesa STK · ${stkPhone})`,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        data?: { payment?: FinancePaymentRecord };
+      };
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error || 'Could not record M-Pesa payment.');
+      }
+      await loadStaffFinance();
       setStkState('CONFIRMED');
-      setSelectedReceipt(posted.transaction);
+      if (payload.data?.payment) {
+        setSelectedReceipt(mapPaymentToTransaction(payload.data.payment));
+      }
       toast({
         type: 'success',
         title: 'M-Pesa Payment Confirmed',
-        message: `Receipt ${posted.transaction.receiptNumber} issued for ${stkStudentReg}.`,
+        message: `Receipt issued for ${stkStudentReg} (${mpesaCode}).`,
       });
       try {
         confetti({ particleCount: 70, spread: 50, origin: { y: 0.6 } });
       } catch {
         // ignore headless env
       }
-    } else {
+    } catch (err) {
       setStkState('IDLE');
-      toast({ type: 'error', title: 'Payment Error', message: 'Could not record payment.' });
+      toast({
+        type: 'error',
+        title: 'Payment Error',
+        message: err instanceof Error ? err.message : 'Could not record payment.',
+      });
     }
   };
 
@@ -367,11 +448,11 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          studentRegNo: manualRegNo,
+          studentRegNo: manualRegNo.trim(),
           amount: Number(manualAmount),
           method: manualMethod,
-          referenceNumber: manualRef,
-          description: manualNotes || undefined,
+          referenceNumber: manualRef.trim(),
+          description: manualNotes.trim() || undefined,
         }),
       });
       const payload = (await res.json().catch(() => ({}))) as {
@@ -381,6 +462,8 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
       if (!res.ok || !payload.success) {
         throw new Error(payload.error || 'Unable to post manual fee settlement.');
       }
+      setManualRegNo('');
+      setManualAmount('');
       setManualRef('');
       setManualNotes('');
       toast({
@@ -423,7 +506,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          label: stmtLabel,
+          label: stmtLabel.trim(),
           channel: stmtChannel,
           entries,
         }),
@@ -435,6 +518,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
       if (!res.ok || !payload.success) {
         throw new Error(payload.error || 'Statement reconciliation import failed.');
       }
+      setStmtLines('');
       toast({
         type: 'success',
         title: 'Statement Reconciled',
@@ -496,10 +580,10 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          studentRegNo: adjRegNo,
+          studentRegNo: adjRegNo.trim(),
           type: adjType,
           amount: Number(adjAmount),
-          reason: adjReason,
+          reason: adjReason.trim(),
         }),
       });
       const payload = (await res.json().catch(() => ({}))) as {
@@ -509,11 +593,13 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
       if (!res.ok || !payload.success) {
         throw new Error(payload.error || 'Could not create fee adjustment.');
       }
+      setAdjRegNo('');
+      setAdjAmount('');
       setAdjReason('');
       toast({
         type: 'success',
         title: 'Adjustment Submitted',
-        message: `${adjType} request for ${adjRegNo} queued for Finance Manager approval.`,
+        message: `${adjType} request queued for Finance Manager approval.`,
       });
       await loadStaffFinance();
     } catch (err) {
@@ -563,9 +649,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     }
   };
 
-  const totalCollections =
-    staffData?.metrics.totalCollections ??
-    transactions.reduce((sum, tx) => sum + tx.amount, 0);
+  const totalCollections = staffData?.metrics.totalCollections ?? 0;
 
   const pendingBankPayments = (staffData?.payments ?? []).filter(
     (p) => p.method === 'BANK' && p.status === 'PENDING'
@@ -603,7 +687,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 onClick={() => onSwitchPortal('student')}
                 className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-xl border border-white/20"
               >
-                Student Fee View (Bal: KES {primaryStudentFin.balance.toLocaleString()})
+                Student Portal
               </button>
               <button
                 type="button"
@@ -619,7 +703,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
             onClick={() => setActiveTab('stk_push')}
             className="px-4 py-2 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] text-xs font-bold rounded-xl flex items-center gap-2"
           >
-            <Smartphone size={16} aria-hidden="true" /> M-Pesa Daraja STK Simulator
+            <Smartphone size={16} aria-hidden="true" /> M-Pesa Daraja STK Desk
           </button>
         </div>
       </div>
@@ -652,7 +736,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           <div>
             <span className="text-[11px] font-bold text-slate-500 uppercase">Issued Receipts</span>
             <strong className="text-xl font-mono tabular-nums font-bold text-slate-900 block mt-1">
-              {staffData?.metrics.confirmedReceipts ?? transactions.length} RCT
+              {staffData?.metrics.confirmedReceipts ?? 0} RCT
             </strong>
           </div>
           <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-800 flex items-center justify-center font-bold">
@@ -685,7 +769,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
             ['reconciliation', `Reconciliation (${pendingBankPayments.length})`, ShieldCheck],
             ['approvals', 'Plans & Refunds Approvals', CheckCircle2],
             ['feestructure', 'Fee Structures', CreditCard],
-            ['stk_push', 'M-Pesa STK Simulator', Smartphone],
+            ['stk_push', 'M-Pesa STK Desk', Smartphone],
             ['finance_docs', 'Financial Documents', FileText],
             ['audit', 'Finance Audit Trail', ScrollText],
           ] as const
@@ -711,54 +795,32 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
             <h3 className="text-sm font-bold text-slate-900">
-              Monthly Collections vs Target (KES)
+              Confirmed Collections by Period (KES)
             </h3>
-            <div className="space-y-4 text-xs">
-              <div>
-                <div className="flex justify-between font-semibold mb-1.5">
-                  <span>September 2026 Collections</span>
-                  <span className="font-mono tabular-nums text-blue-900">
-                    KES 850,000 / KES 1,000,000 (85%)
-                  </span>
-                </div>
-                <progress
-                  value={85}
-                  max={100}
-                  aria-label="September collections 85 percent"
-                  className="w-full h-2.5 rounded-lg overflow-hidden accent-blue-600 bg-slate-100"
-                />
+            {monthlyCollections.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                No confirmed payment periods recorded yet.
+              </p>
+            ) : (
+              <div className="space-y-4 text-xs">
+                {monthlyCollections.map((entry) => (
+                  <div key={entry.month}>
+                    <div className="flex justify-between font-semibold mb-1.5">
+                      <span>{entry.month}</span>
+                      <span className="font-mono tabular-nums text-blue-900">
+                        KES {entry.amount.toLocaleString()}
+                      </span>
+                    </div>
+                    <progress
+                      value={entry.pct}
+                      max={100}
+                      aria-label={`${entry.month} collections`}
+                      className="w-full h-2.5 rounded-lg overflow-hidden accent-blue-600 bg-slate-100"
+                    />
+                  </div>
+                ))}
               </div>
-
-              <div>
-                <div className="flex justify-between font-semibold mb-1.5">
-                  <span>October 2026 Collections</span>
-                  <span className="font-mono tabular-nums text-blue-900">
-                    KES 1,120,000 / KES 1,200,000 (93%)
-                  </span>
-                </div>
-                <progress
-                  value={93}
-                  max={100}
-                  aria-label="October collections 93 percent"
-                  className="w-full h-2.5 rounded-lg overflow-hidden accent-emerald-600 bg-slate-100"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between font-semibold mb-1.5">
-                  <span>November 2026 (Active)</span>
-                  <span className="font-mono tabular-nums text-blue-900">
-                    KES 980,000 / KES 1,000,000 (98%)
-                  </span>
-                </div>
-                <progress
-                  value={98}
-                  max={100}
-                  aria-label="November collections 98 percent"
-                  className="w-full h-2.5 rounded-lg overflow-hidden accent-purple-600 bg-slate-100"
-                />
-              </div>
-            </div>
+            )}
           </div>
 
           <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
@@ -769,18 +831,22 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                   M-Pesa Daraja
                 </span>
                 <strong className="text-lg font-bold font-mono tabular-nums text-emerald-950 block mt-1">
-                  74.2%
+                  {channelBreakdown.mpesaPct}%
                 </strong>
-                <span className="text-[11px] text-emerald-700">STK Push &amp; Paybill 890123</span>
+                <span className="text-[11px] text-emerald-700 font-mono tabular-nums">
+                  KES {channelBreakdown.mpesaTotal.toLocaleString()} · Paybill 890123
+                </span>
               </div>
               <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
                 <span className="text-[10px] uppercase font-bold text-blue-800">
                   Direct Bank Transfer
                 </span>
                 <strong className="text-lg font-bold font-mono tabular-nums text-blue-950 block mt-1">
-                  21.8%
+                  {channelBreakdown.bankPct}%
                 </strong>
-                <span className="text-[11px] text-blue-700">Equity &amp; KCB Collection Accts</span>
+                <span className="text-[11px] text-blue-700 font-mono tabular-nums">
+                  KES {channelBreakdown.bankTotal.toLocaleString()} · Collection Accts
+                </span>
               </div>
             </div>
           </div>
@@ -883,35 +949,43 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {transactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50 transition">
-                    <td className="p-4 font-mono font-bold text-blue-900">{tx.receiptNumber}</td>
-                    <td className="p-4 font-mono font-bold text-slate-800">{tx.studentRegNo}</td>
-                    <td className="p-4 font-bold text-slate-900">{tx.studentName}</td>
-                    <td className="p-4">
-                      <span className="font-semibold text-slate-800 block">{tx.paymentMethod}</span>
-                      <span className="font-mono text-slate-500 text-[10px]">
-                        {tx.referenceNumber}
-                      </span>
-                    </td>
-                    <td className="p-4 text-slate-500">
-                      {new Date(tx.timestamp).toLocaleString()}
-                    </td>
-                    <td className="p-4 font-mono tabular-nums font-bold text-slate-900">
-                      KES {tx.amount.toLocaleString()}.00
-                    </td>
-                    <td className="p-4 font-bold text-emerald-800">{tx.status}</td>
-                    <td className="p-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedReceipt(tx)}
-                        className="px-2.5 py-1 text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg inline-flex items-center gap-1 transition"
-                      >
-                        <Eye size={13} aria-hidden="true" /> View Receipt
-                      </button>
+                {transactions.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-6 text-center text-slate-500">
+                      No payment receipts loaded from finance ledger.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  transactions.map((tx) => (
+                    <tr key={tx.id} className="hover:bg-slate-50 transition">
+                      <td className="p-4 font-mono font-bold text-blue-900">{tx.receiptNumber}</td>
+                      <td className="p-4 font-mono font-bold text-slate-800">{tx.studentRegNo}</td>
+                      <td className="p-4 font-bold text-slate-900">{tx.studentName}</td>
+                      <td className="p-4">
+                        <span className="font-semibold text-slate-800 block">{tx.paymentMethod}</span>
+                        <span className="font-mono text-slate-500 text-[10px]">
+                          {tx.referenceNumber}
+                        </span>
+                      </td>
+                      <td className="p-4 text-slate-500">
+                        {new Date(tx.timestamp).toLocaleString()}
+                      </td>
+                      <td className="p-4 font-mono tabular-nums font-bold text-slate-900">
+                        KES {tx.amount.toLocaleString()}.00
+                      </td>
+                      <td className="p-4 font-bold text-emerald-800">{tx.status}</td>
+                      <td className="p-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedReceipt(tx)}
+                          className="px-2.5 py-1 text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg inline-flex items-center gap-1 transition"
+                        >
+                          <Eye size={13} aria-hidden="true" /> View Receipt
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -937,7 +1011,10 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 </p>
               ) : (
                 pendingBankPayments.map((p) => (
-                  <div key={p.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div
+                    key={p.id}
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
                     <div>
                       <strong className="font-mono text-[#092c60] block">
                         {p.referenceNumber} · KES {p.amount.toLocaleString()}
@@ -978,9 +1055,10 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               <input
                 type="text"
                 required
+                placeholder="HCA/STU/2026/..."
                 value={manualRegNo}
                 onChange={(e) => setManualRegNo(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1005,6 +1083,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                   type="number"
                   min={50}
                   required
+                  placeholder="Amount"
                   value={manualAmount}
                   onChange={(e) => setManualAmount(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold"
@@ -1018,7 +1097,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 required
                 value={manualRef}
                 onChange={(e) => setManualRef(e.target.value)}
-                placeholder="e.g. HELB-2026-8812"
+                placeholder="Bank slip, HELB or M-Pesa ref"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
               />
             </div>
@@ -1056,6 +1135,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                   <input
                     type="text"
                     required
+                    placeholder="e.g. KCB Daily Statement"
                     value={stmtLabel}
                     onChange={(e) => setStmtLabel(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg"
@@ -1080,6 +1160,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 <textarea
                   rows={3}
                   required
+                  placeholder="REF-001, 15000, Student Name"
                   value={stmtLines}
                   onChange={(e) => setStmtLines(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
@@ -1263,9 +1344,10 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 <input
                   type="text"
                   required
+                  placeholder="HCA/STU/2026/..."
                   value={adjRegNo}
                   onChange={(e) => setAdjRegNo(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
                 />
               </div>
               <div>
@@ -1291,6 +1373,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                   type="number"
                   min={50}
                   required
+                  placeholder="Amount"
                   value={adjAmount}
                   onChange={(e) => setAdjAmount(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold"
@@ -1385,39 +1468,47 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {feeStructures.map((f) => (
-                  <tr key={f.programme} className="hover:bg-slate-50">
-                    <td className="p-4 font-bold text-slate-900">{f.programme}</td>
-                    <td className="p-4 font-mono tabular-nums text-slate-700">
-                      KES {f.tuition.toLocaleString()}
-                    </td>
-                    <td className="p-4 font-mono tabular-nums text-slate-700">
-                      KES {f.lab.toLocaleString()}
-                    </td>
-                    <td className="p-4 font-mono tabular-nums text-slate-700">
-                      KES {f.exam.toLocaleString()}
-                    </td>
-                    <td className="p-4 font-mono tabular-nums font-bold text-blue-900">
-                      KES {f.total.toLocaleString()}
+                {feeStructures.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-slate-500">
+                      No programme fee structures loaded from finance database yet.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  feeStructures.map((f) => (
+                    <tr key={f.programme} className="hover:bg-slate-50">
+                      <td className="p-4 font-bold text-slate-900">{f.programme}</td>
+                      <td className="p-4 font-mono tabular-nums text-slate-700">
+                        KES {f.tuition.toLocaleString()}
+                      </td>
+                      <td className="p-4 font-mono tabular-nums text-slate-700">
+                        KES {f.lab.toLocaleString()}
+                      </td>
+                      <td className="p-4 font-mono tabular-nums text-slate-700">
+                        KES {f.exam.toLocaleString()}
+                      </td>
+                      <td className="p-4 font-mono tabular-nums font-bold text-blue-900">
+                        KES {f.total.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {/* M-PESA STK SIMULATOR TAB */}
+      {/* M-PESA STK DESK TAB */}
       {activeTab === 'stk_push' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-6 max-w-xl mx-auto space-y-6">
           <div className="border-b pb-4">
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Smartphone size={20} className="text-emerald-600" aria-hidden="true" />
-              Safaricom Daraja STK Push Simulator
+              Safaricom Daraja STK Push Desk
             </h3>
             <p className="text-xs text-slate-500">
-              Initiates instantaneous prompt to payer and posts double-entry receipt record.
+              Initiates M-Pesa collection prompt to payer and posts double-entry receipt to student ledger.
             </p>
           </div>
 
@@ -1428,9 +1519,10 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               </label>
               <input
                 type="text"
+                placeholder="HCA/STU/2026/..."
                 value={stkStudentReg}
                 onChange={(e) => setStkStudentReg(e.target.value)}
-                className="w-full text-xs font-mono font-bold p-2.5 border border-slate-300 rounded-lg"
+                className="w-full text-xs font-mono font-bold p-2.5 border border-slate-300 rounded-lg uppercase"
                 required
               />
             </div>
@@ -1441,6 +1533,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               </label>
               <input
                 type="text"
+                placeholder="Student Full Name"
                 value={stkStudentName}
                 onChange={(e) => setStkStudentName(e.target.value)}
                 className="w-full text-xs p-2.5 border border-slate-300 rounded-lg"
@@ -1454,6 +1547,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               </label>
               <input
                 type="text"
+                placeholder="2547..."
                 value={stkPhone}
                 onChange={(e) => setStkPhone(e.target.value)}
                 className="w-full text-xs font-mono p-2.5 border border-slate-300 rounded-lg"
@@ -1467,6 +1561,8 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               </label>
               <input
                 type="number"
+                min={50}
+                placeholder="Amount"
                 value={stkAmount}
                 onChange={(e) => setStkAmount(e.target.value)}
                 className="w-full text-xs font-mono font-bold p-2.5 border border-slate-300 rounded-lg"
@@ -1476,8 +1572,8 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
 
             <button
               type="submit"
-              disabled={stkState === 'PENDING'}
-              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2"
+              disabled={stkState === 'PENDING' || !serverConnected}
+              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2"
             >
               <Smartphone size={16} aria-hidden="true" />
               {stkState === 'PENDING'
@@ -1529,7 +1625,10 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               </p>
             ) : (
               (staffData?.auditLogs ?? []).map((log) => (
-                <div key={log.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div
+                  key={log.id}
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
                   <div>
                     <strong className="font-mono text-[#092c60]">{log.action}</strong>
                     <p className="text-slate-700 mt-0.5">{log.detail}</p>
@@ -1564,7 +1663,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
         phone={stkPhone}
         amount={Number(stkAmount) || 0}
         accountReference={stkStudentReg}
-        onConfirm={handleConfirmMpesaPayment}
+        onConfirm={(code) => void handleConfirmMpesaPayment(code)}
         onCancel={() => setIsStkPromptOpen(false)}
       />
 

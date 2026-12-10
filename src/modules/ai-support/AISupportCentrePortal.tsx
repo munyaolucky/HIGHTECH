@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { portalApiJson } from '../../lib/portalApi';
+import React, { useContext, useEffect, useState } from 'react';
 import {
   Sparkles,
   BookOpen,
@@ -14,14 +13,18 @@ import {
   EyeOff,
   FileText,
 } from 'lucide-react';
+import { AuthContext } from '../../auth/AuthProvider';
+import { portalApiJson } from '../../lib/portalApi';
+import { redactSensitiveInput } from '../../lib/pii-redaction';
+import { getNairobiTodayDate } from '../../lib/date';
 import {
-  ASSISTANT_PERSONAS,
-  aiSupportCentreService,
-  redactSensitiveInput,
-} from '../../services/aiSupportCentreService';
-import {
+  AISupportConversation,
+  AISupportKnowledgeArticle,
+  AISupportQuotaTracker,
+  GeneralSupportTicket,
   KnowledgeVisibility,
   SupportAssistantRole,
+  SupportAuditEntry,
   SupportTicketCategory,
   SupportTicketStatus,
 } from '../../types/aiSupportCentre';
@@ -29,18 +32,94 @@ import { useSyncedPortalTab } from '../../context/PortalShellContext';
 
 type TabId = 'assistant' | 'knowledge' | 'tickets' | 'quota-privacy';
 
-export default function AISupportCentrePortal() {
-  const [role, setRole] = useState<SupportAssistantRole>('STUDENT');
-  const [activeTab, setActiveTab] = useSyncedPortalTab<TabId>('ai-support', 'assistant');
-  const [tick, setTick] = useState(0);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+interface SupportStateResponse {
+  articles: AISupportKnowledgeArticle[];
+  conversations: AISupportConversation[];
+  quota: AISupportQuotaTracker;
+  tickets: GeneralSupportTicket[];
+  auditLog: SupportAuditEntry[];
+}
 
-  const [serverState, setServerState] = useState<ReturnType<typeof aiSupportCentreService.getState> | null>(null);
+function mapRoleToSupportAssistant(rawRole: string | undefined): SupportAssistantRole {
+  const upper = (rawRole ?? '').toUpperCase();
+  if (upper === 'LECTURER' || upper === 'HOD' || upper === 'ACADEMIC_DEAN') return 'LECTURER';
+  if (upper === 'REGISTRAR' || upper === 'ADMISSIONS_OFFICER') return 'REGISTRAR';
+  if (['FINANCE_OFFICER', 'FINANCE_MANAGER', 'ACCOUNTANT', 'CASHIER'].includes(upper)) {
+    return 'FINANCE_OFFICER';
+  }
+  if (upper === 'HR_OFFICER') return 'HR_OFFICER';
+  if (upper === 'LIBRARIAN') return 'LIBRARIAN';
+  if (['IT_SUPPORT', 'ICT_TECHNICIAN', 'ADMIN'].includes(upper)) return 'IT_SUPPORT';
+  return 'STUDENT';
+}
+
+const ROLE_PROMPTS: Record<SupportAssistantRole, string[]> = {
+  STUDENT: [
+    'How do I check fee payment clearance before exams?',
+    'Where do I download my official exam card?',
+  ],
+  LECTURER: [
+    'How do I submit CAT marks for moderation?',
+    'What is the procedure for publishing course materials?',
+  ],
+  REGISTRAR: [
+    'What are the admission approval and document verification steps?',
+    'How do I process unit deferments or inter-campus transfers?',
+  ],
+  FINANCE_OFFICER: [
+    'How are bank slip and M-Pesa reversals reconciled?',
+    'How are student fee clearances reflected on exam cards?',
+  ],
+  HR_OFFICER: [
+    'How does separation of duties apply to staff contracts?',
+    'How are half-day leave overlap checks enforced?',
+  ],
+  LIBRARIAN: [
+    'What are the circulation limits and overdue fine waivers?',
+    'How do I archive an outdated SOP in the knowledge base?',
+  ],
+  IT_SUPPORT: [
+    'How do support ticket priority rules assign HIGH vs NORMAL?',
+    'How is PII scrubbed from assistant prompts before persistence?',
+  ],
+};
+
+export default function AISupportCentrePortal() {
+  const auth = useContext(AuthContext);
+  const user = auth?.user ?? null;
+  const role = mapRoleToSupportAssistant(user?.primaryRole);
+  const isSupport = ['IT_SUPPORT', 'ICT_TECHNICIAN', 'ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL'].includes(
+    (user?.primaryRole ?? '').toUpperCase()
+  );
+
+  const [activeTab, setActiveTab] = useSyncedPortalTab<TabId>('ai-support', 'assistant');
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [state, setState] = useState<SupportStateResponse>(() => ({
+    articles: [],
+    conversations: [],
+    quota: {
+      monthKey: getNairobiTodayDate().slice(0, 7),
+      monthlyLimitPerUser: 100,
+      usedCounts: {
+        STUDENT: 0,
+        LECTURER: 0,
+        REGISTRAR: 0,
+        FINANCE_OFFICER: 0,
+        HR_OFFICER: 0,
+        LIBRARIAN: 0,
+        IT_SUPPORT: 0,
+      },
+    },
+    tickets: [],
+    auditLog: [],
+  }));
 
   const syncFromServer = async () => {
-    const res = await portalApiJson<ReturnType<typeof aiSupportCentreService.getState>>('/api/support/state');
+    const res = await portalApiJson<SupportStateResponse>('/api/support/state');
     if (res.ok && res.data) {
-      setServerState(res.data);
+      setState(res.data);
       return true;
     }
     return false;
@@ -48,26 +127,24 @@ export default function AISupportCentrePortal() {
 
   useEffect(() => {
     let active = true;
-    portalApiJson<ReturnType<typeof aiSupportCentreService.getState>>('/api/support/state').then((res) => {
-      if (active && res.ok && res.data) setServerState(res.data);
-    });
+    portalApiJson<SupportStateResponse>('/api/support/state')
+      .then((res) => {
+        if (active && res.ok && res.data) setState(res.data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
   }, []);
 
-  const persona = ASSISTANT_PERSONAS[role];
-  const state = serverState ?? aiSupportCentreService.getState();
-  void tick;
-
-  // Private conversations scoped strictly to owner
-  const myConversations =
-    serverState !== null
-      ? state.conversations
-      : state.conversations.filter((c) => c.ownerUserId === persona.userId);
-  const [selectedConvId, setSelectedConvId] = useState<string | undefined>(myConversations[0]?.id);
+  const myConversations = state.conversations;
+  const [selectedConvId, setSelectedConvId] = useState<string | undefined>(undefined);
   const activeConversation =
-    myConversations.find((c) => c.id === selectedConvId) ?? myConversations[0];
+    selectedConvId === '__NEW__'
+      ? undefined
+      : myConversations.find((c) => c.id === selectedConvId) ?? myConversations[0];
 
   const [promptInput, setPromptInput] = useState('');
   const [handoffCategory, setHandoffCategory] = useState<SupportTicketCategory>('PORTAL_TECH');
@@ -89,41 +166,24 @@ export default function AISupportCentrePortal() {
   const [replyInternal, setReplyInternal] = useState<Record<string, boolean>>({});
 
   // Live redaction inspector
-  const [testPiiInput, setTestPiiInput] = useState(
-    'Reset portal password for brian@example.com or ID 32948102 phone 0712345678'
-  );
+  const [testPiiInput, setTestPiiInput] = useState('');
   const previewRedaction = redactSensitiveInput(testPiiInput);
 
-  const readableKnowledge =
-    serverState !== null
-      ? state.articles.filter(
-          (a) =>
-            a.status === 'PUBLISHED' &&
-            (!kbSearch.trim() ||
-              a.title.toLowerCase().includes(kbSearch.toLowerCase()) ||
-              a.body.toLowerCase().includes(kbSearch.toLowerCase()))
-        )
-      : aiSupportCentreService.getReadableKnowledgeForRole(role, kbSearch);
+  const readableKnowledge = state.articles.filter(
+    (a) =>
+      a.status === 'PUBLISHED' &&
+      (!kbSearch.trim() ||
+        a.title.toLowerCase().includes(kbSearch.toLowerCase()) ||
+        a.body.toLowerCase().includes(kbSearch.toLowerCase()))
+  );
   const reviewQueue = state.articles.filter((a) => a.status === 'PENDING_REVIEW');
+  const visibleTickets = state.tickets;
 
-  const visibleTickets =
-    serverState !== null
-      ? state.tickets
-      : role === 'IT_SUPPORT'
-      ? state.tickets
-      : state.tickets.filter((t) => t.requesterUserId === persona.userId);
-
-  const usedCount = state.quota.usedCounts[role] ?? 0;
-  const quotaPct = Math.min(100, Math.round((usedCount / state.quota.monthlyLimitPerUser) * 100));
-
-  const run = (res: { ok: boolean; error?: string }, okMsg: string) => {
-    if (res.ok) {
-      setFeedback({ type: 'ok', text: okMsg });
-      setTick((t) => t + 1);
-    } else {
-      setFeedback({ type: 'err', text: res.error || 'Operation rejected.' });
-    }
-  };
+  const usedCount = state.quota.usedCounts?.[role] ?? 0;
+  const quotaPct = Math.min(
+    100,
+    Math.round((usedCount / Math.max(1, state.quota.monthlyLimitPerUser)) * 100)
+  );
 
   const runApi = async (
     url: string,
@@ -142,37 +202,24 @@ export default function AISupportCentrePortal() {
 
   const sendAssistantPrompt = async () => {
     if (!promptInput.trim()) return;
-    if (serverState !== null) {
-      const apiRes = await portalApiJson<{ id: string }>('/api/support/assistant/message', {
-        method: 'POST',
-        body: {
-          conversationId: selectedConvId === '__NEW__' ? undefined : activeConversation?.id,
-          message: promptInput,
-        },
-      });
-      if (apiRes.ok && apiRes.data) {
-        await syncFromServer();
-        setSelectedConvId(apiRes.data.id);
-        setPromptInput('');
-      } else {
-        setFeedback({ type: 'err', text: apiRes.error || 'Quota or policy restriction reached.' });
-      }
-      return;
-    }
-
-    const res = aiSupportCentreService.sendMessage({
-      role,
-      conversationId: selectedConvId === '__NEW__' ? undefined : activeConversation?.id,
-      prompt: promptInput,
+    const apiRes = await portalApiJson<{ id: string }>('/api/support/assistant/message', {
+      method: 'POST',
+      body: {
+        conversationId: selectedConvId === '__NEW__' ? undefined : activeConversation?.id,
+        message: promptInput,
+      },
     });
-    if (res.ok) {
-      setSelectedConvId(res.conversationId);
+    if (apiRes.ok && apiRes.data) {
+      await syncFromServer();
+      setSelectedConvId(apiRes.data.id);
       setPromptInput('');
-      setTick((t) => t + 1);
     } else {
-      setFeedback({ type: 'err', text: res.error || 'Failed to send.' });
+      setFeedback({ type: 'err', text: apiRes.error || 'Quota or policy restriction reached.' });
     }
   };
+
+  const actorTitle = user?.roleTitle ?? user?.primaryRole ?? role;
+  const actorName = user?.fullName ?? 'Authenticated User';
 
   return (
     <div className="space-y-6">
@@ -182,10 +229,10 @@ export default function AISupportCentrePortal() {
           <div>
             <div className="flex items-center gap-2 text-amber-300 text-xs font-extrabold uppercase tracking-wider">
               <Sparkles className="w-4 h-4" />
-              <span>Module 43 • Authenticated Role Assistants &amp; General Help Desk</span>
+              <span>Authenticated Role Support &amp; General Help Desk</span>
             </div>
             <h1 className="text-2xl font-black tracking-tight mt-1">
-              Complete AI Support Centre &amp; Help Desk
+              AI Support Centre &amp; Help Desk
             </h1>
             <p className="text-xs text-blue-100 mt-1 max-w-2xl">
               Permission-filtered institutional knowledge search in knowledge-only mode, private
@@ -194,49 +241,32 @@ export default function AISupportCentrePortal() {
             </p>
           </div>
 
-          {/* 7-Role Switcher */}
-          <div className="bg-black/25 border border-white/15 rounded-xl p-3 max-w-xl">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200 mb-1.5">
-              Authenticated Role Context (Scopes Articles, Conversations &amp; Ticket Internal Notes)
+          <div className="bg-black/25 border border-white/15 rounded-xl px-4 py-3 text-right shrink-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+              Active Account Scope
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(Object.keys(ASSISTANT_PERSONAS) as SupportAssistantRole[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => {
-                    setRole(r);
-                    setSelectedConvId(undefined);
-                    setFeedback(null);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
-                    role === r
-                      ? 'bg-amber-400 text-[#092c60] shadow'
-                      : 'bg-white/10 text-blue-100 hover:bg-white/20'
-                  }`}
-                >
-                  {r.replace('_', ' ')}
-                </button>
-              ))}
-            </div>
+            <div className="text-xs font-extrabold text-amber-300 mt-0.5">{actorName}</div>
+            <div className="text-[11px] text-blue-100">{actorTitle}</div>
           </div>
         </div>
 
         {/* Active Role Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
           <div className="bg-white/10 rounded-xl p-3 border border-white/10">
-            <div className="text-[11px] text-blue-200 font-semibold">Active Persona</div>
-            <div className="text-xs font-black mt-0.5 truncate">{persona.title}</div>
+            <div className="text-[11px] text-blue-200 font-semibold">Access Role</div>
+            <div className="text-xs font-black mt-0.5 truncate">{role.replace('_', ' ')}</div>
           </div>
           <div className="bg-white/10 rounded-xl p-3 border border-white/10">
             <div className="text-[11px] text-blue-200 font-semibold">Readable KB Articles</div>
-            <div className="text-xl font-black mt-0.5">{readableKnowledge.length}</div>
+            <div className="text-xl font-black font-mono tabular-nums mt-0.5">
+              {readableKnowledge.length}
+            </div>
           </div>
           <div className="bg-white/10 rounded-xl p-3 border border-white/10">
             <div className="text-[11px] text-blue-200 font-semibold">
               Monthly Quota ({state.quota.monthKey})
             </div>
-            <div className="text-xl font-black mt-0.5">
+            <div className="text-xl font-black font-mono tabular-nums mt-0.5">
               {usedCount}{' '}
               <span className="text-xs font-semibold text-blue-200">
                 / {state.quota.monthlyLimitPerUser}
@@ -245,7 +275,9 @@ export default function AISupportCentrePortal() {
           </div>
           <div className="bg-white/10 rounded-xl p-3 border border-white/10">
             <div className="text-[11px] text-blue-200 font-semibold">Visible Support Tickets</div>
-            <div className="text-xl font-black mt-0.5 text-amber-300">{visibleTickets.length}</div>
+            <div className="text-xl font-black font-mono tabular-nums mt-0.5 text-amber-300">
+              {visibleTickets.length}
+            </div>
           </div>
         </div>
       </div>
@@ -266,7 +298,11 @@ export default function AISupportCentrePortal() {
             )}
             <span>{feedback.text}</span>
           </div>
-          <button type="button" onClick={() => setFeedback(null)} className="underline">
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="underline whitespace-nowrap shrink-0"
+          >
             Dismiss
           </button>
         </div>
@@ -286,7 +322,7 @@ export default function AISupportCentrePortal() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id as TabId)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
                 activeTab === t.id
                   ? 'bg-[#153b70] text-white shadow-sm'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
@@ -302,7 +338,6 @@ export default function AISupportCentrePortal() {
       {/* TAB 1: ROLE-SCOPED AI ASSISTANT */}
       {activeTab === 'assistant' && (
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          {/* Private Conversations Column */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 h-fit">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-extrabold uppercase text-[#153b70] flex items-center gap-1.5">
@@ -312,20 +347,22 @@ export default function AISupportCentrePortal() {
               <button
                 type="button"
                 onClick={() => setSelectedConvId('__NEW__')}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 text-[#153b70] text-[11px] font-bold hover:bg-blue-100"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 text-[#153b70] text-[11px] font-bold hover:bg-blue-100 whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3 h-3" />
                 <span>New</span>
               </button>
             </div>
             <p className="text-[11px] text-slate-500">
-              Owned solely by <strong>{persona.name}</strong>. Support staff cannot read AI threads
+              Owned solely by <strong>{actorName}</strong>. Support staff cannot read AI threads
               unless explicitly attached in a ticket handoff.
             </p>
             <div className="space-y-1.5">
-              {myConversations.length === 0 ? (
+              {loading ? (
+                <div className="text-xs text-slate-400 py-2">Loading history...</div>
+              ) : myConversations.length === 0 ? (
                 <div className="text-xs text-slate-400 italic py-2">
-                  No private conversations yet for {role}. Ask a question on the right.
+                  No private conversations yet. Ask a question on the right.
                 </div>
               ) : (
                 myConversations.map((c) => (
@@ -353,7 +390,7 @@ export default function AISupportCentrePortal() {
               <div className="text-[10px] font-extrabold uppercase text-slate-400">
                 Suggested Role Prompts
               </div>
-              {persona.quickPrompts.map((qp) => (
+              {ROLE_PROMPTS[role].map((qp) => (
                 <button
                   key={qp}
                   type="button"
@@ -366,13 +403,16 @@ export default function AISupportCentrePortal() {
             </div>
           </div>
 
-          {/* Chat Workspace */}
           <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between min-h-[480px] space-y-4">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
                 <div>
-                  <h2 className="text-base font-extrabold text-[#153b70]">{persona.title}</h2>
-                  <p className="text-[11px] text-slate-500">Scope: {persona.focusAreas}</p>
+                  <h2 className="text-base font-extrabold text-[#153b70]">
+                    {actorTitle} Assistant
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Answers strictly from verified institutional knowledge documents
+                  </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-extrabold">
                   KNOWLEDGE_ONLY MODE • ZERO PRIVATE RECORD ACCESS
@@ -384,7 +424,7 @@ export default function AISupportCentrePortal() {
                   <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-600 space-y-2">
                     <Sparkles className="w-6 h-6 text-[#153b70] mx-auto" />
                     <div className="font-extrabold text-[#153b70]">
-                      Start a private AI Support thread as {role}
+                      Start a private AI Support thread ({role})
                     </div>
                     <p>
                       Only published, non-expired articles allowed for <strong>{role}</strong> are
@@ -402,7 +442,7 @@ export default function AISupportCentrePortal() {
                       }`}
                     >
                       <div className="flex items-center justify-between text-[10px] opacity-80 font-bold">
-                        <span>{m.role === 'USER' ? persona.name : 'HI-TECH AI Support'}</span>
+                        <span>{m.role === 'USER' ? actorName : 'HI-TECH AI Support'}</span>
                         <span>{new Date(m.createdAt).toLocaleTimeString()}</span>
                       </div>
                       <div className="whitespace-pre-line leading-relaxed">
@@ -437,7 +477,7 @@ export default function AISupportCentrePortal() {
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder={`Ask ${persona.title}... (emails/IDs auto-redacted)`}
+                  placeholder="Ask institutional knowledge base... (emails/IDs auto-redacted)"
                   value={promptInput}
                   onChange={(e) => setPromptInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -449,17 +489,14 @@ export default function AISupportCentrePortal() {
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    void sendAssistantPrompt();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#153b70] hover:bg-[#0f274a] text-white text-xs font-extrabold"
+                  onClick={() => void sendAssistantPrompt()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#153b70] hover:bg-[#0f274a] text-white text-xs font-extrabold whitespace-nowrap shrink-0"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Ask Assistant</span>
                 </button>
               </div>
 
-              {/* Explicit Ticket Handoff Bar */}
               {activeConversation &&
                 selectedConvId !== '__NEW__' &&
                 activeConversation.status === 'OPEN' && (
@@ -491,27 +528,18 @@ export default function AISupportCentrePortal() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (serverState !== null) {
-                          void runApi(
-                            '/api/support/assistant/handoff',
-                            'POST',
-                            {
-                              conversationId: activeConversation.id,
-                              category: handoffCategory,
-                            },
-                            'Escalated conversation cleanly to Help Desk Ticket.'
-                          );
-                          return;
-                        }
-                        const res = aiSupportCentreService.handoffConversationToTicket({
-                          conversationId: activeConversation.id,
-                          role,
-                          category: handoffCategory,
-                          includeTranscript: attachTranscript,
-                        });
-                        run(res, `Handed off cleanly to Support Ticket ${res.ticketRef}!`);
+                        void runApi(
+                          '/api/support/assistant/handoff',
+                          'POST',
+                          {
+                            conversationId: activeConversation.id,
+                            category: handoffCategory,
+                            includeTranscript: attachTranscript,
+                          },
+                          'Escalated conversation cleanly to Help Desk Ticket.'
+                        );
                       }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#d92332] hover:bg-[#b81d2a] text-white font-extrabold"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#d92332] hover:bg-[#b81d2a] text-white font-extrabold whitespace-nowrap shrink-0"
                     >
                       <span>Escalate to Help Desk Ticket</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -527,7 +555,6 @@ export default function AISupportCentrePortal() {
       {activeTab === 'knowledge' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-5">
-            {/* Readable Articles for Role */}
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-extrabold text-[#153b70]">
@@ -542,21 +569,25 @@ export default function AISupportCentrePortal() {
                 />
               </div>
 
-              {readableKnowledge.map((art) => (
-                <div key={art.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-extrabold text-sm text-[#153b70]">{art.title}</span>
-                    <span className="px-2 py-0.5 rounded bg-blue-100 text-[#153b70] text-[10px] font-mono font-bold">
-                      {art.visibility}
-                    </span>
+              {readableKnowledge.length === 0 ? (
+                <p className="text-xs text-slate-500 py-3">No published articles match your filter.</p>
+              ) : (
+                readableKnowledge.map((art) => (
+                  <div key={art.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-extrabold text-sm text-[#153b70]">{art.title}</span>
+                      <span className="px-2 py-0.5 rounded bg-blue-100 text-[#153b70] text-[10px] font-mono font-bold">
+                        {art.visibility}
+                      </span>
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">{art.body}</p>
+                    <div className="text-[11px] text-slate-500">
+                      Author: {art.authorName} • Reviewed by: {art.reviewedByName ?? 'Pending'} •
+                      Effective: {art.effectiveFrom} to {art.effectiveTo}
+                    </div>
                   </div>
-                  <p className="text-slate-700 leading-relaxed">{art.body}</p>
-                  <div className="text-[11px] text-slate-500">
-                    Author: {art.authorName} • Reviewed by: {art.reviewedByName ?? 'Pending'} •
-                    Effective: {art.effectiveFrom} to {art.effectiveTo}
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
             {/* Independent Peer Review Queue */}
@@ -570,27 +601,29 @@ export default function AISupportCentrePortal() {
                 </span>
               </div>
 
-              {reviewQueue.map((art) => (
-                <div key={art.id} className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 text-xs space-y-2">
-                  <div className="font-extrabold text-slate-900">{art.title}</div>
-                  <div className="text-slate-600">{art.body}</div>
-                  <div className="text-[11px] text-slate-500">
-                    Submitted by: <strong>{art.authorName}</strong>
-                  </div>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <input
-                      type="text"
-                      placeholder="Review note (required to reject)"
-                      value={kbReviewNote[art.id] || ''}
-                      onChange={(e) =>
-                        setKbReviewNote((prev) => ({ ...prev, [art.id]: e.target.value }))
-                      }
-                      className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-2.5 py-1 text-xs bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (serverState !== null) {
+              {reviewQueue.length === 0 ? (
+                <p className="text-xs text-slate-500">No articles currently awaiting peer review.</p>
+              ) : (
+                reviewQueue.map((art) => (
+                  <div key={art.id} className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 text-xs space-y-2">
+                    <div className="font-extrabold text-slate-900">{art.title}</div>
+                    <div className="text-slate-600">{art.body}</div>
+                    <div className="text-[11px] text-slate-500">
+                      Submitted by: <strong>{art.authorName}</strong>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <input
+                        type="text"
+                        placeholder="Review note (required to reject)"
+                        value={kbReviewNote[art.id] || ''}
+                        onChange={(e) =>
+                          setKbReviewNote((prev) => ({ ...prev, [art.id]: e.target.value }))
+                        }
+                        className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-2.5 py-1 text-xs bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
                           void runApi(
                             `/api/support/knowledge/${art.id}/review`,
                             'POST',
@@ -600,27 +633,14 @@ export default function AISupportCentrePortal() {
                             },
                             `Published "${art.title}" to Knowledge Base.`
                           );
-                          return;
-                        }
-                        run(
-                          aiSupportCentreService.reviewKnowledgeArticle({
-                            articleId: art.id,
-                            decision: 'PUBLISHED',
-                            reviewerUserId: persona.userId,
-                            reviewerName: persona.name,
-                            note: kbReviewNote[art.id] || 'Verified institutional accuracy',
-                          }),
-                          `Published "${art.title}" to Knowledge Base.`
-                        );
-                      }}
-                      className="px-3 py-1 rounded bg-emerald-700 text-white font-bold"
-                    >
-                      Approve &amp; Publish
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (serverState !== null) {
+                        }}
+                        className="px-3 py-1 rounded bg-emerald-700 text-white font-bold whitespace-nowrap shrink-0"
+                      >
+                        Approve &amp; Publish
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
                           void runApi(
                             `/api/support/knowledge/${art.id}/review`,
                             'POST',
@@ -630,26 +650,15 @@ export default function AISupportCentrePortal() {
                             },
                             `Rejected "${art.title}".`
                           );
-                          return;
-                        }
-                        run(
-                          aiSupportCentreService.reviewKnowledgeArticle({
-                            articleId: art.id,
-                            decision: 'REJECTED',
-                            reviewerUserId: persona.userId,
-                            reviewerName: persona.name,
-                            note: kbReviewNote[art.id] || '',
-                          }),
-                          `Rejected "${art.title}".`
-                        );
-                      }}
-                      className="px-3 py-1 rounded bg-red-600 text-white font-bold"
-                    >
-                      Reject
-                    </button>
+                        }}
+                        className="px-3 py-1 rounded bg-red-600 text-white font-bold whitespace-nowrap shrink-0"
+                      >
+                        Reject
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
@@ -690,38 +699,19 @@ export default function AISupportCentrePortal() {
             <button
               type="button"
               onClick={() => {
-                if (!kbTitle || !kbBody) return;
-                if (serverState !== null) {
-                  void runApi(
-                    '/api/support/knowledge',
-                    'POST',
-                    {
-                      title: kbTitle,
-                      summary: kbSummary || kbTitle,
-                      body: kbBody,
-                      category: 'College Operations',
-                      visibility: kbVisibility,
-                      allowedRoles: [role],
-                    },
-                    'Article submitted to Pending Review queue.'
-                  );
-                  setKbTitle('');
-                  setKbSummary('');
-                  setKbBody('');
-                  return;
-                }
-                run(
-                  aiSupportCentreService.createKnowledgeDraft({
-                    title: kbTitle,
-                    summary: kbSummary || kbTitle,
-                    body: kbBody,
+                if (!kbTitle.trim() || !kbBody.trim()) return;
+                void runApi(
+                  '/api/support/knowledge',
+                  'POST',
+                  {
+                    title: kbTitle.trim(),
+                    summary: kbSummary.trim() || kbTitle.trim(),
+                    body: kbBody.trim(),
                     category: 'College Operations',
                     visibility: kbVisibility,
                     allowedRoles: [role],
-                    authorUserId: persona.userId,
-                    authorName: persona.name,
-                  }),
-                  'Article submitted to Pending Review queue (switch role to independently approve).'
+                  },
+                  'Article submitted to Pending Review queue.'
                 );
                 setKbTitle('');
                 setKbSummary('');
@@ -735,14 +725,14 @@ export default function AISupportCentrePortal() {
         </div>
       )}
 
-      {/* TAB 3: GENERAL HELP CENTRE TICKETS (INTERNAL NOTES ISOLATION) */}
+      {/* TAB 3: GENERAL HELP CENTRE TICKETS */}
       {activeTab === 'tickets' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-extrabold text-[#153b70]">
-                  {role === 'IT_SUPPORT'
+                  {isSupport
                     ? 'Support Team Queue (Includes Internal Staff Notes)'
                     : 'My Support Tickets (Internal Staff Notes Filtered)'}
                 </h2>
@@ -751,7 +741,7 @@ export default function AISupportCentrePortal() {
                   new replies until reopened.
                 </p>
               </div>
-              {role !== 'IT_SUPPORT' && (
+              {!isSupport && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
                   <EyeOff className="w-3.5 h-3.5" />
                   <span>Internal Notes Hidden from Non-Support</span>
@@ -759,87 +749,89 @@ export default function AISupportCentrePortal() {
               )}
             </div>
 
-            {visibleTickets.map((tkt) => {
-              const msgs = aiSupportCentreService.getVisibleTicketMessages(tkt, role);
-              return (
-                <div key={tkt.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-black text-[#153b70]">{tkt.ticketRef}</span>
-                      <span className="font-extrabold text-sm text-slate-900">{tkt.subject}</span>
+            {visibleTickets.length === 0 ? (
+              <p className="text-xs text-slate-500 py-3">No support tickets found in your scope.</p>
+            ) : (
+              visibleTickets.map((tkt) => {
+                const msgs = isSupport
+                  ? tkt.messages
+                  : tkt.messages.filter((m) => !m.isInternalNote);
+                return (
+                  <div key={tkt.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono tabular-nums font-black text-[#153b70]">{tkt.ticketRef}</span>
+                        <span className="font-extrabold text-sm text-slate-900">{tkt.subject}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-blue-100 text-[#153b70] font-bold text-[10px]">
+                          SYS PRIORITY: {tkt.priority}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
+                          {tkt.status}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded bg-blue-100 text-[#153b70] font-bold text-[10px]">
-                        SYS PRIORITY: {tkt.priority}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
-                        {tkt.status}
-                      </span>
+                    <p className="text-slate-700 whitespace-pre-line">{tkt.description}</p>
+                    <div className="text-[11px] text-slate-500">
+                      Requester: {tkt.requesterName} • Category: {tkt.category} • Assignee:{' '}
+                      <strong>{tkt.assignedToName ?? 'Unassigned'}</strong>
                     </div>
-                  </div>
-                  <p className="text-slate-700 whitespace-pre-line">{tkt.description}</p>
-                  <div className="text-[11px] text-slate-500">
-                    Requester: {tkt.requesterName} • Category: {tkt.category} • Assignee:{' '}
-                    <strong>{tkt.assignedToName ?? 'Unassigned'}</strong>
-                  </div>
 
-                  {/* Conversation Messages */}
-                  {msgs.length > 0 && (
-                    <div className="space-y-1.5 pt-2 border-t border-slate-200">
-                      {msgs.map((m) => (
-                        <div
-                          key={m.id}
-                          className={`p-2.5 rounded-lg border ${
-                            m.isInternalNote
-                              ? 'bg-amber-50 border-amber-300 text-amber-950'
-                              : 'bg-white border-slate-200 text-slate-800'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between text-[10px] font-bold mb-0.5">
-                            <span>
-                              {m.authorName}{' '}
-                              {m.isInternalNote && (
-                                <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-300 text-amber-950">
-                                  INTERNAL STAFF NOTE
-                                </span>
-                              )}
-                            </span>
-                            <span>{new Date(m.createdAt).toLocaleTimeString()}</span>
+                    {msgs.length > 0 && (
+                      <div className="space-y-1.5 pt-2 border-t border-slate-200">
+                        {msgs.map((m) => (
+                          <div
+                            key={m.id}
+                            className={`p-2.5 rounded-lg border ${
+                              m.isInternalNote
+                                ? 'bg-amber-50 border-amber-300 text-amber-950'
+                                : 'bg-white border-slate-200 text-slate-800'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between text-[10px] font-bold mb-0.5">
+                              <span>
+                                {m.authorName}{' '}
+                                {m.isInternalNote && (
+                                  <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-300 text-amber-950">
+                                    INTERNAL STAFF NOTE
+                                  </span>
+                                )}
+                              </span>
+                              <span>{new Date(m.createdAt).toLocaleTimeString()}</span>
+                            </div>
+                            <div>{m.body}</div>
                           </div>
-                          <div>{m.body}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Reply + Support Transition */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <input
-                      type="text"
-                      placeholder="Write a reply..."
-                      value={replyText[tkt.id] || ''}
-                      onChange={(e) =>
-                        setReplyText((prev) => ({ ...prev, [tkt.id]: e.target.value }))
-                      }
-                      className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
-                    />
-                    {role === 'IT_SUPPORT' && (
-                      <label className="flex items-center gap-1 text-[11px] font-bold text-amber-900">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(replyInternal[tkt.id])}
-                          onChange={(e) =>
-                            setReplyInternal((prev) => ({ ...prev, [tkt.id]: e.target.checked }))
-                          }
-                        />
-                        <span>Internal Note</span>
-                      </label>
+                        ))}
+                      </div>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!replyText[tkt.id]?.trim()) return;
-                        if (serverState !== null) {
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <input
+                        type="text"
+                        placeholder="Write a reply..."
+                        value={replyText[tkt.id] || ''}
+                        onChange={(e) =>
+                          setReplyText((prev) => ({ ...prev, [tkt.id]: e.target.value }))
+                        }
+                        className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                      />
+                      {isSupport && (
+                        <label className="flex items-center gap-1 text-[11px] font-bold text-amber-900">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(replyInternal[tkt.id])}
+                            onChange={(e) =>
+                              setReplyInternal((prev) => ({ ...prev, [tkt.id]: e.target.checked }))
+                            }
+                          />
+                          <span>Internal Note</span>
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!replyText[tkt.id]?.trim()) return;
                           void runApi(
                             `/api/support/tickets/${tkt.id}/reply`,
                             'POST',
@@ -850,60 +842,38 @@ export default function AISupportCentrePortal() {
                             'Posted ticket message.'
                           );
                           setReplyText((prev) => ({ ...prev, [tkt.id]: '' }));
-                          return;
-                        }
-                        run(
-                          aiSupportCentreService.replyToTicket({
-                            ticketId: tkt.id,
-                            role,
-                            body: replyText[tkt.id],
-                            isInternalNote: Boolean(replyInternal[tkt.id]),
-                          }),
-                          'Posted ticket message.'
-                        );
-                        setReplyText((prev) => ({ ...prev, [tkt.id]: '' }));
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white font-bold"
-                    >
-                      Send Reply
-                    </button>
-                    {role === 'IT_SUPPORT' && (
-                      <select
-                        aria-label={`Change status for ${tkt.ticketRef}`}
-                        value={tkt.status}
-                        onChange={(e) => {
-                          const status = e.target.value as SupportTicketStatus;
-                          if (serverState !== null) {
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#153b70] text-white font-bold whitespace-nowrap shrink-0"
+                      >
+                        Send Reply
+                      </button>
+                      {isSupport && (
+                        <select
+                          aria-label={`Change status for ${tkt.ticketRef}`}
+                          value={tkt.status}
+                          onChange={(e) => {
+                            const status = e.target.value as SupportTicketStatus;
                             void runApi(
                               `/api/support/tickets/${tkt.id}/status`,
                               'PATCH',
                               { status },
                               `Ticket transitioned to ${status}.`
                             );
-                            return;
-                          }
-                          run(
-                            aiSupportCentreService.transitionTicketStatus(
-                              tkt.id,
-                              status,
-                              persona.name
-                            ),
-                            `Ticket transitioned to ${status}.`
-                          );
-                        }}
-                        className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white font-bold"
-                      >
-                        <option value="OPEN">OPEN</option>
-                        <option value="ASSIGNED">ASSIGNED</option>
-                        <option value="IN_PROGRESS">IN_PROGRESS</option>
-                        <option value="RESOLVED">RESOLVED</option>
-                        <option value="CLOSED">CLOSED</option>
-                      </select>
-                    )}
+                          }}
+                          className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white font-bold"
+                        >
+                          <option value="OPEN">OPEN</option>
+                          <option value="ASSIGNED">ASSIGNED</option>
+                          <option value="IN_PROGRESS">IN_PROGRESS</option>
+                          <option value="RESOLVED">RESOLVED</option>
+                          <option value="CLOSED">CLOSED</option>
+                        </select>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 h-fit">
@@ -944,29 +914,17 @@ export default function AISupportCentrePortal() {
             <button
               type="button"
               onClick={() => {
-                if (!tktSubject || !tktDesc) return;
-                if (serverState !== null) {
-                  void runApi(
-                    '/api/support/tickets',
-                    'POST',
-                    {
-                      category: tktCategory,
-                      subject: tktSubject,
-                      description: tktDesc,
-                    },
-                    'Opened Support Ticket cleanly.'
-                  );
-                  setTktSubject('');
-                  setTktDesc('');
-                  return;
-                }
-                const res = aiSupportCentreService.createSupportTicket({
-                  role,
-                  category: tktCategory,
-                  subject: tktSubject,
-                  description: tktDesc,
-                });
-                run(res, `Opened Support Ticket ${res.ticketRef}.`);
+                if (!tktSubject.trim() || !tktDesc.trim()) return;
+                void runApi(
+                  '/api/support/tickets',
+                  'POST',
+                  {
+                    category: tktCategory,
+                    subject: tktSubject.trim(),
+                    description: tktDesc.trim(),
+                  },
+                  'Opened Support Ticket cleanly.'
+                );
                 setTktSubject('');
                 setTktDesc('');
               }}
@@ -990,7 +948,7 @@ export default function AISupportCentrePortal() {
                 <span>
                   {role} Monthly Usage ({state.quota.monthKey})
                 </span>
-                <span>
+                <span className="font-mono tabular-nums">
                   {usedCount} / {state.quota.monthlyLimitPerUser} ({quotaPct}%)
                 </span>
               </div>
@@ -1014,6 +972,7 @@ export default function AISupportCentrePortal() {
                 Test Client-Side PII Redaction Before Dispatch:
               </label>
               <textarea
+                placeholder="Enter text with emails, Kenyan phone numbers, or national ID numbers to verify redaction..."
                 value={testPiiInput}
                 onChange={(e) => setTestPiiInput(e.target.value)}
                 rows={2}
@@ -1023,7 +982,9 @@ export default function AISupportCentrePortal() {
                 <div className="font-bold text-emerald-900">
                   Sanitized Output ({previewRedaction.redactionsApplied.length} patterns scrubbed):
                 </div>
-                <div className="font-mono text-emerald-950">{previewRedaction.redacted}</div>
+                <div className="font-mono text-emerald-950">
+                  {previewRedaction.redacted || 'Enter text above to test redaction.'}
+                </div>
               </div>
             </div>
           </div>
@@ -1037,14 +998,18 @@ export default function AISupportCentrePortal() {
               passwords, or private user transcripts.
             </p>
             <div className="space-y-2 max-h-80 overflow-y-auto">
-              {state.auditLog.map((a) => (
-                <div key={a.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                  <div className="font-bold text-slate-800">{a.action}</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">
-                    {a.actor} • {new Date(a.timestamp).toLocaleString()}
+              {state.auditLog.length === 0 ? (
+                <p className="text-xs text-slate-500">No audit records visible for your current role scope.</p>
+              ) : (
+                state.auditLog.map((a) => (
+                  <div key={a.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div className="font-bold text-slate-800">{a.action}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      {a.actor} • {new Date(a.timestamp).toLocaleString()}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>

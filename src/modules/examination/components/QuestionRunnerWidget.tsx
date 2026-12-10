@@ -4,7 +4,7 @@ import {
   CandidateQuestionSnapshot,
   CandidateResponseValue,
 } from '../../../types/examAssessment';
-import { evaluateSafeMathExpression } from '../../../services/examAssessmentService';
+import { evaluateSafeMathExpression } from '../../../lib/safeMath';
 
 interface Props {
   question: CandidateQuestionSnapshot;
