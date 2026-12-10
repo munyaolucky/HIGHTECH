@@ -1,36 +1,93 @@
 services:
-  app:
-    build: .
-    ports:
-      - "8080:8080"
-    env_file:
-      - .env
-    environment:
-      - PORT=8080
-      - NODE_ENV=production
-      - SQL_HOST=db
-      - SQL_PORT=5432
-      - SQL_DB_NAME=hitech_college
-    depends_on:
-      db:
-        condition: service_healthy
-    volumes:
-      - app-data:/app/.data
-
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: hitech
-      POSTGRES_PASSWORD: 54c7116876102dc1ab14217ce708f9b74224d6d96beaa260
-      POSTGRES_DB: hitech_college
+      POSTGRES_USER: ${SQL_USER:-hitech}
+      POSTGRES_PASSWORD: ${SQL_PASSWORD:?Run bash scripts/docker-setup.sh first}
+      POSTGRES_DB: ${SQL_DB_NAME:-hitech_college}
     volumes:
-      - pg-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hitech -d hitech_college"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  schema:
+    image: hitech-portal:local
+    build:
+      context: .
+    command: ["npm", "run", "db:push"]
+    env_file:
+      - .env
+    environment:
+      SQL_HOST: db
+      SQL_PORT: 5432
+      SQL_USER: ${SQL_USER:-hitech}
+      SQL_PASSWORD: ${SQL_PASSWORD:?Run bash scripts/docker-setup.sh first}
+      SQL_DB_NAME: ${SQL_DB_NAME:-hitech_college}
+      SQL_SSL: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    image: hitech-portal:local
+    build:
+      context: .
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      REQUIRE_POSTGRES: "true"
+      SQL_HOST: db
+      SQL_PORT: 5432
+      SQL_USER: ${SQL_USER:-hitech}
+      SQL_PASSWORD: ${SQL_PASSWORD:?Run bash scripts/docker-setup.sh first}
+      SQL_DB_NAME: ${SQL_DB_NAME:-hitech_college}
+      SQL_SSL: "false"
+      SESSION_SECRET: ${SESSION_SECRET:?Run bash scripts/docker-setup.sh first}
+      SEED_DEFAULT_PASSWORD: ${SEED_DEFAULT_PASSWORD:?Run bash scripts/docker-setup.sh first}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@hitech.ac.ke}
+    volumes:
+      - app-data:/app/.data
+    depends_on:
+      db:
+        condition: service_healthy
+      schema:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+
+  db-admin:
+    image: adminer:4
+    profiles: ["tools"]
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:${DB_ADMIN_PORT:-8081}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   app-data:
-  pg-data:
+  postgres-data:
