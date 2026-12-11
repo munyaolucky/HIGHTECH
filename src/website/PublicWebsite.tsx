@@ -12,7 +12,6 @@ import CampusLife from "./pages/CampusLife";
 import News from "./pages/News";
 import Resources from "./pages/Resources";
 import Contact from "./pages/Contact";
-import StudentPortalGuide from "./pages/StudentPortalGuide";
 import PublicGovernancePages from "./pages/PublicGovernancePages";
 import CollegeChatbot from "./components/CollegeChatbot";
 import CookieConsentBanner from "./components/CookieConsentBanner";
@@ -235,7 +234,7 @@ export default function PublicWebsite({
           <Apply
             selectedCourse={selectedCourse}
             initialProgrammeName={preferredProgrammeTitle}
-            onNavigateToPortalGuide={() => handleNavigate("portal-guide")}
+            onNavigateToPortalGuide={() => handleNavigate("admissions")}
             onLaunchStudentDashboard={onLaunchStudentDashboard}
           />
         )}
@@ -328,11 +327,9 @@ export default function PublicWebsite({
         {currentPage === "contact" && <Contact />}
 
         {currentPage === "portal-guide" && (
-          <StudentPortalGuide
-            onLaunchStudentDashboard={onLaunchStudentDashboard}
-            onNavigateToApply={() => handleNavigate("apply")}
+          <Admissions
+            onNavigate={(page) => handleNavigate(page)}
             onOpenPortalModal={() => setIsPortalModalOpen(true)}
-            onSwitchToERP={onSwitchToERP}
           />
         )}
 

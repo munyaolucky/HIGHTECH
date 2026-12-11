@@ -348,10 +348,10 @@ export default function Hero({ onNavigate, onOpenPortalModal }: HeroProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate("portal-guide")}
+                  onClick={() => onNavigate("verify")}
                   className="text-[11px] font-semibold text-slate-200 hover:text-white underline underline-offset-2 whitespace-nowrap px-2 py-1.5 cursor-pointer"
                 >
-                  Portal Access Guide →
+                  Verify Certificate →
                 </button>
               </div>
             </div>

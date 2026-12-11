@@ -207,7 +207,7 @@ export default function Apply({
                 onClick={onNavigateToPortalGuide}
                 className="w-full sm:w-auto bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-5 py-3 rounded-xl font-semibold text-xs transition cursor-pointer"
               >
-                Read Portal Access Guide
+                Admissions &amp; Requirements
               </button>
             </div>
           </div>

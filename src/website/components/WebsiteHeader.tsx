@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
 import {
   GraduationCap,
   Phone,
@@ -7,29 +7,17 @@ import {
   X,
   ChevronDown,
   ShieldCheck,
-  UserCheck,
-  Building2,
   Lock,
-  Sparkles,
-  BookOpen,
   ArrowRight,
-  HelpCircle,
   FileCheck2,
-  Headphones,
-  BedDouble,
   Briefcase,
-  Vote,
-  Bell,
-  BarChart3,
-  LifeBuoy,
-  QrCode,
-  CreditCard,
   KeyRound,
-  Users,
-  UserPlus,
+  LogOut,
+  UserCheck,
 } from "lucide-react";
 import { COLLEGE_INFO } from "../../data/college";
-import { usePortalShellContext } from "../../context/PortalShellContext";
+import { AuthContext } from "../../auth/AuthProvider";
+import { getUserDashboardPath } from "../../auth/auth-utils";
 
 export interface WebsiteHeaderNavTarget {
   page: string;
@@ -199,14 +187,13 @@ const NAVIGATION_ITEMS: NavItem[] = [
     id: "admissions",
     label: "Admissions",
     href: "/admissions",
-    matchPages: ["admissions", "apply", "fees", "portal-guide"],
+    matchPages: ["admissions", "apply", "fees"],
     target: { page: "admissions" },
     children: [
       { label: "How to Apply", href: "/admissions", target: { page: "admissions" } },
       { label: "Entry Requirements", href: "/admissions", target: { page: "admissions" } },
       { label: "Fees Structure", href: "/fees", target: { page: "fees" } },
       { label: "Online Application", href: "/apply", target: { page: "apply" } },
-      { label: "Portal Access Guide", href: "/portal-guide", target: { page: "portal-guide" } },
     ],
   },
   {
@@ -281,10 +268,9 @@ export default function WebsiteHeader({
   onOpenPortalModal,
   onSwitchToERP,
 }: WebsiteHeaderProps) {
-  const ctx = usePortalShellContext();
+  const authCtx = useContext(AuthContext);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
-  const [portalDropdownOpen, setPortalDropdownOpen] = useState(false);
 
   const isNavItemActive = (item: NavItem) => item.matchPages.includes(currentPage);
 
@@ -353,415 +339,68 @@ export default function WebsiteHeader({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             <button
               type="button"
-              onClick={() => onSwitchToERP("catalogue")}
-              className="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-[#092c60] px-2.5 py-1 rounded font-black text-xs transition shadow-sm"
-              title="View Complete 84 Modules, Feature Register & Export Official PDF Document"
+              onClick={() => navigateTarget({ page: "verify" })}
+              className="hidden md:inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded text-xs font-semibold transition"
             >
-              <FileCheck2 className="w-3.5 h-3.5" />
-              <span>Master Blueprint (PDF)</span>
+              <FileCheck2 className="w-3.5 h-3.5 text-amber-300" />
+              <span>Verify Certificate</span>
             </button>
 
             <button
               type="button"
-              onClick={() => navigateTarget({ page: "portal-guide" })}
-              className="hidden md:inline-flex items-center gap-1 text-blue-200 hover:text-white hover:underline transition"
+              onClick={() => onSwitchToERP("activate-account")}
+              className="hidden lg:inline-flex items-center gap-1.5 text-blue-200 hover:text-white hover:underline px-2 py-1 text-xs font-semibold transition"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-amber-300" />
-              <span>Portal Guide</span>
+              <KeyRound className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Activate Account</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenPortalModal}
-              className="inline-flex items-center gap-1.5 bg-[#d92332] hover:bg-[#b81d2a] text-white px-3 py-1 rounded font-semibold text-xs transition shadow-sm"
-              title="Click to sign in or learn how to access your student portal"
-            >
-              <Lock className="w-3 h-3" />
-              <span>Student Portal</span>
-            </button>
-
-            <div className="relative">
-              <button
-                type="button"
-                aria-expanded={portalDropdownOpen}
-                onClick={() => setPortalDropdownOpen(!portalDropdownOpen)}
-                className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded text-xs font-semibold transition"
-              >
-                <span>Staff &amp; ERP (20)</span>
-                <ChevronDown className="w-3 h-3 text-slate-300" />
-              </button>
-
-              {portalDropdownOpen && (
-                <div
-                  className="absolute right-0 mt-1.5 w-72 max-h-[80vh] overflow-y-auto bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-50 text-xs font-medium"
-                  onMouseLeave={() => setPortalDropdownOpen(false)}
+            {authCtx?.isAuthenticated && authCtx.user ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onSwitchToERP(getUserDashboardPath(authCtx.user!))}
+                  className="inline-flex items-center gap-1.5 bg-[#d92332] hover:bg-[#b81d2a] text-white px-3 py-1 rounded font-semibold text-xs transition shadow-sm"
                 >
-                  <div className="px-3 py-1.5 text-[10px] uppercase font-black text-[#092c60] dark:text-blue-300 tracking-wider border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                    <span>HI-TECH ERP Portals</span>
-                    <span className="bg-blue-100 dark:bg-blue-950/60 text-[#092c60] dark:text-blue-200 px-1.5 py-0.5 rounded text-[9px] font-black">20 Workspaces</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("staff");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-[#0f274a] font-bold border-b border-slate-100 bg-blue-50/40"
-                  >
-                    <Briefcase className="w-4 h-4 text-[#0875e8]" />
-                    <div>
-                      <div>Staff Portal (All 21 Roles)</div>
-                      <div className="text-[10px] text-slate-500 font-normal">
-                        Admin, Principal, Registrar, HR, Finance &amp; Ops
-                      </div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("manual-registration");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-800 font-semibold border-b border-slate-100"
-                  >
-                    <UserPlus className="w-4 h-4 text-[#1769AA]" />
-                    <div>
-                      <div>Manual User Registration</div>
-                      <div className="text-[10px] text-slate-500 font-normal">
-                        Create &amp; Approve Staff-Managed Accounts
-                      </div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("activate-account");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-emerald-50 flex items-center gap-2.5 text-emerald-900 font-semibold border-b border-slate-100"
-                  >
-                    <KeyRound className="w-4 h-4 text-emerald-600" />
-                    <div>
-                      <div>Activate Invited Account</div>
-                      <div className="text-[10px] text-emerald-700 font-normal">
-                        Single-Use Token Password Setup
-                      </div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("catalogue");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-amber-50 flex items-center gap-2.5 text-amber-900 font-bold border-b border-slate-100"
-                  >
-                    <FileCheck2 className="w-4 h-4 text-amber-600" />
-                    <div>
-                      <div className="text-amber-900">Master Feature Blueprint</div>
-                      <div className="text-[10px] text-amber-700 font-normal">
-                        All 84 Modules &amp; Baseline PDF
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* Academics & Learning */}
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-blue-700 bg-blue-50/60">
-                    Academics &amp; Learning
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("student");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-blue-900 font-semibold"
-                  >
-                    <GraduationCap className="w-4 h-4 text-blue-700 shrink-0" />
-                    <div>
-                      <div>Student Dashboard</div>
-                      <div className="text-[10px] text-slate-500 font-normal">Courses, fees and results</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("lecturer");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <div>Lecturer / Trainer Portal</div>
-                      <div className="text-[10px] text-slate-500">Module 18 Faculty Workspace</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("examination");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <FileCheck2 className="w-4 h-4 text-purple-600 shrink-0" />
-                    <div>
-                      <div>Examinations &amp; CBT Engine</div>
-                      <div className="text-[10px] text-slate-500">63 Question Types &amp; CBT Runner</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("library");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
-                  >
-                    <BookOpen className="w-4 h-4 text-teal-600 shrink-0" />
-                    <div>
-                      <div>Central Library Management</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Module 22 Circulation, Barcodes &amp; E-Books</div>
-                    </div>
-                  </button>
-
-                  {/* Admissions & Registry */}
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-indigo-700 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/30 border-t border-slate-100 dark:border-slate-800">
-                    Admissions &amp; Registry
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("admissions");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
-                  >
-                    <Users className="w-4 h-4 text-blue-600 shrink-0" />
-                    <div>
-                      <div>Admissions &amp; Enrolment</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Module 24 Applications, Offers &amp; Intake</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("registrar");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
-                  >
-                    <Building2 className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
-                    <div>
-                      <div>Academic Registrar Dashboard</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Module 19 Transcripts (TRX), Roll &amp; Deferments</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("generator");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-                    <div>
-                      <div>Central Reg Generator</div>
-                      <div className="text-[10px] text-slate-500">HCA/<wbr />STAFF/2026/001 Engine</div>
-                    </div>
-                  </button>
-                  {/* Finance & HR */}
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-emerald-800 bg-emerald-50/60 border-t border-slate-100">
-                    Finance &amp; Operations
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("finance");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <CreditCard className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <div>
-                      <div>Finance &amp; Lipa na M-Pesa</div>
-                      <div className="text-[10px] text-slate-500">STK Push, Fee Structures &amp; Receipts</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("hr");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <Briefcase className="w-4 h-4 text-blue-700 shrink-0" />
-                    <div>
-                      <div>HR &amp; Staff People Ops</div>
-                      <div className="text-[10px] text-slate-500">Contracts, Leave &amp; Teaching Hours</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("staff-users");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
-                  >
-                    <KeyRound className="w-4 h-4 text-indigo-700 shrink-0" />
-                    <div>
-                      <div>Staff User Management</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Platform Accounts, RBAC &amp; Invitations</div>
-                    </div>
-                  </button>
-
-                  {/* Campus Ops & Student Welfare */}
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 border-t border-slate-100 dark:border-slate-800">
-                    Campus Life &amp; Compliance
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("hostels");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <BedDouble className="w-4 h-4 text-teal-600 shrink-0" />
-                    <div>
-                      <div>Hostels &amp; Student Welfare</div>
-                      <div className="text-[10px] text-slate-500">Beds, Stays, Billing &amp; Support</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("community");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <Vote className="w-4 h-4 text-red-600 shrink-0" />
-                    <div>
-                      <div>Elections, Clubs &amp; Alumni</div>
-                      <div className="text-[10px] text-slate-500">Secret Ballots &amp; Campus Societies</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("engagement");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <Bell className="w-4 h-4 text-amber-600 shrink-0" />
-                    <div>
-                      <div>Notices, Guardians &amp; Careers</div>
-                      <div className="text-[10px] text-slate-500">Broadcasts, Parent Consent &amp; Attachments</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("quality-reports");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <BarChart3 className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <div>
-                      <div>Docs, Quality &amp; Reports</div>
-                      <div className="text-[10px] text-slate-500">TVETA Audit, Vault &amp; CSV Analytics</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("campus-services");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2.5 text-slate-700"
-                  >
-                    <QrCode className="w-4 h-4 text-[#153b70] shrink-0" />
-                    <div>
-                      <div>Credentials, CRM &amp; Services</div>
-                      <div className="text-[10px] text-slate-500">QR Verify, CRM Pipeline &amp; Compliance</div>
-                    </div>
-                  </button>
-
-                  {/* AI & Governance */}
-                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase font-extrabold text-purple-800 dark:text-purple-300 bg-purple-50/60 dark:bg-purple-950/30 border-t border-slate-100 dark:border-slate-800">
-                    AI &amp; Support Systems
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("chatbot-admin");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
-                  >
-                    <Headphones className="w-4 h-4 text-blue-600 shrink-0" />
-                    <div>
-                      <div>Chatbot &amp; AI Service Desk</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Modules 36-39 KB &amp; Escalations</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("ai-governance");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
-                    <div>
-                      <div>AI Governance Centre</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Modules 40-42 Quotas &amp; Indexing</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchToERP("ai-support");
-                      setPortalDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 text-slate-700 dark:text-slate-200"
-                  >
-                    <LifeBuoy className="w-4 h-4 text-[#d92332] shrink-0" />
-                    <div>
-                      <div>AI Support &amp; Help Centre</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">Module 43 Assistants &amp; Tickets</div>
-                    </div>
-                  </button>
-
-                  {/* ALL PORTALS LAUNCHER BUTTON */}
-                  <div className="p-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPortalDropdownOpen(false);
-                        ctx?.openSwitcher?.();
-                      }}
-                      className="w-full py-2 px-3 bg-[#092c60] hover:bg-[#061d40] text-white rounded-lg font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                      <span>Open All 20 Portals Hub...</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Open Portal</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void authCtx.signOut();
+                  }}
+                  className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded text-xs font-semibold transition"
+                >
+                  <LogOut className="w-3.5 h-3.5 text-slate-300" />
+                  <span>Sign Out</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenPortalModal}
+                  className="inline-flex items-center gap-1.5 bg-[#d92332] hover:bg-[#b81d2a] text-white px-3 py-1 rounded font-semibold text-xs transition shadow-sm"
+                  title="Sign in to your HI-TECH College student or stakeholder portal"
+                >
+                  <Lock className="w-3 h-3" />
+                  <span>Student Portal</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSwitchToERP("portal-login")}
+                  className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded text-xs font-semibold transition"
+                  title="Sign in to Staff & Academic ERP"
+                >
+                  <Briefcase className="w-3.5 h-3.5 text-blue-200" />
+                  <span>Staff Portal</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -428,7 +428,6 @@ export default function PublicGovernancePages({
           { label: 'Admissions Information', target: 'admissions' },
           { label: 'Online Course Application', target: 'apply' },
           { label: 'Fee Structure & Payment Guide', target: 'fees' },
-          { label: 'How to Access Student Portal', target: 'portal-guide' },
           { label: 'Verify Certificate / Signature (/verify)', target: 'verify' },
         ],
       },

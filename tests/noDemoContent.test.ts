@@ -43,3 +43,16 @@ test('sign-in panel only talks to the authentication API and has no preview shor
   assert.deepEqual(urls, ['/api/auth/login']);
   assert.equal(/onLaunchStudentDashboard\(\)/.test(text), false);
 });
+
+test('public website header and footer expose real verification, activation, and portal login instead of guide/blueprint shortcuts', () => {
+  const headerText = fs.readFileSync(path.join(ROOT, 'src/website/components/WebsiteHeader.tsx'), 'utf8');
+  const footerText = fs.readFileSync(path.join(ROOT, 'src/website/components/WebsiteFooter.tsx'), 'utf8');
+  for (const forbidden of ['Master Blueprint', 'Portal Guide', 'Staff &amp; ERP (20)', 'Open All 20 Portals Hub']) {
+    assert.equal(headerText.includes(forbidden), false, `WebsiteHeader must not include ${forbidden}`);
+    assert.equal(footerText.includes(forbidden), false, `WebsiteFooter must not include ${forbidden}`);
+  }
+  assert.ok(headerText.includes('Verify Certificate'));
+  assert.ok(headerText.includes('Activate Account'));
+  assert.ok(headerText.includes('Student Portal'));
+  assert.ok(headerText.includes('Staff Portal'));
+});

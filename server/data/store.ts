@@ -864,6 +864,19 @@ export interface RegistrationIssuanceRecord {
   status: 'ACTIVE' | 'REVOKED';
 }
 
+export interface StaffInternalMessageRecord {
+  id: string;
+  fromUserId: string;
+  fromRole: StaffRoleCode | 'UNCONFIGURED';
+  fromName: string;
+  toRole: StaffRoleCode;
+  subject: string;
+  body: string;
+  read: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
 export interface PortalDatabase {
   sequences: {
     documentIssuedSeq: number;
@@ -891,6 +904,7 @@ export interface PortalDatabase {
   taskEmailDeliveries?: TaskEmailOutboxRecord[];
   taskJobRuns?: TaskBackgroundJobRunRecord[];
   staffAuditLogs: StaffAuditLogRecord[];
+  staffMessages?: StaffInternalMessageRecord[];
   documentCategories: DocumentCategoryConfig[];
   documents: DocumentRecord[];
   documentVersions: DocumentVersionRecord[];
@@ -2587,6 +2601,7 @@ function buildFullSeedDatabase(): PortalDatabase {
         ...createQrModuleSeed(),
         navigationConfig: createDefaultNavigationAdminConfig(),
         navigationAuditLogs: [],
+        staffMessages: [],
         userUiPreferences: {},
         platformSystemConfig: createDefaultPlatformSystemConfig(),
       };
@@ -3001,6 +3016,9 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
       : [],
     taskJobRuns: Array.isArray(loaded.taskJobRuns)
       ? loaded.taskJobRuns
+      : [],
+    staffMessages: Array.isArray(loaded.staffMessages)
+      ? loaded.staffMessages
       : [],
     navigationConfig: loaded.navigationConfig
       ? {

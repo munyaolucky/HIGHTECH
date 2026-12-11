@@ -69,11 +69,11 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate("portal-guide")}
+                  onClick={() => onNavigate("apply")}
                   className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <HelpCircle className="w-4 h-4 text-amber-300" />
-                  <span>Read Full Access Guide</span>
+                  <span>Apply Online Now</span>
                 </button>
               </div>
             </div>
@@ -93,7 +93,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
                 </li>
                 <li className="flex items-baseline gap-2.5">
                   <span className="font-mono font-bold text-amber-300 shrink-0">03.</span>
-                  <span>Log in with Reg No &amp; initial PIN</span>
+                  <span>Activate account &amp; sign in securely</span>
                 </li>
                 <li className="flex items-baseline gap-2.5">
                   <span className="font-mono font-bold text-emerald-300 shrink-0">04.</span>

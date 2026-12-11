@@ -577,10 +577,10 @@ export default function WebsiteFooter({
               </button>
               <button
                 type="button"
-                onClick={() => goTo({ page: "portal-guide" })}
+                onClick={() => goTo({ page: "verify" })}
                 className="inline-flex items-center justify-between gap-4 min-w-[200px] px-4 py-2.5 rounded-lg bg-[#102b52] hover:bg-[#193d70] border border-[#28518d] hover:border-[#ffc928] text-white text-xs font-bold transition-colors cursor-pointer"
               >
-                <span>How to Access Portal Guide</span>
+                <span>Verify Certificate</span>
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -589,7 +589,7 @@ export default function WebsiteFooter({
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#c5d0e1]">
             <button
               type="button"
-              onClick={() => onSwitchToERP("staff")}
+              onClick={() => onSwitchToERP("portal-login")}
               className="hover:text-[#ffc928] transition-colors font-semibold cursor-pointer"
             >
               Staff Portal Login
@@ -600,20 +600,6 @@ export default function WebsiteFooter({
               className="hover:text-[#ffc928] transition-colors cursor-pointer"
             >
               Activate Invited Account
-            </button>
-            <button
-              type="button"
-              onClick={() => onSwitchToERP("manual-registration")}
-              className="hover:text-[#ffc928] transition-colors cursor-pointer"
-            >
-              Manual User Registration Desk
-            </button>
-            <button
-              type="button"
-              onClick={() => onSwitchToERP("catalogue")}
-              className="text-amber-300 hover:text-white transition-colors font-semibold cursor-pointer"
-            >
-              Master Blueprint (84 Modules)
             </button>
           </div>
         </div>
