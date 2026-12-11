@@ -39,7 +39,9 @@ import {
   setPortalSessionCookie,
   setSessionCookie,
 } from '../../middleware/auth.ts';
-import type { StaffRoleCode } from '../staff/staff.permissions.ts';
+import { isCleanNoDemoRuntime, readBootstrapAdmin, stripDemoOperationalData } from '../../lib/productionDataPolicy.ts';
+import { ROLE_DOCUMENT_PERMISSIONS } from '../documents/documents.permissions.ts';
+import { ROLE_TO_STAFF_PERMISSIONS, type StaffRoleCode } from '../staff/staff.permissions.ts';
 
 const PRIVILEGED_ROLES = new Set([
   'ADMIN',
@@ -239,7 +241,7 @@ async function syncActivatedRegistrationIntoPg(identifier: string) {
       passwordHash: reg.passwordHash ?? null,
       mustChangePassword: Boolean(reg.mustChangePasswordOnFirstLogin),
       emailVerifiedAt: null,
-      emailVerificationRequired: true,
+      emailVerificationRequired: Boolean(process.env.SMTP_HOST?.trim()),
       requiresProfileCompletion: Boolean(reg.mustCompleteProfileOnFirstLogin),
       campusId: reg.campusId,
       departmentId: reg.departmentId,
@@ -360,7 +362,266 @@ async function dispatchEmailVerificationCodeInternal(
   };
 }
 
+let bootstrapClaimInProgress = false;
+
 export const authService = {
+  async getBootstrapStatus(): Promise<{
+    needsSuperAdminSetup: boolean;
+    hasConfiguredBootstrapEmail: boolean;
+  }> {
+    const hasConfiguredBootstrapEmail = Boolean(readBootstrapAdmin()?.email);
+    if (!isPostgresConfigured()) {
+      const store = getDb();
+      const hasClaimedStaffAdmin = store.staffAccounts.some(
+        (account) =>
+          (account.role === 'ADMIN' || (account.role as string) === 'SUPER_ADMIN') &&
+          account.status === 'ACTIVE' &&
+          (Boolean(account.passwordHash) || Boolean(process.env.SEED_DEFAULT_PASSWORD))
+      );
+      return {
+        needsSuperAdminSetup: !hasClaimedStaffAdmin,
+        hasConfiguredBootstrapEmail,
+      };
+    }
+
+    await ensurePostgresSeeded();
+    const adminRows = await db
+      .select({ id: users.id, passwordHash: users.passwordHash })
+      .from(users)
+      .where(
+        and(
+          eq(users.accountStatus, 'ACTIVE'),
+          or(eq(users.primaryRole, 'ADMIN'), eq(users.primaryRole, 'SUPER_ADMIN'))
+        )
+      );
+    const hasClaimedAdmin = adminRows.some((row) => Boolean(row.passwordHash));
+    return {
+      needsSuperAdminSetup: !hasClaimedAdmin,
+      hasConfiguredBootstrapEmail,
+    };
+  },
+
+  async bootstrapSuperAdmin(
+    req: Request,
+    res: Response,
+    input: { fullName: string; email: string; password: string; phone?: string }
+  ) {
+    if (bootstrapClaimInProgress) {
+      throw new AuthHttpError(409, 'Super Admin setup is already in progress. Please wait.');
+    }
+    bootstrapClaimInProgress = true;
+    try {
+      const fullName = input.fullName.trim();
+      const email = input.email.trim().toLowerCase();
+      const password = input.password;
+      const phone = (input.phone ?? '').trim() || '+254 700 000 000';
+
+      if (fullName.length < 3) {
+        throw new AuthHttpError(400, 'Full name must be at least 3 characters.');
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new AuthHttpError(400, 'Please enter a valid institutional email address.');
+      }
+      const strengthError = validatePasswordStrength(password);
+      if (strengthError) {
+        throw new AuthHttpError(400, strengthError);
+      }
+
+      const status = await authService.getBootstrapStatus();
+      if (!status.needsSuperAdminSetup) {
+        throw new AuthHttpError(
+          409,
+          'Super Admin account has already been claimed. Please sign in with your credentials.',
+          'BOOTSTRAP_ALREADY_CLAIMED'
+        );
+      }
+
+      const passwordHash = await hashPasswordArgon2id(password);
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const store = getDb();
+
+      if (isCleanNoDemoRuntime() && store.staffAccounts.length === 0) {
+        stripDemoOperationalData(store);
+      }
+
+      const defaultCampus =
+        store.campuses.find((c) => c.id === 'cmp-nairobi') ??
+        store.campuses.find((c) => c.active) ??
+        store.campuses[0];
+      const defaultDepartment =
+        store.departments.find((d) => d.id === 'dept-registry') ??
+        store.departments.find((d) => d.id === 'dept-computing') ??
+        store.departments[0];
+
+      const campusId = defaultCampus?.id ?? 'cmp-nairobi';
+      const campusName = defaultCampus?.name ?? 'Nairobi Main Campus';
+      const departmentId = defaultDepartment?.id ?? 'dept-computing';
+      const departmentName = defaultDepartment?.name ?? 'Office of the Academic Registrar';
+      const adminUid = 'usr-admin-001';
+      const adminRegNo = 'HCA/ADMIN/2026/001';
+
+      const staffAdminRecord = {
+        id: adminUid,
+        employeeNumber: adminRegNo,
+        fullName,
+        email,
+        phone,
+        officeLocation: `${campusName} · Executive Administration Suite`,
+        bio: 'Institutional Super Administrator with full governance, user provisioning, and security privileges.',
+        role: 'ADMIN' as StaffRoleCode,
+        roleTitle: 'Super Administrator',
+        departmentId,
+        department: departmentName,
+        campusId,
+        campus: campusName,
+        allowedCampuses: store.campuses.filter((c) => c.active).map((c) => c.name),
+        permissions: [...ROLE_TO_STAFF_PERMISSIONS.ADMIN],
+        documentPermissions: [...ROLE_DOCUMENT_PERMISSIONS.ADMIN],
+        restrictedFrom: [],
+        status: 'ACTIVE' as const,
+        passwordHash,
+        updatedAt: nowIso,
+      };
+
+      const existingStaffIdx = store.staffAccounts.findIndex(
+        (s) => s.id === adminUid || s.email.toLowerCase() === email
+      );
+      if (existingStaffIdx >= 0) {
+        store.staffAccounts[existingStaffIdx] = staffAdminRecord;
+      } else {
+        store.staffAccounts.unshift(staffAdminRecord);
+      }
+      store.sequences.staffSeq = Math.max(1, store.sequences.staffSeq || 0);
+      saveDb(store);
+
+      if (!isPostgresConfigured()) {
+        setSessionCookie(res, staffAdminRecord.id, staffAdminRecord.role);
+        return {
+          mfaRequired: false,
+          sessionId: `legacy-${staffAdminRecord.id}`,
+          destination: resolveDestinationForRole(staffAdminRecord.role),
+          securityRedirect: resolveDestinationForRole(staffAdminRecord.role),
+          mfaPolicyRecommended: false,
+          user: {
+            uid: staffAdminRecord.id,
+            email: staffAdminRecord.email,
+            registrationNumber: staffAdminRecord.employeeNumber,
+            fullName: staffAdminRecord.fullName,
+            primaryRole: staffAdminRecord.role,
+            accountStatus: 'ACTIVE',
+            mustChangePassword: false,
+            passwordChangedAt: nowIso,
+            emailVerified: true,
+            emailVerifiedAt: nowIso,
+            emailVerificationRequired: false,
+            requiresProfileCompletion: false,
+            mfaEnabled: false,
+            campusId: staffAdminRecord.campusId,
+            departmentId: staffAdminRecord.departmentId,
+          },
+        };
+      }
+
+      const [existingByEmail] = await db
+        .select()
+        .from(users)
+        .where(or(eq(users.email, email), eq(users.uid, adminUid)))
+        .limit(1);
+
+      let adminPgRow: typeof users.$inferSelect;
+      if (existingByEmail) {
+        if (
+          existingByEmail.passwordHash &&
+          existingByEmail.primaryRole !== 'ADMIN' &&
+          existingByEmail.primaryRole !== 'SUPER_ADMIN'
+        ) {
+          throw new AuthHttpError(
+            409,
+            'This email address is already registered to a non-administrator account.'
+          );
+        }
+        const [updated] = await db
+          .update(users)
+          .set({
+            uid: adminUid,
+            email,
+            registrationNumber: adminRegNo,
+            fullName,
+            primaryRole: 'ADMIN',
+            accountStatus: 'ACTIVE',
+            passwordHash,
+            mustChangePassword: false,
+            passwordChangedAt: now,
+            emailVerifiedAt: now,
+            emailVerificationRequired: false,
+            requiresProfileCompletion: false,
+            campusId,
+            departmentId,
+            updatedAt: now,
+          })
+          .where(eq(users.id, existingByEmail.id))
+          .returning();
+        adminPgRow = updated;
+      } else {
+        const [inserted] = await db
+          .insert(users)
+          .values({
+            uid: adminUid,
+            email,
+            registrationNumber: adminRegNo,
+            fullName,
+            primaryRole: 'ADMIN',
+            accountStatus: 'ACTIVE',
+            passwordHash,
+            mustChangePassword: false,
+            passwordChangedAt: now,
+            emailVerifiedAt: now,
+            emailVerificationRequired: false,
+            requiresProfileCompletion: false,
+            mfaEnabled: false,
+            campusId,
+            departmentId,
+          })
+          .returning();
+        adminPgRow = inserted;
+      }
+
+      await recordSecurityAudit({
+        userId: adminPgRow.id,
+        actorUid: adminPgRow.uid,
+        email: adminPgRow.email,
+        eventType: 'SUPER_ADMIN_CLAIMED',
+        detail: `Initial Super Administrator (${adminRegNo}) claimed platform access with Argon2id credentials.`,
+        req,
+      });
+
+      const ipAddress = req.ip || '127.0.0.1';
+      const userAgent = String(req.headers['user-agent'] || '');
+      await db.insert(loginEvents).values({
+        userId: adminPgRow.id,
+        identifier: adminPgRow.email,
+        authMethod: 'PASSWORD',
+        outcome: 'SUCCESS',
+        ipAddress,
+        deviceLabel: detectDeviceLabel(userAgent),
+      });
+
+      const sessionResult = await issueFullUserSession(res, adminPgRow, {
+        ipAddress,
+        userAgent,
+        rememberMe: true,
+      });
+
+      return {
+        mfaRequired: false,
+        ...sessionResult,
+      };
+    } finally {
+      bootstrapClaimInProgress = false;
+    }
+  },
+
   async loginWithCredentials(
     req: Request,
     res: Response,
@@ -389,8 +650,14 @@ export const authService = {
         throw new AuthHttpError(401, 'Invalid email/registration number or password.');
       }
 
-      const seedPassword = process.env.SEED_DEFAULT_PASSWORD;
-      if (!seedPassword || password !== seedPassword) {
+      let passwordValid = false;
+      if (staff.passwordHash) {
+        passwordValid = await verifyPassword(password, staff.passwordHash);
+      } else {
+        const seedPassword = process.env.SEED_DEFAULT_PASSWORD;
+        passwordValid = Boolean(seedPassword && password === seedPassword);
+      }
+      if (!passwordValid) {
         throw new AuthHttpError(401, 'Invalid email/registration number or password.');
       }
 

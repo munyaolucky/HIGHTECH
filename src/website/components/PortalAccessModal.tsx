@@ -243,6 +243,12 @@ export default function PortalAccessModal({
 
           <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
             <p>
+              First-time setup or Super Admin login?{" "}
+              <button type="button" onClick={() => go("portal-login")} className="font-bold text-[#1769AA] dark:text-blue-300 hover:underline">
+                Open full portal sign-in
+              </button>
+            </p>
+            <p>
               Got an activation invitation?{" "}
               <button type="button" onClick={() => go("activate-account")} className="font-bold text-[#1769AA] dark:text-blue-300 hover:underline">
                 Activate your account

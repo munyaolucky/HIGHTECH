@@ -93,6 +93,13 @@ const { default: ActivateAccountPage } = await import(
 const { default: WebsiteHeader } = await import('../src/website/components/WebsiteHeader.tsx');
 const { default: WebsiteFooter } = await import('../src/website/components/WebsiteFooter.tsx');
 const { default: Home } = await import('../src/website/pages/Home.tsx');
+const { default: StudentQuickActionToolbar } = await import(
+  '../src/modules/student/components/StudentQuickActionToolbar.tsx'
+);
+const { default: FinanceCollectionsTrendChart } = await import(
+  '../src/modules/finance/components/FinanceCollectionsTrendChart.tsx'
+);
+const { default: FinancePortal } = await import('../src/modules/finance/FinancePortal.tsx');
 
 function assertCleanMarkup(label: string, html: string): void {
   assert.ok(html.length > 0, `${label}: rendered empty HTML`);
@@ -425,4 +432,64 @@ test('UserPortalShell, StaffIdentityDrawer, and LecturerPortal render authentica
   assert.ok(lecturerHtml.includes('HCA/STAFF/2026/901'));
   assert.ok(!lecturerHtml.includes('Dr. Otieno'));
 });
+
+test('StudentQuickActionToolbar renders clean operational actions for fee statement download and registration verification', () => {
+  const toolbarHtml = renderToStaticMarkup(
+    React.createElement(StudentQuickActionToolbar, {
+      studentId: 'sis-stu-100',
+      registrationNumber: 'HCA/STU/2026/0100',
+      feeBalance: 14500,
+      onNavigate: noop,
+      onNotify: noop,
+    })
+  );
+  assertCleanMarkup('StudentQuickActionToolbar', toolbarHtml);
+  assert.ok(toolbarHtml.includes('role="toolbar"'));
+  assert.ok(toolbarHtml.includes('Download Fee Statement'));
+  assert.ok(toolbarHtml.includes('Verify Course Registration'));
+  assert.ok(toolbarHtml.includes('Fee Ledger &amp; Invoices'));
+  assert.ok(toolbarHtml.includes('Pay Fees'));
+  assert.ok(toolbarHtml.includes('Exam Permit'));
+  assert.ok(toolbarHtml.includes('Student ID'));
+  assert.ok(toolbarHtml.includes('HCA/STU/2026/0100'));
+});
+
+test('FinanceCollectionsTrendChart and FinancePortal render clean SSR markup with PDF ledger export and trend analytics', () => {
+  const chartHtml = renderToStaticMarkup(
+    React.createElement(FinanceCollectionsTrendChart, {
+      series: [
+        {
+          monthKey: '2026-10',
+          monthLabel: 'Oct 2026',
+          billed: 90000,
+          collected: 35000,
+          outstanding: 55000,
+          paymentsCount: 2,
+          chargesCount: 3,
+        },
+        {
+          monthKey: '2026-11',
+          monthLabel: 'Nov 2026',
+          billed: 0,
+          collected: 25000,
+          outstanding: 30000,
+          paymentsCount: 1,
+          chargesCount: 0,
+        },
+      ],
+    })
+  );
+  assertCleanMarkup('FinanceCollectionsTrendChart', chartHtml);
+  assert.ok(chartHtml.includes('Oct 2026'));
+  assert.ok(chartHtml.includes('Nov 2026'));
+  assert.ok(chartHtml.includes('KES 60,000'));
+  assert.ok(chartHtml.includes('KES 30,000'));
+
+  const financePortalHtml = renderToStaticMarkup(React.createElement(FinancePortal, {}));
+  assertCleanMarkup('FinancePortal Ledger & Trends', financePortalHtml);
+  assert.ok(financePortalHtml.includes('Export Itemized Ledger PDF'));
+  assert.ok(financePortalHtml.includes('Monthly Fee Collection Trends'));
+  assert.ok(financePortalHtml.includes('Itemized Student Fee Ledgers'));
+});
+
 

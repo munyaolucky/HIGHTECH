@@ -1351,7 +1351,7 @@ export default function StaffDashboardRouter({
           </span>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="portal-card-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {dashboardData.statistics.map((stat) => {
             const Icon = statIconKeyMap[stat.key] ?? statIconMap[stat.key] ?? Monitor;
             return (
@@ -1372,14 +1372,14 @@ export default function StaffDashboardRouter({
       <section
         key="widget-workflow"
         aria-label="Live workflow queues"
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        className="portal-card-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
       >
         {workflowCards.map((card) => (
           <button
             key={card.path}
             type="button"
             onClick={() => onNavigate(card.path)}
-            className="flex items-center justify-between rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 text-left hover:border-[#1769AA] transition-colors"
+            className="portal-card flex items-center justify-between rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 text-left hover:border-[#1769AA]"
           >
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
@@ -1398,7 +1398,7 @@ export default function StaffDashboardRouter({
     performance_chart: (
       <section
         key="widget-performance"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
+        className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1490,7 +1490,7 @@ export default function StaffDashboardRouter({
     calendar: (
       <section
         key="widget-calendar"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3"
+        className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">

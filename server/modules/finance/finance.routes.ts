@@ -557,6 +557,23 @@ staffFinanceRoutes.get(
 );
 
 staffFinanceRoutes.get(
+  '/ledgers',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_VIEW),
+  (req, res) => {
+    try {
+      const studentRegNo =
+        typeof req.query.studentRegNo === 'string' ? req.query.studentRegNo : undefined;
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+      const ledgers = financeService.getItemizedFeeLedgers({ studentRegNo, search });
+      const monthlyTrends = financeService.getMonthlyCollectionTrends();
+      res.json({ success: true, data: { ledgers, monthlyTrends } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.get(
   '/adjustments',
   requirePermission(STAFF_PERMISSIONS.FINANCE_VIEW),
   (_req, res) => {

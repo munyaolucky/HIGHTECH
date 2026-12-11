@@ -1,4 +1,9 @@
-import { shouldStripDemoData } from './productionDataPolicy.ts';
+import {
+  applyCleanRuntimePolicy,
+  isCleanNoDemoRuntime,
+  readBootstrapAdmin,
+  shouldStripDemoData,
+} from './productionDataPolicy.ts';
 import crypto from 'node:crypto';
 import { count, eq } from 'drizzle-orm';
 import { db, isPostgresConfigured, withPgRetry } from '../../src/db/index.ts';
@@ -82,41 +87,83 @@ function isTestEnvironment(): boolean {
   );
 }
 
+function hasRealClaimedOrPendingAccounts(store: Pick<PortalDatabase, 'staffAccounts' | 'registrations'>): boolean {
+  const hasRealStaff = store.staffAccounts.some(
+    (staff) => Boolean(staff.passwordHash) || staff.status === 'INVITED'
+  );
+  const hasActivatedRegistration = store.registrations.some(
+    (reg) => reg.status === 'ACTIVATED' && Boolean(reg.passwordHash)
+  );
+  return hasRealStaff || hasActivatedRegistration;
+}
+
+async function resolveOptionalSeedPasswordHash(): Promise<string | null> {
+  if (!process.env.SEED_DEFAULT_PASSWORD?.trim()) {
+    return null;
+  }
+  return createConfiguredSeedPasswordHash();
+}
+
 async function runSeed(): Promise<void> {
   if (!isPostgresConfigured() || isTestEnvironment()) return;
 
-  const store = getDb();
-  const skipDemo = shouldStripDemoData();
+  let store = getDb();
+  const skipDemo = shouldStripDemoData() || isCleanNoDemoRuntime();
   const [{ value: existingUserCount }] = await withPgRetry(() =>
     db.select({ value: count() }).from(users)
   );
 
   if (Number(existingUserCount) === 0) {
-    const defaultSeededHash = await createConfiguredSeedPasswordHash();
+    if (skipDemo && !hasRealClaimedOrPendingAccounts(store)) {
+      store = applyCleanRuntimePolicy(store);
+      hydrateDbFromSnapshot(store);
+    }
+
+    const bootstrapAdmin = readBootstrapAdmin();
+    const accountsToSync = store.staffAccounts.filter((staff) => {
+      if (staff.passwordHash || staff.status === 'INVITED') return true;
+      if (!skipDemo) return true;
+      return Boolean(bootstrapAdmin && staff.email.toLowerCase() === bootstrapAdmin.email);
+    });
+
+    const needsSeedPassword = accountsToSync.some((staff) => !staff.passwordHash) || !skipDemo;
+    const defaultSeededHash = needsSeedPassword ? await resolveOptionalSeedPasswordHash() : null;
+
+    if (!skipDemo && !defaultSeededHash) {
+      console.warn(
+        'SEED_DEFAULT_PASSWORD is not configured; skipping unhashed demo account seeding.'
+      );
+    }
 
     // 1. Sync Staff Accounts into PostgreSQL `users`
-    if (store.staffAccounts.length > 0) {
+    const syncableStaff = accountsToSync.filter(
+      (staff) => Boolean(staff.passwordHash) || Boolean(defaultSeededHash) || Boolean(bootstrapAdmin)
+    );
+    if (syncableStaff.length > 0) {
       await db
         .insert(users)
         .values(
-          store.staffAccounts.map((staff) => ({
-            uid: staff.id,
-            email: staff.email.toLowerCase(),
-            registrationNumber: staff.employeeNumber,
-            fullName: staff.fullName,
-            primaryRole: staff.role,
-            accountStatus: staff.status,
-            passwordHash: defaultSeededHash,
-            // Production: seeded staff share one bootstrap password, so force a change at first login.
-            mustChangePassword: process.env.NODE_ENV === 'production',
-            passwordChangedAt: new Date(),
-            emailVerifiedAt: new Date(),
-            emailVerificationRequired: false,
-            requiresProfileCompletion: false,
-            mfaEnabled: false,
-            campusId: staff.campusId,
-            departmentId: staff.departmentId,
-          }))
+          syncableStaff.map((staff) => {
+            const resolvedHash = staff.passwordHash ?? defaultSeededHash ?? null;
+            return {
+              uid: staff.id,
+              email: staff.email.toLowerCase(),
+              registrationNumber: staff.employeeNumber,
+              fullName: staff.fullName,
+              primaryRole: staff.role,
+              accountStatus: resolvedHash ? staff.status : 'PENDING_ACTIVATION',
+              passwordHash: resolvedHash,
+              // Production: seeded staff share one bootstrap password, so force a change at first login.
+              mustChangePassword: !staff.passwordHash && (process.env.NODE_ENV === 'production' || !resolvedHash),
+              passwordChangedAt: resolvedHash ? new Date() : null,
+              emailVerifiedAt: resolvedHash ? new Date() : null,
+              emailVerificationRequired: !resolvedHash,
+              requiresProfileCompletion: false,
+              mfaEnabled: false,
+              campusId: staff.campusId,
+              departmentId: staff.departmentId,
+            };
+          })
         )
         .onConflictDoNothing();
     }
@@ -221,7 +268,7 @@ async function runSeed(): Promise<void> {
     },
   ];
 
-  for (const stu of skipDemo ? [] : seededStudents) {
+  for (const stu of !skipDemo && defaultSeededHash ? seededStudents : []) {
     await db
       .insert(users)
       .values({
@@ -522,7 +569,7 @@ async function runSeed(): Promise<void> {
   }
 
   const [{ value: authCount }] = await db.select({ value: count() }).from(signingAuthorities);
-  if (Number(authCount) === 0) {
+  if (Number(authCount) === 0 && !skipDemo) {
     await db
       .insert(signingAuthorities)
       .values([
@@ -1000,7 +1047,19 @@ async function runSeed(): Promise<void> {
     );
 
     if (existingSnapshot[0]?.payload) {
-      hydrateDbFromSnapshot(existingSnapshot[0].payload as Partial<PortalDatabase>);
+      let hydrated = hydrateDbFromSnapshot(
+        existingSnapshot[0].payload as Partial<PortalDatabase>
+      );
+      if (
+        skipDemo &&
+        Number(existingUserCount) === 0 &&
+        !hasRealClaimedOrPendingAccounts(hydrated) &&
+        hydrated.staffAccounts.length > 0
+      ) {
+        hydrated = applyCleanRuntimePolicy(hydrated);
+        hydrateDbFromSnapshot(hydrated);
+        await syncPortalStoreToPostgres(hydrated);
+      }
     } else {
       await syncPortalStoreToPostgres(getDb());
     }

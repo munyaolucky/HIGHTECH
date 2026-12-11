@@ -1,10 +1,17 @@
 import crypto from 'node:crypto';
+import { eq, or } from 'drizzle-orm';
+import { db as pgDb, isPostgresConfigured } from '../../../src/db/index.ts';
+import { authSecurityAuditLogs, users } from '../../../src/db/schema.ts';
 import {
   getDb,
   saveDb,
   type ActivationInvitationRecord,
+  type PortalDatabase,
+  type UserRegistrationRecord,
 } from '../../data/store.ts';
+import { hashPasswordArgon2id } from '../../lib/crypto.ts';
 import type { AuthenticatedSessionUser } from '../../middleware/auth.ts';
+import { syncCreatedAccountDomainRecords } from '../users/users.service.ts';
 import { appendRegistrationAudit, pushReviewerEvent } from './registration.approval.service.ts';
 import { REGISTRATION_PERMISSIONS } from './registration.permissions.ts';
 import { canViewRegistrationRecord, sanitizeRecordForViewer } from './registration.policy.ts';
@@ -14,10 +21,92 @@ function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
 }
 
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
+async function syncActivatedUserToPostgresAndDomain(
+  store: PortalDatabase,
+  record: UserRegistrationRecord,
+  passwordHash: string,
+  actorUid: string,
+  sourceDetail: string
+): Promise<void> {
+  let pgUserId: number | null = null;
+  const emailLower = record.email.toLowerCase();
+  const roleUpper = (record.assignedRole ?? record.proposedRole ?? 'GUEST').toUpperCase();
+  const emailVerificationRequired = Boolean(process.env.SMTP_HOST?.trim());
+  const nowDate = new Date();
+
+  if (isPostgresConfigured()) {
+    const uidCandidate = record.userAccountId ?? record.id;
+    const [existing] = await pgDb
+      .select()
+      .from(users)
+      .where(or(eq(users.email, emailLower), eq(users.uid, uidCandidate)))
+      .limit(1);
+
+    if (existing) {
+      const [updated] = await pgDb
+        .update(users)
+        .set({
+          accountStatus: 'ACTIVE',
+          passwordHash,
+          mustChangePassword: false,
+          passwordChangedAt: nowDate,
+          emailVerificationRequired,
+          emailVerifiedAt: existing.emailVerifiedAt ?? (emailVerificationRequired ? null : nowDate),
+          requiresProfileCompletion: true,
+          primaryRole: roleUpper,
+          registrationNumber: record.registrationNumber ?? existing.registrationNumber,
+          campusId: record.campusId,
+          departmentId: record.departmentId,
+          updatedAt: nowDate,
+        })
+        .where(eq(users.id, existing.id))
+        .returning();
+      pgUserId = updated?.id ?? existing.id;
+      record.userAccountId = updated?.uid ?? existing.uid;
+    } else {
+      const uid = record.userAccountId ?? `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+      const [inserted] = await pgDb
+        .insert(users)
+        .values({
+          uid,
+          email: emailLower,
+          registrationNumber: record.registrationNumber,
+          fullName: record.fullName,
+          primaryRole: roleUpper,
+          accountStatus: 'ACTIVE',
+          passwordHash,
+          mustChangePassword: false,
+          passwordChangedAt: nowDate,
+          emailVerificationRequired,
+          emailVerifiedAt: emailVerificationRequired ? null : nowDate,
+          requiresProfileCompletion: true,
+          mfaEnabled: false,
+          campusId: record.campusId,
+          departmentId: record.departmentId,
+        })
+        .returning();
+      pgUserId = inserted?.id ?? null;
+      record.userAccountId = inserted?.uid ?? uid;
+    }
+
+    if (pgUserId) {
+      await pgDb.insert(authSecurityAuditLogs).values({
+        userId: pgUserId,
+        actorUid,
+        email: emailLower,
+        eventType: 'ACCOUNT_ACTIVATED',
+        detail: sourceDetail,
+        ipAddress: '127.0.0.1',
+        userAgent: 'Portal Activation',
+      });
+    }
+  }
+
+  await syncCreatedAccountDomainRecords(store, record, {
+    passwordHash,
+    pgUserId,
+    actorId: actorUid,
+  });
 }
 
 export const registrationInvitationService = {
@@ -160,7 +249,7 @@ export const registrationInvitationService = {
     };
   },
 
-  completePublicActivation(token: string, userChosenPassword: string) {
+  async completePublicActivation(token: string, userChosenPassword: string) {
     const db = getDb();
     const tokenHash = hashToken(token);
     const invitation = db.activationInvitations.find((inv) => inv.tokenHash === tokenHash);
@@ -210,27 +299,26 @@ export const registrationInvitationService = {
     }
 
     const now = new Date().toISOString();
+    const passwordHash = await hashPasswordArgon2id(userChosenPassword);
     invitation.status = 'USED';
     invitation.usedAt = now;
 
-    record.passwordHash = hashPassword(userChosenPassword);
+    record.passwordHash = passwordHash;
     record.mustChangePasswordOnFirstLogin = false;
     record.mustCompleteProfileOnFirstLogin = true;
     record.status = 'ACTIVATED';
     record.portalAccessStatus = 'ACTIVATED';
+    record.collegeRecordStatus = 'ENROLLED';
     record.activatedAt = now;
     record.updatedAt = now;
 
-    if (record.category === 'STUDENT' && record.collegeRecordId) {
-      const stu = db.studentAccounts.find((s) => s.id === record.collegeRecordId);
-      if (stu) stu.status = 'ACTIVE';
-    } else if (record.category === 'STAFF' && record.collegeRecordId) {
-      const stf = db.staffAccounts.find((s) => s.id === record.collegeRecordId);
-      if (stf) {
-        stf.status = 'ACTIVE';
-        stf.updatedAt = now;
-      }
-    }
+    await syncActivatedUserToPostgresAndDomain(
+      db,
+      record,
+      passwordHash,
+      record.userAccountId ?? record.id,
+      `Self-service portal activation completed for ${record.fullName} (${record.registrationNumber ?? record.id}).`
+    );
 
     const selfActor: AuthenticatedSessionUser = {
       id: record.userAccountId ?? record.id,
@@ -276,7 +364,7 @@ export const registrationInvitationService = {
     };
   },
 
-  activateAccount(
+  async activateAccount(
     actor: AuthenticatedSessionUser,
     token: string,
     userChosenPassword: string,
@@ -320,29 +408,28 @@ export const registrationInvitationService = {
     }
 
     const now = new Date().toISOString();
+    const passwordHash = await hashPasswordArgon2id(userChosenPassword);
     // Single-use enforcement: immediately revoke/mark USED
     invitation.status = 'USED';
     invitation.usedAt = now;
 
-    // Store hashed user-chosen password (never plaintext) & require profile completion on first login
-    record.passwordHash = hashPassword(userChosenPassword);
+    // Store Argon2id hashed user-chosen password (never plaintext) & require profile completion on first login
+    record.passwordHash = passwordHash;
     record.mustChangePasswordOnFirstLogin = false;
     record.mustCompleteProfileOnFirstLogin = true;
     record.status = 'ACTIVATED';
     record.portalAccessStatus = 'ACTIVATED';
+    record.collegeRecordStatus = 'ENROLLED';
     record.activatedAt = now;
     record.updatedAt = now;
 
-    if (record.category === 'STUDENT' && record.collegeRecordId) {
-      const stu = db.studentAccounts.find((s) => s.id === record.collegeRecordId);
-      if (stu) stu.status = 'ACTIVE';
-    } else if (record.category === 'STAFF' && record.collegeRecordId) {
-      const stf = db.staffAccounts.find((s) => s.id === record.collegeRecordId);
-      if (stf) {
-        stf.status = 'ACTIVE';
-        stf.updatedAt = now;
-      }
-    }
+    await syncActivatedUserToPostgresAndDomain(
+      db,
+      record,
+      passwordHash,
+      actor.id,
+      `Administrator ${actor.fullName} completed portal activation for ${record.fullName} (${record.registrationNumber}).`
+    );
 
     pushReviewerEvent(
       record,

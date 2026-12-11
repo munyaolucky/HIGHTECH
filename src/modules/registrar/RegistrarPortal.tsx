@@ -235,7 +235,7 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
 
       {/* STUDENTS TAB */}
       {activeTab === "students" && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="portal-panel bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
             <h3 className="text-sm font-bold text-slate-900">Enrolled Student Registry (Synced with Admissions &amp; Student Portal)</h3>
             <span className="text-xs text-slate-500">Academic Year 2026</span>

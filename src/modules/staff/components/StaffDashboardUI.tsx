@@ -33,7 +33,7 @@ export function StaffPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)] sm:flex-row sm:items-center">
+    <div className="portal-panel mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)] sm:flex-row sm:items-center">
       <div className="min-w-0">
         <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[var(--ht-text-muted)]">
           <span>HI-TECH College</span>
@@ -148,7 +148,7 @@ export function StaffStatCard({
   onClick?: () => void;
 }) {
   const baseClass =
-    'rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 text-left shadow-[var(--ht-shadow-sm)] transition-colors';
+    'portal-card rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 text-left shadow-[var(--ht-shadow-sm)] hover:border-[var(--ht-border-strong)]';
   const interactiveClass = onClick
     ? 'hover:border-[var(--ht-accent)] cursor-pointer w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769AA]'
     : '';
@@ -209,7 +209,7 @@ export function StaffTaskList({
   onQuickCreate?: () => void;
 }) {
   return (
-    <section className="rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
+    <section className="portal-panel rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-base font-bold text-[var(--ht-text)]">My tasks</h2>
         <div className="flex items-center gap-3">
@@ -302,7 +302,7 @@ export function StaffActivityPanel({
   };
 
   return (
-    <section className="rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
+    <section className="portal-panel rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
       <h2 className="mb-4 text-base font-bold text-[var(--ht-text)]">Recent activity</h2>
       {items.length === 0 ? (
         <div className="py-8 text-center text-sm text-[var(--ht-text-muted)]">
@@ -342,7 +342,7 @@ export function StaffPermissionNotice({
   restrictedFrom: string[];
 }) {
   return (
-    <section className="rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
+    <section className="portal-panel rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ht-accent)]">

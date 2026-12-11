@@ -13,7 +13,20 @@ type AnyRecord = Record<string, unknown>;
 
 export function shouldStripDemoData(env: Env = process.env): boolean {
   if (env.NODE_TEST_CONTEXT) return false;
+  if (env.ALLOW_DEMO_DATA === 'false') return true;
   return env.NODE_ENV === 'production' && env.ALLOW_DEMO_DATA !== 'true';
+}
+
+export function isCleanNoDemoRuntime(env: Env = process.env): boolean {
+  if (
+    env.NODE_TEST_CONTEXT ||
+    env.NODE_ENV === 'test' ||
+    process.execArgv.some((arg) => arg.includes('test')) ||
+    process.argv.some((arg) => arg.includes('--test') || /\.test\.[cm]?[jt]sx?$/i.test(arg))
+  ) {
+    return false;
+  }
+  return env.ALLOW_DEMO_DATA !== 'true';
 }
 
 /** Top-level collections that hold demo people or demo transactions. */
@@ -73,6 +86,19 @@ function emptyArrays(obj: unknown, only?: string[]) {
   }
 }
 
+export function stripDemoOperationalData<T extends object>(db: T): T {
+  const rec = db as AnyRecord;
+
+  for (const key of CLEAR_TOP_LEVEL) if (Array.isArray(rec[key])) rec[key] = [];
+  for (const key of CLEAR_ALL_ARRAYS_IN) emptyArrays(rec[key]);
+  for (const [key, names] of Object.entries(CLEAR_SOME_ARRAYS_IN)) emptyArrays(rec[key], names);
+
+  const seq = (rec.sequences ?? {}) as AnyRecord;
+  Object.assign(seq, ZERO_SEQUENCES, { staffSeq: 0, registrationSeq: {} });
+  rec.sequences = seq;
+  return db;
+}
+
 /**
  * Removes demo data from a freshly built seed database and keeps a single administrator.
  * Throws when the bootstrap administrator is not configured, because nobody could sign in.
@@ -82,14 +108,9 @@ export function applyProductionDataPolicy<T extends object>(db: T, env: Env = pr
   if (!admin) {
     throw new Error('BOOTSTRAP_ADMIN_EMAIL must be set to a valid email address in production (the first administrator signs in with it).');
   }
-  const rec = db as AnyRecord;
-
-  for (const key of CLEAR_TOP_LEVEL) if (Array.isArray(rec[key])) rec[key] = [];
-  for (const key of CLEAR_ALL_ARRAYS_IN) emptyArrays(rec[key]);
-  for (const [key, names] of Object.entries(CLEAR_SOME_ARRAYS_IN)) emptyArrays(rec[key], names);
-
+  const rec = stripDemoOperationalData(db) as AnyRecord;
   const seq = (rec.sequences ?? {}) as AnyRecord;
-  Object.assign(seq, ZERO_SEQUENCES, { staffSeq: 1, registrationSeq: {} });
+  seq.staffSeq = 1;
   rec.sequences = seq;
 
   // Keep exactly one staff account: the seeded system administrator, re-identified from the environment.
@@ -104,5 +125,19 @@ export function applyProductionDataPolicy<T extends object>(db: T, env: Env = pr
     status: 'ACTIVE',
     updatedAt: new Date().toISOString(),
   }];
+  return db;
+}
+
+/**
+ * Clean 100%-real runtime policy: keeps institutional structure, removes all demo people
+ * and demo transactions, and leaves staffAccounts empty until the real Super Admin is
+ * claimed via /api/auth/bootstrap-admin (or configured via BOOTSTRAP_ADMIN_EMAIL).
+ */
+export function applyCleanRuntimePolicy<T extends object>(db: T, env: Env = process.env): T {
+  if (readBootstrapAdmin(env)) {
+    return applyProductionDataPolicy(db, env);
+  }
+  const rec = stripDemoOperationalData(db) as AnyRecord;
+  rec.staffAccounts = [];
   return db;
 }

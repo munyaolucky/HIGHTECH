@@ -381,26 +381,26 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
       </div>
 
       {/* KPI STRIP */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 text-xs">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="portal-card-stagger grid grid-cols-2 gap-3 lg:grid-cols-4 text-xs">
+        <div className="portal-card rounded-xl border border-slate-200 hover:border-slate-300 bg-white p-4">
           <div className="text-slate-500 font-semibold">Total Applications</div>
           <div className="mt-1 text-2xl font-extrabold text-[#102D50] tabular-nums">
             {summary.total}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="portal-card rounded-xl border border-slate-200 hover:border-slate-300 bg-white p-4">
           <div className="text-slate-500 font-semibold">Pending / Under Review</div>
           <div className="mt-1 text-2xl font-extrabold text-[#1769AA] tabular-nums">
             {summary.submittedOrReview}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="portal-card rounded-xl border border-slate-200 hover:border-slate-300 bg-white p-4">
           <div className="text-slate-500 font-semibold">Approved / Offers Active</div>
           <div className="mt-1 text-2xl font-extrabold text-[#102D50] tabular-nums">
             {summary.offersAndAccepted}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="portal-card rounded-xl border border-slate-200 hover:border-slate-300 bg-white p-4">
           <div className="text-slate-500 font-semibold">Converted Students</div>
           <div className="mt-1 text-2xl font-extrabold text-emerald-700 tabular-nums">
             {summary.registered}

@@ -18,6 +18,8 @@ import {
   KeyRound,
   ShieldCheck,
   ArrowUpRight,
+  Copy,
+  LogIn,
 } from "lucide-react";
 import { usePortalShellContext, useSyncedPortalTab } from "../../context/PortalShellContext";
 import {
@@ -64,6 +66,7 @@ export interface PortalAccount {
   emailVerificationRequired?: boolean;
   mustChangePassword?: boolean;
   passwordChangedAt?: string | null;
+  activationUrl?: string;
 }
 
 export interface SecurityAuditEntry {
@@ -102,19 +105,32 @@ const API_BASE = "/api";
 
 const ROLE_OPTIONS_BY_CATEGORY: Record<AccountCategory, { value: string; label: string }[]> = {
   STAFF: [
-    { value: "LECTURER", label: "Lecturer / Faculty" },
+    { value: "ADMIN", label: "Super Administrator" },
+    { value: "PRINCIPAL", label: "College Principal" },
+    { value: "DEPUTY_PRINCIPAL", label: "Deputy Principal" },
+    { value: "ACADEMIC_DEAN", label: "Academic Dean" },
     { value: "REGISTRAR", label: "Academic Registrar" },
+    { value: "FINANCE_MANAGER", label: "Finance Manager" },
     { value: "FINANCE_OFFICER", label: "Finance Officer / Bursar" },
-    { value: "EXAMINATIONS_OFFICER", label: "Examinations Officer" },
-    { value: "ADMISSIONS_OFFICER", label: "Admissions Officer" },
-    { value: "LIBRARIAN", label: "College Librarian" },
+    { value: "ACCOUNTANT", label: "College Accountant" },
+    { value: "CASHIER", label: "College Cashier" },
     { value: "HR", label: "HR & People Operations" },
     { value: "HOD", label: "Head of Department" },
+    { value: "LECTURER", label: "Lecturer / Faculty" },
+    { value: "EXAMINATIONS_OFFICER", label: "Examinations Officer" },
+    { value: "ADMISSIONS_OFFICER", label: "Admissions Officer" },
     { value: "QUALITY_ASSURANCE", label: "Quality Assurance Officer" },
     { value: "STUDENT_AFFAIRS", label: "Student Affairs & Welfare" },
     { value: "HOSTEL_OFFICER", label: "Hostel Warden" },
+    { value: "LIBRARIAN", label: "College Librarian" },
     { value: "IT_SUPPORT", label: "IT Support Lead" },
-    { value: "ADMIN", label: "Super Administrator" },
+    { value: "ICT_TECHNICIAN", label: "ICT Lab Technician" },
+    { value: "PROCUREMENT_OFFICER", label: "Procurement Officer" },
+    { value: "STORES_OFFICER", label: "Stores Officer" },
+    { value: "COMMUNICATIONS_OFFICER", label: "Communications Officer" },
+    { value: "RECEPTIONIST", label: "Front Office Receptionist" },
+    { value: "SECURITY_OFFICER", label: "Security Officer" },
+    { value: "TRANSPORT_OFFICER", label: "Transport Officer" },
   ],
   STUDENT: [{ value: "STUDENT", label: "Student Candidate" }],
   PARENT: [{ value: "PARENT", label: "Parent / Guardian" }],
@@ -126,41 +142,44 @@ const ROLE_OPTIONS_BY_CATEGORY: Record<AccountCategory, { value: string; label: 
 
 const CAMPUS_OPTIONS = [
   { id: "cmp-nairobi", name: "Nairobi Main Campus" },
+  { id: "cmp-westlands", name: "Westlands Innovation Campus" },
   { id: "cmp-mombasa", name: "Mombasa Coastal Campus" },
-  { id: "cmp-nakuru", name: "Nakuru Campus" },
 ];
 
 const DEPARTMENT_OPTIONS = [
   { id: "dept-computing", name: "School of Computing & Informatics" },
-  { id: "dept-business", name: "School of Business & Management" },
-  { id: "dept-engineering", name: "Department of Engineering & Applied Tech" },
-  { id: "dept-registrar", name: "Office of the Academic Registrar" },
-  { id: "dept-finance", name: "Directorate of Finance & Treasury" },
+  { id: "dept-registry", name: "Academic Registry & Student Records" },
+  { id: "dept-finance", name: "Finance & Accounts" },
+  { id: "dept-hr", name: "Human Resources & Administration" },
+  { id: "dept-admissions", name: "Admissions & Enrolment Desk" },
+  { id: "dept-exams", name: "Examinations & Quality Assessment" },
+  { id: "dept-qa", name: "Quality Assurance & Standards" },
+  { id: "dept-welfare", name: "Student Welfare & Campus Life" },
+  { id: "dept-hostels", name: "Student Residences & Boarding" },
+  { id: "dept-library", name: "Learning Resource Centre" },
+  { id: "dept-ict", name: "ICT Infrastructure & Help Desk" },
+  { id: "dept-labs", name: "Computing Laboratories & Maintenance" },
+  { id: "dept-procurement", name: "Procurement & Tendering" },
+  { id: "dept-stores", name: "Central Stores & Assets" },
+  { id: "dept-comms", name: "Corporate Communications & Marketing" },
+  { id: "dept-reception", name: "Front Office & Client Services" },
+  { id: "dept-security", name: "Campus Safety & Access Control" },
+  { id: "dept-transport", name: "Transport & Logistics" },
+  { id: "dept-governance", name: "Institutional Operations & Governance" },
+  { id: "dept-principal", name: "Office of the Principal" },
 ];
 
-let staffSessionSyncPromise: Promise<boolean> | null = null;
-
-async function ensureAdminPreviewSession(): Promise<boolean> {
-  if (!staffSessionSyncPromise) {
-    staffSessionSyncPromise = fetch(`${API_BASE}/staff/session`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role: "ADMIN", explicitSwitch: false }),
-    })
-      .then((res) => res.ok)
-      .catch(() => false)
-      .finally(() => {
-        staffSessionSyncPromise = null;
-      });
+class ApiHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
   }
-  return staffSessionSyncPromise;
 }
 
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
-  retryOn401 = true,
 ): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -171,17 +190,11 @@ async function apiRequest<T>(
     },
   });
 
-  if (response.status === 401 && retryOn401) {
-    const synced = await ensureAdminPreviewSession();
-    if (synced) {
-      return apiRequest<T>(path, options, false);
-    }
-  }
-
   const body = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(
+    throw new ApiHttpError(
+      response.status,
       body?.message || body?.error || `Request failed (${response.status})`,
     );
   }
@@ -232,8 +245,15 @@ export default function StaffUserManagementPage() {
   const [auditLogs, setAuditLogs] = useState<SecurityAuditEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [authRequired, setAuthRequired] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [activationNotice, setActivationNotice] = useState<{
+    fullName: string;
+    email: string;
+    activationUrl: string;
+    copied?: boolean;
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("ALL");
   const [status, setStatus] = useState("ALL");
@@ -299,6 +319,7 @@ export default function StaffUserManagementPage() {
   const loadAccounts = useCallback(async () => {
     setLoading(true);
     setError("");
+    setAuthRequired(false);
 
     try {
       const params = new URLSearchParams({
@@ -316,6 +337,9 @@ export default function StaffUserManagementPage() {
 
       setData(result);
     } catch (err) {
+      if (err instanceof ApiHttpError && err.status === 401) {
+        setAuthRequired(true);
+      }
       setError(
         err instanceof Error ? err.message : "Unable to load accounts.",
       );
@@ -364,13 +388,14 @@ export default function StaffUserManagementPage() {
     setNotice("");
 
     try {
-      const result = await apiRequest<{ message?: string }>(
-        `/users/${encodeURIComponent(account.id)}/${action}`,
-        {
-          method: "POST",
-          body: JSON.stringify({}),
-        },
-      );
+      const result = await apiRequest<{
+        message?: string;
+        activationUrl?: string;
+        oneTimeActivationToken?: string;
+      }>(`/users/${encodeURIComponent(account.id)}/${action}`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
 
       const actionTitles = {
         "resend-invitation": "Account Activation Invitation Resent",
@@ -386,13 +411,20 @@ export default function StaffUserManagementPage() {
         severity: action === "suspend" ? "ACTION_REQUIRED" : "SUCCESS",
         sourceRole: "User Management Desk",
         targetStaffName: "System Administrator",
-        targetStaffRegNo: "HCA/ADMIN/2026/010",
+        targetStaffRegNo: account.registrationNumber ?? "ADMIN",
         status: "ACKNOWLEDGED",
         actionLabel: "Inspect Accounts",
         actionTab: action === "resend-invitation" ? "invitations" : "accounts",
         actionRole: "staff-users",
       });
 
+      if (result.activationUrl) {
+        setActivationNotice({
+          fullName: account.fullName,
+          email: account.email,
+          activationUrl: result.activationUrl,
+        });
+      }
       setNotice(result.message || "The account action was completed.");
       setPendingAction(null);
       setSelected(null);
@@ -415,27 +447,42 @@ export default function StaffUserManagementPage() {
     setNotice("");
 
     try {
-      const response = await apiRequest<{ success: boolean; account: PortalAccount }>(
-        "/users",
-        {
-          method: "POST",
-          body: JSON.stringify(registerForm),
-        },
-      );
+      const response = await apiRequest<{
+        success: boolean;
+        account: PortalAccount;
+        activationUrl?: string;
+        oneTimeActivationToken?: string;
+      }>("/users", {
+        method: "POST",
+        body: JSON.stringify(registerForm),
+      });
+
+      const activationUrl =
+        response.activationUrl || response.account.activationUrl;
 
       institutionalEventBus.publish({
         channel: "system_admin",
         title: "New Portal Account Provisioned",
-        summary: `${response.account.fullName} (${response.account.registrationNumber ?? response.account.email}) created with status Pending Activation.`,
+        summary: `${response.account.fullName} (${response.account.registrationNumber ?? response.account.email}) created with status ${response.account.status}.`,
         severity: "INFO",
         sourceRole: "User Management Desk",
         targetStaffName: "System Administrator",
-        targetStaffRegNo: "HCA/ADMIN/2026/010",
+        targetStaffRegNo: response.account.registrationNumber ?? "ADMIN",
         status: "PENDING",
         actionLabel: "Track Invitations",
         actionTab: "invitations",
         actionRole: "staff-users",
       });
+
+      if (activationUrl) {
+        setActivationNotice({
+          fullName: response.account.fullName,
+          email: response.account.email,
+          activationUrl,
+        });
+      } else {
+        setActivationNotice(null);
+      }
 
       setIsRegisterModalOpen(false);
       setRegisterForm({
@@ -820,12 +867,25 @@ export default function StaffUserManagementPage() {
       )}
 
       {error && (
-        <div className="um-alert um-alert--error" role="alert">
-          <ShieldAlert size={18} />
-          {error}
-          <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
-            <X size={16} />
-          </button>
+        <div className="um-alert um-alert--error flex-wrap justify-between" role="alert">
+          <div className="flex items-center gap-2">
+            <ShieldAlert size={18} />
+            <span>{error}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {authRequired && (
+              <a
+                href="/portal/login"
+                className="um-button um-button--primary"
+              >
+                <LogIn size={15} />
+                Sign In to Super Admin Portal
+              </a>
+            )}
+            <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
+              <X size={16} />
+            </button>
+          </div>
         </div>
       )}
 
@@ -836,6 +896,44 @@ export default function StaffUserManagementPage() {
           <button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">
             <X size={16} />
           </button>
+        </div>
+      )}
+
+      {activationNotice && (
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs text-slate-800 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong className="text-[#092c60] text-sm">
+              Single-Use Activation Link Ready for {activationNotice.fullName} ({activationNotice.email})
+            </strong>
+            <button
+              type="button"
+              onClick={() => setActivationNotice(null)}
+              className="text-slate-500 hover:text-slate-800"
+              aria-label="Dismiss activation link"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <code className="flex-1 rounded-lg bg-white border border-blue-200 px-3 py-2 font-mono text-[11px] break-all">
+              {activationNotice.activationUrl}
+            </code>
+            <button
+              type="button"
+              onClick={() => {
+                const fullUrl =
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}${activationNotice.activationUrl}`
+                    : activationNotice.activationUrl;
+                void navigator.clipboard?.writeText(fullUrl);
+                setActivationNotice((prev) => (prev ? { ...prev, copied: true } : prev));
+              }}
+              className="um-button um-button--secondary shrink-0"
+            >
+              <Copy size={14} />
+              {activationNotice.copied ? "Copied Link" : "Copy Activation Link"}
+            </button>
+          </div>
         </div>
       )}
 

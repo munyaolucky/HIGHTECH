@@ -7,3 +7,4 @@ export { default as StudentAcademicExtras } from './StudentAcademicExtras.tsx';
 export { default as CloudSqlAcademicRegistrationCard } from './CloudSqlAcademicRegistrationCard.tsx';
 export { default as StudentSidebar } from './StudentSidebar.tsx';
 export { default as StudentSubPages } from './StudentSubPages.tsx';
+export { default as StudentQuickActionToolbar } from './StudentQuickActionToolbar.tsx';

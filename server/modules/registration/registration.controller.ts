@@ -231,7 +231,7 @@ export const registrationController = {
     }
   },
 
-  completeActivation(req: Request, res: Response): void {
+  async completeActivation(req: Request, res: Response): Promise<void> {
     const parsed = validateActivationConfirm(req.body);
     if (!parsed.ok) {
       res.status(400).json({ success: false, error: parsed.error });
@@ -239,7 +239,11 @@ export const registrationController = {
     }
     try {
       const expectedId = req.params.id ? String(req.params.id) : undefined;
-      const result = registrationService.completeActivation(req.staffUser!, parsed.data, expectedId);
+      const result = await registrationService.completeActivation(
+        req.staffUser!,
+        parsed.data,
+        expectedId
+      );
       res.json({ success: true, data: result });
     } catch (err) {
       handleError(res, err);
@@ -264,14 +268,14 @@ export const registrationController = {
     }
   },
 
-  completePublicActivation(req: Request, res: Response): void {
+  async completePublicActivation(req: Request, res: Response): Promise<void> {
     const parsed = validatePublicActivationComplete(req.body);
     if (!parsed.ok) {
       res.status(400).json({ success: false, error: parsed.error });
       return;
     }
     try {
-      const result = registrationService.completePublicActivation(
+      const result = await registrationService.completePublicActivation(
         parsed.data.token,
         parsed.data.password
       );

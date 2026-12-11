@@ -1,4 +1,9 @@
-import { applyProductionDataPolicy, shouldStripDemoData } from '../lib/productionDataPolicy.ts';
+import {
+  applyCleanRuntimePolicy,
+  applyProductionDataPolicy,
+  isCleanNoDemoRuntime,
+  shouldStripDemoData,
+} from '../lib/productionDataPolicy.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RegistrationRecordType } from '../../src/types/index.ts';
@@ -169,6 +174,7 @@ export interface StaffAccountRecord {
   restrictedFrom: string[];
   assignedUnits?: string[];
   status: 'ACTIVE' | 'INVITED' | 'SUSPENDED';
+  passwordHash?: string;
   updatedAt: string;
 }
 
@@ -2609,10 +2615,16 @@ function buildFullSeedDatabase(): PortalDatabase {
   };
 }
 
-/** Production starts without demo people or transactions (see productionDataPolicy.ts). */
+/** Live runtime starts 100% real without demo people or transactions. */
 function createSeedDatabase(): PortalDatabase {
   const full = buildFullSeedDatabase();
-  return shouldStripDemoData() ? applyProductionDataPolicy(full) : full;
+  if (shouldStripDemoData()) {
+    return applyProductionDataPolicy(full);
+  }
+  if (isCleanNoDemoRuntime()) {
+    return applyCleanRuntimePolicy(full);
+  }
+  return full;
 }
 
 let cachedDb: PortalDatabase | null = null;

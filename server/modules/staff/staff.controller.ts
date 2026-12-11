@@ -159,14 +159,14 @@ export const staffController = {
     res.json({ success: true, data });
   },
 
-  createStaffInvitation(req: Request, res: Response): void {
+  async createStaffInvitation(req: Request, res: Response): Promise<void> {
     const parsed = validateStaffInvitation(req.body);
     if (!parsed.ok) {
       res.status(400).json({ success: false, error: parsed.error });
       return;
     }
     try {
-      const result = staffService.createStaffInvitation(req.staffUser!, parsed.data);
+      const result = await staffService.createStaffInvitation(req.staffUser!, parsed.data);
       res.status(201).json({ success: true, data: result });
     } catch (err) {
       res.status(400).json({
@@ -176,14 +176,14 @@ export const staffController = {
     }
   },
 
-  createStudentAccount(req: Request, res: Response): void {
+  async createStudentAccount(req: Request, res: Response): Promise<void> {
     const parsed = validateStudentCreate(req.body);
     if (!parsed.ok) {
       res.status(400).json({ success: false, error: parsed.error });
       return;
     }
     try {
-      const student = staffService.createStudentAccount(req.staffUser!, parsed.data);
+      const student = await staffService.createStudentAccount(req.staffUser!, parsed.data);
       res.status(201).json({ success: true, data: student });
     } catch (err) {
       res.status(400).json({
@@ -193,14 +193,14 @@ export const staffController = {
     }
   },
 
-  updateStaffAccess(req: Request, res: Response): void {
+  async updateStaffAccess(req: Request, res: Response): Promise<void> {
     const parsed = validateStaffAccessUpdate(req.body);
     if (!parsed.ok) {
       res.status(400).json({ success: false, error: parsed.error });
       return;
     }
     try {
-      const updated = staffService.updateStaffAccess(
+      const updated = await staffService.updateStaffAccess(
         req.staffUser!,
         String(req.params.id),
         parsed.data

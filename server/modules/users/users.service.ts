@@ -12,12 +12,20 @@ import {
 import {
   getDb,
   saveDb,
+  type ActivationInvitationRecord,
+  type PortalDatabase,
+  type StaffAccountRecord,
   type UserRegistrationRecord,
 } from '../../data/store.ts';
 import { hashPasswordArgon2id, validatePasswordStrength } from '../../lib/crypto.ts';
 import type { AuthenticatedSessionUser } from '../../middleware/auth.ts';
 import { authService } from '../auth/auth.service.ts';
-import { STAFF_PERMISSIONS, type StaffRoleCode } from '../staff/staff.permissions.ts';
+import { ROLE_DOCUMENT_PERMISSIONS } from '../documents/documents.permissions.ts';
+import {
+  ROLE_TO_STAFF_PERMISSIONS,
+  STAFF_PERMISSIONS,
+  type StaffRoleCode,
+} from '../staff/staff.permissions.ts';
 import {
   REGISTRATION_NUMBER_PREFIX,
   REGISTRATION_PERMISSIONS,
@@ -58,6 +66,8 @@ export interface PortalAccountDto {
   emailVerificationRequired: boolean;
   mustChangePassword: boolean;
   passwordChangedAt: string | null;
+  activationUrl?: string;
+  oneTimeActivationToken?: string;
 }
 
 export interface UsersDashboardResult {
@@ -101,8 +111,13 @@ export class UsersHttpError extends Error {
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Super Administrator',
   PRINCIPAL: 'College Principal',
+  DEPUTY_PRINCIPAL: 'Deputy Principal',
+  ACADEMIC_DEAN: 'Academic Dean',
   REGISTRAR: 'Academic Registrar',
+  FINANCE_MANAGER: 'Finance Manager',
   FINANCE_OFFICER: 'Finance Officer / Bursar',
+  ACCOUNTANT: 'College Accountant',
+  CASHIER: 'College Cashier',
   HR: 'HR & People Operations',
   LECTURER: 'Lecturer / Faculty',
   LIBRARIAN: 'College Librarian',
@@ -245,6 +260,175 @@ function appendUserAudit(
     createdAt: new Date().toISOString(),
   });
   saveDb(store);
+}
+
+export function issueActivationTokenForRegistration(
+  store: PortalDatabase,
+  actor: Pick<AuthenticatedSessionUser, 'id' | 'fullName'>,
+  record: UserRegistrationRecord
+): { oneTimeActivationToken: string; activationUrl: string } {
+  for (const existing of store.activationInvitations) {
+    if (
+      (existing.registrationId === record.id ||
+        existing.email.toLowerCase() === record.email.toLowerCase()) &&
+      existing.status === 'PENDING'
+    ) {
+      existing.status = 'REVOKED';
+    }
+  }
+
+  const rawToken = `HCA-ACT-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
+  const tokenHash = crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
+  const tokenHint = `****${rawToken.slice(-4)}`;
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 72 * 60 * 60 * 1000).toISOString();
+
+  const invitation: ActivationInvitationRecord = {
+    id: `inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    registrationId: record.id,
+    email: record.email.toLowerCase(),
+    fullName: record.fullName,
+    category: record.category,
+    assignedRole: record.assignedRole ?? record.proposedRole,
+    tokenHash,
+    tokenHint,
+    status: 'PENDING',
+    sentById: actor.id,
+    sentByName: actor.fullName,
+    expiresAt,
+    usedAt: null,
+    createdAt: now.toISOString(),
+  };
+
+  store.activationInvitations.unshift(invitation);
+  record.status = 'INVITED';
+  record.portalAccessStatus = 'INVITED';
+  record.updatedAt = now.toISOString();
+
+  return {
+    oneTimeActivationToken: rawToken,
+    activationUrl: `/activate-account?token=${encodeURIComponent(rawToken)}`,
+  };
+}
+
+export async function syncCreatedAccountDomainRecords(
+  store: PortalDatabase,
+  record: UserRegistrationRecord,
+  options?: {
+    passwordHash?: string | null;
+    pgUserId?: number | null;
+    programmeId?: string | null;
+    programmeName?: string | null;
+    actorId?: string;
+  }
+): Promise<void> {
+  const emailLower = record.email.toLowerCase();
+  const nowIso = new Date().toISOString();
+  const isActive = record.status === 'ACTIVATED' && record.portalAccessStatus === 'ACTIVATED';
+
+  if (record.category === 'STAFF') {
+    const roleUpper = (record.assignedRole ?? record.proposedRole ?? 'LECTURER').toUpperCase();
+    const staffRole = (
+      roleUpper === 'SUPER_ADMIN' ? 'ADMIN' : roleUpper
+    ) as StaffRoleCode;
+    if (staffRole in ROLE_TO_STAFF_PERMISSIONS) {
+      const existing = store.staffAccounts.find(
+        (s) =>
+          s.id === record.userAccountId ||
+          s.id === record.collegeRecordId ||
+          s.email.toLowerCase() === emailLower
+      );
+      if (existing) {
+        existing.role = staffRole;
+        existing.roleTitle = formatRoleLabel(staffRole);
+        existing.status = isActive ? 'ACTIVE' : 'INVITED';
+        if (options?.passwordHash) existing.passwordHash = options.passwordHash;
+        existing.updatedAt = nowIso;
+        record.collegeRecordId = existing.id;
+      } else {
+        const staffId = record.userAccountId ?? `usr-stf-${Date.now()}`;
+        const staffRec: StaffAccountRecord = {
+          id: staffId,
+          employeeNumber: record.registrationNumber ?? `HCA/STAFF/${Date.now()}`,
+          fullName: record.fullName,
+          email: emailLower,
+          phone: record.phone || '+254 700 000 000',
+          officeLocation: `${record.campusName} · Staff Office`,
+          bio: `${formatRoleLabel(staffRole)} in ${record.departmentName}.`,
+          role: staffRole,
+          roleTitle: formatRoleLabel(staffRole),
+          departmentId: record.departmentId || 'dept-computing',
+          department: record.departmentName || 'School of Computing & Informatics',
+          campusId: record.campusId || 'cmp-nairobi',
+          campus: record.campusName || 'Nairobi Main Campus',
+          allowedCampuses: [record.campusName || 'Nairobi Main Campus'],
+          permissions: [...ROLE_TO_STAFF_PERMISSIONS[staffRole]],
+          documentPermissions: [...(ROLE_DOCUMENT_PERMISSIONS[staffRole] ?? [])],
+          restrictedFrom: ['Confidential Student Counselling Notes', 'Private HR Medical Files'],
+          status: isActive ? 'ACTIVE' : 'INVITED',
+          passwordHash: options?.passwordHash ?? undefined,
+          updatedAt: nowIso,
+        };
+        store.staffAccounts.unshift(staffRec);
+        record.collegeRecordId = staffRec.id;
+      }
+    }
+  } else if (record.category === 'STUDENT') {
+    const programmeLabel =
+      options?.programmeName?.trim() ||
+      store.programmes.find((p) => p.id === options?.programmeId)?.name ||
+      record.departmentName ||
+      'Diploma in Information Communication Technology';
+    const existingStu = store.studentAccounts.find(
+      (s) =>
+        s.id === record.collegeRecordId ||
+        s.email.toLowerCase() === emailLower ||
+        (record.registrationNumber && s.admissionNumber === record.registrationNumber)
+    );
+    if (existingStu) {
+      existingStu.status = isActive ? 'ACTIVE' : 'PROVISIONAL';
+      record.collegeRecordId = existingStu.id;
+    } else {
+      const stuId = `stu-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+      store.studentAccounts.unshift({
+        id: stuId,
+        admissionNumber: record.registrationNumber ?? `HCA/STU/${Date.now()}`,
+        fullName: record.fullName,
+        email: emailLower,
+        programme: programmeLabel,
+        campusId: record.campusId || 'cmp-nairobi',
+        campusName: record.campusName || 'Nairobi Main Campus',
+        status: isActive ? 'ACTIVE' : 'PROVISIONAL',
+        createdAt: nowIso,
+        createdById: options?.actorId ?? record.createdById ?? 'usr-admin-001',
+      });
+      record.collegeRecordId = stuId;
+    }
+
+    if (isPostgresConfigured() && options?.pgUserId) {
+      const profileId = `sis-${record.userAccountId ?? options.pgUserId}`;
+      await db
+        .insert(studentProfiles)
+        .values({
+          id: profileId,
+          userId: options.pgUserId,
+          registrationNumber: record.registrationNumber ?? `HCA/STU/${options.pgUserId}`,
+          fullName: record.fullName,
+          email: emailLower,
+          phoneNumber: record.phone || null,
+          campusId: record.campusId || 'cmp-nairobi',
+          campusName: record.campusName || 'Nairobi Main Campus',
+          departmentId: record.departmentId || 'dept-computing',
+          departmentName: record.departmentName || 'School of Computing & Informatics',
+          programmeId: options?.programmeId ?? null,
+          programmeName: programmeLabel,
+          intakeName: '2026 Intake',
+          status: isActive ? 'ACTIVE' : 'ADMITTED',
+          profileCompleted: false,
+        })
+        .onConflictDoNothing();
+    }
+  }
 }
 
 export const usersService = {
@@ -524,6 +708,9 @@ export const usersService = {
     const actorRoleCode: StaffRoleCode =
       (() => { if (actor.role === 'UNCONFIGURED') throw new Error('Actor role is not configured.'); return actor.role; })()
 
+    const emailVerificationRequired = Boolean(process.env.SMTP_HOST?.trim());
+    const mustChangePassword = hasTempPassword;
+
     const regRecord: UserRegistrationRecord = {
       id: `reg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
       registrationNumber: regNo,
@@ -547,13 +734,13 @@ export const usersService = {
       accountStatus: 'CREATED',
       accountCreatedAt: now,
       collegeRecordId: null,
-      collegeRecordStatus: 'PENDING_VERIFICATION',
+      collegeRecordStatus: hasTempPassword ? 'ENROLLED' : 'PENDING_VERIFICATION',
       portalAccessStatus: hasTempPassword ? 'ACTIVATED' : 'INVITED',
       proposedRole: roleUpper,
       assignedRole: roleUpper,
       assignedPermissions: [],
       passwordHash: passwordHash ?? undefined,
-      mustChangePasswordOnFirstLogin: true,
+      mustChangePasswordOnFirstLogin: mustChangePassword,
       mustCompleteProfileOnFirstLogin: true,
       documents: [],
       odpcConsentAccepted: true,
@@ -576,9 +763,7 @@ export const usersService = {
       updatedAt: now,
     };
 
-    store.registrations.unshift(regRecord);
-    saveDb(store);
-
+    let insertedPgUserId: number | null = null;
     if (isPostgresConfigured()) {
       const [insertedUser] = await db
         .insert(users)
@@ -590,9 +775,9 @@ export const usersService = {
           primaryRole: roleUpper,
           accountStatus: hasTempPassword ? 'ACTIVE' : 'PENDING_ACTIVATION',
           passwordHash,
-          mustChangePassword: true,
-          emailVerifiedAt: null,
-          emailVerificationRequired: true,
+          mustChangePassword,
+          emailVerifiedAt: emailVerificationRequired ? null : new Date(),
+          emailVerificationRequired,
           requiresProfileCompletion: true,
           mfaEnabled: false,
           campusId: regRecord.campusId,
@@ -600,25 +785,41 @@ export const usersService = {
         })
         .returning();
 
+      insertedPgUserId = insertedUser?.id ?? null;
+
       if (hasTempPassword && insertedUser) {
         await db.insert(authSecurityAuditLogs).values({
           userId: insertedUser.id,
           actorUid: actor.id,
           email,
           eventType: 'TEMP_CREDENTIALS_ISSUED',
-          detail: `Administrator ${actor.fullName} provisioned temporary first-login password (mustChangePassword=true, emailVerificationRequired=true).`,
+          detail: `Administrator ${actor.fullName} provisioned temporary first-login password (mustChangePassword=true).`,
           ipAddress: '127.0.0.1',
           userAgent: 'Admin Provisioning',
         });
       }
     }
 
+    let activationDispatch: { oneTimeActivationToken: string; activationUrl: string } | null = null;
+    if (!hasTempPassword) {
+      activationDispatch = issueActivationTokenForRegistration(store, actor, regRecord);
+    }
+
+    await syncCreatedAccountDomainRecords(store, regRecord, {
+      passwordHash,
+      pgUserId: insertedPgUserId,
+      actorId: actor.id,
+    });
+
+    store.registrations.unshift(regRecord);
+    saveDb(store);
+
     appendUserAudit(
       actor,
       'USER_ACCOUNT_REGISTERED',
       hasTempPassword
-        ? `Provisioned ${fullName} (${regNo} · ${roleUpper}) with temporary first-login password and mandatory email verification.`
-        : `Registered ${fullName} (${regNo} · ${roleUpper}) and queued activation invitation.`
+        ? `Provisioned ${fullName} (${regNo} · ${roleUpper}) with temporary first-login password.`
+        : `Registered ${fullName} (${regNo} · ${roleUpper}) and issued single-use activation link.`
     );
 
     return {
@@ -634,15 +835,24 @@ export const usersService = {
       departmentName: regRecord.departmentName,
       createdAt: now,
       lastLoginAt: null,
-      emailVerified: false,
-      emailVerifiedAt: null,
-      emailVerificationRequired: true,
-      mustChangePassword: true,
+      emailVerified: !emailVerificationRequired,
+      emailVerifiedAt: emailVerificationRequired ? null : now,
+      emailVerificationRequired,
+      mustChangePassword,
       passwordChangedAt: null,
+      ...(activationDispatch
+        ? {
+            activationUrl: activationDispatch.activationUrl,
+            oneTimeActivationToken: activationDispatch.oneTimeActivationToken,
+          }
+        : {}),
     };
   },
 
-  async resendInvitation(actor: AuthenticatedSessionUser, targetId: string): Promise<{ message: string }> {
+  async resendInvitation(
+    actor: AuthenticatedSessionUser,
+    targetId: string
+  ): Promise<{ message: string; activationUrl?: string; oneTimeActivationToken?: string }> {
     if (!canManageUsersAction(actor, REGISTRATION_PERMISSIONS.INVITATION_SEND)) {
       throw new UsersHttpError(403, 'Access denied: insufficient permission to resend invitations.');
     }
@@ -650,6 +860,7 @@ export const usersService = {
     const store = getDb();
     let foundEmail: string | null = null;
     let foundName: string | null = null;
+    let pgUserRow: typeof users.$inferSelect | undefined;
 
     if (isPostgresConfigured()) {
       const [pgUser] = await db
@@ -661,6 +872,7 @@ export const usersService = {
         if (pgUser.accountStatus === 'ACTIVE') {
           throw new UsersHttpError(400, 'This account is already activated.');
         }
+        pgUserRow = pgUser;
         foundEmail = pgUser.email;
         foundName = pgUser.fullName;
         await db
@@ -670,31 +882,93 @@ export const usersService = {
       }
     }
 
-    const reg = store.registrations.find(
+    let reg = store.registrations.find(
       (r) =>
         r.id === targetId ||
         r.userAccountId === targetId ||
         (foundEmail && r.email.toLowerCase() === foundEmail.toLowerCase())
     );
-    if (reg) {
-      foundEmail = reg.email;
-      foundName = reg.fullName;
-      reg.status = 'INVITED';
-      reg.updatedAt = new Date().toISOString();
-      saveDb(store);
+
+    if (!reg && pgUserRow) {
+      const now = new Date().toISOString();
+      const cat = mapRoleToCategory(pgUserRow.primaryRole);
+      const actorRoleCode = actor.role === 'UNCONFIGURED' ? 'ADMIN' : actor.role;
+      reg = {
+        id: `reg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+        registrationNumber: pgUserRow.registrationNumber ?? pgUserRow.uid,
+        category: cat,
+        subType: pgUserRow.primaryRole,
+        status: 'INVITED',
+        fullName: pgUserRow.fullName,
+        email: pgUserRow.email,
+        phone: '+254700000000',
+        gender: 'UNSPECIFIED',
+        dateOfBirth: '',
+        nationality: 'Kenyan',
+        identificationNumberMasked: 'Pending KYC',
+        identificationNumberHash: crypto.createHash('sha256').update(pgUserRow.uid).digest('hex'),
+        identificationType: 'NATIONAL_ID',
+        campusId: pgUserRow.campusId ?? 'cmp-nairobi',
+        campusName:
+          store.campuses.find((c) => c.id === pgUserRow.campusId)?.name ?? 'Nairobi Main Campus',
+        departmentId: pgUserRow.departmentId ?? 'dept-computing',
+        departmentName:
+          store.departments.find((d) => d.id === pgUserRow.departmentId)?.name ??
+          'School of Computing & Informatics',
+        userAccountId: pgUserRow.uid,
+        accountStatus: 'CREATED',
+        accountCreatedAt: now,
+        collegeRecordId: null,
+        collegeRecordStatus: 'PENDING_VERIFICATION',
+        portalAccessStatus: 'INVITED',
+        proposedRole: pgUserRow.primaryRole,
+        assignedRole: pgUserRow.primaryRole,
+        assignedPermissions: [],
+        mustChangePasswordOnFirstLogin: false,
+        mustCompleteProfileOnFirstLogin: true,
+        documents: [],
+        odpcConsentAccepted: true,
+        odpcConsentTimestamp: now,
+        duplicateFlag: false,
+        duplicateNotes: null,
+        reviewerComment: null,
+        createdById: actor.id,
+        createdByName: actor.fullName,
+        createdByRole: actorRoleCode,
+        submittedAt: now,
+        reviewedById: actor.id,
+        reviewedByName: actor.fullName,
+        reviewedAt: now,
+        approvedById: actor.id,
+        approvedByName: actor.fullName,
+        approvedAt: now,
+        activatedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.registrations.unshift(reg);
     }
 
-    if (!foundEmail) {
+    if (!reg) {
       throw new UsersHttpError(404, 'Portal account not found.');
     }
+
+    foundEmail = reg.email;
+    foundName = reg.fullName;
+    const dispatch = issueActivationTokenForRegistration(store, actor, reg);
+    saveDb(store);
 
     appendUserAudit(
       actor,
       'RESEND_USER_INVITATION',
-      `Resent activation invitation to ${foundName ?? foundEmail} (${foundEmail}).`
+      `Issued fresh 72h activation link to ${foundName ?? foundEmail} (${foundEmail}).`
     );
 
-    return { message: `Activation invitation resent to ${foundEmail}.` };
+    return {
+      message: `Activation invitation issued for ${foundEmail}.`,
+      activationUrl: dispatch.activationUrl,
+      oneTimeActivationToken: dispatch.oneTimeActivationToken,
+    };
   },
 
   async resendEmailVerification(
@@ -796,6 +1070,15 @@ export const usersService = {
       matchedEmail = staff.email;
     }
 
+    const student = store.studentAccounts.find(
+      (s) => s.id === targetId || (matchedEmail && s.email.toLowerCase() === matchedEmail.toLowerCase())
+    );
+    if (student) {
+      student.status = 'SUSPENDED';
+      matchedName = matchedName ?? student.fullName;
+      matchedEmail = matchedEmail ?? student.email;
+    }
+
     const reg = store.registrations.find(
       (r) =>
         r.id === targetId ||
@@ -863,6 +1146,15 @@ export const usersService = {
       staff.status = 'ACTIVE';
       matchedName = staff.fullName;
       matchedEmail = staff.email;
+    }
+
+    const student = store.studentAccounts.find(
+      (s) => s.id === targetId || (matchedEmail && s.email.toLowerCase() === matchedEmail.toLowerCase())
+    );
+    if (student) {
+      student.status = 'ACTIVE';
+      matchedName = matchedName ?? student.fullName;
+      matchedEmail = matchedEmail ?? student.email;
     }
 
     const matchedReg =

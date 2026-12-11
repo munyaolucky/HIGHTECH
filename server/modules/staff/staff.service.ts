@@ -1,3 +1,7 @@
+import crypto from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { db as pgDb, isPostgresConfigured } from '../../../src/db/index.ts';
+import { users } from '../../../src/db/schema.ts';
 import {
   allocateEmployeeNumber,
   allocateStudentAdmissionNumber,
@@ -9,8 +13,14 @@ import {
   type StaffAuditLogRecord,
   type StaffInternalMessageRecord,
   type StaffTaskStatus,
+  type UserRegistrationRecord,
 } from '../../data/store.ts';
+import { hashPasswordArgon2id, validatePasswordStrength } from '../../lib/crypto.ts';
 import type { AuthenticatedSessionUser } from '../../middleware/auth.ts';
+import {
+  issueActivationTokenForRegistration,
+  syncCreatedAccountDomainRecords,
+} from '../users/users.service.ts';
 import {
   ROLE_DOCUMENT_PERMISSIONS,
 } from '../documents/documents.permissions.ts';
@@ -622,7 +632,7 @@ export const staffService = {
     };
   },
 
-  createStaffInvitation(
+  async createStaffInvitation(
     actor: AuthenticatedSessionUser,
     input: {
       fullName: string;
@@ -630,6 +640,7 @@ export const staffService = {
       role: StaffRoleCode;
       departmentId: string;
       campusId: string;
+      temporaryPassword?: string;
     }
   ) {
     const db = getDb();
@@ -642,18 +653,43 @@ export const staffService = {
       db.staffAccounts.some((s) => s.email.toLowerCase() === input.email) ||
       db.staffInvitations.some(
         (i) => i.email.toLowerCase() === input.email && i.status === 'PENDING'
+      ) ||
+      db.registrations.some(
+        (r) => r.email.toLowerCase() === input.email && !['REJECTED', 'ARCHIVED'].includes(r.status)
       )
     ) {
       throw new Error('An account or active invitation already exists for that email.');
     }
 
+    const tempPassword = input.temporaryPassword?.trim() || '';
+    if (tempPassword) {
+      const strengthError = validatePasswordStrength(tempPassword);
+      if (strengthError) {
+        throw new Error(`Temporary password policy error: ${strengthError}`);
+      }
+    }
+
+    if (isPostgresConfigured()) {
+      const [existingPg] = await pgDb
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, input.email.toLowerCase()))
+        .limit(1);
+      if (existingPg) {
+        throw new Error('An account with this email already exists in the database.');
+      }
+    }
+
     const now = new Date().toISOString();
     const employeeNumber = allocateEmployeeNumber(db);
-    const newStaffId = `usr-stf-${Date.now()}`;
+    const newStaffId = `usr-stf-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     const roleTitle = input.role
       .replaceAll('_', ' ')
       .toLowerCase()
       .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    const passwordHash = tempPassword ? await hashPasswordArgon2id(tempPassword) : null;
+    const hasTempPassword = Boolean(passwordHash);
+    const emailVerificationRequired = Boolean(process.env.SMTP_HOST?.trim());
 
     const invitation = {
       id: `inv-${Date.now()}`,
@@ -664,7 +700,7 @@ export const staffService = {
       departmentName: department.name,
       campusId: campus.id,
       campusName: campus.name,
-      status: 'PENDING' as const,
+      status: hasTempPassword ? ('ACCEPTED' as const) : ('PENDING' as const),
       invitedById: actor.id,
       invitedByName: actor.fullName,
       createdAt: now,
@@ -676,8 +712,8 @@ export const staffService = {
       fullName: input.fullName,
       email: input.email,
       phone: '+254 700 000 000',
-      officeLocation: `${campus.name} · New Hire`,
-      bio: `Invited ${roleTitle} in ${department.name}.`,
+      officeLocation: `${campus.name} · Staff Office`,
+      bio: `${roleTitle} in ${department.name}.`,
       role: input.role,
       roleTitle,
       departmentId: department.id,
@@ -688,57 +724,291 @@ export const staffService = {
       permissions: [...getDefaultStaffPermsForRole(input.role)],
       documentPermissions: [...ROLE_DOCUMENT_PERMISSIONS[input.role]],
       restrictedFrom: ['Confidential Student Counselling Notes', 'Private HR Medical Files'],
-      status: 'INVITED',
+      status: hasTempPassword ? 'ACTIVE' : 'INVITED',
+      passwordHash: passwordHash ?? undefined,
       updatedAt: now,
     };
 
+    const regRecord: UserRegistrationRecord = {
+      id: `reg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      registrationNumber: employeeNumber,
+      category: 'STAFF',
+      subType: input.role,
+      status: hasTempPassword ? 'ACTIVATED' : 'INVITED',
+      fullName: input.fullName,
+      email: input.email.toLowerCase(),
+      phone: '+254 700 000 000',
+      gender: 'UNSPECIFIED',
+      dateOfBirth: '',
+      nationality: 'Kenyan',
+      identificationNumberMasked: 'Pending KYC',
+      identificationNumberHash: crypto.createHash('sha256').update(newStaffId).digest('hex'),
+      identificationType: 'NATIONAL_ID',
+      campusId: campus.id,
+      campusName: campus.name,
+      departmentId: department.id,
+      departmentName: department.name,
+      userAccountId: newStaffId,
+      accountStatus: 'CREATED',
+      accountCreatedAt: now,
+      collegeRecordId: newStaffId,
+      collegeRecordStatus: hasTempPassword ? 'ENROLLED' : 'PENDING_VERIFICATION',
+      portalAccessStatus: hasTempPassword ? 'ACTIVATED' : 'INVITED',
+      proposedRole: input.role,
+      assignedRole: input.role,
+      assignedPermissions: [...staffRecord.permissions],
+      passwordHash: passwordHash ?? undefined,
+      mustChangePasswordOnFirstLogin: hasTempPassword,
+      mustCompleteProfileOnFirstLogin: true,
+      documents: [],
+      odpcConsentAccepted: true,
+      odpcConsentTimestamp: now,
+      duplicateFlag: false,
+      duplicateNotes: null,
+      reviewerComment: null,
+      createdById: actor.id,
+      createdByName: actor.fullName,
+      createdByRole: actor.role === 'UNCONFIGURED' ? 'ADMIN' : actor.role,
+      submittedAt: now,
+      reviewedById: actor.id,
+      reviewedByName: actor.fullName,
+      reviewedAt: now,
+      approvedById: actor.id,
+      approvedByName: actor.fullName,
+      approvedAt: now,
+      activatedAt: hasTempPassword ? now : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (isPostgresConfigured()) {
+      await pgDb.insert(users).values({
+        uid: newStaffId,
+        email: input.email.toLowerCase(),
+        registrationNumber: employeeNumber,
+        fullName: input.fullName,
+        primaryRole: input.role,
+        accountStatus: hasTempPassword ? 'ACTIVE' : 'PENDING_ACTIVATION',
+        passwordHash,
+        mustChangePassword: hasTempPassword,
+        emailVerifiedAt: emailVerificationRequired ? null : new Date(),
+        emailVerificationRequired,
+        requiresProfileCompletion: true,
+        mfaEnabled: false,
+        campusId: campus.id,
+        departmentId: department.id,
+      });
+    }
+
+    let activationDispatch: { oneTimeActivationToken: string; activationUrl: string } | null = null;
+    if (!hasTempPassword) {
+      activationDispatch = issueActivationTokenForRegistration(db, actor, regRecord);
+    }
+
+    db.registrations.unshift(regRecord);
     db.staffInvitations.unshift(invitation);
     db.staffAccounts.unshift(staffRecord);
     recordAudit(
       db,
       actor,
       'STAFF_INVITED',
-      `Created staff invitation for ${input.fullName} (${employeeNumber}) as ${input.role}.`
+      hasTempPassword
+        ? `Provisioned ${input.fullName} (${employeeNumber}) as ${input.role} with temporary first-login password.`
+        : `Created staff invitation for ${input.fullName} (${employeeNumber}) as ${input.role}.`
     );
     saveDb(db);
-    return { invitation, staff: staffRecord };
+    return {
+      invitation,
+      staff: staffRecord,
+      ...(activationDispatch
+        ? {
+            activationUrl: activationDispatch.activationUrl,
+            oneTimeActivationToken: activationDispatch.oneTimeActivationToken,
+          }
+        : {}),
+    };
   },
 
-  createStudentAccount(
+  async createStudentAccount(
     actor: AuthenticatedSessionUser,
-    input: { fullName: string; email: string; programme: string; campusId: string }
+    input: {
+      fullName: string;
+      email: string;
+      programme: string;
+      programmeId?: string;
+      campusId: string;
+      temporaryPassword?: string;
+    }
   ) {
     const db = getDb();
     const campus = db.campuses.find((c) => c.id === input.campusId);
     if (!campus) throw new Error('Selected campus does not exist.');
-    if (db.studentAccounts.some((s) => s.email.toLowerCase() === input.email)) {
+    if (
+      db.studentAccounts.some((s) => s.email.toLowerCase() === input.email) ||
+      db.registrations.some(
+        (r) => r.email.toLowerCase() === input.email && !['REJECTED', 'ARCHIVED'].includes(r.status)
+      )
+    ) {
       throw new Error('A student account with this email already exists.');
     }
 
-    const student = {
-      id: `stu-${Date.now()}`,
-      admissionNumber: allocateStudentAdmissionNumber(db),
+    const tempPassword = input.temporaryPassword?.trim() || '';
+    if (tempPassword) {
+      const strengthError = validatePasswordStrength(tempPassword);
+      if (strengthError) {
+        throw new Error(`Temporary password policy error: ${strengthError}`);
+      }
+    }
+
+    if (isPostgresConfigured()) {
+      const [existingPg] = await pgDb
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, input.email.toLowerCase()))
+        .limit(1);
+      if (existingPg) {
+        throw new Error('An account with this email already exists in the database.');
+      }
+    }
+
+    const now = new Date().toISOString();
+    const admissionNumber = allocateStudentAdmissionNumber(db);
+    const uid = `acc-stu-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const passwordHash = tempPassword ? await hashPasswordArgon2id(tempPassword) : null;
+    const hasTempPassword = Boolean(passwordHash);
+    const emailVerificationRequired = Boolean(process.env.SMTP_HOST?.trim());
+    const matchedProg =
+      db.programmes.find((p) => p.id === input.programmeId) ??
+      db.programmes.find((p) => p.name.toLowerCase() === input.programme.toLowerCase());
+    const dept =
+      db.departments.find((d) => d.id === matchedProg?.departmentId) ??
+      db.departments.find((d) => d.id === 'dept-computing') ??
+      db.departments[0];
+
+    const regRecord: UserRegistrationRecord = {
+      id: `reg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      registrationNumber: admissionNumber,
+      category: 'STUDENT',
+      subType: 'STUDENT',
+      status: hasTempPassword ? 'ACTIVATED' : 'INVITED',
       fullName: input.fullName,
-      email: input.email,
+      email: input.email.toLowerCase(),
+      phone: '+254 700 000 000',
+      gender: 'UNSPECIFIED',
+      dateOfBirth: '',
+      nationality: 'Kenyan',
+      identificationNumberMasked: 'Pending KYC',
+      identificationNumberHash: crypto.createHash('sha256').update(uid).digest('hex'),
+      identificationType: 'NATIONAL_ID',
+      campusId: campus.id,
+      campusName: campus.name,
+      departmentId: dept?.id ?? 'dept-computing',
+      departmentName: matchedProg?.name ?? input.programme,
+      userAccountId: uid,
+      accountStatus: 'CREATED',
+      accountCreatedAt: now,
+      collegeRecordId: null,
+      collegeRecordStatus: hasTempPassword ? 'ENROLLED' : 'PENDING_VERIFICATION',
+      portalAccessStatus: hasTempPassword ? 'ACTIVATED' : 'INVITED',
+      proposedRole: 'STUDENT',
+      assignedRole: 'STUDENT',
+      assignedPermissions: [],
+      passwordHash: passwordHash ?? undefined,
+      mustChangePasswordOnFirstLogin: hasTempPassword,
+      mustCompleteProfileOnFirstLogin: true,
+      documents: [],
+      odpcConsentAccepted: true,
+      odpcConsentTimestamp: now,
+      duplicateFlag: false,
+      duplicateNotes: null,
+      reviewerComment: null,
+      createdById: actor.id,
+      createdByName: actor.fullName,
+      createdByRole: actor.role === 'UNCONFIGURED' ? 'ADMIN' : actor.role,
+      submittedAt: now,
+      reviewedById: actor.id,
+      reviewedByName: actor.fullName,
+      reviewedAt: now,
+      approvedById: actor.id,
+      approvedByName: actor.fullName,
+      approvedAt: now,
+      activatedAt: hasTempPassword ? now : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    let insertedPgUserId: number | null = null;
+    if (isPostgresConfigured()) {
+      const [insertedUser] = await pgDb
+        .insert(users)
+        .values({
+          uid,
+          email: input.email.toLowerCase(),
+          registrationNumber: admissionNumber,
+          fullName: input.fullName,
+          primaryRole: 'STUDENT',
+          accountStatus: hasTempPassword ? 'ACTIVE' : 'PENDING_ACTIVATION',
+          passwordHash,
+          mustChangePassword: hasTempPassword,
+          emailVerifiedAt: emailVerificationRequired ? null : new Date(),
+          emailVerificationRequired,
+          requiresProfileCompletion: true,
+          mfaEnabled: false,
+          campusId: campus.id,
+          departmentId: regRecord.departmentId,
+        })
+        .returning();
+      insertedPgUserId = insertedUser?.id ?? null;
+    }
+
+    let activationDispatch: { oneTimeActivationToken: string; activationUrl: string } | null = null;
+    if (!hasTempPassword) {
+      activationDispatch = issueActivationTokenForRegistration(db, actor, regRecord);
+    }
+
+    await syncCreatedAccountDomainRecords(db, regRecord, {
+      passwordHash,
+      pgUserId: insertedPgUserId,
+      programmeId: matchedProg?.id ?? input.programmeId ?? null,
+      programmeName: input.programme,
+      actorId: actor.id,
+    });
+
+    const student = db.studentAccounts.find((s) => s.id === regRecord.collegeRecordId) ?? {
+      id: `stu-${Date.now()}`,
+      admissionNumber,
+      fullName: input.fullName,
+      email: input.email.toLowerCase(),
       programme: input.programme,
       campusId: campus.id,
       campusName: campus.name,
-      status: 'ACTIVE' as const,
-      createdAt: new Date().toISOString(),
+      status: (hasTempPassword ? 'ACTIVE' : 'PENDING') as 'ACTIVE' | 'PENDING',
+      createdAt: now,
       createdById: actor.id,
     };
-    db.studentAccounts.unshift(student);
+
+    db.registrations.unshift(regRecord);
     recordAudit(
       db,
       actor,
       'STUDENT_CREATED',
-      `Provisioned student account ${student.admissionNumber} for ${student.fullName}.`
+      hasTempPassword
+        ? `Provisioned student account ${student.admissionNumber} for ${student.fullName} with temporary password.`
+        : `Provisioned student account ${student.admissionNumber} for ${student.fullName} with activation invitation.`
     );
     saveDb(db);
-    return student;
+    return {
+      ...student,
+      ...(activationDispatch
+        ? {
+            activationUrl: activationDispatch.activationUrl,
+            oneTimeActivationToken: activationDispatch.oneTimeActivationToken,
+          }
+        : {}),
+    };
   },
 
-  updateStaffAccess(
+  async updateStaffAccess(
     actor: AuthenticatedSessionUser,
     targetStaffId: string,
     input: {
@@ -746,19 +1016,46 @@ export const staffService = {
       permissions: StaffPermission[];
       status?: 'ACTIVE' | 'SUSPENDED';
     }
-  ): StaffAccountRecord {
+  ): Promise<StaffAccountRecord> {
     const db = getDb();
     const target = db.staffAccounts.find((s) => s.id === targetStaffId);
     if (!target) {
       throw new Error('Target staff account not found.');
     }
     target.role = input.role;
+    target.roleTitle = input.role
+      .replaceAll('_', ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
     target.permissions = [...input.permissions];
     target.documentPermissions = [...ROLE_DOCUMENT_PERMISSIONS[input.role]];
     if (input.status) {
       target.status = input.status;
     }
     target.updatedAt = new Date().toISOString();
+
+    const matchedReg = db.registrations.find(
+      (r) => r.userAccountId === target.id || r.email.toLowerCase() === target.email.toLowerCase()
+    );
+    if (matchedReg) {
+      matchedReg.assignedRole = input.role;
+      matchedReg.assignedPermissions = [...input.permissions];
+      if (input.status) {
+        matchedReg.portalAccessStatus = input.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVATED';
+      }
+      matchedReg.updatedAt = target.updatedAt;
+    }
+
+    if (isPostgresConfigured()) {
+      await pgDb
+        .update(users)
+        .set({
+          primaryRole: input.role,
+          ...(input.status ? { accountStatus: input.status } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(users.email, target.email.toLowerCase()));
+    }
 
     recordAudit(
       db,

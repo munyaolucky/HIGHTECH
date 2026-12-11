@@ -95,6 +95,12 @@ const {
   exportOfficialFeeReceiptPdfBytes,
   exportTermInvoicePdfBytes,
 } = await import('../src/modules/student/fees/feeDocumentsPdf.ts');
+const { exportItemizedLedgersPdfBytes } = await import(
+  '../src/modules/finance/financeLedgerPdf.ts'
+);
+const { default: FinanceCollectionsTrendChart } = await import(
+  '../src/modules/finance/components/FinanceCollectionsTrendChart.tsx'
+);
 const { ToastProvider } = await import('../src/shared/components/toast/ToastProvider.tsx');
 const { AutoSaveToast } = await import('../src/shared/components/auto-save/AutoSaveToast.tsx');
 
@@ -641,3 +647,55 @@ test('Multi-channel manual validation, Airtel/Cheque/HELB verification, single-s
     (err: unknown) => err instanceof FinanceHttpError && err.statusCode === 503
   );
 });
+
+test('Finance portal monthlyTrends, itemized student ledgers, and PDF exports use strictly real database records', () => {
+  const dash = financeService.getStaffFinanceDashboard();
+  assert.ok(Array.isArray(dash.monthlyTrends) && dash.monthlyTrends.length >= 1);
+  assert.ok(Array.isArray(dash.studentLedgers) && dash.studentLedgers.length >= 1);
+
+  const lastTrend = dash.monthlyTrends[dash.monthlyTrends.length - 1];
+  assert.equal(lastTrend.outstanding, dash.metrics.totalOutstanding);
+
+  const sumCollectedAcrossMonths = dash.monthlyTrends.reduce((s, t) => s + t.collected, 0);
+  assert.equal(sumCollectedAcrossMonths, dash.metrics.totalCollections);
+
+  const filteredLedgers = financeService.getItemizedFeeLedgers({
+    studentRegNo: 'HCA/STU/2026/001',
+  });
+  assert.equal(filteredLedgers.length, 1);
+  assert.ok(filteredLedgers[0].entries.length >= 3);
+  const lastEntry = filteredLedgers[0].entries[filteredLedgers[0].entries.length - 1];
+  assert.equal(lastEntry.runningBalance, filteredLedgers[0].outstandingBalance);
+
+  const ledgerPdf = exportItemizedLedgersPdfBytes({ ledgers: dash.studentLedgers });
+  assert.equal(Buffer.from(ledgerPdf.slice(0, 5)).toString('ascii'), '%PDF-');
+  const pdfText = Buffer.from(ledgerPdf).toString('latin1');
+  assert.ok(pdfText.includes('HCA/STU/2026/001'));
+
+  const chartHtml = renderToStaticMarkup(
+    React.createElement(FinanceCollectionsTrendChart, { series: dash.monthlyTrends })
+  );
+  assertNoAntiPatterns(chartHtml, 'FinanceCollectionsTrendChart Populated');
+  assert.match(chartHtml, /Cumulative Collections/);
+  assert.match(chartHtml, /Latest Outstanding Balance/);
+
+  // Clean zero-data database yields zero fabricated trends or ledgers
+  const db = getDb();
+  db.financeStudentAccounts = [];
+  db.financeLedgerCharges = [];
+  db.financePayments = [];
+  db.mpesaTransactions = [];
+  db.financeReceipts = [];
+  saveDb(db);
+
+  const emptyDash = financeService.getStaffFinanceDashboard();
+  assert.equal(emptyDash.monthlyTrends.length, 0);
+  assert.equal(emptyDash.studentLedgers.length, 0);
+
+  const emptyChartHtml = renderToStaticMarkup(
+    React.createElement(FinanceCollectionsTrendChart, { series: emptyDash.monthlyTrends })
+  );
+  assertNoAntiPatterns(emptyChartHtml, 'FinanceCollectionsTrendChart Empty');
+  assert.match(emptyChartHtml, /Pending Real Ledger Data/);
+});
+

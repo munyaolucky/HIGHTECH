@@ -300,3 +300,44 @@ export interface FinanceAuditLogRecord {
   detail: string;
   createdAt: string;
 }
+
+export interface FinanceMonthlyTrendPoint {
+  monthKey: string;
+  monthLabel: string;
+  collected: number;
+  billed: number;
+  outstanding: number;
+  paymentsCount: number;
+  chargesCount: number;
+}
+
+export interface StaffLedgerEntryItem {
+  id: string;
+  date: string;
+  termLabel: string;
+  reference: string;
+  category: string;
+  description: string;
+  entryType: 'CHARGE' | 'PAYMENT' | 'CREDIT';
+  channelLabel?: string;
+  receiptNumber?: string;
+  debit: number;
+  credit: number;
+  runningBalance: number;
+}
+
+export interface StaffStudentFeeLedger {
+  studentId: string;
+  studentRegNo: string;
+  studentName: string;
+  programme: string;
+  academicYear: string;
+  termLabel: string;
+  sponsorshipStatus: string;
+  totalBilled: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  progressPercent: number;
+  entries: StaffLedgerEntryItem[];
+}
+

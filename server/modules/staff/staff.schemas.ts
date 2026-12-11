@@ -154,6 +154,7 @@ export function validateStaffInvitation(body: unknown): ValidationResult<{
   role: StaffRoleCode;
   departmentId: string;
   campusId: string;
+  temporaryPassword?: string;
 }> {
   if (!body || typeof body !== 'object') {
     return { ok: false, error: 'Request body must be a JSON object.' };
@@ -164,6 +165,10 @@ export function validateStaffInvitation(body: unknown): ValidationResult<{
   const role = String(obj.role ?? '').trim() as StaffRoleCode;
   const departmentId = String(obj.departmentId ?? '').trim();
   const campusId = String(obj.campusId ?? '').trim();
+  const temporaryPassword =
+    typeof obj.temporaryPassword === 'string' && obj.temporaryPassword.trim()
+      ? obj.temporaryPassword.trim()
+      : undefined;
 
   if (fullName.length < 3) {
     return { ok: false, error: 'Staff full name must be at least 3 characters.' };
@@ -177,14 +182,19 @@ export function validateStaffInvitation(body: unknown): ValidationResult<{
   if (!departmentId || !campusId) {
     return { ok: false, error: 'Select both campus and department.' };
   }
-  return { ok: true, data: { fullName, email, role, departmentId, campusId } };
+  return {
+    ok: true,
+    data: { fullName, email, role, departmentId, campusId, temporaryPassword },
+  };
 }
 
 export function validateStudentCreate(body: unknown): ValidationResult<{
   fullName: string;
   email: string;
   programme: string;
+  programmeId?: string;
   campusId: string;
+  temporaryPassword?: string;
 }> {
   if (!body || typeof body !== 'object') {
     return { ok: false, error: 'Request body must be a JSON object.' };
@@ -193,7 +203,15 @@ export function validateStudentCreate(body: unknown): ValidationResult<{
   const fullName = String(obj.fullName ?? '').trim();
   const email = String(obj.email ?? '').trim().toLowerCase();
   const programme = String(obj.programme ?? '').trim();
+  const programmeId =
+    typeof obj.programmeId === 'string' && obj.programmeId.trim()
+      ? obj.programmeId.trim()
+      : undefined;
   const campusId = String(obj.campusId ?? '').trim();
+  const temporaryPassword =
+    typeof obj.temporaryPassword === 'string' && obj.temporaryPassword.trim()
+      ? obj.temporaryPassword.trim()
+      : undefined;
 
   if (fullName.length < 3) {
     return { ok: false, error: 'Student full name must be at least 3 characters.' };
@@ -207,7 +225,10 @@ export function validateStudentCreate(body: unknown): ValidationResult<{
   if (!campusId) {
     return { ok: false, error: 'Select a campus.' };
   }
-  return { ok: true, data: { fullName, email, programme, campusId } };
+  return {
+    ok: true,
+    data: { fullName, email, programme, programmeId, campusId, temporaryPassword },
+  };
 }
 
 export function validateStaffAccessUpdate(body: unknown): ValidationResult<{

@@ -67,6 +67,7 @@ import { MobileCompanionTab } from './components/MobileStudentCompanion';
 import { useStudentMasterProfile } from './hooks/useStudentMasterProfile';
 import StudentAnalyticsRow from './components/StudentAnalyticsRow';
 import StudentAssistantWidget from './components/StudentAssistantWidget';
+import StudentQuickActionToolbar from './components/StudentQuickActionToolbar';
 import StudentSidebar from './components/StudentSidebar';
 import StudentSubPages from './components/StudentSubPages';
 import SecureExamPage from './exams/secure/SecureExamPage';
@@ -166,7 +167,7 @@ function StudentTaskSummary() {
   );
 
   return (
-    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 space-y-3">
+    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
           <ClipboardList size={18} className="text-[#1769AA] dark:text-blue-400" />
@@ -1078,7 +1079,7 @@ export default function StudentDashboard({
             ) : (
               <>
                 {/* CAMPUS HERO BANNER */}
-                <section className="relative min-h-[250px] rounded-2xl overflow-hidden text-white flex items-center bg-[#0a3671]">
+                <section className="portal-panel relative min-h-[250px] rounded-2xl overflow-hidden text-white flex items-center bg-[#0a3671]">
                   <img
                     src={campusHeroUrl}
                     alt="HI-TECH College Nairobi Main Campus"
@@ -1124,11 +1125,11 @@ export default function StudentDashboard({
 
                 {/* MOBILE-FIRST COMPANION TRACKER RINGS & QUICK HUB (<1024px) */}
                 <section aria-label="Mobile companion summary" className="lg:hidden space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="portal-card-stagger grid grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => openMobileCompanion('today')}
-                      className="min-h-[82px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center gap-3 text-left shadow-2xs"
+                      className="portal-card min-h-[82px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#1769AA]/60 rounded-2xl p-3.5 flex items-center gap-3 text-left shadow-2xs"
                     >
                       <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 36 36" className="w-12 h-12 -rotate-90" aria-hidden="true">
@@ -1161,7 +1162,7 @@ export default function StudentDashboard({
                     <button
                       type="button"
                       onClick={() => openMobileCompanion('alerts-pay')}
-                      className="min-h-[82px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center gap-3 text-left shadow-2xs"
+                      className="portal-card min-h-[82px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#1769AA]/60 rounded-2xl p-3.5 flex items-center gap-3 text-left shadow-2xs"
                     >
                       <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 36 36" className="w-12 h-12 -rotate-90" aria-hidden="true">
@@ -1336,6 +1337,15 @@ export default function StudentDashboard({
                   );
                 })()}
 
+                {/* FREQUENT STUDENT OPERATIONS QUICK ACTION TOOLBAR */}
+                <StudentQuickActionToolbar
+                  studentId={profile.id}
+                  registrationNumber={profile.registrationNumber}
+                  feeBalance={fin.balance}
+                  onNavigate={navigate}
+                  onNotify={notify}
+                />
+
                 {/* 6 QUICK ACTION ITEMS (SINGLE-ELEVATION ARCHITECTURAL RAIL) */}
                 <section aria-label="Quick student actions">
                   <ScrollView
@@ -1346,7 +1356,7 @@ export default function StudentDashboard({
                     fadeColor={isDark ? 'from-[#0B1322]' : 'from-[#F6F8FB]'}
                     ariaLabel="Quick actions horizontal scrollview"
                   >
-                    <div className="flex xl:grid xl:grid-cols-6 gap-3 pb-1">
+                    <div className="portal-card-stagger flex xl:grid xl:grid-cols-6 gap-3 pb-1">
                       {QUICK_ACTIONS.map((action) => {
                         const Icon = action.icon;
                         return (
@@ -1354,7 +1364,7 @@ export default function StudentDashboard({
                             key={action.page}
                             type="button"
                             onClick={() => navigate(action.page)}
-                            className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#1769AA] dark:hover:border-blue-500 scrollview-snap-item min-w-[205px] xl:min-w-0 rounded-xl p-3.5 min-h-[70px] flex items-center gap-3 text-left transition-colors group"
+                            className="portal-card bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#1769AA] dark:hover:border-blue-500 scrollview-snap-item min-w-[205px] xl:min-w-0 rounded-xl p-3.5 min-h-[70px] flex items-center gap-3 text-left group"
                           >
                             <span className="w-9 h-9 rounded-lg bg-[#eef4fd] dark:bg-slate-800 text-[#1769AA] dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:bg-[#1769AA] group-hover:text-white transition-colors">
                               <Icon size={18} />
@@ -1379,7 +1389,7 @@ export default function StudentDashboard({
                   {/* LEFT 2 COLUMNS */}
                   <div className="lg:col-span-2 space-y-6">
                     {/* ACADEMIC OVERVIEW (UNIFIED FLAT ARCHITECTURAL SURFACE) */}
-                    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl overflow-hidden">
                       <div className="px-5 py-4 border-b border-slate-200/75 dark:border-slate-800 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
                           <BarChart3 size={18} className="text-[#1769AA] dark:text-blue-400" />
@@ -1464,8 +1474,8 @@ export default function StudentDashboard({
                     <StudentTaskSummary />
 
                     {/* TODAY'S TIMETABLE & RECENT EXAM RESULTS */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+                    <div className="portal-card-stagger grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-5 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
                             <Clock size={18} className="text-[#1769AA] dark:text-blue-400" />
@@ -1498,7 +1508,7 @@ export default function StudentDashboard({
                         </div>
                       </section>
 
-                      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+                      <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-5 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
                             <FileCheck2 size={18} className="text-[#1769AA] dark:text-blue-400" />
@@ -1538,7 +1548,7 @@ export default function StudentDashboard({
                     </div>
 
                     {/* UPCOMING EVENTS & PENDING ASSIGNMENTS */}
-                    <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
                           <CalendarDays size={20} className="text-[#1769AA] dark:text-blue-400" />
@@ -1589,7 +1599,7 @@ export default function StudentDashboard({
                     </section>
 
                     {/* STUDENT SERVICES SHORTCUTS (FLAT HAIRLINE GRID) */}
-                    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl overflow-hidden">
                       <div className="px-5 py-4 border-b border-slate-200/75 dark:border-slate-800 flex items-center justify-between gap-2 text-[#102D50] dark:text-white">
                         <div className="flex items-center gap-2">
                           <Wallet size={18} className="text-[#1769AA] dark:text-blue-400" />
@@ -1666,9 +1676,9 @@ export default function StudentDashboard({
                   </div>
 
                   {/* RIGHT COLUMN */}
-                  <div className="space-y-5">
+                  <div className="portal-card-stagger space-y-5">
                     {/* LIVE NOTIFICATIONS */}
-                    <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
                           <Bell size={19} className="text-[#1769AA] dark:text-blue-400" />
@@ -1731,7 +1741,7 @@ export default function StudentDashboard({
                     </section>
 
                     {/* LIVE FEE SUMMARY */}
-                    <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3.5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
                           <CreditCard size={19} className="text-[#1769AA] dark:text-blue-400" />
@@ -1785,7 +1795,7 @@ export default function StudentDashboard({
                     </section>
 
                     {/* RECENT ACTIVITIES AUDIT FEED */}
-                    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 space-y-3">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl p-5 space-y-3">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-200/75 dark:border-slate-800">
                         <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
                           <Activity size={17} className="text-[#1769AA] dark:text-blue-400" />
@@ -1815,7 +1825,7 @@ export default function StudentDashboard({
                     </section>
 
                     {/* INNOVATION HUB PROMO BANNER */}
-                    <section className="relative min-h-[168px] rounded-2xl overflow-hidden text-white p-5 flex items-center bg-[#073b83]">
+                    <section className="portal-panel relative min-h-[168px] rounded-2xl overflow-hidden text-white p-5 flex items-center bg-[#073b83]">
                       <img
                         src={libraryPromoUrl}
                         alt="HI-TECH College Innovation Hub"
@@ -1844,7 +1854,7 @@ export default function StudentDashboard({
                     </section>
 
                     {/* SUPPORT CARD */}
-                    <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-start gap-3">
+                    <section className="portal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#1769AA]/50 rounded-2xl p-4 flex items-start gap-3">
                       <div className="w-10 h-10 rounded-xl bg-[#e8f2ff] dark:bg-blue-950/60 text-[#1769AA] dark:text-blue-400 flex items-center justify-center shrink-0">
                         <Headphones size={20} />
                       </div>

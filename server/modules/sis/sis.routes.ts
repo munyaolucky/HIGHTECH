@@ -16,7 +16,7 @@ import {
 } from '../../../src/db/schema.ts';
 import { getDb, saveDb } from '../../data/store.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
-import { createConfiguredSeedPasswordHash } from '../../lib/seed-password.ts';
+import { hashPasswordArgon2id, validatePasswordStrength } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
 import { syncGuardianConsentToStakeholderState } from '../portal/stakeholder.routes.ts';
@@ -333,9 +333,26 @@ router.post('/students', async (req, res) => {
     const programme = store.programmes.find((p) => p.id === programmeId);
     const department = store.departments.find((d) => d.id === programme?.departmentId);
 
+    const requestedTempPassword =
+      typeof req.body?.temporaryPassword === 'string' && req.body.temporaryPassword.trim()
+        ? req.body.temporaryPassword.trim()
+        : '';
+    if (requestedTempPassword) {
+      const strengthError = validatePasswordStrength(requestedTempPassword);
+      if (strengthError) {
+        res.status(400).json({ success: false, error: strengthError });
+        return;
+      }
+    }
+
     const registrationNumber = await allocateAtomicStudentNumber();
     const uid = `acc-stu-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
-    const defaultPass = await createConfiguredSeedPasswordHash();
+    const initialSecret = requestedTempPassword
+      ? requestedTempPassword
+      : process.env.SEED_DEFAULT_PASSWORD && process.env.SEED_DEFAULT_PASSWORD.length >= 12
+        ? process.env.SEED_DEFAULT_PASSWORD
+        : crypto.randomBytes(24).toString('base64url');
+    const defaultPass = await hashPasswordArgon2id(initialSecret);
 
     const [createdUser] = await db
       .insert(users)

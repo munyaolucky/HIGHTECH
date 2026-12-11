@@ -39,6 +39,30 @@ function handleAuthError(res: Response, err: unknown) {
   res.status(500).json({ success: false, error: message });
 }
 
+router.get('/bootstrap-status', async (_req, res) => {
+  try {
+    const status = await authService.getBootstrapStatus();
+    res.json({ success: true, data: status });
+  } catch (err) {
+    handleAuthError(res, err);
+  }
+});
+
+router.post('/bootstrap-admin', rateLimitAuth(10), async (req, res) => {
+  try {
+    const { fullName, email, password, phone } = req.body ?? {};
+    const result = await authService.bootstrapSuperAdmin(req, res, {
+      fullName: String(fullName ?? ''),
+      email: String(email ?? ''),
+      password: String(password ?? ''),
+      phone: typeof phone === 'string' ? phone : undefined,
+    });
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    handleAuthError(res, err);
+  }
+});
+
 router.post('/login', rateLimitAuth(30), async (req, res) => {
   try {
     const { identifier, password, rememberMe } = req.body ?? {};

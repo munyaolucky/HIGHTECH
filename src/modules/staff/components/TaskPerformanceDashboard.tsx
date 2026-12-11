@@ -301,7 +301,7 @@ export default function TaskPerformanceDashboard({
   return (
     <section
       aria-labelledby="task-performance-heading"
-      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5"
+      className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -325,8 +325,8 @@ export default function TaskPerformanceDashboard({
       </div>
 
       {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
+      <div className="portal-card-stagger grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="portal-card rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Task Completion Rate</span>
             <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
@@ -339,7 +339,7 @@ export default function TaskPerformanceDashboard({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
+        <div className="portal-card rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Avg Turnaround Time</span>
             <Clock size={14} className="text-[#1769AA] dark:text-blue-400" />
@@ -352,7 +352,7 @@ export default function TaskPerformanceDashboard({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
+        <div className="portal-card rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>On-Time SLA Rate</span>
             <CheckCircle2 size={14} className="text-[#1769AA] dark:text-blue-400" />
@@ -365,7 +365,7 @@ export default function TaskPerformanceDashboard({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
+        <div className="portal-card rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Overdue Backlog</span>
             <AlertTriangle

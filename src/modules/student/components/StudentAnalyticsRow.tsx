@@ -72,9 +72,9 @@ export default function StudentAnalyticsRow({
   }, [semesterGpaTrend, results, gpa, termLabel]);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div className="portal-card-stagger grid grid-cols-1 md:grid-cols-2 gap-5">
       {/* ATTENDANCE PROGRESS CHART */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+      <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
             <BarChart3 size={18} className="text-[#1769AA] dark:text-blue-400" />
@@ -183,7 +183,7 @@ export default function StudentAnalyticsRow({
       </section>
 
       {/* CUMULATIVE GPA TREND (RECHARTS LINE GRAPH) */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+      <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
             <TrendingUp size={18} className="text-[#1769AA] dark:text-blue-400" />

@@ -11,6 +11,7 @@ import type {
   FeeTermInvoiceSummary,
   FinanceAdjustmentRecord,
   FinanceClearanceRecord,
+  FinanceMonthlyTrendPoint,
   FinancePaymentPlanRecord,
   FinancePaymentRecord,
   FinanceReceiptRecord,
@@ -20,6 +21,8 @@ import type {
   FinanceStudentAccountRecord,
   MpesaTransactionRecord,
   MpesaVerificationReceiptView,
+  StaffLedgerEntryItem,
+  StaffStudentFeeLedger,
 } from './finance.types.ts';
 import { mpesaService } from './mpesa/mpesa.service.ts';
 import {
@@ -1210,6 +1213,211 @@ export const financeService = {
   // STAFF FINANCE OFFICER / ACCOUNTS OPERATIONS
   // =========================================================================
 
+  getItemizedFeeLedgers(filters?: {
+    studentRegNo?: string;
+    search?: string;
+  }): StaffStudentFeeLedger[] {
+    const db = getDb();
+    const regFilter = (filters?.studentRegNo ?? '').trim().toUpperCase();
+    const q = (filters?.search ?? '').trim().toLowerCase();
+
+    return db.financeStudentAccounts
+      .filter((acc) => {
+        if (regFilter && acc.studentRegNo.toUpperCase() !== regFilter) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          acc.studentRegNo.toLowerCase().includes(q) ||
+          acc.studentName.toLowerCase().includes(q) ||
+          acc.programme.toLowerCase().includes(q)
+        );
+      })
+      .map((acc) => {
+        const totals = computeAccountTotals(db, acc);
+        const confirmedPayments = totals.payments.filter((p) => p.status === 'CONFIRMED');
+        const rawItems: Array<Omit<StaffLedgerEntryItem, 'runningBalance'> & { sortOrder: number }> =
+          [];
+
+        if (totals.charges.length > 0) {
+          for (const chg of totals.charges) {
+            const isCredit = chg.amount < 0;
+            rawItems.push({
+              id: chg.id,
+              date: chg.postedAt,
+              termLabel: chg.termLabel,
+              reference: chg.id,
+              category: chg.category,
+              description: chg.description,
+              entryType: isCredit ? 'CREDIT' : 'CHARGE',
+              debit: isCredit ? 0 : chg.amount,
+              credit: isCredit ? Math.abs(chg.amount) : 0,
+              sortOrder: 0,
+            });
+          }
+        } else if (totals.totalFees > 0) {
+          rawItems.push({
+            id: `ASSESSED-${acc.studentId}`,
+            date: acc.updatedAt,
+            termLabel: acc.termLabel,
+            reference: `INV-${acc.academicYear}`,
+            category: 'TUITION',
+            description: `${acc.programme} — Consolidated Term Fee Assessment`,
+            entryType: 'CHARGE',
+            debit: totals.totalFees,
+            credit: 0,
+            sortOrder: 0,
+          });
+        }
+
+        for (const p of confirmedPayments) {
+          const mpesaTx =
+            p.method === 'MPESA'
+              ? db.mpesaTransactions.find((m) => m.paymentId === p.id)
+              : undefined;
+          const refCode = mpesaTx?.mpesaReceiptNumber || p.referenceNumber;
+          rawItems.push({
+            id: p.id,
+            date: p.paidAt ?? p.createdAt,
+            termLabel: acc.termLabel,
+            reference: p.receiptNumber || refCode,
+            category: p.method,
+            description: p.description || `${p.channelLabel} (${refCode})`,
+            entryType: 'PAYMENT',
+            channelLabel: p.channelLabel,
+            receiptNumber: p.receiptNumber || refCode,
+            debit: 0,
+            credit: p.amount,
+            sortOrder: 1,
+          });
+        }
+
+        rawItems.sort((a, b) => {
+          const timeA = Date.parse(a.date);
+          const timeB = Date.parse(b.date);
+          if (Number.isFinite(timeA) && Number.isFinite(timeB) && timeA !== timeB) {
+            return timeA - timeB;
+          }
+          const cmp = a.date.localeCompare(b.date);
+          if (cmp !== 0) return cmp;
+          return a.sortOrder - b.sortOrder;
+        });
+
+        let runningBalance = 0;
+        const entries: StaffLedgerEntryItem[] = rawItems.map(({ sortOrder: _sortOrder, ...item }) => {
+          runningBalance = Math.max(0, runningBalance + item.debit - item.credit);
+          return {
+            ...item,
+            runningBalance,
+          };
+        });
+
+        return {
+          studentId: acc.studentId,
+          studentRegNo: acc.studentRegNo,
+          studentName: acc.studentName,
+          programme: acc.programme,
+          academicYear: acc.academicYear,
+          termLabel: acc.termLabel,
+          sponsorshipStatus: acc.sponsorshipStatus,
+          totalBilled: totals.totalFees,
+          totalPaid: totals.totalPaid,
+          outstandingBalance: totals.outstandingBalance,
+          progressPercent: totals.progressPercent,
+          entries,
+        };
+      })
+      .sort((a, b) => b.outstandingBalance - a.outstandingBalance || a.studentRegNo.localeCompare(b.studentRegNo));
+  },
+
+  getMonthlyCollectionTrends(): FinanceMonthlyTrendPoint[] {
+    const db = getDb();
+    const toMonthKey = (rawDate: string | undefined): string | null => {
+      if (!rawDate) return null;
+      const parsed = new Date(rawDate);
+      if (Number.isNaN(parsed.getTime())) return null;
+      const year = parsed.getUTCFullYear();
+      const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+      return `${year}-${month}`;
+    };
+
+    const buckets = new Map<
+      string,
+      { billed: number; collected: number; paymentsCount: number; chargesCount: number }
+    >();
+
+    const ensureBucket = (monthKey: string) => {
+      let existing = buckets.get(monthKey);
+      if (!existing) {
+        existing = { billed: 0, collected: 0, paymentsCount: 0, chargesCount: 0 };
+        buckets.set(monthKey, existing);
+      }
+      return existing;
+    };
+
+    for (const chg of db.financeLedgerCharges) {
+      const monthKey = toMonthKey(chg.postedAt);
+      if (!monthKey) continue;
+      const bucket = ensureBucket(monthKey);
+      bucket.billed += chg.amount;
+      bucket.chargesCount += 1;
+    }
+
+    // Account for any student accounts billed without itemized ledger charge rows
+    for (const acc of db.financeStudentAccounts) {
+      const hasCharges = db.financeLedgerCharges.some(
+        (c) =>
+          c.studentId === acc.studentId ||
+          c.studentRegNo.toUpperCase() === acc.studentRegNo.toUpperCase()
+      );
+      if (!hasCharges && acc.totalFees > 0) {
+        const monthKey = toMonthKey(acc.updatedAt);
+        if (!monthKey) continue;
+        const bucket = ensureBucket(monthKey);
+        bucket.billed += acc.totalFees;
+        bucket.chargesCount += 1;
+      }
+    }
+
+    for (const p of db.financePayments) {
+      if (p.status !== 'CONFIRMED') continue;
+      const monthKey = toMonthKey(p.paidAt ?? p.createdAt);
+      if (!monthKey) continue;
+      const bucket = ensureBucket(monthKey);
+      bucket.collected += p.amount;
+      bucket.paymentsCount += 1;
+    }
+
+    const sortedKeys = Array.from(buckets.keys()).sort((a, b) => a.localeCompare(b));
+    let cumulativeBilled = 0;
+    let cumulativeCollected = 0;
+
+    return sortedKeys.map((monthKey) => {
+      const b = buckets.get(monthKey)!;
+      cumulativeBilled += b.billed;
+      cumulativeCollected += b.collected;
+      const [yearStr, monthStr] = monthKey.split('-');
+      const labelDate = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 1, 1));
+      const monthLabel = Number.isNaN(labelDate.getTime())
+        ? monthKey
+        : labelDate.toLocaleDateString('en-KE', {
+            month: 'short',
+            year: 'numeric',
+            timeZone: 'UTC',
+          });
+
+      return {
+        monthKey,
+        monthLabel,
+        collected: Math.round(b.collected),
+        billed: Math.round(b.billed),
+        outstanding: Math.max(0, Math.round(cumulativeBilled - cumulativeCollected)),
+        paymentsCount: b.paymentsCount,
+        chargesCount: b.chargesCount,
+      };
+    });
+  },
+
   getStaffFinanceDashboard() {
     const db = getDb();
     const totalCollections = db.financePayments
@@ -1232,6 +1440,9 @@ export const financeService = {
       0
     );
 
+    const studentLedgers = this.getItemizedFeeLedgers();
+    const monthlyTrends = this.getMonthlyCollectionTrends();
+
     return {
       metrics: {
         totalCollections,
@@ -1250,6 +1461,8 @@ export const financeService = {
           .length,
       },
       studentAccounts: accountsWithTotals,
+      studentLedgers,
+      monthlyTrends,
       payments: db.financePayments,
       mpesaTransactions: db.mpesaTransactions,
       externalPaymentRecords: db.externalPaymentRecords ?? [],

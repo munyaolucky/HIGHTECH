@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
+  Copy,
   GraduationCap,
   KeyRound,
   Plus,
@@ -12,7 +13,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  ALL_STAFF_ROLES,
   type StaffRole,
   type StaffUserAccount,
 } from '../../../config/staff-navigation';
@@ -128,6 +128,45 @@ const KNOWN_PERMISSIONS = [
   'reports.export',
 ];
 
+const PROVISIONABLE_STAFF_ROLES = [
+  'ADMIN',
+  'PRINCIPAL',
+  'DEPUTY_PRINCIPAL',
+  'ACADEMIC_DEAN',
+  'REGISTRAR',
+  'FINANCE_MANAGER',
+  'FINANCE_OFFICER',
+  'ACCOUNTANT',
+  'CASHIER',
+  'HR',
+  'HOD',
+  'LECTURER',
+  'EXAMINATIONS_OFFICER',
+  'ADMISSIONS_OFFICER',
+  'QUALITY_ASSURANCE',
+  'STUDENT_AFFAIRS',
+  'HOSTEL_OFFICER',
+  'LIBRARIAN',
+  'IT_SUPPORT',
+  'ICT_TECHNICIAN',
+  'PROCUREMENT_OFFICER',
+  'STORES_OFFICER',
+  'COMMUNICATIONS_OFFICER',
+  'RECEPTIONIST',
+  'SECURITY_OFFICER',
+  'TRANSPORT_OFFICER',
+] as const;
+
+const PORTAL_USER_CATEGORIES = [
+  { value: 'PARENT', label: 'Parent / Guardian' },
+  { value: 'ALUMNI', label: 'Alumni Associate' },
+  { value: 'CONTRACTOR', label: 'Campus Contractor' },
+  { value: 'PARTNER', label: 'Industry Partner' },
+  { value: 'GUEST', label: 'Guest Visitor' },
+  { value: 'STAFF', label: 'Staff / Faculty' },
+  { value: 'STUDENT', label: 'Student' },
+] as const;
+
 export type AdminTab = 'users' | 'campuses' | 'approvals' | 'audit';
 
 export default function StaffAdminDashboard({
@@ -144,14 +183,17 @@ export default function StaffAdminDashboard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [activationNoticeUrl, setActivationNoticeUrl] = useState<string | null>(null);
+  const [copiedActivation, setCopiedActivation] = useState(false);
   const [search, setSearch] = useState('');
 
   // Invite Staff form
   const [inviteName, setInviteName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<StaffRole>('LECTURER');
+  const [inviteRole, setInviteRole] = useState<string>('LECTURER');
   const [inviteCampusId, setInviteCampusId] = useState('cmp-nairobi');
   const [inviteDeptId, setInviteDeptId] = useState('dept-computing');
+  const [inviteTempPassword, setInviteTempPassword] = useState('');
 
   // Create Student form
   const [stuName, setStuName] = useState('');
@@ -160,6 +202,16 @@ export default function StaffAdminDashboard({
     'Diploma in Information Communication Technology'
   );
   const [stuCampusId, setStuCampusId] = useState('cmp-nairobi');
+  const [stuTempPassword, setStuTempPassword] = useState('');
+
+  // Create External Stakeholder / Any Category form
+  const [stakeName, setStakeName] = useState('');
+  const [stakeEmail, setStakeEmail] = useState('');
+  const [stakePhone, setStakePhone] = useState('');
+  const [stakeCategory, setStakeCategory] = useState<string>('PARENT');
+  const [stakeCampusId, setStakeCampusId] = useState('cmp-nairobi');
+  const [stakeDeptId, setStakeDeptId] = useState('dept-computing');
+  const [stakeTempPassword, setStakeTempPassword] = useState('');
 
   // Campus & Department forms
   const [campusCode, setCampusCode] = useState('');
@@ -173,7 +225,7 @@ export default function StaffAdminDashboard({
 
   // Selected staff for RBAC permission editing
   const [editingStaff, setEditingStaff] = useState<AdminStaffItem | null>(null);
-  const [editRole, setEditRole] = useState<StaffRole>('LECTURER');
+  const [editRole, setEditRole] = useState<string>('LECTURER');
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
   const [editStatus, setEditStatus] = useState<'ACTIVE' | 'SUSPENDED'>('ACTIVE');
 
@@ -193,13 +245,28 @@ export default function StaffAdminDashboard({
       if (!res.ok || !json.success) {
         throw new Error(json.error || `Request failed (${res.status})`);
       }
-      setData(json.data as AdminOverviewData);
+      const overview = json.data as AdminOverviewData;
+      setData(overview);
+      if (overview.campuses.length > 0) {
+        const campusIds = new Set(overview.campuses.map((c) => c.id));
+        const fallbackCampus = overview.campuses[0].id;
+        if (!campusIds.has(inviteCampusId)) setInviteCampusId(fallbackCampus);
+        if (!campusIds.has(stuCampusId)) setStuCampusId(fallbackCampus);
+        if (!campusIds.has(deptCampusId)) setDeptCampusId(fallbackCampus);
+        if (!campusIds.has(stakeCampusId)) setStakeCampusId(fallbackCampus);
+      }
+      if (overview.departments.length > 0) {
+        const deptIds = new Set(overview.departments.map((d) => d.id));
+        const fallbackDept = overview.departments[0].id;
+        if (!deptIds.has(inviteDeptId)) setInviteDeptId(fallbackDept);
+        if (!deptIds.has(stakeDeptId)) setStakeDeptId(fallbackDept);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load admin data.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [inviteCampusId, stuCampusId, deptCampusId, stakeCampusId, inviteDeptId, stakeDeptId]);
 
   useEffect(() => {
     fetchOverview();
@@ -207,6 +274,8 @@ export default function StaffAdminDashboard({
 
   const handleInviteStaff = async () => {
     setNotice(null);
+    setActivationNoticeUrl(null);
+    setCopiedActivation(false);
     const res = await fetch('/api/staff/admin/invitations', {
       method: 'POST',
       credentials: 'include',
@@ -217,6 +286,7 @@ export default function StaffAdminDashboard({
         role: inviteRole,
         campusId: inviteCampusId,
         departmentId: inviteDeptId,
+        ...(inviteTempPassword.trim() ? { temporaryPassword: inviteTempPassword.trim() } : {}),
       }),
     });
     const json = await res.json();
@@ -226,8 +296,12 @@ export default function StaffAdminDashboard({
     }
     setInviteName('');
     setInviteEmail('');
+    setInviteTempPassword('');
+    setActivationNoticeUrl(json.data?.activationUrl ?? null);
     setNotice(
-      `Provisioned staff invitation for ${json.data.staff.fullName} (${json.data.staff.employeeNumber}).`
+      json.data?.activationUrl
+        ? `Provisioned staff invitation for ${json.data.staff.fullName} (${json.data.staff.employeeNumber}). Share the activation link below.`
+        : `Provisioned active staff account for ${json.data.staff.fullName} (${json.data.staff.employeeNumber}).`
     );
     await fetchOverview();
     onChanged?.();
@@ -235,6 +309,8 @@ export default function StaffAdminDashboard({
 
   const handleCreateStudent = async () => {
     setNotice(null);
+    setActivationNoticeUrl(null);
+    setCopiedActivation(false);
     const res = await fetch('/api/staff/admin/students', {
       method: 'POST',
       credentials: 'include',
@@ -244,6 +320,7 @@ export default function StaffAdminDashboard({
         email: stuEmail,
         programme: stuProgramme,
         campusId: stuCampusId,
+        ...(stuTempPassword.trim() ? { temporaryPassword: stuTempPassword.trim() } : {}),
       }),
     });
     const json = await res.json();
@@ -253,8 +330,52 @@ export default function StaffAdminDashboard({
     }
     setStuName('');
     setStuEmail('');
+    setStuTempPassword('');
+    setActivationNoticeUrl(json.data?.activationUrl ?? null);
     setNotice(
-      `Created student account ${json.data.admissionNumber} for ${json.data.fullName}.`
+      json.data?.activationUrl
+        ? `Created student account ${json.data.admissionNumber} for ${json.data.fullName}. Share the activation link below.`
+        : `Created active student account ${json.data.admissionNumber} for ${json.data.fullName}.`
+    );
+    await fetchOverview();
+    onChanged?.();
+  };
+
+  const handleCreatePortalCategoryAccount = async () => {
+    setNotice(null);
+    setActivationNoticeUrl(null);
+    setCopiedActivation(false);
+    const roleValue = stakeCategory === 'STAFF' ? 'LECTURER' : stakeCategory;
+    const res = await fetch('/api/users', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: stakeName,
+        email: stakeEmail,
+        phone: stakePhone,
+        category: stakeCategory,
+        role: roleValue,
+        campusId: stakeCampusId,
+        departmentId: stakeDeptId,
+        ...(stakeTempPassword.trim() ? { temporaryPassword: stakeTempPassword.trim() } : {}),
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setNotice(json.error || 'Failed to provision portal user account.');
+      return;
+    }
+    setStakeName('');
+    setStakeEmail('');
+    setStakePhone('');
+    setStakeTempPassword('');
+    const actUrl = json.activationUrl || json.account?.activationUrl || null;
+    setActivationNoticeUrl(actUrl);
+    setNotice(
+      actUrl
+        ? `Provisioned ${stakeCategory} account ${json.account.registrationNumber ?? json.account.email} for ${json.account.fullName}.`
+        : `Activated ${stakeCategory} account ${json.account.registrationNumber ?? json.account.email} for ${json.account.fullName}.`
     );
     await fetchOverview();
     onChanged?.();
@@ -423,11 +544,42 @@ export default function StaffAdminDashboard({
       />
 
       {notice && (
-        <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-4 py-3 text-xs font-semibold text-blue-900 dark:text-blue-200 flex items-center justify-between gap-2">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} className="underline">
-            Dismiss
-          </button>
+        <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-4 py-3 text-xs font-semibold text-blue-900 dark:text-blue-200 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span>{notice}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setNotice(null);
+                setActivationNoticeUrl(null);
+              }}
+              className="underline"
+            >
+              Dismiss
+            </button>
+          </div>
+          {activationNoticeUrl && (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+              <code className="flex-1 rounded-lg bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 px-3 py-1.5 font-mono text-[11px] break-all">
+                {activationNoticeUrl}
+              </code>
+              <button
+                type="button"
+                onClick={() => {
+                  const fullUrl =
+                    typeof window !== 'undefined'
+                      ? `${window.location.origin}${activationNoticeUrl}`
+                      : activationNoticeUrl;
+                  void navigator.clipboard?.writeText(fullUrl);
+                  setCopiedActivation(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 px-3 py-1.5 text-[11px] font-bold text-[#102D50] dark:text-blue-200 shrink-0"
+              >
+                <Copy size={13} />
+                {copiedActivation ? 'Copied Link' : 'Copy Activation Link'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -435,10 +587,10 @@ export default function StaffAdminDashboard({
         <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Staff Invitation Form */}
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
               <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
                 <UserPlus size={18} className="text-[#1769AA] dark:text-blue-400" />
-                Invite New Staff Member
+                Provision Staff Member (All 26 Roles)
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -467,10 +619,10 @@ export default function StaffAdminDashboard({
                   Staff Role
                   <select
                     value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value as StaffRole)}
+                    onChange={(e) => setInviteRole(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
                   >
-                    {ALL_STAFF_ROLES.map((r) => (
+                    {PROVISIONABLE_STAFF_ROLES.map((r) => (
                       <option key={r} value={r}>
                         {r.replaceAll('_', ' ')}
                       </option>
@@ -506,13 +658,23 @@ export default function StaffAdminDashboard({
                   </select>
                 </label>
               </div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Temporary First-Login Password (optional · min 12 chars)
+                <input
+                  type="password"
+                  value={inviteTempPassword}
+                  onChange={(e) => setInviteTempPassword(e.target.value)}
+                  placeholder="Leave blank to issue a 72h activation link"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[#1769AA]"
+                />
+              </label>
               <StaffButton onClick={handleInviteStaff}>
-                <Plus size={15} /> Create Staff Invitation
+                <Plus size={15} /> {inviteTempPassword.trim() ? 'Create Active Staff User' : 'Create Staff Invitation'}
               </StaffButton>
             </section>
 
             {/* Student Account Form */}
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
               <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
                 <GraduationCap size={18} className="text-[#1769AA] dark:text-blue-400" />
                 Create Student Portal Account
@@ -564,15 +726,122 @@ export default function StaffAdminDashboard({
                   </select>
                 </label>
               </div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Temporary First-Login Password (optional · min 12 chars)
+                <input
+                  type="password"
+                  value={stuTempPassword}
+                  onChange={(e) => setStuTempPassword(e.target.value)}
+                  placeholder="Leave blank to issue a 72h activation link"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[#1769AA]"
+                />
+              </label>
               <StaffButton variant="secondary" onClick={handleCreateStudent}>
-                <Plus size={15} /> Provision Student Account
+                <Plus size={15} /> {stuTempPassword.trim() ? 'Create Active Student User' : 'Provision Student Account'}
               </StaffButton>
             </section>
           </div>
 
+          {/* All Portal User Categories (Parents, Alumni, Contractors, Partners, Guests, etc.) */}
+          <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+              <Users size={18} className="text-[#1769AA] dark:text-blue-400" />
+              Provision Stakeholders &amp; External Portal Accounts (Parent, Alumni, Contractor, Partner, Guest)
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Full Name
+                <input
+                  type="text"
+                  value={stakeName}
+                  onChange={(e) => setStakeName(e.target.value)}
+                  placeholder="e.g. Peter Kamau"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[#1769AA]"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Email Address
+                <input
+                  type="email"
+                  value={stakeEmail}
+                  onChange={(e) => setStakeEmail(e.target.value)}
+                  placeholder="parent@example.co.ke"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[#1769AA]"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Phone Number (optional)
+                <input
+                  type="tel"
+                  value={stakePhone}
+                  onChange={(e) => setStakePhone(e.target.value)}
+                  placeholder="+254712345678"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[#1769AA]"
+                />
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                User Category
+                <select
+                  value={stakeCategory}
+                  onChange={(e) => setStakeCategory(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  {PORTAL_USER_CATEGORIES.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Campus
+                <select
+                  value={stakeCampusId}
+                  onChange={(e) => setStakeCampusId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  {data.campuses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Department
+                <select
+                  value={stakeDeptId}
+                  onChange={(e) => setStakeDeptId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  {data.departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Temporary Password (optional)
+                <input
+                  type="password"
+                  value={stakeTempPassword}
+                  onChange={(e) => setStakeTempPassword(e.target.value)}
+                  placeholder="Optional min 12 chars"
+                  className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-[#1769AA]"
+                />
+              </label>
+            </div>
+            <StaffButton variant="secondary" onClick={handleCreatePortalCategoryAccount}>
+              <Plus size={15} /> Create Portal Account
+            </StaffButton>
+          </section>
+
           {/* RBAC Permission Editor Drawer */}
           {editingStaff && (
-            <section className="rounded-2xl border-2 border-[#1769AA] bg-white dark:bg-slate-900 p-5 space-y-4">
+            <section className="portal-panel rounded-2xl border-2 border-[#1769AA] bg-white dark:bg-slate-900 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
@@ -593,10 +862,10 @@ export default function StaffAdminDashboard({
                   Assigned Staff Role
                   <select
                     value={editRole}
-                    onChange={(e) => setEditRole(e.target.value as StaffRole)}
+                    onChange={(e) => setEditRole(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                   >
-                    {ALL_STAFF_ROLES.map((r) => (
+                    {PROVISIONABLE_STAFF_ROLES.map((r) => (
                       <option key={r} value={r}>
                         {r.replaceAll('_', ' ')}
                       </option>
@@ -660,7 +929,7 @@ export default function StaffAdminDashboard({
           )}
 
           {/* Staff Accounts Directory Table */}
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
                 <Users size={17} /> Staff Directory &amp; Role Assignments ({data.staffAccounts.length})
@@ -728,7 +997,7 @@ export default function StaffAdminDashboard({
           </section>
 
           {/* Student Accounts Summary */}
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
             <h2 className="mb-3 text-base font-bold text-[#102D50] dark:text-white">
               Registered Student Portal Accounts ({data.studentAccounts.length})
             </h2>
@@ -775,11 +1044,11 @@ export default function StaffAdminDashboard({
 
       {tab === 'campuses' && (
         <div className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="portal-card-stagger grid gap-4 md:grid-cols-3">
             {data.campuses.map((c) => (
               <article
                 key={c.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-2"
+                className="portal-card rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[#1769AA]/50 bg-white dark:bg-slate-900 p-5 space-y-2"
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[#1769AA] dark:text-blue-400">
@@ -795,7 +1064,7 @@ export default function StaffAdminDashboard({
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
               <h2 className="text-base font-bold text-[#102D50] dark:text-white">
                 Add Accredited Campus
               </h2>
@@ -848,7 +1117,7 @@ export default function StaffAdminDashboard({
               </StaffButton>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
               <h2 className="text-base font-bold text-[#102D50] dark:text-white">
                 Add Institutional Department
               </h2>
@@ -897,16 +1166,16 @@ export default function StaffAdminDashboard({
       )}
 
       {tab === 'approvals' && (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
             <ShieldCheck size={18} className="text-[#1769AA]" />
             Institutional Governance Workflows ({data.workflows.length})
           </h2>
-          <div className="space-y-3">
+          <div className="portal-card-stagger space-y-3">
             {data.workflows.map((wf) => (
               <div
                 key={wf.id}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3"
+                className="portal-card rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -961,7 +1230,7 @@ export default function StaffAdminDashboard({
       )}
 
       {tab === 'audit' && (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+        <section className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
               <ShieldAlert size={18} className="text-[#1769AA]" />

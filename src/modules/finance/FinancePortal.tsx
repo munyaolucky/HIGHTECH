@@ -3,12 +3,14 @@ import {
   BarChart3,
   CheckCircle2,
   CreditCard,
+  Download,
   Eye,
   FileText,
   Printer,
   Receipt,
   RefreshCw,
   ScrollText,
+  Search,
   ShieldCheck,
   Smartphone,
   TrendingUp,
@@ -23,12 +25,16 @@ import type {
   FeePaymentMethod,
   FinanceAuditLogRecord,
   FinanceFeeStructureRecord,
+  FinanceMonthlyTrendPoint,
   FinancePaymentPlanRecord,
   FinancePaymentRecord,
   FinanceRefundRequestRecord,
   MpesaTransactionRecord,
+  StaffStudentFeeLedger,
 } from '../student/fees/fees.types';
 import ModuleDocumentRepository from '../documents/ModuleDocumentRepository';
+import FinanceCollectionsTrendChart from './components/FinanceCollectionsTrendChart';
+import { downloadItemizedLedgersPdf } from './financeLedgerPdf';
 
 interface FinancePortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -100,6 +106,8 @@ interface StaffFinanceDashboardPayload {
   payments: FinancePaymentRecord[];
   mpesaTransactions: MpesaTransactionRecord[];
   externalPaymentRecords?: unknown[];
+  studentLedgers?: StaffStudentFeeLedger[];
+  monthlyTrends?: FinanceMonthlyTrendPoint[];
   feeStructures: FinanceFeeStructureRecord[];
   paymentPlans: FinancePaymentPlanRecord[];
   refundRequests: FinanceRefundRequestRecord[];
@@ -164,6 +172,8 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
   const [ageingReport, setAgeingReport] = useState<DebtorsAgeingPayload | null>(null);
   const [serverConnected, setServerConnected] = useState(false);
   const [loadingServer, setLoadingServer] = useState(false);
+  const [ledgerSearch, setLedgerSearch] = useState('');
+  const [expandedLedgerRegNo, setExpandedLedgerRegNo] = useState<string | null>(null);
 
   // Receipt Modal State
   const [selectedReceipt, setSelectedReceipt] = useState<FeeTransaction | null>(null);
@@ -313,23 +323,50 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     };
   }, [staffData]);
 
-  const monthlyCollections = useMemo(() => {
-    const confirmed = (staffData?.payments ?? []).filter((p) => p.status === 'CONFIRMED');
-    const byMonth = new Map<string, number>();
-    for (const p of confirmed) {
-      const dt = new Date(p.paidAt ?? p.createdAt);
-      const label = Number.isNaN(dt.getTime())
-        ? '2026'
-        : dt.toLocaleDateString('en-KE', { month: 'long', year: 'numeric' });
-      byMonth.set(label, (byMonth.get(label) ?? 0) + p.amount);
+  const monthlyTrends = useMemo<FinanceMonthlyTrendPoint[]>(
+    () => staffData?.monthlyTrends ?? [],
+    [staffData]
+  );
+
+  const studentLedgers = useMemo<StaffStudentFeeLedger[]>(
+    () => staffData?.studentLedgers ?? [],
+    [staffData]
+  );
+
+  const filteredLedgers = useMemo(() => {
+    const q = ledgerSearch.trim().toLowerCase();
+    if (!q) return studentLedgers;
+    return studentLedgers.filter(
+      (ledger) =>
+        ledger.studentRegNo.toLowerCase().includes(q) ||
+        ledger.studentName.toLowerCase().includes(q) ||
+        ledger.programme.toLowerCase().includes(q)
+    );
+  }, [ledgerSearch, studentLedgers]);
+
+  const handleExportItemizedLedgersPdf = (
+    targetLedgers?: StaffStudentFeeLedger[],
+    customTitle?: string
+  ) => {
+    const list = targetLedgers ?? filteredLedgers;
+    if (list.length === 0) {
+      toast({
+        type: 'info',
+        title: 'No Fee Ledgers Available',
+        message: 'No real student fee ledger records exist yet to export as a PDF statement.',
+      });
+      return;
     }
-    const maxVal = Math.max(1, ...byMonth.values());
-    return Array.from(byMonth.entries()).map(([month, amount]) => ({
-      month,
-      amount,
-      pct: Math.round((amount / maxVal) * 100),
-    }));
-  }, [staffData]);
+    const filename = downloadItemizedLedgersPdf({
+      ledgers: list,
+      title: customTitle,
+    });
+    toast({
+      type: 'success',
+      title: 'Itemized Fee Ledger Exported',
+      message: `Downloaded ${filename} (${list.length} account${list.length === 1 ? '' : 's'}).`,
+    });
+  };
 
   const handleOpenStkPrompt = (e: React.FormEvent) => {
     e.preventDefault();
@@ -780,6 +817,14 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
             <RefreshCw size={14} aria-hidden="true" />
             <span>{loadingServer ? 'Syncing…' : serverConnected ? 'Server Synced' : 'Refresh'}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => handleExportItemizedLedgersPdf()}
+            className="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition"
+          >
+            <Download size={14} aria-hidden="true" />
+            <span>Export Itemized Ledger PDF</span>
+          </button>
           {onSwitchPortal && (
             <>
               <button
@@ -809,8 +854,8 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
       </div>
 
       {/* METRIC CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between">
+      <div className="portal-card-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="portal-card bg-white p-5 rounded-2xl border border-slate-200 hover:border-slate-300 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold text-slate-500 uppercase">Total Collections</span>
             <strong className="text-xl font-bold font-mono tabular-nums text-slate-900 block mt-1">
@@ -822,7 +867,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between">
+        <div className="portal-card bg-white p-5 rounded-2xl border border-slate-200 hover:border-slate-300 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold text-slate-500 uppercase">M-Pesa Paybill</span>
             <strong className="text-xl font-mono font-bold text-blue-900 block mt-1">890123</strong>
@@ -832,7 +877,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between">
+        <div className="portal-card bg-white p-5 rounded-2xl border border-slate-200 hover:border-slate-300 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold text-slate-500 uppercase">Issued Receipts</span>
             <strong className="text-xl font-mono tabular-nums font-bold text-slate-900 block mt-1">
@@ -844,7 +889,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-center justify-between">
+        <div className="portal-card bg-white p-5 rounded-2xl border border-slate-200 hover:border-slate-300 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold text-slate-500 uppercase">Pending Approvals</span>
             <strong className="text-sm font-bold text-emerald-700 block mt-1 font-mono tabular-nums">
@@ -892,38 +937,30 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
 
       {/* OVERVIEW TAB */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">
-              Confirmed Collections by Period (KES)
-            </h3>
-            {monthlyCollections.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                No confirmed payment periods recorded yet.
-              </p>
-            ) : (
-              <div className="space-y-4 text-xs">
-                {monthlyCollections.map((entry) => (
-                  <div key={entry.month}>
-                    <div className="flex justify-between font-semibold mb-1.5">
-                      <span>{entry.month}</span>
-                      <span className="font-mono tabular-nums text-blue-900">
-                        KES {entry.amount.toLocaleString()}
-                      </span>
-                    </div>
-                    <progress
-                      value={entry.pct}
-                      max={100}
-                      aria-label={`${entry.month} collections`}
-                      className="w-full h-2.5 rounded-lg overflow-hidden accent-blue-600 bg-slate-100"
-                    />
-                  </div>
-                ))}
+        <div className="portal-card-stagger grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="portal-panel bg-white p-6 rounded-2xl border border-slate-200 hover:border-slate-300 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Monthly Fee Collection Trends &amp; Outstanding Balances (KES)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Live monthly comparison of confirmed fee collections against cumulative unpaid balances.
+                </p>
               </div>
-            )}
+              <button
+                type="button"
+                onClick={() => handleExportItemizedLedgersPdf()}
+                className="px-3 py-1.5 bg-[#092c60] hover:bg-[#1769AA] text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 transition"
+              >
+                <Download size={13} aria-hidden="true" />
+                <span>Download Ledger PDF</span>
+              </button>
+            </div>
+            <FinanceCollectionsTrendChart series={monthlyTrends} />
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+          <div className="portal-panel bg-white p-6 rounded-2xl border border-slate-200 hover:border-slate-300 space-y-4">
             <h3 className="text-sm font-bold text-slate-900">Collections by Payment Channel</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
@@ -1043,6 +1080,181 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
               </div>
             </div>
           )}
+          {/* ITEMIZED STUDENT FEE LEDGERS & PDF STATEMENTS */}
+          <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Itemized Student Fee Ledgers &amp; PDF Statements
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Real-time debit charges, confirmed payment credits, and running balances for audit export.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search
+                    size={14}
+                    aria-hidden="true"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="search"
+                    value={ledgerSearch}
+                    onChange={(e) => setLedgerSearch(e.target.value)}
+                    placeholder="Filter by reg no or name…"
+                    aria-label="Filter itemized fee ledgers"
+                    className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleExportItemizedLedgersPdf()}
+                  className="px-3.5 py-2 bg-[#092c60] hover:bg-[#1769AA] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition"
+                >
+                  <Download size={14} aria-hidden="true" />
+                  <span>
+                    Export {ledgerSearch.trim() ? 'Filtered' : 'All'} Ledgers PDF ({filteredLedgers.length})
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {filteredLedgers.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-xs text-slate-600 text-center">
+                {studentLedgers.length === 0
+                  ? 'No student fee accounts or itemized ledger charges recorded in the database yet.'
+                  : 'No student fee ledgers match your search filter.'}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-100 text-slate-700 uppercase font-semibold">
+                    <tr>
+                      <th className="p-3">Reg No</th>
+                      <th className="p-3">Student &amp; Programme</th>
+                      <th className="p-3 text-right">Billed (KES)</th>
+                      <th className="p-3 text-right">Paid (KES)</th>
+                      <th className="p-3 text-right">Balance (KES)</th>
+                      <th className="p-3 text-right">Entries</th>
+                      <th className="p-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredLedgers.map((ledger) => {
+                      const isExpanded = expandedLedgerRegNo === ledger.studentRegNo;
+                      return (
+                        <React.Fragment key={ledger.studentId}>
+                          <tr className="hover:bg-slate-50">
+                            <td className="p-3 font-mono font-bold text-[#092c60]">
+                              {ledger.studentRegNo}
+                            </td>
+                            <td className="p-3">
+                              <span className="font-semibold text-slate-900 block">
+                                {ledger.studentName}
+                              </span>
+                              <span className="text-[11px] text-slate-500">
+                                {ledger.programme} · {ledger.termLabel}
+                              </span>
+                            </td>
+                            <td className="p-3 text-right font-mono tabular-nums text-slate-800">
+                              KES {ledger.totalBilled.toLocaleString()}
+                            </td>
+                            <td className="p-3 text-right font-mono tabular-nums font-semibold text-emerald-700">
+                              KES {ledger.totalPaid.toLocaleString()}
+                            </td>
+                            <td className="p-3 text-right font-mono tabular-nums font-bold text-amber-800">
+                              KES {ledger.outstandingBalance.toLocaleString()}
+                            </td>
+                            <td className="p-3 text-right font-mono text-slate-600">
+                              {ledger.entries.length}
+                            </td>
+                            <td className="p-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedLedgerRegNo(isExpanded ? null : ledger.studentRegNo)
+                                  }
+                                  className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-lg"
+                                >
+                                  {isExpanded ? 'Hide Items' : 'View Items'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleExportItemizedLedgersPdf(
+                                      [ledger],
+                                      `HI-TECH COLLEGE · ITEMIZED FEE LEDGER (${ledger.studentRegNo})`
+                                    )
+                                  }
+                                  className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-[#092c60] font-semibold rounded-lg inline-flex items-center gap-1"
+                                >
+                                  <Download size={12} aria-hidden="true" />
+                                  <span>PDF</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                          {isExpanded && (
+                            <tr className="bg-slate-50/70">
+                              <td colSpan={7} className="p-3">
+                                <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
+                                  <table className="w-full text-[11px] text-left">
+                                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                                      <tr>
+                                        <th className="p-2.5">Date</th>
+                                        <th className="p-2.5">Ref / Receipt</th>
+                                        <th className="p-2.5">Itemized Description</th>
+                                        <th className="p-2.5 text-right">Debit</th>
+                                        <th className="p-2.5 text-right">Credit</th>
+                                        <th className="p-2.5 text-right">Running Bal</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                      {ledger.entries.map((entry) => (
+                                        <tr key={entry.id}>
+                                          <td className="p-2.5 font-mono text-slate-500">
+                                            {String(entry.date).slice(0, 10)}
+                                          </td>
+                                          <td className="p-2.5 font-mono font-semibold text-[#092c60]">
+                                            {entry.reference}
+                                          </td>
+                                          <td className="p-2.5 text-slate-800">
+                                            {entry.description}
+                                            <span className="ml-1.5 text-[10px] font-mono text-slate-500">
+                                              [{entry.channelLabel || entry.category}]
+                                            </span>
+                                          </td>
+                                          <td className="p-2.5 text-right font-mono tabular-nums text-slate-800">
+                                            {entry.debit > 0
+                                              ? `KES ${entry.debit.toLocaleString()}`
+                                              : '—'}
+                                          </td>
+                                          <td className="p-2.5 text-right font-mono tabular-nums text-emerald-700 font-semibold">
+                                            {entry.credit > 0
+                                              ? `KES ${entry.credit.toLocaleString()}`
+                                              : '—'}
+                                          </td>
+                                          <td className="p-2.5 text-right font-mono tabular-nums font-bold text-slate-900">
+                                            KES {entry.runningBalance.toLocaleString()}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

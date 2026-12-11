@@ -1,9 +1,11 @@
 import type { InstitutionalRoleCode } from './institutional-role-matrix';
 import {
   getStaffNavigation,
+  hasStaffPermission,
   ROLE_STAFF_NAV,
   SHARED_STAFF_NAV,
   STAFF_ACCOUNTS,
+  UI_TO_BACKEND_PERMISSION_ALIASES,
   type StaffRole,
 } from './staff-navigation';
 
@@ -1132,89 +1134,13 @@ export function isPathSafeForPortal(path: string | undefined | null): boolean {
   return trimmed.startsWith('/staff/') || trimmed.startsWith('/portal/');
 }
 
-const UI_TO_BACKEND_PERMISSION_ALIASES: Record<string, readonly string[]> = {
-  'comms.broadcast.manage': ['website.content.approve', 'event.notification.manage'],
-  'website.content.view': ['website.content.view'],
-  'event.view': ['event.view'],
-  'sis.students.read': ['students.view'],
-  'staff.registration.view': ['registration.manage', 'users.create'],
-  'staff.documents.read': ['staff.profile.view', 'teaching.documents.submit', 'teaching.documents.approve'],
-  'staff.support.access': ['staff.profile.view'],
-  'admin.users.manage': ['users.view', 'users.update'],
-  'admin.certification.manage': [
-    'certifications.manage',
-    'certificates.issue',
-    'certification.bodies.manage',
-    'examinations.manage',
-  ],
-  'analytics.exams.view': ['analytics.exams.view'],
-  'interventions.plan.manage': ['interventions.plan.manage'],
-  'exams.invigilate.sessions': ['exams.invigilate'],
-  'admin.campuses.read': ['users.view', 'teaching.policy.configure', 'tasks.assign.cross_campus'],
-  'teaching.policy.configure': ['teaching.policy.configure'],
-  'erp.generator.access': ['registration.manage', 'users.create'],
-  'admin.workflows.approve': ['tasks.view.all', 'teaching.policy.configure'],
-  'admin.audit.read': ['users.view', 'reports.view'],
-  'platform.baseline.read': ['users.update', 'teaching.policy.configure', 'it.support.manage', 'reports.view'],
-  'platform.config.manage': ['users.update', 'teaching.policy.configure'],
-  'principal.performance.read': ['teaching.reports.view', 'tasks.view.all'],
-  'principal.approvals.manage': ['teaching.documents.approve', 'results.approve', 'tasks.view.all'],
-  'principal.reports.read': ['reports.export', 'reports.view'],
-  'registrar.transcripts.issue': ['registration.manage', 'certificates.issue', 'results.approve'],
-  'registrar.records.manage': ['registration.manage', 'students.view'],
-  'registrar.admissions.manage': ['admissions.manage'],
-  'registrar.exams.read': ['examinations.manage', 'academics.view'],
-  'finance.accounts.read': ['finance.view'],
-  'finance.approvals.manage': ['finance.manage', 'credits.approve'],
-  'finance.reports.read': ['finance.view', 'reports.view'],
-  'hr.staff.read': ['hr.view'],
-  'hr.contracts.manage': ['hr.manage'],
-  'hr.leave.review': ['hr.manage'],
-  'hr.attendance.manage': ['hr.manage', 'hr.view'],
-  'lecturer.classes.read': ['teaching.view', 'teaching.manage'],
-  'lecturer.assessments.manage': ['exam.mark', 'results.manage'],
-  'lecturer.materials.manage': ['teaching.view', 'teaching.documents.submit'],
-  'library.catalogue.manage': ['library.manage'],
-  'library.digital.manage': ['library.manage', 'reports.view'],
-  'it.tickets.manage': ['it.support.manage'],
-  'it.ai.governance': ['it.support.manage'],
-  'it.chatbot.manage': ['it.support.manage'],
-  'it.assets.manage': ['assets.manage'],
-  'hod.department.read': ['teaching.view', 'tasks.view.department'],
-  'hod.workloads.approve': ['teaching.documents.approve', 'tasks.view.department'],
-  'hod.moderation.review': ['exam.moderate', 'exam.marks.approve'],
-  'admissions.applications.manage': ['admissions.manage'],
-  'admissions.crm.manage': ['admissions.manage', 'students.view'],
-  'exams.cbt.manage': ['examinations.manage'],
-  'exams.moderation.manage': ['exam.moderate', 'results.manage'],
-  'qa.audits.manage': ['reports.view', 'teaching.reports.view'],
-  'qa.frameworks.manage': ['reports.view', 'academics.view'],
-  'welfare.cases.manage': ['students.view', 'teaching.absence.review'],
-  'community.elections.manage': ['students.view', 'event.view'],
-  'comms.events.manage': ['event.publish', 'event.view'],
-  'comms.notices.publish': ['website.content.view', 'event.notification.manage'],
-  'hostels.allocations.manage': ['students.view', 'assets.manage'],
-  'hostels.visitors.manage': ['assets.manage', 'event.checkin'],
-  'tech.labs.manage': ['it.support.manage', 'assets.manage'],
-  'tech.faults.resolve': ['it.support.manage'],
-  'procurement.orders.create': ['assets.manage'],
-  'procurement.vendors.manage': ['assets.manage', 'reports.view'],
-  'stores.inventory.manage': ['assets.manage'],
-  'stores.issues.manage': ['assets.manage'],
-  'reception.visitors.manage': ['event.checkin', 'event.registration.view'],
-  'reception.appointments.view': ['event.view', 'event.registration.view'],
-  'security.incidents.manage': ['assets.manage', 'event.checkin'],
-  'transport.fleet.manage': ['assets.manage'],
-};
+export { UI_TO_BACKEND_PERMISSION_ALIASES };
 
 export function hasPermissionOrBackendAlias(
   permissions: readonly string[],
   requiredPerm: string
 ): boolean {
-  if (permissions.includes(requiredPerm)) return true;
-  const aliases = UI_TO_BACKEND_PERMISSION_ALIASES[requiredPerm];
-  if (!aliases) return false;
-  return aliases.some((alias) => permissions.includes(alias));
+  return hasStaffPermission(permissions, requiredPerm);
 }
 
 export function buildPermittedNavigationTree(params: {

@@ -135,7 +135,7 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
       </div>
 
       {/* MY TEACHING & DOCUMENTS SECTION */}
-      <section aria-labelledby="my-teaching-heading" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+      <section aria-labelledby="my-teaching-heading" className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#1769AA] dark:text-blue-400">
@@ -163,7 +163,7 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
+        <div className="portal-card-stagger grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
           {myTeachingCards.map((card) => {
             const Icon = card.icon;
             return (
@@ -171,7 +171,7 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
                 key={card.label}
                 type="button"
                 onClick={() => onNavigate(card.tab)}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F4F7FB] dark:bg-slate-800/70 p-4 text-left hover:border-[#1769AA] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769AA]"
+                className="portal-card rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F4F7FB] dark:bg-slate-800/70 p-4 text-left hover:border-[#1769AA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769AA]"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{card.label}</span>

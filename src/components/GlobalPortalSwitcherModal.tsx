@@ -420,7 +420,7 @@ export default function GlobalPortalSwitcherModal({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="portal-card-stagger grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {filteredPortals.map((portal) => {
                 const Icon = portal.icon;
                 const isActive = currentRole === portal.id;
@@ -429,10 +429,10 @@ export default function GlobalPortalSwitcherModal({
                     key={portal.id}
                     type="button"
                     onClick={() => handleSelect(portal.id)}
-                    className={`p-3.5 rounded-xl border text-left transition-all duration-150 flex flex-col justify-between group relative ${
+                    className={`portal-card p-3.5 rounded-xl border text-left flex flex-col justify-between group relative ${
                       isActive
                         ? 'bg-[#eef4fd] border-[#0866d7] shadow-sm ring-2 ring-blue-200'
-                        : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 shadow-sm'
+                        : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-[#0866d7]/50 shadow-sm'
                     }`}
                   >
                     <div>

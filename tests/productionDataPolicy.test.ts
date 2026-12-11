@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyProductionDataPolicy, readBootstrapAdmin, shouldStripDemoData } from '../server/lib/productionDataPolicy.ts';
+import {
+  applyCleanRuntimePolicy,
+  applyProductionDataPolicy,
+  readBootstrapAdmin,
+  shouldStripDemoData,
+} from '../server/lib/productionDataPolicy.ts';
 import { checkProductionConfig } from '../server/lib/productionGuards.ts';
 
 const makeDb = () => ({
@@ -57,4 +62,17 @@ test('missing or invalid bootstrap email is refused; config check reports it', (
   assert.throws(() => applyProductionDataPolicy(makeDb(), { NODE_ENV: 'production' }), /BOOTSTRAP_ADMIN_EMAIL/);
   assert.ok(checkProductionConfig({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(40) }).some((i) => i.level === 'error' && i.message.includes('BOOTSTRAP_ADMIN_EMAIL')));
   assert.equal(checkProductionConfig({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(40), BOOTSTRAP_ADMIN_EMAIL: 'a@b.ke' }).some((i) => i.message.includes('BOOTSTRAP_ADMIN_EMAIL')), false);
+});
+
+test('clean zero-demo runtime removes unhashed demo staff and does not require SEED_DEFAULT_PASSWORD', () => {
+  const db = applyCleanRuntimePolicy(makeDb(), { NODE_ENV: 'development' });
+  assert.equal(db.staffAccounts.length, 0);
+  assert.equal(db.studentAccounts.length, 0);
+  assert.equal(db.campuses.length, 1);
+  const prodIssues = checkProductionConfig({
+    NODE_ENV: 'production',
+    SESSION_SECRET: 'x'.repeat(40),
+    BOOTSTRAP_ADMIN_EMAIL: 'admin@college.ac.ke',
+  });
+  assert.equal(prodIssues.some((i) => i.message.includes('SEED_DEFAULT_PASSWORD')), false);
 });

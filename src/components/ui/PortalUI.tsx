@@ -142,7 +142,7 @@ export function PortalCard({
 }) {
   return (
     <section
-      className={`bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl overflow-hidden shadow-[var(--ht-shadow-sm)] ${className}`}
+      className={`portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl overflow-hidden shadow-[var(--ht-shadow-sm)] hover:border-[var(--ht-border-strong)] ${className}`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[var(--ht-border)]">
         <div className="min-w-0">

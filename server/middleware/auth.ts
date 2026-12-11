@@ -6,8 +6,15 @@ import { userSessions, users } from '../../src/db/schema.ts';
 import { getDb } from '../data/store.ts';
 import { ensurePostgresSeeded } from '../lib/pg-sync.ts';
 import { hashTokenSha256 } from '../lib/crypto.ts';
-import type { StaffPermission, StaffRoleCode } from '../modules/staff/staff.permissions.ts';
-import type { DocumentPermission } from '../modules/documents/documents.permissions.ts';
+import {
+  ROLE_TO_STAFF_PERMISSIONS,
+  type StaffPermission,
+  type StaffRoleCode,
+} from '../modules/staff/staff.permissions.ts';
+import {
+  ROLE_DOCUMENT_PERMISSIONS,
+  type DocumentPermission,
+} from '../modules/documents/documents.permissions.ts';
 import {
   ROLE_REGISTRATION_PERMISSIONS,
   type RegistrationPermission,
@@ -294,7 +301,45 @@ export async function resolveSessionContextFromCookieHeader(
             const matchByEmail = store.staffAccounts.find(
               (s) => s.email.toLowerCase() === user.email.toLowerCase() && s.status !== 'SUSPENDED'
             );
-            return matchByEmail ? buildStaffSessionFromAccount(matchByEmail.id) : null;
+            if (matchByEmail) return buildStaffSessionFromAccount(matchByEmail.id);
+
+            const roleUpper = user.primaryRole.trim().toUpperCase();
+            const effectiveStaffRole = (
+              roleUpper === 'SUPER_ADMIN' ? 'ADMIN' : roleUpper
+            ) as StaffRoleCode;
+            const rolePerms = ROLE_TO_STAFF_PERMISSIONS[effectiveStaffRole];
+            if (!rolePerms) return null;
+
+            const campus = store.campuses.find((c) => c.id === user.campusId);
+            const department = store.departments.find((d) => d.id === user.departmentId);
+            const roleTitle =
+              effectiveStaffRole === 'ADMIN'
+                ? 'Super Administrator'
+                : effectiveStaffRole
+                    .replace(/_/g, ' ')
+                    .toLowerCase()
+                    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+            return {
+              id: user.uid,
+              employeeNumber: user.registrationNumber ?? user.uid,
+              fullName: user.fullName,
+              email: user.email,
+              phone: '',
+              officeLocation: campus?.name ?? 'Nairobi Main Campus',
+              bio: '',
+              role: effectiveStaffRole,
+              roleTitle,
+              departmentId: user.departmentId ?? null,
+              department: department?.name ?? 'College Administration',
+              campusId: user.campusId ?? null,
+              campus: campus?.name ?? 'Nairobi Main Campus',
+              allowedCampuses: store.campuses.filter((c) => c.active).map((c) => c.name),
+              permissions: [...rolePerms],
+              documentPermissions: [...(ROLE_DOCUMENT_PERMISSIONS[effectiveStaffRole] ?? [])],
+              registrationPermissions: [...(ROLE_REGISTRATION_PERMISSIONS[effectiveStaffRole] ?? [])],
+              restrictedFrom: [],
+            } satisfies AuthenticatedSessionUser;
           })() ??
           undefined;
 

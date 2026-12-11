@@ -42,7 +42,9 @@ export function checkProductionConfig(env: Env = process.env): ConfigIssue[] {
   if (env.ALLOW_DEMO_DATA === 'true') warn('ALLOW_DEMO_DATA=true: demo staff, students, events and payments are loaded. Do not use with real students.');
   const secret = env.SESSION_SECRET?.trim() ?? '';
   if (secret.length < 32) err('SESSION_SECRET must be set to a random value of at least 32 characters.');
-  if (!env.SEED_DEFAULT_PASSWORD?.trim()) warn('SEED_DEFAULT_PASSWORD is not set; first-run account provisioning will fail.');
+  if (env.ALLOW_DEMO_DATA === 'true' && !env.SEED_DEFAULT_PASSWORD?.trim()) {
+    warn('SEED_DEFAULT_PASSWORD is not set; demo account seeding will be skipped.');
+  }
 
   const hasPostgres = Boolean(
     (env.CLOUD_SQL_CONNECTION_NAME && env.SQL_USER && env.SQL_DB_NAME) ||

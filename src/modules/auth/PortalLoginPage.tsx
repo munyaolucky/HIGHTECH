@@ -1,4 +1,4 @@
-import React, { useState, type FormEvent } from 'react';
+import React, { useEffect, useState, type FormEvent } from 'react';
 import { signInWithPopup } from 'firebase/auth';
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
   Loader2,
   LockKeyhole,
   Mail,
+  Phone,
   ShieldCheck,
   Smartphone,
   UserCheck,
@@ -109,6 +110,34 @@ export default function PortalLoginPage({
   const [phoneNumber, setPhoneNumber] = useState('');
   const [address, setAddress] = useState('');
 
+  // First-run Super Admin setup / claim state
+  const [needsSuperAdminSetup, setNeedsSuperAdminSetup] = useState(false);
+  const [setupMode, setSetupMode] = useState(false);
+  const [setupFullName, setSetupFullName] = useState('');
+  const [setupEmail, setSetupEmail] = useState('');
+  const [setupPhone, setSetupPhone] = useState('');
+  const [setupPassword, setSetupPassword] = useState('');
+  const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
+  const [showSetupPassword, setShowSetupPassword] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/bootstrap-status', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.success) return;
+        const needed = Boolean(json.data?.needsSuperAdminSetup);
+        setNeedsSuperAdminSetup(needed);
+        if (needed) {
+          setSetupMode(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const completeNavigation = async (data: LoginResponseData) => {
     const normalized = data.user
       ? normalizeServerUser({
@@ -179,6 +208,57 @@ export default function PortalLoginPage({
       await completeNavigation(data);
     } catch {
       setError('Network error while connecting to the HI-TECH College authentication service.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBootstrapSuperAdmin = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError('');
+
+    const fullName = setupFullName.trim();
+    const email = setupEmail.trim().toLowerCase();
+    if (fullName.length < 3) {
+      setError('Enter the Super Administrator full name (at least 3 characters).');
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('Enter a valid institutional email address.');
+      return;
+    }
+    if (setupPassword.length < 12) {
+      setError('Password must be at least 12 characters with uppercase, lowercase, number, and symbol.');
+      return;
+    }
+    if (setupPassword !== setupConfirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/bootstrap-admin', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName,
+          email,
+          phone: setupPhone.trim() || undefined,
+          password: setupPassword,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setError(json?.error || 'Could not initialize Super Admin account.');
+        return;
+      }
+      setNeedsSuperAdminSetup(false);
+      setSetupMode(false);
+      await completeNavigation(json.data as LoginResponseData);
+    } catch {
+      setError('Network error while initializing Super Admin account.');
     } finally {
       setLoading(false);
     }
@@ -545,6 +625,8 @@ export default function PortalLoginPage({
                   ? 'Two-Step Verification'
                   : onboardingStep
                   ? 'Finish Account Setup'
+                  : setupMode && needsSuperAdminSetup
+                  ? 'Super Admin Setup'
                   : 'Portal Login'}
               </h2>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
@@ -552,6 +634,8 @@ export default function PortalLoginPage({
                   ? `Confirm your identity${mfaChallenge.maskedEmail ? ` (${mfaChallenge.maskedEmail})` : ''}.`
                   : onboardingStep
                   ? `Welcome, ${onboardingStep.fullName}. Complete first-login setup to continue.`
+                  : setupMode && needsSuperAdminSetup
+                  ? 'Claim the institutional Super Administrator account to provision staff, students, and users.'
                   : 'Enter your credentials to continue'}
               </p>
             </div>
@@ -574,8 +658,167 @@ export default function PortalLoginPage({
               </div>
             )}
 
-            {!mfaChallenge && !onboardingStep && (
+            {!mfaChallenge && !onboardingStep && setupMode && needsSuperAdminSetup && (
+              <form onSubmit={handleBootstrapSuperAdmin} className="mt-5 space-y-3.5">
+                <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                  <strong className="font-bold">Initial Platform Setup:</strong> Create the first Super Administrator account. Once claimed, this setup locks permanently.
+                </div>
+
+                <div>
+                  <label htmlFor="setup-fullname" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
+                    Super Admin Full Name
+                  </label>
+                  <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
+                    <UserRound className="h-4 w-4 shrink-0 text-[#0d2f66] dark:text-blue-400" aria-hidden="true" />
+                    <input
+                      id="setup-fullname"
+                      type="text"
+                      required
+                      minLength={3}
+                      placeholder="e.g. Lucky Munyao"
+                      value={setupFullName}
+                      onChange={(e) => setSetupFullName(e.target.value)}
+                      disabled={loading}
+                      className="w-full bg-transparent text-sm text-[#102D50] dark:text-white placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="setup-email" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
+                    Institutional Email Address
+                  </label>
+                  <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
+                    <Mail className="h-4 w-4 shrink-0 text-[#0d2f66] dark:text-blue-400" aria-hidden="true" />
+                    <input
+                      id="setup-email"
+                      type="email"
+                      required
+                      placeholder="admin@hitech.ac.ke"
+                      value={setupEmail}
+                      onChange={(e) => setSetupEmail(e.target.value)}
+                      disabled={loading}
+                      className="w-full bg-transparent text-sm text-[#102D50] dark:text-white placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="setup-phone" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
+                    Phone Number (Optional)
+                  </label>
+                  <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
+                    <Phone className="h-4 w-4 shrink-0 text-[#0d2f66] dark:text-blue-400" aria-hidden="true" />
+                    <input
+                      id="setup-phone"
+                      type="tel"
+                      placeholder="+254 7XX XXX XXX"
+                      value={setupPhone}
+                      onChange={(e) => setSetupPhone(e.target.value)}
+                      disabled={loading}
+                      className="w-full bg-transparent text-sm text-[#102D50] dark:text-white placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="setup-password" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
+                    Strong Password (12+ chars, A-Z, a-z, 0-9, symbol)
+                  </label>
+                  <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
+                    <LockKeyhole className="h-4 w-4 shrink-0 text-[#0d2f66] dark:text-blue-400" aria-hidden="true" />
+                    <input
+                      id="setup-password"
+                      type={showSetupPassword ? 'text' : 'password'}
+                      required
+                      minLength={12}
+                      placeholder="Create Super Admin password"
+                      value={setupPassword}
+                      onChange={(e) => setSetupPassword(e.target.value)}
+                      disabled={loading}
+                      className="w-full bg-transparent text-sm text-[#102D50] dark:text-white placeholder:text-slate-400 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSetupPassword((prev) => !prev)}
+                      aria-label={showSetupPassword ? 'Hide password' : 'Show password'}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    >
+                      {showSetupPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="setup-confirm-password" className="mb-1 block text-xs font-bold text-[#102D50] dark:text-slate-200">
+                    Confirm Password
+                  </label>
+                  <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/20">
+                    <LockKeyhole className="h-4 w-4 shrink-0 text-[#0d2f66] dark:text-blue-400" aria-hidden="true" />
+                    <input
+                      id="setup-confirm-password"
+                      type={showSetupPassword ? 'text' : 'password'}
+                      required
+                      minLength={12}
+                      placeholder="Repeat Super Admin password"
+                      value={setupConfirmPassword}
+                      onChange={(e) => setSetupConfirmPassword(e.target.value)}
+                      disabled={loading}
+                      className="w-full bg-transparent text-sm text-[#102D50] dark:text-white placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0d2f66] px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#1769AA] disabled:opacity-65 whitespace-nowrap shrink-0"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Creating Super Admin...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                      <span>Create Super Admin &amp; Enter Portal</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setSetupMode(false);
+                    }}
+                    className="text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline"
+                  >
+                    Switch to Standard Portal Login
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {!mfaChallenge && !onboardingStep && !(setupMode && needsSuperAdminSetup) && (
               <>
+                {needsSuperAdminSetup && (
+                  <div className="mt-4 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 px-3.5 py-2.5 text-center text-xs text-[#102D50] dark:text-blue-200">
+                    No Super Administrator has been configured yet.{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError('');
+                        setSetupMode(true);
+                      }}
+                      className="font-extrabold text-[#1769AA] dark:text-blue-300 underline"
+                    >
+                      Claim Super Admin Access
+                    </button>
+                  </div>
+                )}
                 <form onSubmit={handlePasswordLogin} className="mt-6 space-y-4">
                   {/* Unified Identifier Input (Email, Student Reg No, or Staff ID) */}
                   <div>

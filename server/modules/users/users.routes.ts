@@ -94,7 +94,14 @@ router.post('/', async (req: Request, res: Response) => {
       temporaryPassword:
         typeof req.body?.temporaryPassword === 'string' ? req.body.temporaryPassword : undefined,
     });
-    res.status(201).json({ success: true, account: created });
+    res.status(201).json({
+      success: true,
+      account: created,
+      ...(created.activationUrl ? { activationUrl: created.activationUrl } : {}),
+      ...(created.oneTimeActivationToken
+        ? { oneTimeActivationToken: created.oneTimeActivationToken }
+        : {}),
+    });
   } catch (err) {
     handleUsersError(res, err, 'Unable to register portal account.');
   }
@@ -103,7 +110,13 @@ router.post('/', async (req: Request, res: Response) => {
 router.post('/:id/resend-invitation', async (req: Request, res: Response) => {
   try {
     const out = await usersService.resendInvitation(req.staffUser!, String(req.params.id));
-    res.json({ ok: true, success: true, message: out.message });
+    res.json({
+      ok: true,
+      success: true,
+      message: out.message,
+      ...(out.activationUrl ? { activationUrl: out.activationUrl } : {}),
+      ...(out.oneTimeActivationToken ? { oneTimeActivationToken: out.oneTimeActivationToken } : {}),
+    });
   } catch (err) {
     handleUsersError(res, err, 'Unable to resend activation invitation.');
   }

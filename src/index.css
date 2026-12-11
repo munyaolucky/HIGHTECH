@@ -57,6 +57,8 @@
   --ht-focus-ring: 0 0 0 3px rgba(23, 105, 170, 0.28);
   --ht-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --ht-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --ht-shadow-hover: 0 10px 26px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --ht-card-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --ht-radius-sm: 8px;
   --ht-radius-md: 12px;
   --ht-radius-lg: 16px;
@@ -108,6 +110,7 @@
   --ht-focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.35);
   --ht-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
   --ht-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --ht-shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 @layer base {
@@ -932,6 +935,17 @@ progress.ht-progress--primary::-moz-progress-bar {
   border-radius: var(--ht-radius-lg);
   box-shadow: var(--ht-shadow-sm);
   overflow: hidden;
+  animation: portalCardFadeIn 260ms var(--ht-card-ease) both;
+  transition:
+    box-shadow 180ms var(--ht-card-ease),
+    border-color 180ms ease;
+}
+
+@media (hover: hover) {
+  .ht-card:hover {
+    box-shadow: var(--ht-shadow-md);
+    border-color: var(--ht-border-strong);
+  }
 }
 
 .ht-card__header {
@@ -979,6 +993,28 @@ progress.ht-progress--primary::-moz-progress-bar {
   border: 1px solid var(--ht-border);
   border-radius: var(--ht-radius-lg);
   box-shadow: var(--ht-shadow-sm);
+  animation: portalCardFadeIn 240ms var(--ht-card-ease) both;
+  transition:
+    transform 180ms var(--ht-card-ease),
+    box-shadow 180ms var(--ht-card-ease),
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.ht-grid > *:nth-child(1) { animation-delay: 0ms; }
+.ht-grid > *:nth-child(2) { animation-delay: 35ms; }
+.ht-grid > *:nth-child(3) { animation-delay: 70ms; }
+.ht-grid > *:nth-child(4) { animation-delay: 105ms; }
+.ht-grid > *:nth-child(5) { animation-delay: 140ms; }
+.ht-grid > *:nth-child(6) { animation-delay: 175ms; }
+.ht-grid > *:nth-child(n + 7) { animation-delay: 200ms; }
+
+@media (hover: hover) {
+  .ht-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ht-shadow-hover);
+    border-color: var(--ht-border-strong);
+  }
 }
 
 .ht-stat-card__label {
@@ -1391,3 +1427,111 @@ progress.ht-progress--primary::-moz-progress-bar {
   line-height: 1.5;
 }
 
+/* =========================================================
+   PORTAL CARD FADE-IN & HOVER ELEVATION TRANSITIONS
+   ========================================================= */
+@keyframes portalCardFadeIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.portal-card {
+  animation: portalCardFadeIn 240ms var(--ht-card-ease) both;
+  transition:
+    transform 180ms var(--ht-card-ease),
+    box-shadow 180ms var(--ht-card-ease),
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+@media (hover: hover) {
+  .portal-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ht-shadow-hover);
+  }
+}
+
+button.portal-card:active,
+a.portal-card:active,
+.portal-card[role="button"]:active {
+  transform: translateY(0);
+}
+
+.portal-panel {
+  animation: portalCardFadeIn 260ms var(--ht-card-ease) both;
+  transition:
+    box-shadow 180ms var(--ht-card-ease),
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+@media (hover: hover) {
+  .portal-panel:hover {
+    box-shadow: var(--ht-shadow-md);
+  }
+}
+
+.portal-card-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.portal-card-stagger > *:nth-child(2) { animation-delay: 35ms; }
+.portal-card-stagger > *:nth-child(3) { animation-delay: 70ms; }
+.portal-card-stagger > *:nth-child(4) { animation-delay: 105ms; }
+.portal-card-stagger > *:nth-child(5) { animation-delay: 140ms; }
+.portal-card-stagger > *:nth-child(6) { animation-delay: 175ms; }
+.portal-card-stagger > *:nth-child(n + 7) { animation-delay: 200ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-card,
+  .portal-panel,
+  .ht-card,
+  .ht-stat-card,
+  .portal-card-stagger > *,
+  .ht-grid > *,
+  .um-stat-card,
+  .um-panel,
+  .stat-card,
+  .dashboard-panel,
+  .lecturer-welcome {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .portal-card:hover,
+  .ht-stat-card:hover,
+  .um-stat-card:hover,
+  .stat-card:hover,
+  .quick-actions button:hover {
+    transform: none !important;
+  }
+}
+
+html.reduce-motion .portal-card,
+html.reduce-motion .portal-panel,
+html.reduce-motion .ht-card,
+html.reduce-motion .ht-stat-card,
+html.reduce-motion .portal-card-stagger > *,
+html.reduce-motion .ht-grid > *,
+html.reduce-motion .um-stat-card,
+html.reduce-motion .um-panel,
+html.reduce-motion .stat-card,
+html.reduce-motion .dashboard-panel,
+html.reduce-motion .lecturer-welcome {
+  animation: none !important;
+  transform: none !important;
+}
+
+@media print {
+  .portal-card,
+  .portal-panel,
+  .ht-card,
+  .ht-stat-card {
+    animation: none !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}
