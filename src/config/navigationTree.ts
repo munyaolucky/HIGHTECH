@@ -319,12 +319,12 @@ export const MASTER_NAV_NODES: NavNode[] = [
   },
   {
     id: 'nav-messages',
-    label: 'Messages',
+    label: 'College Connect',
     path: '/staff/messages',
     icon: 'MessageSquare',
     group: 'workspace',
-    description: 'Direct internal staff correspondence and departmental threads',
-    keywords: ['inbox', 'chat', 'internal mail'],
+    description: 'Private messages, academic groups, discussions, files, and meetings',
+    keywords: ['inbox', 'chat', 'college connect', 'discussion'],
   },
   {
     id: 'nav-notifications',

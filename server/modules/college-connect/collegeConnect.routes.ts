@@ -582,6 +582,29 @@ router.post(
 );
 
 router.patch(
+  '/messages/:messageId/pin',
+  asyncRoute(async (req, res) => {
+    await ensurePostgresSeeded();
+    const userId = currentUserId(req);
+    const [message] = await db
+      .select()
+      .from(chatMessages)
+      .where(and(eq(chatMessages.id, String(req.params.messageId)), isNull(chatMessages.deletedAt)))
+      .limit(1);
+    if (!message) throw new HttpRouteError(404, 'Message not found.');
+    const membership = await assertActiveMember(userId, message.conversationId);
+    assertConversationAdmin(membership, userId, membership.conversation);
+    const pinnedAt = req.body?.pinned === false ? null : new Date();
+    const [updated] = await db
+      .update(chatMessages)
+      .set({ pinnedAt })
+      .where(eq(chatMessages.id, message.id))
+      .returning();
+    res.json({ success: true, data: updated });
+  })
+);
+
+router.patch(
   '/conversations/:conversationId/preferences',
   asyncRoute(async (req, res) => {
     await ensurePostgresSeeded();

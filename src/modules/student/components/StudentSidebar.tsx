@@ -226,6 +226,7 @@ interface MainNavLink {
 
 const PRIMARY_MAIN_LINKS: MainNavLink[] = [
   { label: 'Dashboard', page: 'dashboard', path: '/portal/student', icon: LayoutDashboard },
+  { label: 'College Connect', page: 'college-connect', path: '/portal/student/connect', icon: MessageSquare },
   { label: 'My Learning', page: 'elearning', path: '/portal/student/learning', icon: BookOpen },
   { label: 'Timetable', page: 'timetable', path: '/portal/student/timetable', icon: CalendarDays },
   { label: 'Certification Hub', page: 'certification-hub', path: '/portal/student/certification', icon: GraduationCap, badgeText: 'ICDL' },

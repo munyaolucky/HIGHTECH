@@ -76,6 +76,7 @@ import RegistrationWorkspace from '../registration/RegistrationWorkspace';
 import RegistrarPortal from '../registrar/RegistrarPortal';
 import NotificationCenterPage from '../notifications/NotificationCenterPage';
 import CommunicationDashboard from '../communications/CommunicationDashboard';
+import CollegeConnectPortal from '../communications/CollegeConnectPortal';
 import AccountSecurityPage from '../security/AccountSecurityPage';
 import SignatureWorkspace from '../signatures/SignatureWorkspace';
 import StudentManagementPage from '../sis/StudentManagementPage';
@@ -544,7 +545,7 @@ export default function StaffDashboardRouter({
       />
     );
   }
-  if (activePath === '/staff/messages') return <StaffMessagesPage user={user} />;
+  if (activePath === '/staff/messages') return <CollegeConnectPortal displayName={user.fullName} />;
   if (activePath === '/staff/notifications') {
     return <NotificationCenterPage onNavigatePath={onNavigate} />;
   }

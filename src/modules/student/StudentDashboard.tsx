@@ -70,6 +70,7 @@ import StudentAssistantWidget from './components/StudentAssistantWidget';
 import StudentQuickActionToolbar from './components/StudentQuickActionToolbar';
 import StudentSidebar from './components/StudentSidebar';
 import StudentSubPages from './components/StudentSubPages';
+import CollegeConnectPortal from '../communications/CollegeConnectPortal';
 import SecureExamPage from './exams/secure/SecureExamPage';
 import { startServerSecureExamSession } from './exams/secure/secureExamData';
 import type { ExamSession } from './exams/secure/examTypes';
@@ -1061,21 +1062,25 @@ export default function StudentDashboard({
             )}
 
             {activePage !== 'dashboard' ? (
-              <StudentSubPages
-                activeSection={activePage}
-                mobileInitialTab={mobileCompanionTab}
-                onBackToDashboard={() => navigate('dashboard')}
-                onNavigate={navigate}
-                onNotify={notify}
-                onRefresh={refresh}
-                onSwitchPortal={onSwitchPortal}
-                onLaunchSecureExam={(session) => {
-                  setSidebarOpen(false);
-                  setNotificationOpen(false);
-                  setProfileOpen(false);
-                  setActiveSecureExamSession(session);
-                }}
-              />
+              activePage === 'college-connect' ? (
+                <CollegeConnectPortal displayName={profile.fullName} />
+              ) : (
+                <StudentSubPages
+                  activeSection={activePage}
+                  mobileInitialTab={mobileCompanionTab}
+                  onBackToDashboard={() => navigate('dashboard')}
+                  onNavigate={navigate}
+                  onNotify={notify}
+                  onRefresh={refresh}
+                  onSwitchPortal={onSwitchPortal}
+                  onLaunchSecureExam={(session) => {
+                    setSidebarOpen(false);
+                    setNotificationOpen(false);
+                    setProfileOpen(false);
+                    setActiveSecureExamSession(session);
+                  }}
+                />
+              )
             ) : (
               <>
                 {/* CAMPUS HERO BANNER */}
