@@ -714,7 +714,9 @@ export const authService = {
 
       setSessionCookie(res, staff.id, staff.role);
       const localRegistration = store.registrations.find(
-        (r) => r.email.toLowerCase() === staff.email.toLowerCase()
+        (r) =>
+          r.email.toLowerCase() === staff.email.toLowerCase() &&
+          (r.userAccountId === staff.id || r.collegeRecordId === staff.id)
       );
       const mustChangePassword = Boolean(localRegistration?.mustChangePasswordOnFirstLogin);
       const destination = resolveDestinationForRole(staff.role);

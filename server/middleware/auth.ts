@@ -462,7 +462,9 @@ export async function resolveSessionContextFromCookieHeader(
     // staff account so downstream security gates and portal-aware handlers
     // behave identically to the PostgreSQL-backed path.
     const localRegistration = getDb().registrations.find(
-      (r) => r.email.toLowerCase() === staffUser.email.toLowerCase()
+      (r) =>
+        r.email.toLowerCase() === staffUser.email.toLowerCase() &&
+        (r.userAccountId === staffUser.id || r.collegeRecordId === staffUser.id)
     );
     portalUser = {
       pgUserId: 0,
