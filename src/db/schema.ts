@@ -338,6 +338,192 @@ export const notificationPreferences = pgTable(
   (table) => [uniqueIndex('notif_pref_user_cat_idx').on(table.userId, table.category)]
 );
 
+export const chatProfiles = pgTable('chat_profiles', {
+  userId: integer('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .primaryKey(),
+  avatarUrl: text('avatar_url'),
+  presence: text('presence').notNull().default('OFFLINE'),
+  lastSeenAt: timestamp('last_seen_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const chatConversations = pgTable(
+  'chat_conversations',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(), // DIRECT | GROUP | ANNOUNCEMENT | FORUM
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    createdByUserId: integer('created_by_user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    departmentId: text('department_id'),
+    courseCode: text('course_code'),
+    visibility: text('visibility').notNull().default('PRIVATE'),
+    topicStatus: text('topic_status').notNull().default('OPEN'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('chat_conversations_kind_updated_idx').on(table.kind, table.updatedAt),
+    index('chat_conversations_department_idx').on(table.departmentId),
+    index('chat_conversations_course_idx').on(table.courseCode),
+  ]
+);
+
+export const chatMembers = pgTable(
+  'chat_members',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .references(() => chatConversations.id, { onDelete: 'cascade' })
+      .notNull(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    role: text('role').notNull().default('MEMBER'), // OWNER | ADMIN | MEMBER
+    status: text('status').notNull().default('ACTIVE'), // ACTIVE | INVITED | REQUESTED | LEFT
+    lastReadAt: timestamp('last_read_at'),
+    pinnedAt: timestamp('pinned_at'),
+    starredAt: timestamp('starred_at'),
+    archivedAt: timestamp('archived_at'),
+    mutedUntil: timestamp('muted_until'),
+    joinedAt: timestamp('joined_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('chat_members_conversation_user_idx').on(table.conversationId, table.userId),
+    index('chat_members_user_status_idx').on(table.userId, table.status),
+  ]
+);
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .references(() => chatConversations.id, { onDelete: 'cascade' })
+      .notNull(),
+    senderUserId: integer('sender_user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    body: text('body').notNull().default(''),
+    replyToId: text('reply_to_id'),
+    forwardedFromId: text('forwarded_from_id'),
+    messageType: text('message_type').notNull().default('TEXT'),
+    editedAt: timestamp('edited_at'),
+    deletedAt: timestamp('deleted_at'),
+    pinnedAt: timestamp('pinned_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('chat_messages_conversation_created_idx').on(table.conversationId, table.createdAt),
+    index('chat_messages_sender_created_idx').on(table.senderUserId, table.createdAt),
+  ]
+);
+
+export const chatMessageReactions = pgTable(
+  'chat_message_reactions',
+  {
+    id: text('id').primaryKey(),
+    messageId: text('message_id')
+      .references(() => chatMessages.id, { onDelete: 'cascade' })
+      .notNull(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    emoji: text('emoji').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('chat_message_reactions_unique_idx').on(table.messageId, table.userId, table.emoji),
+    index('chat_message_reactions_message_idx').on(table.messageId),
+  ]
+);
+
+export const chatAttachments = pgTable(
+  'chat_attachments',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .references(() => chatConversations.id, { onDelete: 'cascade' })
+      .notNull(),
+    messageId: text('message_id')
+      .references(() => chatMessages.id, { onDelete: 'cascade' }),
+    uploadedByUserId: integer('uploaded_by_user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    storagePath: text('storage_path').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('chat_attachments_conversation_idx').on(table.conversationId)]
+);
+
+export const chatMembershipRequests = pgTable(
+  'chat_membership_requests',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .references(() => chatConversations.id, { onDelete: 'cascade' })
+      .notNull(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    invitedByUserId: integer('invited_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').notNull().default('REQUESTED'), // REQUESTED | INVITED | APPROVED | REJECTED
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('chat_membership_requests_unique_idx').on(table.conversationId, table.userId),
+    index('chat_membership_requests_user_status_idx').on(table.userId, table.status),
+  ]
+);
+
+export const chatCalls = pgTable(
+  'chat_calls',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .references(() => chatConversations.id, { onDelete: 'cascade' })
+      .notNull(),
+    startedByUserId: integer('started_by_user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    callType: text('call_type').notNull(), // AUDIO | VIDEO | MEETING
+    status: text('status').notNull().default('RINGING'), // RINGING | ACTIVE | ENDED | MISSED
+    startedAt: timestamp('started_at').defaultNow().notNull(),
+    endedAt: timestamp('ended_at'),
+  },
+  (table) => [index('chat_calls_conversation_started_idx').on(table.conversationId, table.startedAt)]
+);
+
+export const chatCallParticipants = pgTable(
+  'chat_call_participants',
+  {
+    id: text('id').primaryKey(),
+    callId: text('call_id')
+      .references(() => chatCalls.id, { onDelete: 'cascade' })
+      .notNull(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    joinedAt: timestamp('joined_at'),
+    leftAt: timestamp('left_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('chat_call_participants_unique_idx').on(table.callId, table.userId),
+    index('chat_call_participants_user_idx').on(table.userId),
+  ]
+);
+
 export const pushSubscriptions = pgTable('push_subscriptions', {
   id: text('id').primaryKey(),
   userId: integer('user_id')

@@ -11,6 +11,7 @@ import authRoutes from './server/modules/auth/auth.routes.ts';
 import mfaRoutes from './server/modules/mfa/mfa.routes.ts';
 import accountRoutes from './server/modules/account/account.routes.ts';
 import notificationsRoutes from './server/modules/notifications/notifications.routes.ts';
+import collegeConnectRoutes from './server/modules/college-connect/collegeConnect.routes.ts';
 import signaturesRoutes from './server/modules/signatures/signatures.routes.ts';
 import sisRoutes from './server/modules/sis/sis.routes.ts';
 import platformRoutes, {
@@ -192,6 +193,7 @@ async function startServer() {
   app.use('/api/mfa', mfaRoutes);
   app.use('/api/account', accountRoutes);
   app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/college-connect', collegeConnectRoutes);
   app.use('/api/staff', staffRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/portal/navigation', portalNavigationRoutes);
