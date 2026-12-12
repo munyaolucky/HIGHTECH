@@ -7,40 +7,15 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 registerHooks({
-  load(url, context, nextLoad) {
-    if (url.endsWith('.css')) {
-      return { format: 'module', shortCircuit: true, source: 'export default {};' };
+  resolve(specifier, context, nextResolve) {
+    const clean = specifier.split(/[?#]/)[0];
+    if (/\.css$/i.test(clean)) {
+      return { url: 'data:text/javascript,' + encodeURIComponent(`export default {};`), shortCircuit: true };
     }
-    if (/\.(jpg|jpeg|png|svg|webp|gif)$/i.test(url)) {
-      return {
-        format: 'module',
-        shortCircuit: true,
-        source: 'export default "/stub-asset.jpg";',
-      };
+    if (/\.(jpg|jpeg|png|gif|webp|svg|woff|woff2|ttf|otf|avif|ico)$/i.test(clean)) {
+      return { url: 'data:text/javascript,' + encodeURIComponent(`export default "/stub-asset.jpg";`), shortCircuit: true };
     }
-        const cleanUrl = url.split(/[?#]/)[0];
-    if (/\.(css|jpg|jpeg|png|gif|webp|svg|woff|woff2|ttf|otf|mp4|webm|avif|ico)$/i.test(cleanUrl)) {
-      return { format: 'module', shortCircuit: true, source: 'export default {};' };
-    }
-    if (cleanUrl.startsWith('file://')) {
-      const ext = cleanUrl.split('.').pop()?.toLowerCase() ?? '';
-      if (ext === 'ts' || ext === 'tsx' || ext === 'mts' || ext === 'cts') {
-        return nextLoad(url, context);
-      }
-      const source = fs.readFileSync(new URL(cleanUrl), 'utf8');
-      const format =
-        ext === 'json'
-          ? 'json'
-          : ext === 'cjs'
-            ? 'commonjs'
-            : ext === 'mjs' || ext === 'js'
-              ? /^\s*(import|export)\s/m.test(source)
-                ? 'module'
-                : 'commonjs'
-              : 'module';
-      return { format, shortCircuit: true, source };
-    }
-    return nextLoad(url, context);
+    return nextResolve(specifier, context);
   },
 });
 
