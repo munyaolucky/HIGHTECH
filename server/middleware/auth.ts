@@ -384,7 +384,44 @@ export async function resolveSessionContextFromCookieHeader(
   }
 
   const staffUser = buildStaffSessionFromAccount(payload.userId);
-  if (!staffUser) return {};
+  if (!staffUser) {
+    // Local runtime: registration-backed accounts (Parent, Student, Alumni…)
+    // authenticate with the staff cookie but have no staff account record.
+    // Resolve an equivalent portal context from their activated registration.
+    if (!isPostgresConfigured()) {
+      const registration = getDb().registrations.find(
+        (r) => r.userAccountId === payload.userId || r.id === payload.userId
+      );
+      const role = (registration?.assignedRole ?? registration?.proposedRole ?? '')
+        .trim()
+        .toUpperCase();
+      if (registration && registration.status === 'ACTIVATED' && role) {
+        const emailVerificationRequired = Boolean(process.env.SMTP_HOST?.trim());
+        const portalUser: PortalSessionContext = {
+          pgUserId: 0,
+          uid: payload.userId,
+          email: registration.email,
+          registrationNumber: registration.registrationNumber ?? null,
+          fullName: registration.fullName,
+          primaryRole: role,
+          accountStatus: 'ACTIVE',
+          mustChangePassword: Boolean(registration.mustChangePasswordOnFirstLogin),
+          passwordChangedAt: null,
+          emailVerified: !emailVerificationRequired,
+          emailVerifiedAt: emailVerificationRequired ? null : registration.createdAt ?? null,
+          emailVerificationRequired,
+          requiresProfileCompletion: Boolean(registration.mustCompleteProfileOnFirstLogin),
+          mfaEnabled: false,
+          campusId: registration.campusId ?? null,
+          departmentId: registration.departmentId ?? null,
+          sessionId: null,
+          destination: resolveDestinationForRole(role),
+        };
+        return { portalUser };
+      }
+    }
+    return {};
+  }
 
   let portalUser: PortalSessionContext | undefined;
   if (isPostgresConfigured()) {
@@ -420,6 +457,33 @@ export async function resolveSessionContextFromCookieHeader(
     } catch {
       // Ignore PG lookup failures in fallback
     }
+  } else {
+    // Local (non-PostgreSQL) runtime: synthesize the portal context from the
+    // staff account so downstream security gates and portal-aware handlers
+    // behave identically to the PostgreSQL-backed path.
+    const localRegistration = getDb().registrations.find(
+      (r) => r.email.toLowerCase() === staffUser.email.toLowerCase()
+    );
+    portalUser = {
+      pgUserId: 0,
+      uid: staffUser.id,
+      email: staffUser.email,
+      registrationNumber: staffUser.employeeNumber || null,
+      fullName: staffUser.fullName,
+      primaryRole: staffUser.role,
+      accountStatus: 'ACTIVE',
+      mustChangePassword: Boolean(localRegistration?.mustChangePasswordOnFirstLogin),
+      passwordChangedAt: null,
+      emailVerified: true,
+      emailVerificationRequired: false,
+      emailVerifiedAt: null,
+      requiresProfileCompletion: false,
+      mfaEnabled: false,
+      campusId: staffUser.campusId,
+      departmentId: staffUser.departmentId,
+      sessionId: null,
+      destination: resolveDestinationForRole(staffUser.role),
+    };
   }
 
   return { staffUser, portalUser };

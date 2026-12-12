@@ -497,19 +497,19 @@ export async function validateBulkStudents(
   const campusList =
     pgCampusRows.length > 0
       ? pgCampusRows
-      : store.campuses.map((c) => ({ id: c.id, code: c.id.toUpperCase(), name: c.name }));
+      : store.campuses.map((c) => ({ id: c.id, code: c.code || c.id.toUpperCase(), name: c.name }));
 
   const deptList =
     pgDeptRows.length > 0
       ? pgDeptRows
-      : store.departments.map((d) => ({ id: d.id, code: d.id.toUpperCase(), name: d.name }));
+      : store.departments.map((d) => ({ id: d.id, code: d.code || d.id.toUpperCase(), name: d.name }));
 
   const programmeList =
     pgProgRows.length > 0
       ? pgProgRows
       : store.programmes.map((p) => ({
           id: p.id,
-          code: p.id.toUpperCase(),
+          code: p.code || p.id.toUpperCase(),
           title: p.name,
           departmentId: p.departmentId,
         }));

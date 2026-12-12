@@ -647,6 +647,57 @@ export const authService = {
             account.employeeNumber.toLowerCase() === clean)
       );
       if (!staff) {
+        // Registration-backed accounts (Parent, Student, Alumni, ...) have no
+        // staff account record; authenticate against their activated
+        // registration record, mirroring the PostgreSQL users-table path.
+        const registration = store.registrations.find(
+          (r) =>
+            r.email.toLowerCase() === clean ||
+            (r.registrationNumber ?? '').toUpperCase() === clean.toUpperCase()
+        );
+        const regRole = (registration?.assignedRole ?? registration?.proposedRole ?? '')
+          .trim()
+          .toUpperCase();
+        if (
+          registration &&
+          registration.status === 'ACTIVATED' &&
+          registration.passwordHash &&
+          regRole &&
+          (await verifyPassword(password, registration.passwordHash))
+        ) {
+          const uid = registration.userAccountId ?? registration.id;
+          setSessionCookie(res, uid, regRole as StaffRoleCode);
+          const emailVerificationRequired = Boolean(process.env.SMTP_HOST?.trim());
+          const mustChangePassword = Boolean(registration.mustChangePasswordOnFirstLogin);
+          const destination = resolveDestinationForRole(regRole);
+          return {
+            sessionId: `legacy-${uid}`,
+            destination,
+            securityRedirect: mustChangePassword
+              ? '/portal/change-password'
+              : emailVerificationRequired
+                ? '/portal/verify-email'
+                : destination,
+            mfaPolicyRecommended: false,
+            user: {
+              uid,
+              email: registration.email,
+              registrationNumber: registration.registrationNumber ?? null,
+              fullName: registration.fullName,
+              primaryRole: regRole,
+              accountStatus: 'ACTIVE',
+              mustChangePassword,
+              passwordChangedAt: null,
+              emailVerified: !emailVerificationRequired,
+              emailVerifiedAt: emailVerificationRequired ? null : registration.createdAt ?? null,
+              emailVerificationRequired,
+              requiresProfileCompletion: Boolean(registration.mustCompleteProfileOnFirstLogin),
+              mfaEnabled: false,
+              campusId: registration.campusId ?? null,
+              departmentId: registration.departmentId ?? null,
+            },
+          };
+        }
         throw new AuthHttpError(401, 'Invalid email/registration number or password.');
       }
 
@@ -662,10 +713,15 @@ export const authService = {
       }
 
       setSessionCookie(res, staff.id, staff.role);
+      const localRegistration = store.registrations.find(
+        (r) => r.email.toLowerCase() === staff.email.toLowerCase()
+      );
+      const mustChangePassword = Boolean(localRegistration?.mustChangePasswordOnFirstLogin);
+      const destination = resolveDestinationForRole(staff.role);
       return {
         sessionId: `legacy-${staff.id}`,
-        destination: resolveDestinationForRole(staff.role),
-        securityRedirect: resolveDestinationForRole(staff.role),
+        destination,
+        securityRedirect: mustChangePassword ? '/portal/change-password' : destination,
         mfaPolicyRecommended: false,
         user: {
           uid: staff.id,
@@ -674,7 +730,7 @@ export const authService = {
           fullName: staff.fullName,
           primaryRole: staff.role,
           accountStatus: 'ACTIVE',
-          mustChangePassword: false,
+          mustChangePassword,
           passwordChangedAt: null,
           emailVerified: true,
           emailVerifiedAt: null,
