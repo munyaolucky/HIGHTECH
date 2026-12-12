@@ -12,6 +12,7 @@ import mfaRoutes from './server/modules/mfa/mfa.routes.ts';
 import accountRoutes from './server/modules/account/account.routes.ts';
 import notificationsRoutes from './server/modules/notifications/notifications.routes.ts';
 import collegeConnectRoutes from './server/modules/college-connect/collegeConnect.routes.ts';
+import { attachCollegeConnectWebSocket } from './server/modules/college-connect/collegeConnect.ws.ts';
 import signaturesRoutes from './server/modules/signatures/signatures.routes.ts';
 import sisRoutes from './server/modules/sis/sis.routes.ts';
 import platformRoutes, {
@@ -296,6 +297,7 @@ async function startServer() {
   startWorkflowScheduler();
 
   attachExamMessagingWebSocket(server);
+  attachCollegeConnectWebSocket(server);
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`HI-TECH College full-stack portal listening on http://0.0.0.0:${PORT}`);

@@ -24,6 +24,7 @@ import {
   savePrivateDocumentFile,
   validateAndScanUpload,
 } from '../documents/documents.storage.ts';
+import { collegeConnectHub } from './collegeConnect.ws.ts';
 
 const router = Router();
 const MAX_MESSAGE_LENGTH = 4000;
@@ -108,6 +109,11 @@ async function notifyUsers(
   const mutedIds = new Set(muted.map((entry) => entry.userId));
   const eligible = recipientIds.filter((id) => id !== senderId && !mutedIds.has(id));
   if (!eligible.length) return;
+  const accounts = await db
+    .select({ id: users.id, role: users.primaryRole })
+    .from(users)
+    .where(inArray(users.id, eligible));
+  const roleById = new Map(accounts.map((account) => [account.id, account.role]));
 
   await db.insert(notifications).values(
     eligible.map((recipientUserId) => ({
@@ -117,7 +123,9 @@ async function notifyUsers(
       priority: 'NORMAL',
       title,
       message,
-      actionUrl: '/portal/student/connect',
+      actionUrl: roleById.get(recipientUserId) === 'STUDENT'
+        ? '/portal/student/connect'
+        : '/staff/messages',
       senderName,
       metadata: { conversationId },
     }))
@@ -165,10 +173,12 @@ router.get(
             userId: users.id,
             fullName: users.fullName,
             role: users.primaryRole,
+            membershipRole: chatMembers.role,
             registrationNumber: users.registrationNumber,
             departmentId: users.departmentId,
             avatarUrl: chatProfiles.avatarUrl,
             presence: chatProfiles.presence,
+            lastSeenAt: chatProfiles.lastSeenAt,
           })
           .from(chatMembers)
           .innerJoin(users, eq(chatMembers.userId, users.id))
@@ -196,9 +206,6 @@ router.get(
       if (!latestByRoom.has(message.conversationId)) latestByRoom.set(message.conversationId, message);
     }
 
-    const readByRoom = new Map(
-      memberships.map(({ member }) => [member.conversationId, member.lastReadAt])
-    );
     const unreadByRoom = new Map<string, number>();
     if (roomIds.length) {
       const unreadConditions = memberships.map(({ member }) =>
@@ -232,7 +239,14 @@ router.get(
             membership: membership ?? null,
             unreadCount: unreadByRoom.get(conversation.id) ?? 0,
             latestMessage: latestByRoom.get(conversation.id) ?? null,
-            members: roomMembers.filter((member) => member.conversationId === conversation.id),
+            members: roomMembers
+              .filter((member) => member.conversationId === conversation.id)
+              .map((member) => ({
+                ...member,
+                presence: member.lastSeenAt && Date.now() - member.lastSeenAt.getTime() < 60_000
+                  ? member.presence
+                  : 'OFFLINE',
+              })),
             isMember: Boolean(membership),
           };
         }),
@@ -264,6 +278,7 @@ router.get(
         department: departments.name,
         avatarUrl: chatProfiles.avatarUrl,
         presence: chatProfiles.presence,
+        lastSeenAt: chatProfiles.lastSeenAt,
       })
       .from(users)
       .leftJoin(departments, eq(users.departmentId, departments.id))
@@ -277,7 +292,15 @@ router.get(
       )
       .orderBy(asc(users.fullName))
       .limit(30);
-    res.json({ success: true, data: results });
+    res.json({
+      success: true,
+      data: results.map((person) => ({
+        ...person,
+        presence: person.lastSeenAt && Date.now() - person.lastSeenAt.getTime() < 60_000
+          ? person.presence
+          : 'OFFLINE',
+      })),
+    });
   })
 );
 
@@ -303,6 +326,23 @@ router.get(
   })
 );
 
+router.get(
+  '/shared-files',
+  asyncRoute(async (req, res) => {
+    await ensurePostgresSeeded();
+    const userId = currentUserId(req);
+    const files = await db
+      .select({ attachment: chatAttachments, conversation: chatConversations })
+      .from(chatMembers)
+      .innerJoin(chatConversations, eq(chatMembers.conversationId, chatConversations.id))
+      .innerJoin(chatAttachments, eq(chatAttachments.conversationId, chatConversations.id))
+      .where(and(eq(chatMembers.userId, userId), eq(chatMembers.status, 'ACTIVE')))
+      .orderBy(desc(chatAttachments.createdAt))
+      .limit(200);
+    res.json({ success: true, data: files });
+  })
+);
+
 router.post(
   '/conversations',
   asyncRoute(async (req, res) => {
@@ -315,8 +355,11 @@ router.post(
     const title = requiredText(req.body?.title, 'Conversation title', 120);
     const description = String(req.body?.description ?? '').trim().slice(0, 1000);
     const visibility = req.body?.visibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
-    const memberIds = Array.isArray(req.body?.memberIds)
-      ? [...new Set(req.body.memberIds.map(safeUserId).filter((id) => id !== userId))]
+    const rawMemberIds: unknown[] = Array.isArray(req.body?.memberIds)
+      ? req.body.memberIds as unknown[]
+      : [];
+    const memberIds: number[] = rawMemberIds.length
+      ? [...new Set<number>(rawMemberIds.map((value: unknown) => safeUserId(value)).filter((id) => id !== userId))]
       : [];
     if (kind === 'DIRECT' && memberIds.length !== 1) {
       throw new HttpRouteError(400, 'A private conversation must have exactly one other participant.');
@@ -343,7 +386,11 @@ router.post(
         visibility: kind === 'FORUM' ? 'PUBLIC' : visibility,
         departmentId: typeof req.body?.departmentId === 'string' ? req.body.departmentId.slice(0, 100) : null,
         courseCode: typeof req.body?.courseCode === 'string' ? req.body.courseCode.slice(0, 80) : null,
-        metadata: {},
+        metadata: {
+          groupType: typeof req.body?.metadata?.groupType === 'string'
+            ? req.body.metadata.groupType.slice(0, 40)
+            : 'GENERAL',
+        },
       })
       .returning();
     await db.insert(chatMembers).values([
@@ -353,10 +400,10 @@ router.post(
         conversationId: id,
         userId: memberId,
         role: 'MEMBER',
-        status: kind === 'FORUM' ? 'ACTIVE' : 'INVITED',
+        status: kind === 'FORUM' || kind === 'DIRECT' ? 'ACTIVE' : 'INVITED',
       })),
     ]);
-    if (memberIds.length) {
+    if (memberIds.length && kind !== 'FORUM' && kind !== 'DIRECT') {
       await db.insert(chatMembershipRequests).values(
         memberIds.map((memberId) => ({
           id: crypto.randomUUID(),
@@ -406,6 +453,10 @@ router.get(
         ])
       : [[], []];
     const [latest] = rows;
+    const activeMembers = await db
+      .select({ userId: chatMembers.userId, lastReadAt: chatMembers.lastReadAt })
+      .from(chatMembers)
+      .where(and(eq(chatMembers.conversationId, conversationId), eq(chatMembers.status, 'ACTIVE')));
     await db
       .update(chatMembers)
       .set({ lastReadAt: latest?.message.createdAt ?? new Date() })
@@ -415,6 +466,12 @@ router.get(
       data: rows.reverse().map(({ message, ...sender }) => ({
         ...message,
         sender,
+        readByOthers: activeMembers.some(
+          (member) =>
+            member.userId !== userId &&
+            member.lastReadAt &&
+            member.lastReadAt.getTime() >= message.createdAt.getTime()
+        ),
         reactions: reactions.filter((reaction) => reaction.messageId === message.id),
         attachments: attachments.filter((attachment) => attachment.messageId === message.id),
       })),
@@ -430,9 +487,12 @@ router.post(
     const conversationId = String(req.params.conversationId);
     const membership = await assertActiveMember(senderId, conversationId);
     const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
-    const attachmentIds: string[] = Array.isArray(req.body?.attachmentIds)
-      ? [...new Set(req.body.attachmentIds.filter((id: unknown): id is string => typeof id === 'string'))].slice(0, 10)
+    const rawAttachmentIds: unknown[] = Array.isArray(req.body?.attachmentIds)
+      ? req.body.attachmentIds as unknown[]
       : [];
+    const attachmentIds = [
+      ...new Set(rawAttachmentIds.filter((id: unknown): id is string => typeof id === 'string')),
+    ].slice(0, 10);
     if (!body && !attachmentIds.length) throw new HttpRouteError(400, 'A message or attachment is required.');
     if (body.length > MAX_MESSAGE_LENGTH) {
       throw new HttpRouteError(400, `Messages must be ${MAX_MESSAGE_LENGTH} characters or fewer.`);
@@ -450,11 +510,28 @@ router.post(
         .limit(1);
       if (!parent) throw new HttpRouteError(400, 'The reply target is not in this conversation.');
     }
+    const forwardedFromId = typeof req.body?.forwardedFromId === 'string'
+      ? req.body.forwardedFromId
+      : null;
+    if (forwardedFromId) {
+      const [source] = await db
+        .select({ conversationId: chatMessages.conversationId })
+        .from(chatMessages)
+        .where(and(eq(chatMessages.id, forwardedFromId), isNull(chatMessages.deletedAt)))
+        .limit(1);
+      if (!source) throw new HttpRouteError(400, 'The forwarded message is unavailable.');
+      await assertActiveMember(senderId, source.conversationId);
+    }
     if (attachmentIds.length) {
       const linked = await db
         .select({ id: chatAttachments.id })
         .from(chatAttachments)
-        .where(and(inArray(chatAttachments.id, attachmentIds), eq(chatAttachments.conversationId, conversationId)));
+        .where(and(
+          inArray(chatAttachments.id, attachmentIds),
+          eq(chatAttachments.conversationId, conversationId),
+          eq(chatAttachments.uploadedByUserId, senderId),
+          isNull(chatAttachments.messageId)
+        ));
       if (linked.length !== attachmentIds.length) throw new HttpRouteError(400, 'An attachment is unavailable.');
     }
     const id = crypto.randomUUID();
@@ -466,7 +543,7 @@ router.post(
         senderUserId: senderId,
         body,
         replyToId,
-        forwardedFromId: typeof req.body?.forwardedFromId === 'string' ? req.body.forwardedFromId : null,
+        forwardedFromId,
         messageType,
       })
       .returning();
@@ -493,6 +570,11 @@ router.post(
       membership.conversation.kind === 'GROUP' ? membership.conversation.title : 'New message',
       body.slice(0, 180) || 'Shared an attachment'
     );
+    collegeConnectHub.broadcastConversation(conversationId, {
+      type: 'message:new',
+      conversationId,
+      messageId: message.id,
+    }, senderId);
     res.status(201).json({ success: true, data: message });
   })
 );
@@ -516,6 +598,11 @@ router.patch(
       .set({ body, editedAt: new Date() })
       .where(eq(chatMessages.id, existing.id))
       .returning();
+    collegeConnectHub.broadcastConversation(existing.conversationId, {
+      type: 'message:updated',
+      conversationId: existing.conversationId,
+      messageId: updated.id,
+    }, userId);
     res.json({ success: true, data: updated });
   })
 );
@@ -539,6 +626,11 @@ router.delete(
       .update(chatMessages)
       .set({ body: '', deletedAt: new Date() })
       .where(eq(chatMessages.id, existing.id));
+    collegeConnectHub.broadcastConversation(existing.conversationId, {
+      type: 'message:updated',
+      conversationId: existing.conversationId,
+      messageId: existing.id,
+    }, userId);
     res.json({ success: true, data: { deleted: true } });
   })
 );
@@ -577,6 +669,11 @@ router.post(
         emoji,
       });
     }
+    collegeConnectHub.broadcastConversation(message.conversationId, {
+      type: 'message:updated',
+      conversationId: message.conversationId,
+      messageId: message.id,
+    }, userId);
     res.json({ success: true, data: { active: !existing } });
   })
 );
@@ -699,6 +796,34 @@ router.post(
 );
 
 router.get(
+  '/conversations/:conversationId/membership-requests',
+  asyncRoute(async (req, res) => {
+    await ensurePostgresSeeded();
+    const userId = currentUserId(req);
+    const conversationId = String(req.params.conversationId);
+    const membership = await assertActiveMember(userId, conversationId);
+    assertConversationAdmin(membership, userId, membership.conversation);
+    const requests = await db
+      .select({
+        id: chatMembershipRequests.id,
+        userId: users.id,
+        fullName: users.fullName,
+        role: users.primaryRole,
+        status: chatMembershipRequests.status,
+        createdAt: chatMembershipRequests.createdAt,
+      })
+      .from(chatMembershipRequests)
+      .innerJoin(users, eq(chatMembershipRequests.userId, users.id))
+      .where(and(
+        eq(chatMembershipRequests.conversationId, conversationId),
+        eq(chatMembershipRequests.status, 'REQUESTED')
+      ))
+      .orderBy(asc(chatMembershipRequests.createdAt));
+    res.json({ success: true, data: requests });
+  })
+);
+
+router.get(
   '/invitations',
   asyncRoute(async (req, res) => {
     await ensurePostgresSeeded();
@@ -780,8 +905,11 @@ router.post(
     const conversationId = String(req.params.conversationId);
     const membership = await assertActiveMember(actorId, conversationId);
     assertConversationAdmin(membership, actorId, membership.conversation);
-    const invitees = Array.isArray(req.body?.userIds)
-      ? [...new Set(req.body.userIds.map(safeUserId).filter((id) => id !== actorId))]
+    const rawInvitees: unknown[] = Array.isArray(req.body?.userIds)
+      ? req.body.userIds as unknown[]
+      : [];
+    const invitees = rawInvitees.length
+      ? [...new Set<number>(rawInvitees.map((value: unknown) => safeUserId(value)).filter((id) => id !== actorId))]
       : [];
     if (!invitees.length || invitees.length > 50) throw new HttpRouteError(400, 'Choose between 1 and 50 invitees.');
     const active = await db
@@ -1009,10 +1137,10 @@ router.get(
     const userId = currentUserId(req);
     const calls = await db
       .select({ call: chatCalls, conversation: chatConversations })
-      .from(chatCallParticipants)
-      .innerJoin(chatCalls, eq(chatCallParticipants.callId, chatCalls.id))
+      .from(chatMembers)
+      .innerJoin(chatCalls, eq(chatMembers.conversationId, chatCalls.conversationId))
       .innerJoin(chatConversations, eq(chatCalls.conversationId, chatConversations.id))
-      .where(eq(chatCallParticipants.userId, userId))
+      .where(and(eq(chatMembers.userId, userId), eq(chatMembers.status, 'ACTIVE')))
       .orderBy(desc(chatCalls.startedAt))
       .limit(60);
     res.json({ success: true, data: calls });
@@ -1027,6 +1155,18 @@ router.post(
     const [call] = await db.select().from(chatCalls).where(eq(chatCalls.id, String(req.params.id))).limit(1);
     if (!call || call.status === 'ENDED') throw new HttpRouteError(404, 'This call is no longer active.');
     await assertActiveMember(userId, call.conversationId);
+    const [existingParticipant] = await db
+      .select({ id: chatCallParticipants.id, leftAt: chatCallParticipants.leftAt })
+      .from(chatCallParticipants)
+      .where(and(eq(chatCallParticipants.callId, call.id), eq(chatCallParticipants.userId, userId)))
+      .limit(1);
+    if (!existingParticipant || existingParticipant.leftAt) {
+      const [activeCount] = await db
+        .select({ total: count() })
+        .from(chatCallParticipants)
+        .where(and(eq(chatCallParticipants.callId, call.id), isNull(chatCallParticipants.leftAt)));
+      if (Number(activeCount.total) >= 8) throw new HttpRouteError(409, 'This meeting has reached its participant limit.');
+    }
     await db
       .insert(chatCallParticipants)
       .values({ id: crypto.randomUUID(), callId: call.id, userId, joinedAt: new Date() })
@@ -1045,6 +1185,12 @@ router.post(
     await ensurePostgresSeeded();
     const userId = currentUserId(req);
     const callId = String(req.params.id);
+    const [participant] = await db
+      .select({ id: chatCallParticipants.id })
+      .from(chatCallParticipants)
+      .where(and(eq(chatCallParticipants.callId, callId), eq(chatCallParticipants.userId, userId)))
+      .limit(1);
+    if (!participant) throw new HttpRouteError(404, 'Call participant not found.');
     await db
       .update(chatCallParticipants)
       .set({ leftAt: new Date() })
@@ -1065,12 +1211,23 @@ router.post(
   asyncRoute(async (req, res) => {
     await ensurePostgresSeeded();
     const userId = currentUserId(req);
+    const [existingProfile] = await db
+      .select({ presence: chatProfiles.presence, avatarUrl: chatProfiles.avatarUrl })
+      .from(chatProfiles)
+      .where(eq(chatProfiles.userId, userId))
+      .limit(1);
     await db
       .insert(chatProfiles)
-      .values({ userId, presence: 'ONLINE', lastSeenAt: new Date(), updatedAt: new Date() })
+      .values({
+        userId,
+        presence: existingProfile?.presence ?? 'ONLINE',
+        avatarUrl: existingProfile?.avatarUrl ?? null,
+        lastSeenAt: new Date(),
+        updatedAt: new Date(),
+      })
       .onConflictDoUpdate({
         target: chatProfiles.userId,
-        set: { presence: 'ONLINE', lastSeenAt: new Date(), updatedAt: new Date() },
+        set: { lastSeenAt: new Date(), updatedAt: new Date() },
       });
     res.json({ success: true, data: { online: true } });
   })

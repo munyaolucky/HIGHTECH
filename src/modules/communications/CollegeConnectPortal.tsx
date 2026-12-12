@@ -28,13 +28,14 @@ import {
   Smile,
   Star,
   UserRound,
+  UserPlus,
   Users,
   Video,
   X,
 } from 'lucide-react';
 
 type ConversationKind = 'DIRECT' | 'GROUP' | 'ANNOUNCEMENT' | 'FORUM';
-type Section = 'chats' | 'private' | 'groups' | 'forum' | 'files' | 'calls' | 'notifications';
+type Section = 'chats' | 'private' | 'groups' | 'forum' | 'archived' | 'files' | 'calls' | 'notifications';
 
 interface ConnectUser {
   id: number;
@@ -45,6 +46,17 @@ interface ConnectUser {
   department?: string | null;
   avatarUrl?: string | null;
   presence?: string | null;
+  lastSeenAt?: string | null;
+  membershipRole?: string;
+}
+
+interface MembershipRequest {
+  id: string;
+  userId: number;
+  fullName: string;
+  role: string;
+  status: string;
+  createdAt: string;
 }
 
 interface Conversation {
@@ -89,6 +101,7 @@ interface ConnectMessage {
   deletedAt?: string | null;
   pinnedAt?: string | null;
   createdAt: string;
+  readByOthers?: boolean;
   reactions: Array<{ userId: number; emoji: string }>;
   attachments: Attachment[];
 }
@@ -112,14 +125,31 @@ interface Notice {
   createdAt: string;
 }
 
+interface SharedFile {
+  attachment: Attachment & { createdAt: string };
+  conversation: { id: string; title: string };
+}
+
+interface Invitation {
+  request: { id: string; createdAt: string };
+  conversation: { id: string; title: string; description: string };
+}
+
+interface RemoteParticipant {
+  userId: number;
+  userName: string;
+  stream: MediaStream;
+}
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (!(init?.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   const response = await fetch(url, {
     credentials: 'include',
     ...init,
-    headers: {
-      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...init?.headers,
-    },
+    headers,
   });
   const result = (await response.json().catch(() => null)) as ApiResult<T> | null;
   if (!response.ok || !result?.success || result.data === undefined) {
@@ -133,6 +163,7 @@ const sectionLabels: Array<{ id: Section; label: string; icon: typeof MessageCir
   { id: 'private', label: 'Private messages', icon: UserRound },
   { id: 'groups', label: 'Group chats', icon: Users },
   { id: 'forum', label: 'Discussion forum', icon: CircleHelp },
+  { id: 'archived', label: 'Archived chats', icon: Archive },
   { id: 'files', label: 'Shared files', icon: FileText },
   { id: 'calls', label: 'Calls & meetings', icon: Video },
   { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -171,6 +202,8 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
   const [messages, setMessages] = useState<ConnectMessage[]>([]);
   const [contacts, setContacts] = useState<ConnectUser[]>([]);
   const [calls, setCalls] = useState<CallRecord[]>([]);
+  const [sharedFiles, setSharedFiles] = useState<SharedFile[]>([]);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [notifications, setNotifications] = useState<Notice[]>([]);
   const [query, setQuery] = useState('');
   const [userQuery, setUserQuery] = useState('');
@@ -181,19 +214,44 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
   const [forwardMessage, setForwardMessage] = useState<ConnectMessage | null>(null);
   const [shareFiles, setShareFiles] = useState<File[]>([]);
   const [showInfo, setShowInfo] = useState(true);
+  const [showInvite, setShowInvite] = useState(false);
+  const [membershipRequests, setMembershipRequests] = useState<MembershipRequest[]>([]);
   const [showCreate, setShowCreate] = useState(false);
-  const [createKind, setCreateKind] = useState<'GROUP' | 'DIRECT' | 'FORUM'>('GROUP');
+  const [createKind, setCreateKind] = useState<'GROUP' | 'ANNOUNCEMENT' | 'DIRECT' | 'FORUM'>('GROUP');
   const [selectedUsers, setSelectedUsers] = useState<ConnectUser[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
+  const [newGroupType, setNewGroupType] = useState('CLASS');
+  const [newCourseCode, setNewCourseCode] = useState('');
+  const [newVisibility, setNewVisibility] = useState('PRIVATE');
+  const [announcementMode, setAnnouncementMode] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [profilePresence, setProfilePresence] = useState('ONLINE');
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
+  const [activeCallType, setActiveCallType] = useState('VIDEO');
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteParticipants, setRemoteParticipants] = useState<RemoteParticipant[]>([]);
+  const [typingUser, setTypingUser] = useState('');
+  const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
+  const [cameraEnabled, setCameraEnabled] = useState(true);
   const messageEndRef = useRef<HTMLDivElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const createPeerConnectionRef = useRef<((userId: number, userName: string) => RTCPeerConnection) | null>(null);
+  const offerPeerRef = useRef<((userId: number, userName: string) => Promise<void>) | null>(null);
+  const activeRoomRef = useRef<string | null>(null);
+  const activeCallRef = useRef<string | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const peerConnectionsRef = useRef(new Map<number, RTCPeerConnection>());
+  const pendingIceRef = useRef(new Map<number, RTCIceCandidateInit[]>());
+  const typingTimerRef = useRef<number | null>(null);
+  const signaledCallRef = useRef<string | null>(null);
+  const historyQueryRef = useRef('');
+  const lastTypingAtRef = useRef(0);
 
   const loadBootstrap = useCallback(async () => {
     const data = await api<{
@@ -213,15 +271,20 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
       `/api/college-connect/conversations/${encodeURIComponent(roomId)}/messages?${params}`
     );
     setMessages(data);
+    return data;
   }, []);
 
   const loadAuxiliary = useCallback(async () => {
-    const [callData, notificationData] = await Promise.all([
+    const [callData, notificationData, fileData, invitationData] = await Promise.all([
       api<CallRecord[]>('/api/college-connect/calls'),
       api<{ items: Notice[] }>('/api/notifications?category=ACADEMIC'),
+      api<SharedFile[]>('/api/college-connect/shared-files'),
+      api<Invitation[]>('/api/college-connect/invitations'),
     ]);
     setCalls(callData);
     setNotifications(notificationData.items);
+    setSharedFiles(fileData);
+    setInvitations(invitationData);
   }, []);
 
   const reload = useCallback(async () => {
@@ -244,7 +307,14 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
       });
       void api('/api/college-connect/presence/heartbeat', { method: 'POST', body: '{}' }).catch(() => {});
     }, 20_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      void api('/api/college-connect/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ presence: 'OFFLINE' }),
+        keepalive: true,
+      }).catch(() => {});
+    };
   }, [loadBootstrap, reload]);
 
   useEffect(() => {
@@ -276,8 +346,29 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
   }, [activeRoomId, conversations, historyQuery, loadMessages]);
 
   useEffect(() => {
+    const room = conversations.find((item) => item.id === activeRoomId);
+    if (!room || !['OWNER', 'ADMIN'].includes(room.membership?.role ?? '')) {
+      setMembershipRequests([]);
+      return;
+    }
+    let active = true;
+    api<MembershipRequest[]>(`/api/college-connect/conversations/${encodeURIComponent(room.id)}/membership-requests`)
+      .then((requests) => {
+        if (active) setMembershipRequests(requests);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Unable to load membership requests.');
+      });
+    return () => { active = false; };
+  }, [activeRoomId, conversations]);
+
+  useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages]);
+
+  useEffect(() => {
+    if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
+  }, [localStream]);
 
   useEffect(() => {
     if (userQuery.trim().length < 2) {
@@ -300,11 +391,154 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
     };
   }, [userQuery]);
 
+  useEffect(() => {
+    if (!currentUserId || !('WebSocket' in window)) return;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(`${protocol}//${window.location.host}/ws/college-connect`);
+    wsRef.current = socket;
+    const signalCallJoin = (callId: string) => {
+      if (socket.readyState !== WebSocket.OPEN || signaledCallRef.current === callId) return;
+      socket.send(JSON.stringify({ type: 'call:join', callId }));
+      signaledCallRef.current = callId;
+    };
+    socket.onopen = () => {
+      if (activeRoomRef.current) {
+        socket.send(JSON.stringify({ type: 'subscribe', conversationId: activeRoomRef.current }));
+      }
+      if (activeCallRef.current) signalCallJoin(activeCallRef.current);
+    };
+    socket.onmessage = (event) => {
+      void (async () => {
+        try {
+          const packet = JSON.parse(String(event.data)) as Record<string, unknown>;
+          const packetRoomId = typeof packet.conversationId === 'string' ? packet.conversationId : '';
+          if (packet.type === 'error') {
+            setErrorText(String(packet.error || 'Realtime connection reported an error.'));
+          } else if (
+            (packet.type === 'message:new' || packet.type === 'message:updated') &&
+            packetRoomId === activeRoomRef.current
+          ) {
+            await loadMessages(packetRoomId, historyQueryRef.current);
+          } else if (packet.type === 'typing' && packetRoomId === activeRoomRef.current) {
+            setTypingUser(String(packet.userName || 'Someone'));
+            if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+            typingTimerRef.current = window.setTimeout(() => setTypingUser(''), 1800);
+          } else if (packet.type === 'call:participants' && packet.callId === activeCallRef.current) {
+            const participants = Array.isArray(packet.participants) ? packet.participants : [];
+            for (const value of participants) {
+              const participant = value as { userId?: number; userName?: string };
+              if (typeof participant.userId === 'number' && currentUserId < participant.userId) {
+                const offer = offerPeerRef.current;
+                if (!offer) throw new Error('Call media is not ready.');
+                await offer(participant.userId, participant.userName || 'Participant');
+              }
+            }
+          } else if (
+            packet.type === 'call:participant-joined' &&
+            packet.callId === activeCallRef.current &&
+            typeof packet.userId === 'number' &&
+            currentUserId < packet.userId
+          ) {
+            const offer = offerPeerRef.current;
+            if (!offer) throw new Error('Call media is not ready.');
+            await offer(packet.userId, String(packet.userName || 'Participant'));
+          } else if (
+            packet.type === 'call:participant-left' &&
+            packet.callId === activeCallRef.current &&
+            typeof packet.userId === 'number'
+          ) {
+            peerConnectionsRef.current.get(packet.userId)?.close();
+            peerConnectionsRef.current.delete(packet.userId);
+            pendingIceRef.current.delete(packet.userId);
+            setRemoteParticipants((participants) =>
+              participants.filter((participant) => participant.userId !== packet.userId)
+            );
+          } else if (
+            packet.type === 'call:signal' &&
+            packet.callId === activeCallRef.current &&
+            typeof packet.fromUserId === 'number'
+          ) {
+            const remoteId = packet.fromUserId;
+            const createPeer = createPeerConnectionRef.current;
+            if (!createPeer) throw new Error('Call media is not ready.');
+            const peer = createPeer(remoteId, String(packet.fromUserName || 'Participant'));
+            if (packet.signalType === 'offer') {
+              const signal = packet.signal as RTCSessionDescriptionInit;
+              if (typeof signal?.sdp !== 'string') throw new Error('Call offer is invalid.');
+              await peer.setRemoteDescription(new RTCSessionDescription(signal));
+              for (const candidate of pendingIceRef.current.get(remoteId) ?? []) {
+                await peer.addIceCandidate(new RTCIceCandidate(candidate));
+              }
+              pendingIceRef.current.delete(remoteId);
+              const answer = await peer.createAnswer();
+              await peer.setLocalDescription(answer);
+              sendCallSignal(remoteId, 'answer', peer.localDescription);
+            } else if (packet.signalType === 'answer') {
+              const signal = packet.signal as RTCSessionDescriptionInit;
+              if (typeof signal?.sdp !== 'string') throw new Error('Call answer is invalid.');
+              await peer.setRemoteDescription(new RTCSessionDescription(signal));
+              for (const candidate of pendingIceRef.current.get(remoteId) ?? []) {
+                await peer.addIceCandidate(new RTCIceCandidate(candidate));
+              }
+              pendingIceRef.current.delete(remoteId);
+            } else if (packet.signalType === 'ice') {
+              const signal = packet.signal as RTCIceCandidateInit;
+              if (peer.remoteDescription) {
+                await peer.addIceCandidate(new RTCIceCandidate(signal));
+              } else {
+                const queued = pendingIceRef.current.get(remoteId) ?? [];
+                pendingIceRef.current.set(remoteId, [...queued, signal].slice(-30));
+              }
+            }
+          }
+        } catch (realtimeError) {
+          setErrorText(realtimeError instanceof Error ? realtimeError.message : 'Realtime message could not be processed.');
+        }
+      })();
+    };
+    socket.onclose = () => {
+      if (wsRef.current === socket) wsRef.current = null;
+      signaledCallRef.current = null;
+      if (activeCallRef.current) setErrorText('The call signaling connection closed. Leave and rejoin the meeting to reconnect.');
+    };
+    socket.onerror = () => setErrorText('Could not establish the realtime connection. Messages will continue refreshing periodically.');
+    return () => {
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+      if (activeCallRef.current && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: 'call:leave', callId: activeCallRef.current }));
+      }
+      socket.close();
+      if (wsRef.current === socket) wsRef.current = null;
+      signaledCallRef.current = null;
+    };
+  }, [currentUserId, loadMessages]);
+
+  useEffect(() => {
+    const socket = wsRef.current;
+    if (activeRoomId && socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'subscribe', conversationId: activeRoomId }));
+    }
+  }, [activeRoomId]);
+
+  useEffect(() => {
+    const socket = wsRef.current;
+    if (activeCallId && socket?.readyState === WebSocket.OPEN && signaledCallRef.current !== activeCallId) {
+      socket.send(JSON.stringify({ type: 'call:join', callId: activeCallId }));
+      signaledCallRef.current = activeCallId;
+    }
+  }, [activeCallId]);
+
   const activeRoom = conversations.find((conversation) => conversation.id === activeRoomId) ?? null;
+  activeRoomRef.current = activeRoomId;
+  activeCallRef.current = activeCallId;
+  localStreamRef.current = localStream;
+  historyQueryRef.current = historyQuery;
   const visibleConversations = useMemo(() => {
     const search = query.trim().toLowerCase();
     return conversations
       .filter((conversation) => {
+        const archived = Boolean(conversation.membership?.archivedAt);
+        if (section === 'archived' ? !archived : archived) return false;
         if (section === 'private' && conversation.kind !== 'DIRECT') return false;
         if (section === 'groups' && !['GROUP', 'ANNOUNCEMENT'].includes(conversation.kind)) return false;
         if (section === 'forum' && conversation.kind !== 'FORUM') return false;
@@ -325,6 +559,70 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
     setNotice('');
   };
 
+  const sendCallSignal = (targetUserId: number, signalType: 'offer' | 'answer' | 'ice', signal: unknown) => {
+    const socket = wsRef.current;
+    if (!activeCallRef.current || socket?.readyState !== WebSocket.OPEN) {
+      setErrorText('The call signaling connection is not ready.');
+      return;
+    }
+    socket.send(JSON.stringify({
+      type: 'call:signal',
+      callId: activeCallRef.current,
+      targetUserId,
+      signalType,
+      signal,
+    }));
+  };
+
+  const createPeerConnection = useCallback((userId: number, userName: string) => {
+    const existing = peerConnectionsRef.current.get(userId);
+    if (existing) return existing;
+    const peer = new RTCPeerConnection({ iceServers: [] });
+    const stream = localStreamRef.current;
+    stream?.getTracks().forEach((track) => peer.addTrack(track, stream));
+    peer.onicecandidate = (event) => {
+      if (event.candidate) sendCallSignal(userId, 'ice', event.candidate.toJSON());
+    };
+    peer.ontrack = (event) => {
+      const remoteStream = event.streams[0];
+      if (!remoteStream) return;
+      setRemoteParticipants((participants) => [
+        ...participants.filter((participant) => participant.userId !== userId),
+        { userId, userName, stream: remoteStream },
+      ]);
+    };
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === 'failed' || peer.connectionState === 'closed') {
+        peer.close();
+        peerConnectionsRef.current.delete(userId);
+        setRemoteParticipants((participants) =>
+          participants.filter((participant) => participant.userId !== userId)
+        );
+      }
+    };
+    peerConnectionsRef.current.set(userId, peer);
+    return peer;
+  }, []);
+
+  const offerPeer = useCallback(async (userId: number, userName: string) => {
+    const peer = createPeerConnection(userId, userName);
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    sendCallSignal(userId, 'offer', peer.localDescription);
+  }, [createPeerConnection]);
+  createPeerConnectionRef.current = createPeerConnection;
+  offerPeerRef.current = offerPeer;
+
+  const acquireCallMedia = async (callType: string) => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Audio/video calls require a supported browser and a secure connection (HTTPS or localhost).');
+    }
+    return navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: callType !== 'AUDIO',
+    });
+  };
+
   const createConversation = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
@@ -338,8 +636,10 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
           kind: createKind,
           title,
           description: newDescription,
-          visibility: createKind === 'FORUM' ? 'PUBLIC' : 'PRIVATE',
+          visibility: createKind === 'FORUM' ? 'PUBLIC' : newVisibility,
           memberIds: selectedUsers.map((person) => person.id),
+          metadata: { groupType: newGroupType },
+          courseCode: newCourseCode.trim() || undefined,
         }),
       });
       await loadBootstrap();
@@ -349,6 +649,8 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
       setSelectedUsers([]);
       setNewTitle('');
       setNewDescription('');
+      setNewCourseCode('');
+      setNewVisibility('PRIVATE');
       setNotice(createKind === 'FORUM' ? 'Discussion topic created.' : 'Conversation created. Invitees can accept their invitation.');
     } catch (createError) {
       setErrorText(createError instanceof Error ? createError.message : 'Unable to create conversation.');
@@ -391,11 +693,13 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
             body: draft.trim(),
             replyToId: replyTo?.id,
             forwardedFromId: forwardMessage?.id,
+            messageType: announcementMode ? 'ANNOUNCEMENT' : 'TEXT',
             attachmentIds: uploaded.map((file) => file.id),
           }),
         });
         setReplyTo(null);
         setForwardMessage(null);
+        setAnnouncementMode(false);
       }
       setDraft('');
       setShareFiles([]);
@@ -415,25 +719,37 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
 
   const createCall = async (callType: 'AUDIO' | 'VIDEO' | 'MEETING', room = activeRoom) => {
     if (!room) return;
+    let media: MediaStream | null = null;
     try {
+      media = await acquireCallMedia(callType);
       const call = await api<{ id: string; joinUrl: string }>(
         `/api/college-connect/conversations/${room.id}/calls`,
         { method: 'POST', body: JSON.stringify({ callType }) }
       );
+      setLocalStream(media);
+      setActiveCallType(callType);
       setActiveCallId(call.id);
       setNotice(`${callType.toLowerCase()} call started. Share the meeting link with participants.`);
       await loadAuxiliary();
       window.history.replaceState({}, '', call.joinUrl);
     } catch (callError) {
+      media?.getTracks().forEach((track) => track.stop());
       setErrorText(callError instanceof Error ? callError.message : 'Unable to start a call.');
     }
   };
 
   const joinCall = async (callId: string) => {
+    let media: MediaStream | null = null;
     try {
+      const callType = calls.find((item) => item.call.id === callId)?.call.callType ?? 'VIDEO';
+      media = await acquireCallMedia(callType);
       await api(`/api/college-connect/calls/${callId}/join`, { method: 'POST', body: '{}' });
+      setLocalStream(media);
+      setActiveCallType(callType);
       setActiveCallId(callId);
+      await loadAuxiliary();
     } catch (callError) {
+      media?.getTracks().forEach((track) => track.stop());
       setErrorText(callError instanceof Error ? callError.message : 'Unable to join call.');
     }
   };
@@ -442,8 +758,21 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
     if (!activeCallId) return;
     try {
       await api(`/api/college-connect/calls/${activeCallId}/leave`, { method: 'POST', body: '{}' });
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'call:leave', callId: activeCallId }));
+      }
+      peerConnectionsRef.current.forEach((peer) => peer.close());
+      peerConnectionsRef.current.clear();
+      pendingIceRef.current.clear();
+      localStreamRef.current?.getTracks().forEach((track) => track.stop());
+      localStreamRef.current = null;
+      setLocalStream(null);
+      setRemoteParticipants([]);
       setActiveCallId(null);
+      setMicrophoneEnabled(true);
+      setCameraEnabled(true);
       await loadAuxiliary();
+      window.history.replaceState({}, '', window.location.pathname);
       setNotice('You left the meeting.');
     } catch (callError) {
       setErrorText(callError instanceof Error ? callError.message : 'Unable to leave call.');
@@ -475,6 +804,95 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
       setNotice('Membership request sent to the group administrators.');
     } catch (joinError) {
       setErrorText(joinError instanceof Error ? joinError.message : 'Unable to request access.');
+    }
+  };
+
+  const acceptInvitation = async (invitation: Invitation) => {
+    try {
+      await api(`/api/college-connect/invitations/${invitation.request.id}/accept`, {
+        method: 'POST',
+        body: '{}',
+      });
+      await Promise.all([loadBootstrap(), loadAuxiliary()]);
+      setNotice(`Joined ${invitation.conversation.title}.`);
+    } catch (invitationError) {
+      setErrorText(invitationError instanceof Error ? invitationError.message : 'Unable to accept invitation.');
+    }
+  };
+
+  const decideMembershipRequest = async (request: MembershipRequest, decision: 'APPROVE' | 'REJECT') => {
+    try {
+      await api(`/api/college-connect/membership-requests/${request.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision }),
+      });
+      setMembershipRequests((items) => items.filter((item) => item.id !== request.id));
+      await loadBootstrap();
+      setNotice(decision === 'APPROVE' ? `${request.fullName} joined the group.` : 'Membership request declined.');
+    } catch (requestError) {
+      setErrorText(requestError instanceof Error ? requestError.message : 'Unable to update membership request.');
+    }
+  };
+
+  const inviteSelectedUsers = async () => {
+    if (!activeRoom || !selectedUsers.length) return;
+    try {
+      await api(`/api/college-connect/conversations/${activeRoom.id}/invitations`, {
+        method: 'POST',
+        body: JSON.stringify({ userIds: selectedUsers.map((person) => person.id) }),
+      });
+      setSelectedUsers([]);
+      setUserQuery('');
+      setShowInvite(false);
+      await loadBootstrap();
+      setNotice('Invitation sent.');
+    } catch (inviteError) {
+      setErrorText(inviteError instanceof Error ? inviteError.message : 'Unable to invite members.');
+    }
+  };
+
+  const updateMemberRole = async (member: ConnectUser) => {
+    if (!activeRoom) return;
+    const role = member.membershipRole === 'ADMIN' ? 'MEMBER' : 'ADMIN';
+    try {
+      await api(`/api/college-connect/conversations/${activeRoom.id}/members/${member.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      });
+      await loadBootstrap();
+    } catch (memberError) {
+      setErrorText(memberError instanceof Error ? memberError.message : 'Unable to update member role.');
+    }
+  };
+
+  const removeMember = async (member: ConnectUser) => {
+    if (!activeRoom || !window.confirm(`Remove ${member.fullName} from this conversation?`)) return;
+    try {
+      await api(`/api/college-connect/conversations/${activeRoom.id}/members/${member.id}`, { method: 'DELETE' });
+      await loadBootstrap();
+    } catch (memberError) {
+      setErrorText(memberError instanceof Error ? memberError.message : 'Unable to remove member.');
+    }
+  };
+
+  const deleteMessage = async (message: ConnectMessage) => {
+    try {
+      await api(`/api/college-connect/messages/${message.id}`, { method: 'DELETE' });
+      if (activeRoomId) await loadMessages(activeRoomId, historyQuery);
+    } catch (deleteError) {
+      setErrorText(deleteError instanceof Error ? deleteError.message : 'Unable to delete message.');
+    }
+  };
+
+  const toggleMessagePin = async (message: ConnectMessage) => {
+    try {
+      await api(`/api/college-connect/messages/${message.id}/pin`, {
+        method: 'PATCH',
+        body: JSON.stringify({ pinned: !message.pinnedAt }),
+      });
+      if (activeRoomId) await loadMessages(activeRoomId, historyQuery);
+    } catch (pinError) {
+      setErrorText(pinError instanceof Error ? pinError.message : 'Unable to pin message.');
     }
   };
 
@@ -588,7 +1006,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
           <div className="space-y-3 border-b border-slate-100 p-3 dark:border-slate-800">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">{sectionLabels.find((item) => item.id === section)?.label}</h2>
-              <button type="button" onClick={() => { setCreateKind(section === 'forum' ? 'FORUM' : 'GROUP'); setShowCreate(true); }} aria-label="Create new" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Plus size={16} /></button>
+              {section !== 'archived' && <button type="button" onClick={() => { setCreateKind(section === 'forum' ? 'FORUM' : 'GROUP'); setShowCreate(true); }} aria-label="Create new" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Plus size={16} /></button>}
             </div>
             <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
               <Search size={14} className="text-slate-400" />
@@ -616,14 +1034,15 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
               </div>
             ) : section === 'files' ? (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {conversations.flatMap((room) => messages.filter((message) => message.conversationId === room.id).flatMap((message) => message.attachments.map((file) => ({ file, room, message })))).map(({ file, room, message }) => {
-                  const Icon = fileIcon(file.mimeType);
-                  return <button key={file.id} type="button" onClick={() => { setActiveRoomId(room.id); void downloadAttachment(file); }} className="flex w-full items-center gap-3 p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-900"><Icon size={18} className="text-blue-600" /><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-slate-900 dark:text-white">{file.fileName}</strong><span className="text-[10px] text-slate-500">{room.title} · {message.createdAt.slice(0, 10)}</span></span><ArrowDownToLine size={15} className="text-slate-400" /></button>;
+                {sharedFiles.map(({ attachment, conversation }) => {
+                  const Icon = fileIcon(attachment.mimeType);
+                  return <button key={attachment.id} type="button" onClick={() => void downloadAttachment(attachment)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-900"><Icon size={18} className="text-blue-600" /><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-slate-900 dark:text-white">{attachment.fileName}</strong><span className="text-[10px] text-slate-500">{conversation.title} · {attachment.createdAt.slice(0, 10)}</span></span><ArrowDownToLine size={15} className="text-slate-400" /></button>;
                 })}
-                <p className="p-4 text-[10px] text-slate-400">Shared files are shown after their conversation is opened.</p>
+                {!sharedFiles.length && <p className="p-4 text-xs text-slate-500">No shared files in your conversations yet.</p>}
               </div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {section !== 'forum' && invitations.length > 0 && <div className="border-b border-amber-100 bg-amber-50/70 p-3 dark:border-amber-950 dark:bg-amber-950/20"><p className="mb-2 text-[10px] font-bold text-amber-900 dark:text-amber-200">Group invitations ({invitations.length})</p>{invitations.slice(0, 3).map((invitation) => <div key={invitation.request.id} className="mb-2 flex items-center gap-2 last:mb-0"><span className="min-w-0 flex-1 truncate text-[10px] text-amber-900 dark:text-amber-100">{invitation.conversation.title}</span><button type="button" onClick={() => void acceptInvitation(invitation)} className="rounded-md bg-amber-600 px-2 py-1 text-[9px] font-bold text-white">Accept</button></div>)}</div>}
                 {visibleConversations.map((room) => {
                   const isActive = room.id === activeRoomId;
                   return (
@@ -643,8 +1062,8 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
           </div>
         </section>
 
-        <section className={`${activeRoom ? 'flex' : 'hidden lg:flex'} min-w-0 flex-col`}>
-          {activeRoom ? (
+        <section className={`${activeRoom ? 'flex' : 'hidden lg:flex'} relative min-w-0 flex-col ${activeRoom && showInfo ? 'lg:pr-64' : ''}`}>
+          {activeRoom ? activeRoom.isMember ? (
             <>
               <header className="flex items-center gap-3 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-5">
                 <button type="button" aria-label="Back to conversations" onClick={() => setActiveRoomId(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden"><ChevronLeft size={18} /></button>
@@ -658,13 +1077,21 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
                 <button type="button" onClick={() => void togglePreference(activeRoom, 'starred', !activeRoom.membership?.starredAt)} title="Star conversation" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Star size={16} className={activeRoom.membership?.starredAt ? 'fill-amber-400 text-amber-400' : ''} /></button>
               </header>
 
-              {activeCallId && <div className="flex items-center justify-between gap-3 border-b border-blue-100 bg-blue-50 px-4 py-2 dark:border-blue-900 dark:bg-blue-950/40"><p className="text-xs text-blue-900 dark:text-blue-200">Call room active · share the link with your participants</p><button type="button" onClick={() => void leaveCall()} className="rounded-lg bg-red-600 px-3 py-1.5 text-[10px] font-bold text-white">Leave call</button></div>}
+              {activeCallId && <div className="border-b border-blue-100 bg-blue-50 px-4 py-3 dark:border-blue-900 dark:bg-blue-950/40">
+                <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-blue-900 dark:text-blue-200">{activeCallType === 'AUDIO' ? 'Audio call' : 'Video meeting'} · {remoteParticipants.length + 1} participant(s)</p><div className="flex items-center gap-2"><button type="button" onClick={() => { localStream?.getAudioTracks().forEach((track) => { track.enabled = !track.enabled; setMicrophoneEnabled(track.enabled); }); }} className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-blue-800 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-200">{microphoneEnabled ? 'Mute mic' : 'Unmute mic'}</button>{activeCallType !== 'AUDIO' && <button type="button" onClick={() => { localStream?.getVideoTracks().forEach((track) => { track.enabled = !track.enabled; setCameraEnabled(track.enabled); }); }} className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-blue-800 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-200">{cameraEnabled ? 'Turn camera off' : 'Turn camera on'}</button>}<button type="button" onClick={() => void leaveCall()} className="rounded-lg bg-red-600 px-3 py-1.5 text-[10px] font-bold text-white">Leave call</button></div></div>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {activeCallType !== 'AUDIO' && <div className="relative aspect-video overflow-hidden rounded-xl bg-slate-900"><video ref={localVideoRef} autoPlay muted playsInline className="h-full w-full object-cover" /><span className="absolute bottom-1 left-2 text-[9px] text-white">You</span></div>}
+                  {remoteParticipants.map((participant) => <div key={participant.userId} className="relative aspect-video overflow-hidden rounded-xl bg-slate-900"><video autoPlay playsInline ref={(element) => { if (element && element.srcObject !== participant.stream) element.srcObject = participant.stream; }} className={`h-full w-full object-cover ${activeCallType === 'AUDIO' ? 'hidden' : ''}`} /><audio autoPlay ref={(element) => { if (element && element.srcObject !== participant.stream) element.srcObject = participant.stream; }} /><span className="absolute bottom-1 left-2 text-[9px] text-white">{participant.userName}</span></div>)}
+                  {remoteParticipants.length === 0 && <p className="self-center text-[10px] text-blue-700 dark:text-blue-300">Waiting for others to join…</p>}
+                </div>
+                <p className="mt-2 text-[9px] text-blue-700/80 dark:text-blue-300/80">Peer-to-peer media is used. Network restrictions may require an institution-provided STUN/TURN relay.</p>
+              </div>}
 
               <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2 dark:border-slate-800">
                 <Search size={13} className="text-slate-400" /><input value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder="Search conversation history..." aria-label="Search conversation history" className="min-w-0 flex-1 bg-transparent text-[11px] outline-none dark:text-slate-100" />
                 <button type="button" title="Pin conversation" onClick={() => void togglePreference(activeRoom, 'pinned', !activeRoom.membership?.pinnedAt)} className="rounded p-1 text-slate-500 hover:text-blue-600"><Pin size={14} /></button>
                 <button type="button" title="Mute conversation" onClick={() => void togglePreference(activeRoom, 'muted', !activeRoom.membership?.mutedUntil)} className="rounded p-1 text-slate-500 hover:text-blue-600"><Bell size={14} /></button>
-                <button type="button" title="Archive conversation" onClick={() => void togglePreference(activeRoom, 'archived', true)} className="rounded p-1 text-slate-500 hover:text-blue-600"><Archive size={14} /></button>
+                <button type="button" title={activeRoom.membership?.archivedAt ? 'Restore conversation' : 'Archive conversation'} onClick={() => void togglePreference(activeRoom, 'archived', !activeRoom.membership?.archivedAt)} className="rounded p-1 text-slate-500 hover:text-blue-600"><Archive size={14} /></button>
               </div>
 
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#F8FAFC] px-3 py-4 dark:bg-slate-950 sm:px-5">
@@ -673,7 +1100,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
                   const previous = messages[index - 1];
                   const beginsGroup = !previous || previous.senderUserId !== message.senderUserId;
                   return (
-                    <div key={message.id} className={`group mb-2 flex ${own ? 'justify-end' : 'justify-start'}`}>
+                    <div key={message.id} className={`group relative mb-2 flex ${own ? 'justify-end' : 'justify-start'}`}>
                       {!own && beginsGroup && <span className="mr-2 mt-4 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-200 text-[9px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{initials(message.sender.senderName)}</span>}
                       {!own && !beginsGroup && <span className="mr-2 w-7 shrink-0" />}
                       <article className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 shadow-sm sm:max-w-[75%] ${own ? 'rounded-br-md bg-[#1769AA] text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100'}`}>
@@ -691,13 +1118,16 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
                           {message.editedAt && <span>edited</span>}
                           {message.pinnedAt && <Pin size={10} />}
                           <time>{formatTime(message.createdAt)}</time>
-                          {own && <CheckCheck size={12} />}
+                          {own && (message.readByOthers ? <CheckCheck size={12} /> : <Check size={12} />)}
                         </footer>
                       </article>
                       <div className={`invisible absolute mt-2 flex -translate-y-full gap-0.5 rounded-lg border border-slate-200 bg-white p-1 shadow group-hover:visible dark:border-slate-700 dark:bg-slate-900 ${own ? 'mr-2' : 'ml-9'}`}>
-                        <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditMessage(null); }} className="rounded p-1 text-slate-500 hover:bg-slate-100"><MessageCircle size={12} /></button>
+                        <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditMessage(null); setForwardMessage(null); }} className="rounded p-1 text-slate-500 hover:bg-slate-100"><MessageCircle size={12} /></button>
                         <button type="button" title="React" onClick={() => void reactToMessage(message, '👍')} className="rounded p-1 text-slate-500 hover:bg-slate-100"><Smile size={12} /></button>
-                        {own && <button type="button" title="Edit" onClick={() => { setEditMessage(message); setDraft(message.body); }} className="rounded p-1 text-slate-500 hover:bg-slate-100"><MoreHorizontal size={12} /></button>}
+                        <button type="button" title="Forward" onClick={() => { setForwardMessage(message); setReplyTo(null); setDraft(message.body); }} className="rounded p-1 text-slate-500 hover:bg-slate-100"><Forward size={12} /></button>
+                        {(activeRoom.membership?.role === 'OWNER' || activeRoom.membership?.role === 'ADMIN') && <button type="button" title={message.pinnedAt ? 'Unpin message' : 'Pin message'} onClick={() => void toggleMessagePin(message)} className="rounded p-1 text-slate-500 hover:bg-slate-100"><Pin size={12} /></button>}
+                        {own && <button type="button" title="Edit" onClick={() => { setEditMessage(message); setForwardMessage(null); setReplyTo(null); setDraft(message.body); }} className="rounded p-1 text-slate-500 hover:bg-slate-100"><MoreHorizontal size={12} /></button>}
+                        {(own || activeRoom.membership?.role === 'OWNER' || activeRoom.membership?.role === 'ADMIN') && <button type="button" title="Delete message" onClick={() => { if (window.confirm('Delete this message for everyone in the conversation?')) void deleteMessage(message); }} className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-600"><X size={12} /></button>}
                       </div>
                     </div>
                   );
@@ -710,27 +1140,60 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
 
               <form onSubmit={sendMessage} className="border-t border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4">
                 {replyTo && <div className="mb-2 flex items-center justify-between rounded-lg bg-blue-50 px-3 py-2 text-[10px] text-blue-800 dark:bg-blue-950/40 dark:text-blue-200"><span>Replying to {replyTo.sender.senderName}: {replyTo.body.slice(0, 90)}</span><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={14} /></button></div>}
+                {forwardMessage && <div className="mb-2 flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2 text-[10px] text-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>Forwarding a message</span><button type="button" onClick={() => { setForwardMessage(null); setDraft(''); }} aria-label="Cancel forward"><X size={14} /></button></div>}
                 {editMessage && <div className="mb-2 flex items-center justify-between text-[10px] text-amber-700 dark:text-amber-300"><span>Editing message</span><button type="button" onClick={() => { setEditMessage(null); setDraft(''); }}><X size={14} /></button></div>}
+                {(activeRoom.membership?.role === 'OWNER' || activeRoom.membership?.role === 'ADMIN') && <label className="mb-2 inline-flex items-center gap-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300"><input type="checkbox" checked={announcementMode} onChange={(event) => setAnnouncementMode(event.target.checked)} /> Post this message as a group announcement</label>}
                 {shareFiles.length > 0 && <div className="mb-2 flex flex-wrap gap-2">{shareFiles.map((file) => <span key={`${file.name}-${file.size}`} className="flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] dark:bg-slate-800">{file.name}<button type="button" onClick={() => setShareFiles((items) => items.filter((item) => item !== file))} aria-label={`Remove ${file.name}`}><X size={11} /></button></span>)}</div>}
                 <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900">
                   <input ref={uploadRef} type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.mp4,.mp3,.wav,.zip,.txt" className="hidden" onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.some((file) => file.size > 20 * 1024 * 1024)) setErrorText('Each attachment must be 20 MB or smaller.'); else setShareFiles((current) => [...current, ...files].slice(0, 10)); event.target.value = ''; }} />
                   <button type="button" title="Attach file" onClick={() => uploadRef.current?.click()} className="rounded-xl p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-800"><Paperclip size={17} /></button>
                   <button type="button" title="Add emoji" onClick={() => setDraft((value) => `${value} 😊`)} className="rounded-xl p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-800"><Smile size={17} /></button>
-                  <textarea rows={1} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Write a message..." aria-label="Write a message" className="max-h-28 min-h-10 flex-1 resize-y bg-transparent px-2 py-2 text-xs outline-none dark:text-white" />
+                  <textarea rows={1} value={draft} onChange={(event) => { setDraft(event.target.value); const socket = wsRef.current; if (activeRoomId && socket?.readyState === WebSocket.OPEN && Date.now() - lastTypingAtRef.current > 900) { socket.send(JSON.stringify({ type: 'typing', conversationId: activeRoomId })); lastTypingAtRef.current = Date.now(); } }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Write a message..." aria-label="Write a message" className="max-h-28 min-h-10 flex-1 resize-y bg-transparent px-2 py-2 text-xs outline-none dark:text-white" />
                   <button type="submit" disabled={sending || (!draft.trim() && !shareFiles.length)} aria-label="Send message" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#1769AA] text-white disabled:opacity-40"><Send size={16} /></button>
                 </div>
                 <p className="mt-1.5 text-right text-[9px] text-slate-400">Enter to send · Shift + Enter for a new line · files up to 20 MB</p>
+                {typingUser && <p className="mt-1 text-[10px] text-slate-500">{typingUser} is typing…</p>}
               </form>
 
-              {showInfo && <aside className="fixed inset-y-0 right-0 z-30 w-72 overflow-y-auto border-l border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-950 lg:static lg:z-auto lg:block lg:w-64 lg:shrink-0 lg:shadow-none">
+              {showInfo && <aside className="fixed inset-y-0 right-0 z-30 w-72 overflow-y-auto border-l border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-950 lg:absolute lg:inset-y-0 lg:right-0 lg:z-10 lg:block lg:w-64 lg:shadow-lg">
                 <div className="mb-4 flex items-center justify-between"><h3 className="text-xs font-bold text-slate-900 dark:text-white">Conversation details</h3><button type="button" onClick={() => setShowInfo(false)} aria-label="Close details" className="rounded p-1 text-slate-500 hover:bg-slate-100 lg:hidden"><X size={15} /></button></div>
                 <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><p className="text-xs font-bold text-slate-800 dark:text-white">{selectedContact(activeRoom)}</p><p className="mt-1 text-[10px] leading-relaxed text-slate-500">{activeRoom.description || 'College Connect academic conversation'}</p>{activeRoom.courseCode && <p className="mt-2 inline-flex items-center gap-1 text-[10px] text-blue-700 dark:text-blue-300"><Hash size={11} />{activeRoom.courseCode}</p>}</div>
+                {['OWNER', 'ADMIN'].includes(activeRoom.membership?.role ?? '') && (
+                  <div className="mt-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h4 className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Membership requests ({membershipRequests.length})</h4>
+                    </div>
+                    {membershipRequests.map((request) => <div key={request.id} className="mb-2 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                      <p className="truncate text-[10px] font-semibold text-slate-800 dark:text-slate-100">{request.fullName}</p>
+                      <p className="text-[9px] text-slate-500">{request.role.replaceAll('_', ' ')}</p>
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" onClick={() => void decideMembershipRequest(request, 'APPROVE')} className="rounded-md bg-emerald-600 px-2 py-1 text-[9px] font-bold text-white">Approve</button>
+                        <button type="button" onClick={() => void decideMembershipRequest(request, 'REJECT')} className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">Decline</button>
+                      </div>
+                    </div>)}
+                    <button type="button" onClick={() => { setShowInvite((open) => !open); setSelectedUsers([]); setUserQuery(''); }} className="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><UserPlus size={12} /> Invite members</button>
+                    {showInvite && <div className="mt-2 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                      <input value={userQuery} onChange={(event) => setUserQuery(event.target.value)} placeholder="Search people to invite..." aria-label="Search people to invite" className="w-full bg-transparent py-1.5 text-[10px] outline-none dark:text-white" />
+                      <div className="max-h-28 overflow-y-auto">{contacts.filter((person) => !selectedUsers.some((selected) => selected.id === person.id)).map((person) => <button key={person.id} type="button" onClick={() => setSelectedUsers((items) => [...items, person])} className="block w-full truncate py-1 text-left text-[10px] text-slate-700 hover:text-blue-700 dark:text-slate-200">{person.fullName}</button>)}</div>
+                      {selectedUsers.length > 0 && <p className="mt-1 text-[9px] text-slate-500">Selected: {selectedUsers.map((person) => person.fullName).join(', ')}</p>}
+                      <button type="button" disabled={!selectedUsers.length} onClick={() => void inviteSelectedUsers()} className="mt-2 w-full rounded-md bg-blue-600 px-2 py-1.5 text-[9px] font-bold text-white disabled:opacity-40">Send invitations</button>
+                    </div>}
+                  </div>
+                )}
                 <h4 className="mb-2 mt-5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Participants ({activeRoom.members.length})</h4>
-                <div className="space-y-2">{activeRoom.members.map((member) => <div key={member.id} className="flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-[9px] font-bold dark:bg-slate-800">{initials(member.fullName)}</span><span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-semibold text-slate-800 dark:text-slate-100">{member.fullName}</span><span className="block truncate text-[9px] text-slate-500">{member.role.replaceAll('_', ' ')}{member.presence === 'ONLINE' ? ' · online' : ''}</span></span></div>)}</div>
+                <div className="space-y-2">{activeRoom.members.map((member) => <div key={member.id} className="flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-[9px] font-bold dark:bg-slate-800">{initials(member.fullName)}</span><span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-semibold text-slate-800 dark:text-slate-100">{member.fullName}</span><span className="block truncate text-[9px] text-slate-500">{member.role.replaceAll('_', ' ')}{member.presence === 'ONLINE' ? ' · online' : ''}{member.membershipRole === 'OWNER' ? ' · owner' : member.membershipRole === 'ADMIN' ? ' · admin' : ''}</span></span>{['OWNER', 'ADMIN'].includes(activeRoom.membership?.role ?? '') && member.id !== currentUserId && member.membershipRole !== 'OWNER' && <div className="flex shrink-0 gap-1"><button type="button" title={member.membershipRole === 'ADMIN' ? 'Make member' : 'Make admin'} onClick={() => void updateMemberRole(member)} className="rounded p-1 text-[9px] text-blue-600 hover:bg-blue-50">{member.membershipRole === 'ADMIN' ? 'Member' : 'Admin'}</button><button type="button" title="Remove member" onClick={() => void removeMember(member)} className="rounded p-1 text-[9px] text-red-600 hover:bg-red-50">Remove</button></div>}</div>)}</div>
                 <h4 className="mb-2 mt-5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Shared media & files</h4>
                 <div className="space-y-1">{messages.flatMap((message) => message.attachments).slice(-8).map((file) => { const Icon = fileIcon(file.mimeType); return <button key={file.id} type="button" onClick={() => void downloadAttachment(file)} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900"><Icon size={13} className="text-blue-600" /><span className="truncate text-[10px] text-slate-700 dark:text-slate-200">{file.fileName}</span></button>; })}</div>
               </aside>}
             </>
+          ) : (
+            <div className="m-auto max-w-md p-8 text-center">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"><CircleHelp size={25} /></span>
+              <h2 className="mt-4 text-base font-bold text-slate-900 dark:text-white">{activeRoom.title}</h2>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">{activeRoom.description || 'Join this academic discussion to ask questions, reply to classmates, and share useful resources.'}</p>
+              <p className="mt-2 text-[10px] text-slate-400">{activeRoom.members.length} participants · {activeRoom.courseCode || 'College discussion'}</p>
+              <button type="button" onClick={() => void requestMembership(activeRoom)} className="mt-5 rounded-xl bg-[#1769AA] px-4 py-2.5 text-xs font-bold text-white">Request to join</button>
+            </div>
           ) : section === 'calls' ? (
             <div className="m-auto max-w-sm p-8 text-center"><Video size={32} className="mx-auto text-blue-600" /><h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Calls & meetings</h2><p className="mt-2 text-xs leading-relaxed text-slate-500">Open a direct or group conversation to start an audio call, video call, or class meeting.</p></div>
           ) : section === 'notifications' ? (
@@ -745,10 +1208,13 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
 
       {showCreate && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}>
         <form onSubmit={createConversation} className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
-          <div className="flex items-start justify-between gap-3"><div><h2 className="text-base font-bold text-slate-900 dark:text-white">{createKind === 'DIRECT' ? 'New private message' : createKind === 'FORUM' ? 'Start a discussion' : 'Create a group'}</h2><p className="mt-1 text-[11px] text-slate-500">Connect students, lecturers, and academic teams.</p></div><button type="button" onClick={() => setShowCreate(false)} aria-label="Close" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={16} /></button></div>
+          <div className="flex items-start justify-between gap-3"><div><h2 className="text-base font-bold text-slate-900 dark:text-white">{createKind === 'DIRECT' ? 'New private message' : createKind === 'FORUM' ? 'Start a discussion' : createKind === 'ANNOUNCEMENT' ? 'Create an announcement room' : 'Create a group'}</h2><p className="mt-1 text-[11px] text-slate-500">Connect students, lecturers, and academic teams.</p></div><button type="button" onClick={() => setShowCreate(false)} aria-label="Close" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={16} /></button></div>
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Conversation type<select value={createKind} onChange={(event) => { setCreateKind(event.target.value as typeof createKind); setSelectedUsers([]); }} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="DIRECT">Private message</option><option value="GROUP">Group chat</option><option value="ANNOUNCEMENT">Announcement room</option><option value="FORUM">Public discussion topic</option></select></label>
           {createKind !== 'DIRECT' && <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Title<input required value={newTitle} onChange={(event) => setNewTitle(event.target.value)} maxLength={120} placeholder={createKind === 'FORUM' ? 'e.g. How do I prepare for the database exam?' : 'e.g. CSC 301 Study Group'} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>}
           {createKind !== 'DIRECT' && <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Description<input value={newDescription} onChange={(event) => setNewDescription(event.target.value)} maxLength={1000} placeholder="What is this conversation for?" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>}
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{createKind === 'FORUM' ? 'Invite participants (optional)' : 'Add students or lecturers'}<div className="mt-1.5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-800"><Search size={14} className="text-slate-400" /><input value={userQuery} onChange={(event) => setUserQuery(event.target.value)} placeholder="Search name, registration no., department..." className="min-w-0 flex-1 bg-transparent py-2.5 text-xs outline-none dark:text-white" /></div></label>
+          {['GROUP', 'ANNOUNCEMENT'].includes(createKind) && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Group category<select value={newGroupType} onChange={(event) => setNewGroupType(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="CLASS">Class</option><option value="DEPARTMENT">Department</option><option value="COURSE">Course</option><option value="ASSIGNMENT">Assignment</option><option value="PROJECT">Project</option><option value="STUDY">Study group</option></select></label><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Course code (optional)<input value={newCourseCode} onChange={(event) => setNewCourseCode(event.target.value)} maxLength={80} placeholder="e.g. CSC 301" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label></div>}
+          {createKind === 'GROUP' && <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Group access<select value={newVisibility} onChange={(event) => setNewVisibility(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="PRIVATE">Private · invitation only</option><option value="PUBLIC">Public · membership request</option></select></label>}
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{createKind === 'DIRECT' ? 'Person' : createKind === 'FORUM' ? 'Participants (optional)' : 'Add students or lecturers'}<div className="mt-1.5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-800"><Search size={14} className="text-slate-400" /><input value={userQuery} onChange={(event) => setUserQuery(event.target.value)} placeholder="Search name, registration no., department..." className="min-w-0 flex-1 bg-transparent py-2.5 text-xs outline-none dark:text-white" /></div></label>
           {selectedUsers.length > 0 && <div className="flex flex-wrap gap-1.5">{selectedUsers.map((person) => <button key={person.id} type="button" onClick={() => setSelectedUsers((items) => items.filter((item) => item.id !== person.id))} className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">{person.fullName} <X size={10} className="inline" /></button>)}</div>}
           {contacts.length > 0 && <div className="max-h-40 overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">{contacts.filter((person) => !selectedUsers.some((item) => item.id === person.id)).map((person) => <button key={person.id} type="button" onClick={() => { setSelectedUsers((items) => createKind === 'DIRECT' ? [person] : [...items, person]); setUserQuery(''); }} className="flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800"><span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-[9px] font-bold dark:bg-slate-800">{initials(person.fullName)}</span><span className="min-w-0 flex-1"><strong className="block truncate text-[11px] text-slate-800 dark:text-white">{person.fullName}</strong><small className="text-[9px] text-slate-500">{person.role.replaceAll('_', ' ')}{person.department ? ` · ${person.department}` : ''}{person.registrationNumber ? ` · ${person.registrationNumber}` : ''}</small></span><Plus size={14} className="text-blue-600" /></button>)}</div>}
           <div className="flex items-center justify-end gap-2 pt-1"><button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-200">Cancel</button><button type="submit" className="rounded-xl bg-[#1769AA] px-4 py-2.5 text-xs font-bold text-white">Create</button></div>

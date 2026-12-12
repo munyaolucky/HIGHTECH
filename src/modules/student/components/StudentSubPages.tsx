@@ -434,6 +434,10 @@ const SECTION_META: Record<
     title: 'Student Support, Hostels & Welfare',
     subtitle: 'Helpdesk tickets, lecturer inquiries, hostel applications, and counselling',
   },
+  'college-connect': {
+    title: 'College Connect',
+    subtitle: 'Private messages, academic groups, shared materials, and discussions',
+  },
   notifications: {
     title: 'Notifications Center',
     subtitle: 'Academic alerts, financial receipts, and security updates',
