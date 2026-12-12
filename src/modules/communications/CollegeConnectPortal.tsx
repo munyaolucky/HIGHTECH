@@ -789,6 +789,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
         method: 'PATCH',
         body: JSON.stringify({ [key]: value }),
       });
+      if (key === 'archived') setSection(value ? 'archived' : 'chats');
       await loadBootstrap();
     } catch (preferenceError) {
       setErrorText(preferenceError instanceof Error ? preferenceError.message : 'Unable to update conversation.');
@@ -872,6 +873,19 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
       await loadBootstrap();
     } catch (memberError) {
       setErrorText(memberError instanceof Error ? memberError.message : 'Unable to remove member.');
+    }
+  };
+
+  const leaveConversation = async () => {
+    if (!activeRoom || !window.confirm(`Leave ${activeRoom.title}?`)) return;
+    try {
+      await api(`/api/college-connect/conversations/${activeRoom.id}/members/${currentUserId}`, { method: 'DELETE' });
+      setActiveRoomId(null);
+      setSection('chats');
+      await loadBootstrap();
+      setNotice(`You left ${activeRoom.title}.`);
+    } catch (leaveError) {
+      setErrorText(leaveError instanceof Error ? leaveError.message : 'Unable to leave conversation.');
     }
   };
 
@@ -1182,6 +1196,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
                 )}
                 <h4 className="mb-2 mt-5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Participants ({activeRoom.members.length})</h4>
                 <div className="space-y-2">{activeRoom.members.map((member) => <div key={member.id} className="flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-[9px] font-bold dark:bg-slate-800">{initials(member.fullName)}</span><span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-semibold text-slate-800 dark:text-slate-100">{member.fullName}</span><span className="block truncate text-[9px] text-slate-500">{member.role.replaceAll('_', ' ')}{member.presence === 'ONLINE' ? ' · online' : ''}{member.membershipRole === 'OWNER' ? ' · owner' : member.membershipRole === 'ADMIN' ? ' · admin' : ''}</span></span>{['OWNER', 'ADMIN'].includes(activeRoom.membership?.role ?? '') && member.id !== currentUserId && member.membershipRole !== 'OWNER' && <div className="flex shrink-0 gap-1"><button type="button" title={member.membershipRole === 'ADMIN' ? 'Make member' : 'Make admin'} onClick={() => void updateMemberRole(member)} className="rounded p-1 text-[9px] text-blue-600 hover:bg-blue-50">{member.membershipRole === 'ADMIN' ? 'Member' : 'Admin'}</button><button type="button" title="Remove member" onClick={() => void removeMember(member)} className="rounded p-1 text-[9px] text-red-600 hover:bg-red-50">Remove</button></div>}</div>)}</div>
+                {activeRoom.membership?.role !== 'OWNER' && <button type="button" onClick={() => void leaveConversation()} className="mt-4 rounded-lg border border-red-200 px-3 py-2 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300">Leave conversation</button>}
                 <h4 className="mb-2 mt-5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Shared media & files</h4>
                 <div className="space-y-1">{messages.flatMap((message) => message.attachments).slice(-8).map((file) => { const Icon = fileIcon(file.mimeType); return <button key={file.id} type="button" onClick={() => void downloadAttachment(file)} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900"><Icon size={13} className="text-blue-600" /><span className="truncate text-[10px] text-slate-700 dark:text-slate-200">{file.fileName}</span></button>; })}</div>
               </aside>}
