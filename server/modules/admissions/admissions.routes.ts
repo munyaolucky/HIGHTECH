@@ -62,6 +62,10 @@ export function evaluateAdmissionsScreening(
   if (gradeIndex < 0) {
     return { eligible: false, recommendedStatus: 'INELIGIBLE', minimumGradeRequired: minimum };
   }
+  if (input.category === 'MATURE_ENTRY' && gradeIndex === minimumIndex) {
+    return { eligible: true, recommendedStatus: 'CONDITIONAL', minimumGradeRequired: minimum };
+  }
+
   if (gradeIndex <= minimumIndex) {
     return { eligible: true, recommendedStatus: 'ELIGIBLE', minimumGradeRequired: minimum };
   }
@@ -282,6 +286,200 @@ router.post('/apply', async (req, res) => {
     });
   }
 });
+
+router.post('/draft', async (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const created = await createApplicationFromBody(body, 'DRAFT');
+    const store = getDb();
+    const record = store.admissionApplications.find((a) => a.id === created.id) ?? created;
+    record.category = String(body.category ?? '').trim() || undefined;
+    record.draftToken = crypto.randomBytes(24).toString('hex');
+    record.updatedAt = new Date().toISOString();
+    saveDb(store);
+    res.status(201).json({ success: true, data: record });
+  } catch (err) {
+    const status = (err as { statusCode?: number })?.statusCode ?? 400;
+    res.status(status).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save draft application.',
+    });
+  }
+});
+
+router.get('/draft', (req, res) => {
+  const ref = typeof req.query.ref === 'string' ? req.query.ref.trim() : '';
+  const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+  const store = getDb();
+  const record = store.admissionApplications.find(
+    (a) => a.applicationNumber.toLowerCase() === ref.toLowerCase() && a.status === 'DRAFT'
+  );
+  const expected = record?.draftToken ?? '';
+  const tokenMatches =
+    Boolean(expected) &&
+    expected.length === token.length &&
+    crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(token));
+  if (!record || !tokenMatches) {
+    res.status(404).json({ success: false, error: 'Draft application not found.' });
+    return;
+  }
+  res.json({ success: true, data: record });
+});
+
+router.get('/public/track', (req, res) => {
+  const ref = typeof req.query.ref === 'string' ? req.query.ref.trim() : '';
+  const identifier = typeof req.query.identifier === 'string' ? req.query.identifier.trim() : '';
+  const store = getDb();
+  const record = store.admissionApplications.find(
+    (a) => a.applicationNumber.toLowerCase() === ref.toLowerCase()
+  );
+  const idLower = identifier.toLowerCase();
+  const idDigits = identifier.replace(/\D/g, '');
+  const matches =
+    Boolean(record) &&
+    (record!.email.toLowerCase() === idLower ||
+      record!.nationalIdOrIndex.toLowerCase() === idLower ||
+      (idDigits.length >= 9 && record!.phone.replace(/\D/g, '').endsWith(idDigits)));
+  if (!record || !matches) {
+    res.status(404).json({ success: false, error: 'Application not found for the supplied credentials.' });
+    return;
+  }
+  res.json({
+    success: true,
+    data: {
+      id: record.id,
+      applicationNumber: record.applicationNumber,
+      applicantName: record.applicantName,
+      email: record.email,
+      phone: record.phone,
+      programmeName: record.programmeName,
+      campusName: record.campusName,
+      intakeName: record.intakeName,
+      category: record.category ?? null,
+      meanGrade: record.meanGrade,
+      status: record.status,
+      offerLetterRef: record.offerLetterRef ?? null,
+      offerExpiresAt: record.offerExpiresAt ?? null,
+      submittedAt: record.submittedAt,
+      updatedAt: record.updatedAt,
+      feeVerification: record.feeVerification ?? null,
+    },
+  });
+});
+
+router.get('/public/verify-offer/:ref', (req, res) => {
+  const ref = req.params.ref.trim();
+  const store = getDb();
+  const record = store.admissionApplications.find((a) => a.offerLetterRef === ref);
+  const notExpired =
+    !record?.offerExpiresAt || new Date(record.offerExpiresAt).getTime() > Date.now();
+  const valid = Boolean(record && record.status === 'OFFER_SENT' && notExpired);
+  res.json({
+    success: true,
+    data: {
+      valid,
+      offerLetterRef: ref,
+      applicationNumber: record?.applicationNumber ?? null,
+      applicantName: record?.applicantName ?? null,
+      programmeName: record?.programmeName ?? null,
+      campusName: record?.campusName ?? null,
+      intakeName: record?.intakeName ?? null,
+      status: record?.status ?? null,
+      offerExpiresAt: record?.offerExpiresAt ?? null,
+    },
+  });
+});
+
+const FEE_VERIFICATION_STATUSES = new Set(['PAID', 'WAIVED', 'PENDING', 'FAILED', 'PARTIAL']);
+
+router.post(
+  '/:id/fee-verification',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
+  async (req, res) => {
+    const statusRaw = String(req.body?.status ?? '').trim().toUpperCase();
+    if (!FEE_VERIFICATION_STATUSES.has(statusRaw)) {
+      res.status(400).json({
+        success: false,
+        error: 'Fee verification status must be one of PAID, WAIVED, PENDING, FAILED, PARTIAL.',
+      });
+      return;
+    }
+    const store = getDb();
+    const record = store.admissionApplications.find((a) => a.id === req.params.id);
+    if (!record) {
+      res.status(404).json({ success: false, error: 'Admission application not found.' });
+      return;
+    }
+    const status = statusRaw as NonNullable<AdmissionApplicationRecord['feeVerification']>['status'];
+    record.feeVerification = {
+      status,
+      blocking: status !== 'PAID' && status !== 'WAIVED',
+      amountKes:
+        req.body?.amountKes === undefined || req.body?.amountKes === null
+          ? null
+          : Number(req.body.amountKes),
+      reference: req.body?.reference ? String(req.body.reference) : null,
+      note: req.body?.note ? String(req.body.note) : null,
+      verifiedByName: req.staffUser?.fullName ?? null,
+      verifiedAt: new Date().toISOString(),
+    };
+    record.updatedAt = new Date().toISOString();
+    saveDb(store);
+    res.json({ success: true, data: record });
+  }
+);
+
+router.get(
+  '/reports/export.csv',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.STUDENTS_VIEW),
+  (req, res) => {
+    const store = getDb();
+    const headers = [
+      'Application Number',
+      'Applicant Name',
+      'Email',
+      'Phone',
+      'National ID / Index',
+      'Programme',
+      'Campus',
+      'Intake',
+      'Category',
+      'Mean Grade',
+      'Status',
+      'Fee Verification',
+      'Submitted At',
+    ];
+    const lines = [headers.map(csvCell).join(',')];
+    for (const app of store.admissionApplications) {
+      lines.push(
+        [
+          app.applicationNumber,
+          app.applicantName,
+          app.email,
+          app.phone,
+          app.nationalIdOrIndex,
+          app.programmeName,
+          app.campusName,
+          app.intakeName,
+          app.category ?? '',
+          app.meanGrade,
+          app.status,
+          app.feeVerification?.status ?? '',
+          app.submittedAt,
+        ]
+          .map(csvCell)
+          .join(',')
+      );
+    }
+    res
+      .status(200)
+      .set('Content-Type', 'text/csv; charset=utf-8')
+      .set('Content-Disposition', 'attachment; filename="admissions-applications.csv"')
+      .send(lines.join('\r\n'));
+  }
+);
 
 // Authenticated Staff Admissions Queue
 router.get(

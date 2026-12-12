@@ -181,6 +181,16 @@ export interface AdmissionApplicationRecord {
   studyMode: string;
   meanGrade: string;
   status: AdmissionWorkflowStatus;
+  draftToken?: string | null;
+  feeVerification?: {
+    status: 'PAID' | 'WAIVED' | 'PENDING' | 'FAILED' | 'PARTIAL';
+    blocking: boolean;
+    amountKes?: number | null;
+    reference?: string | null;
+    note?: string | null;
+    verifiedByName?: string | null;
+    verifiedAt?: string | null;
+  } | null;
   missingDocumentsNote?: string | null;
   documents: { name: string; status: 'VERIFIED' | 'PENDING' | 'MISSING' }[];
   offerLetterRef?: string | null;
