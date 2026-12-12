@@ -197,6 +197,24 @@ test('secureExamService enforces server deadlines, student ownership, and invali
   assert.equal(submittedSecond.answers.length, 2);
 });
 
+test('secure exam catalog and session start enforce the student course assignment', () => {
+  const allowed = secureExamService.listAvailableExamsForStudent('stu-001', ['ICT 204']);
+  assert.ok(allowed.length > 0);
+  assert.ok(allowed.every((exam) => exam.unitCode === 'ICT 204'));
+  assert.deepEqual(secureExamService.listAvailableExamsForStudent('stu-001', []), []);
+
+  assert.throws(
+    () => secureExamService.startExamSession({
+      examId: 'sec-exam-csc301',
+      studentId: 'stu-001',
+      studentRegNo: 'HCA/STU/2026/001',
+      studentName: 'Amina Wanjiku',
+      eligibleUnitCodes: ['ICT 204'],
+    }),
+    (err: unknown) => err instanceof SecureExamHttpError && err.statusCode === 403
+  );
+});
+
 test('secureExamService applies graduated policy without disqualifying on first tab switch', () => {
   const session = secureExamService.startExamSession({
     examId: 'sec-exam-csc301',

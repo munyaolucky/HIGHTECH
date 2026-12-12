@@ -616,8 +616,7 @@ export const studentAcademicService = {
 
     const publishedExams = store.secureExamDefinitions.filter((exam) => {
       if (!exam.isPublished) return false;
-      if (unitCodes.size === 0) return true;
-      return unitCodes.has(normalizeCode(exam.unitCode)) || exam.isPublished;
+      return unitCodes.has(normalizeCode(exam.unitCode));
     });
 
     const sessionsByExamId = new Map(

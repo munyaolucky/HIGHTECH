@@ -185,13 +185,19 @@ function expireSessionIfOverdue(session: SecureExamSessionRecord, exam?: SecureE
 }
 
 export const secureExamService = {
-  listAvailableExamsForStudent(studentId: string) {
+  listAvailableExamsForStudent(studentId: string, eligibleUnitCodes?: string[]) {
     const db = getDb();
     this.expireActiveSessions();
     const now = Date.now();
+    const eligibleUnits = eligibleUnitCodes === undefined
+      ? undefined
+      : new Set(eligibleUnitCodes.map((code) => code.replace(/\s+/g, '').toUpperCase()));
 
     return db.secureExamDefinitions
-      .filter((exam) => exam.isPublished)
+      .filter((exam) =>
+        exam.isPublished &&
+        (eligibleUnits === undefined || eligibleUnits.has(exam.unitCode.replace(/\s+/g, '').toUpperCase()))
+      )
       .map((exam) => {
         const mySessions = db.secureExamSessions.filter(
           (s) => s.examId === exam.id && s.studentId === studentId
@@ -228,6 +234,7 @@ export const secureExamService = {
     studentId: string;
     studentRegNo: string;
     studentName: string;
+    eligibleUnitCodes?: string[];
     nowMs?: number;
   }): CandidateExamSessionDto {
     const examId = String(input.examId ?? '').trim();
@@ -242,6 +249,14 @@ export const secureExamService = {
     }
     if (!exam.isPublished) {
       throw new SecureExamHttpError(403, 'Examination is not available.');
+    }
+    if (
+      input.eligibleUnitCodes !== undefined &&
+      !input.eligibleUnitCodes.some((code) =>
+        code.replace(/\s+/g, '').toUpperCase() === exam.unitCode.replace(/\s+/g, '').toUpperCase()
+      )
+    ) {
+      throw new SecureExamHttpError(403, 'This examination is not assigned to one of your eligible courses.');
     }
 
     const nowMs = input.nowMs ?? Date.now();

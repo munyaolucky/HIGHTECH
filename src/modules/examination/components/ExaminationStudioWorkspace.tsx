@@ -77,6 +77,10 @@ export interface StudioExamSummary {
   unitCode: string;
   durationMinutes: number;
   totalMarks: number;
+  passMarks: number;
+  startsAt: string;
+  endsAt: string;
+  maxAttempts: number;
   isPublished: boolean;
   deliveryMode: 'ONLINE' | 'PAPER' | 'HYBRID';
   sourceDocumentName: string | null;
@@ -119,6 +123,12 @@ function triggerDownload(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+function dateTimeInputValue(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify }: Props) {
   const [step, setStep] = useState<'UPLOAD' | 'REVIEW' | 'DELIVER'>('UPLOAD');
   const [examList, setExamList] = useState<StudioExamSummary[]>([]);
@@ -140,6 +150,10 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
   const [unitCode, setUnitCode] = useState('CSC 301');
   const [subject, setSubject] = useState('Computer Science & Software Engineering');
   const [durationMinutes, setDurationMinutes] = useState(90);
+  const [passMarks, setPassMarks] = useState(15);
+  const [maxAttempts, setMaxAttempts] = useState(1);
+  const [startsAt, setStartsAt] = useState(() => dateTimeInputValue(new Date()));
+  const [endsAt, setEndsAt] = useState(() => dateTimeInputValue(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)));
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('HYBRID');
   const [instructionsText, setInstructionsText] = useState(
     'Answer all questions clearly.\nRead each question carefully before submitting.'
@@ -236,6 +250,10 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
         : [];
 
       setQuestions(extractedQuestions);
+      setPassMarks(Math.ceil(extractedQuestions.reduce((total, question) => total + question.marks, 0) / 2));
+      setStartsAt(dateTimeInputValue(new Date()));
+      setEndsAt(dateTimeInputValue(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)));
+      setMaxAttempts(1);
       setEditingExamId(null);
       setIsPublished(false);
       setExamTitle(selectedFile.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
@@ -268,6 +286,10 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
       setUnitCode(exam.unitCode);
       setSubject(exam.subject || exam.unitCode);
       setDurationMinutes(Number(exam.durationMinutes) || 90);
+      setPassMarks(Number(exam.passMarks) || Math.ceil(Number(exam.totalMarks) / 2));
+      setMaxAttempts(Number(exam.maxAttempts) || 1);
+      setStartsAt(dateTimeInputValue(exam.startsAt));
+      setEndsAt(dateTimeInputValue(exam.endsAt));
       setDeliveryMode((exam.deliveryMode as DeliveryMode) || 'HYBRID');
       setSourceDocumentName(exam.sourceDocumentName || '');
       setInstructionsText(Array.isArray(exam.instructions) ? exam.instructions.join('\n') : '');
@@ -387,6 +409,10 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
           subject,
           unitCode,
           durationMinutes: Number(durationMinutes) || 90,
+          passMarks: Number(passMarks) || 0,
+          maxAttempts: Number(maxAttempts) || 1,
+          startsAt: new Date(startsAt).toISOString(),
+          endsAt: new Date(endsAt).toISOString(),
           deliveryMode,
           sourceDocumentName: sourceDocumentName || undefined,
           instructions,
@@ -407,6 +433,27 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
       );
     } catch (err) {
       showMessage('err', err instanceof Error ? err.message : 'Unable to save examination draft.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePublishExam = async () => {
+    if (!editingExamId) return;
+    setSaving(true);
+    setBanner(null);
+    try {
+      const res = await fetch(
+        `/api/exams/supervisor/studio/exams/${encodeURIComponent(editingExamId)}/publish`,
+        { method: 'POST', credentials: 'include' }
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error || `Publish failed (${res.status}).`);
+      setIsPublished(true);
+      await loadExams();
+      showMessage('ok', `Published "${body.data.exam.title}" for its scheduled examination window.`);
+    } catch (publishError) {
+      showMessage('err', publishError instanceof Error ? publishError.message : 'Unable to publish examination.');
     } finally {
       setSaving(false);
     }
@@ -729,6 +776,56 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
                   <option value="PAPER">Printable Paper Only</option>
                 </select>
               </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Pass Marks
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={totalMarks}
+                  value={passMarks}
+                  onChange={(e) => setPassMarks(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Maximum Attempts
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={maxAttempts}
+                  onChange={(e) => setMaxAttempts(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Opens at
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={startsAt}
+                  onChange={(e) => setStartsAt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Closes at
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={endsAt}
+                  onChange={(e) => setEndsAt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
@@ -919,12 +1016,12 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
             </button>
             <button
               type="button"
-              disabled={saving || questions.length === 0}
+              disabled={saving || questions.length === 0 || isPublished}
               onClick={() => void handleSaveDraft()}
               className="inline-flex items-center gap-2 rounded-xl bg-[#092c60] hover:bg-[#0c397c] px-5 py-2.5 text-xs font-semibold text-white whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-              {editingExamId ? 'Update Draft Exam' : 'Save Draft Exam (Unpublished)'}
+              {isPublished ? 'Published Exam (Read Only)' : editingExamId ? 'Update Draft Exam' : 'Save Draft Exam (Unpublished)'}
             </button>
           </div>
         </div>
@@ -932,7 +1029,27 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
 
       {/* STEP 3: DELIVER & DOWNLOAD */}
       {step === 'DELIVER' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="space-y-4">
+          {mode === 'EXAM_OFFICE' && editingExamId && !isPublished && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/30">
+              <div>
+                <p className="text-xs font-bold text-blue-900 dark:text-blue-200">Examination Office publication</p>
+                <p className="mt-1 text-[10px] text-blue-800 dark:text-blue-300">
+                  Publishing exposes the exam to eligible students during the scheduled window. All question keys must be reviewed first.
+                  {pendingAnswerCount > 0 ? ` ${pendingAnswerCount} question(s) still need review.` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={saving || pendingAnswerCount > 0}
+                onClick={() => void handlePublishExam()}
+                className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-40"
+              >
+                {saving ? 'Publishing…' : 'Publish exam'}
+              </button>
+            </div>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Card 1: Question Paper PDF */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4">
             <div className="space-y-2">
@@ -1022,6 +1139,7 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
               )}
               Download Marked Script PDF
             </button>
+          </div>
           </div>
         </div>
       )}

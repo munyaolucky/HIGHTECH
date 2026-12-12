@@ -3,6 +3,8 @@ import {
   Archive,
   ArrowDownToLine,
   Bell,
+  Bookmark,
+  BookOpen,
   Check,
   CheckCheck,
   ChevronLeft,
@@ -31,11 +33,24 @@ import {
   UserPlus,
   Users,
   Video,
+  TrendingUp,
   X,
 } from 'lucide-react';
 
 type ConversationKind = 'DIRECT' | 'GROUP' | 'ANNOUNCEMENT' | 'FORUM';
-type Section = 'chats' | 'private' | 'groups' | 'forum' | 'archived' | 'files' | 'calls' | 'notifications';
+type Section =
+  | 'chats'
+  | 'private'
+  | 'groups'
+  | 'forum'
+  | 'my-discussions'
+  | 'course-discussions'
+  | 'saved-discussions'
+  | 'trending'
+  | 'archived'
+  | 'files'
+  | 'calls'
+  | 'notifications';
 
 interface ConnectUser {
   id: number;
@@ -67,7 +82,10 @@ interface Conversation {
   departmentId?: string | null;
   courseCode?: string | null;
   topicStatus: string;
+  acceptedAnswerMessageId?: string | null;
   visibility: string;
+  metadata?: Record<string, unknown>;
+  createdByUserId: number;
   membership?: {
     role: string;
     pinnedAt?: string | null;
@@ -163,6 +181,10 @@ const sectionLabels: Array<{ id: Section; label: string; icon: typeof MessageCir
   { id: 'private', label: 'Private messages', icon: UserRound },
   { id: 'groups', label: 'Group chats', icon: Users },
   { id: 'forum', label: 'Discussion forum', icon: CircleHelp },
+  { id: 'my-discussions', label: 'My discussions', icon: MessageCircle },
+  { id: 'course-discussions', label: 'Course discussions', icon: BookOpen },
+  { id: 'saved-discussions', label: 'Saved discussions', icon: Bookmark },
+  { id: 'trending', label: 'Trending topics', icon: TrendingUp },
   { id: 'archived', label: 'Archived chats', icon: Archive },
   { id: 'files', label: 'Shared files', icon: FileText },
   { id: 'calls', label: 'Calls & meetings', icon: Video },
@@ -542,12 +564,18 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
         if (section === 'private' && conversation.kind !== 'DIRECT') return false;
         if (section === 'groups' && !['GROUP', 'ANNOUNCEMENT'].includes(conversation.kind)) return false;
         if (section === 'forum' && conversation.kind !== 'FORUM') return false;
+        if (section === 'my-discussions' && (conversation.kind !== 'FORUM' || conversation.createdByUserId !== currentUserId)) return false;
+        if (section === 'course-discussions' && (conversation.kind !== 'FORUM' || !conversation.courseCode)) return false;
+        if (section === 'saved-discussions' && (conversation.kind !== 'FORUM' || !conversation.membership?.starredAt)) return false;
+        if (section === 'trending' && conversation.kind !== 'FORUM') return false;
         if (section === 'files' && conversation.kind === 'DIRECT') return false;
         if (search && !`${conversation.title} ${conversation.description} ${conversation.courseCode ?? ''}`.toLowerCase().includes(search)) return false;
         return true;
       })
-      .sort((a, b) => Number(Boolean(b.membership?.pinnedAt)) - Number(Boolean(a.membership?.pinnedAt)));
-  }, [conversations, query, section]);
+      .sort((a, b) => section === 'trending'
+        ? b.members.length - a.members.length || (b.latestMessage?.createdAt ?? '').localeCompare(a.latestMessage?.createdAt ?? '')
+        : Number(Boolean(b.membership?.pinnedAt)) - Number(Boolean(a.membership?.pinnedAt)));
+  }, [conversations, currentUserId, query, section]);
 
   const selectedContact = (room: Conversation) =>
     room.kind === 'DIRECT'
@@ -910,6 +938,21 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
     }
   };
 
+  const toggleAcceptedAnswer = async (message: ConnectMessage) => {
+    if (!activeRoom) return;
+    try {
+      await api(`/api/college-connect/conversations/${activeRoom.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          acceptedAnswerMessageId: activeRoom.acceptedAnswerMessageId === message.id ? null : message.id,
+        }),
+      });
+      await Promise.all([loadBootstrap(), loadMessages(activeRoom.id, historyQuery)]);
+    } catch (answerError) {
+      setErrorText(answerError instanceof Error ? answerError.message : 'Unable to update the accepted answer.');
+    }
+  };
+
   const reactToMessage = async (message: ConnectMessage, emoji: string) => {
     try {
       await api(`/api/college-connect/messages/${message.id}/reactions`, {
@@ -1020,7 +1063,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
           <div className="space-y-3 border-b border-slate-100 p-3 dark:border-slate-800">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">{sectionLabels.find((item) => item.id === section)?.label}</h2>
-              {section !== 'archived' && <button type="button" onClick={() => { setCreateKind(section === 'forum' ? 'FORUM' : 'GROUP'); setShowCreate(true); }} aria-label="Create new" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Plus size={16} /></button>}
+              {!['archived', 'files', 'calls', 'notifications'].includes(section) && <button type="button" onClick={() => { const forumSection = ['forum', 'my-discussions', 'course-discussions', 'saved-discussions', 'trending'].includes(section); setCreateKind(forumSection ? 'FORUM' : 'GROUP'); setNewGroupType(forumSection ? 'ACADEMIC' : 'CLASS'); setShowCreate(true); }} aria-label="Create new" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Plus size={16} /></button>}
             </div>
             <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
               <Search size={14} className="text-slate-400" />
@@ -1122,6 +1165,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
                         {message.replyToId && <p className="mb-1 border-l-2 border-current/40 pl-2 text-[10px] opacity-70">Reply to a previous message</p>}
                         {message.forwardedFromId && <p className="mb-1 inline-flex items-center gap-1 text-[10px] opacity-70"><Forward size={11} /> Forwarded</p>}
                         {message.messageType === 'ANNOUNCEMENT' && <p className="mb-1 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide"><Flag size={11} /> Announcement</p>}
+                        {activeRoom.kind === 'FORUM' && activeRoom.acceptedAnswerMessageId === message.id && <p className="mb-1 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-emerald-500"><CheckCheck size={11} /> Best answer</p>}
                         {message.body && <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">{message.body}</p>}
                         {message.attachments.map((attachment) => {
                           const Icon = fileIcon(attachment.mimeType);
@@ -1140,6 +1184,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
                         <button type="button" title="React" onClick={() => void reactToMessage(message, '👍')} className="rounded p-1 text-slate-500 hover:bg-slate-100"><Smile size={12} /></button>
                         <button type="button" title="Forward" onClick={() => { setForwardMessage(message); setReplyTo(null); setDraft(message.body); }} className="rounded p-1 text-slate-500 hover:bg-slate-100"><Forward size={12} /></button>
                         {(activeRoom.membership?.role === 'OWNER' || activeRoom.membership?.role === 'ADMIN') && <button type="button" title={message.pinnedAt ? 'Unpin message' : 'Pin message'} onClick={() => void toggleMessagePin(message)} className="rounded p-1 text-slate-500 hover:bg-slate-100"><Pin size={12} /></button>}
+                        {activeRoom.kind === 'FORUM' && ['OWNER', 'ADMIN'].includes(activeRoom.membership?.role ?? '') && <button type="button" title={activeRoom.acceptedAnswerMessageId === message.id ? 'Unmark best answer' : 'Mark best answer'} onClick={() => void toggleAcceptedAnswer(message)} className={`rounded p-1 hover:bg-slate-100 ${activeRoom.acceptedAnswerMessageId === message.id ? 'text-emerald-600' : 'text-slate-500'}`}><CheckCheck size={12} /></button>}
                         {own && <button type="button" title="Edit" onClick={() => { setEditMessage(message); setForwardMessage(null); setReplyTo(null); setDraft(message.body); }} className="rounded p-1 text-slate-500 hover:bg-slate-100"><MoreHorizontal size={12} /></button>}
                         {(own || activeRoom.membership?.role === 'OWNER' || activeRoom.membership?.role === 'ADMIN') && <button type="button" title="Delete message" onClick={() => { if (window.confirm('Delete this message for everyone in the conversation?')) void deleteMessage(message); }} className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-600"><X size={12} /></button>}
                       </div>
@@ -1149,8 +1194,6 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
                 {!messages.length && <div className="m-auto max-w-xs text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white text-blue-600 shadow-sm dark:bg-slate-900"><MessageCircle size={22} /></span><h3 className="mt-3 text-sm font-bold text-slate-800 dark:text-white">{activeRoom.kind === 'FORUM' ? 'Start the discussion' : 'Say hello'}</h3><p className="mt-1 text-xs text-slate-500">Messages and files shared here are visible to conversation members.</p></div>}
                 <div ref={messageEndRef} />
               </div>
-
-              {activeRoom.kind === 'FORUM' && activeRoom.topicStatus !== 'ANSWERED' && (activeRoom.membership?.role === 'OWNER' || activeRoom.membership?.role === 'ADMIN') && <button type="button" onClick={() => void api(`/api/college-connect/conversations/${activeRoom.id}`, { method: 'PATCH', body: JSON.stringify({ topicStatus: 'ANSWERED' }) }).then(loadBootstrap).catch((actionError) => setErrorText(actionError.message))} className="border-t border-slate-100 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-slate-800 dark:text-emerald-300 dark:hover:bg-emerald-950/30">Mark question as answered</button>}
 
               <form onSubmit={sendMessage} className="border-t border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4">
                 {replyTo && <div className="mb-2 flex items-center justify-between rounded-lg bg-blue-50 px-3 py-2 text-[10px] text-blue-800 dark:bg-blue-950/40 dark:text-blue-200"><span>Replying to {replyTo.sender.senderName}: {replyTo.body.slice(0, 90)}</span><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={14} /></button></div>}
@@ -1216,7 +1259,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
           ) : section === 'files' ? (
             <div className="m-auto max-w-sm p-8 text-center"><FileImage size={32} className="mx-auto text-blue-600" /><h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Shared files</h2><p className="mt-2 text-xs leading-relaxed text-slate-500">Choose a conversation to view and download its shared documents, images, and media.</p></div>
           ) : (
-            <div className="m-auto max-w-sm p-8 text-center"><MessageCircle size={32} className="mx-auto text-blue-600" /><h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Your academic workspace</h2><p className="mt-2 text-xs leading-relaxed text-slate-500">Select a conversation to message classmates and lecturers, share materials, or join a discussion.</p><button type="button" onClick={() => { setCreateKind(section === 'forum' ? 'FORUM' : 'GROUP'); setShowCreate(true); }} className="mt-4 rounded-xl bg-[#1769AA] px-4 py-2.5 text-xs font-bold text-white">Start a conversation</button></div>
+            <div className="m-auto max-w-sm p-8 text-center"><MessageCircle size={32} className="mx-auto text-blue-600" /><h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Your academic workspace</h2><p className="mt-2 text-xs leading-relaxed text-slate-500">Select a conversation to message classmates and lecturers, share materials, or join a discussion.</p><button type="button" onClick={() => { const forumSection = ['forum', 'my-discussions', 'course-discussions', 'saved-discussions', 'trending'].includes(section); setCreateKind(forumSection ? 'FORUM' : 'GROUP'); setNewGroupType(forumSection ? 'ACADEMIC' : 'CLASS'); setShowCreate(true); }} className="mt-4 rounded-xl bg-[#1769AA] px-4 py-2.5 text-xs font-bold text-white">Start a conversation</button></div>
           )}
         </section>
       </div>
@@ -1224,10 +1267,10 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
       {showCreate && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}>
         <form onSubmit={createConversation} className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
           <div className="flex items-start justify-between gap-3"><div><h2 className="text-base font-bold text-slate-900 dark:text-white">{createKind === 'DIRECT' ? 'New private message' : createKind === 'FORUM' ? 'Start a discussion' : createKind === 'ANNOUNCEMENT' ? 'Create an announcement room' : 'Create a group'}</h2><p className="mt-1 text-[11px] text-slate-500">Connect students, lecturers, and academic teams.</p></div><button type="button" onClick={() => setShowCreate(false)} aria-label="Close" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={16} /></button></div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Conversation type<select value={createKind} onChange={(event) => { setCreateKind(event.target.value as typeof createKind); setSelectedUsers([]); }} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="DIRECT">Private message</option><option value="GROUP">Group chat</option><option value="ANNOUNCEMENT">Announcement room</option><option value="FORUM">Public discussion topic</option></select></label>
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Conversation type<select value={createKind} onChange={(event) => { const kind = event.target.value as typeof createKind; setCreateKind(kind); setNewGroupType(kind === 'FORUM' ? 'ACADEMIC' : 'CLASS'); setSelectedUsers([]); }} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="DIRECT">Private message</option><option value="GROUP">Group chat</option><option value="ANNOUNCEMENT">Announcement room</option><option value="FORUM">Public discussion topic</option></select></label>
           {createKind !== 'DIRECT' && <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Title<input required value={newTitle} onChange={(event) => setNewTitle(event.target.value)} maxLength={120} placeholder={createKind === 'FORUM' ? 'e.g. How do I prepare for the database exam?' : 'e.g. CSC 301 Study Group'} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>}
           {createKind !== 'DIRECT' && <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Description<input value={newDescription} onChange={(event) => setNewDescription(event.target.value)} maxLength={1000} placeholder="What is this conversation for?" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>}
-          {['GROUP', 'ANNOUNCEMENT'].includes(createKind) && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Group category<select value={newGroupType} onChange={(event) => setNewGroupType(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="CLASS">Class</option><option value="DEPARTMENT">Department</option><option value="COURSE">Course</option><option value="ASSIGNMENT">Assignment</option><option value="PROJECT">Project</option><option value="STUDY">Study group</option></select></label><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Course code (optional)<input value={newCourseCode} onChange={(event) => setNewCourseCode(event.target.value)} maxLength={80} placeholder="e.g. CSC 301" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label></div>}
+          {['GROUP', 'ANNOUNCEMENT', 'FORUM'].includes(createKind) && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{createKind === 'FORUM' ? 'Discussion category' : 'Group category'}<select value={newGroupType} onChange={(event) => setNewGroupType(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white">{createKind === 'FORUM' ? <><option value="ACADEMIC">Academic discussion</option><option value="COURSE">Course discussion</option><option value="ASSIGNMENT">Assignment</option><option value="EXAMINATION">Examination</option><option value="GENERAL">General</option><option value="TECHNICAL_SUPPORT">Technical support</option><option value="QUESTION">Student question</option></> : <><option value="CLASS">Class</option><option value="DEPARTMENT">Department</option><option value="COURSE">Course</option><option value="ASSIGNMENT">Assignment</option><option value="PROJECT">Project</option><option value="STUDY">Study group</option></>}</select></label><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Course code (optional)<input value={newCourseCode} onChange={(event) => setNewCourseCode(event.target.value)} maxLength={80} placeholder="e.g. CSC 301" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label></div>}
           {createKind === 'GROUP' && <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Group access<select value={newVisibility} onChange={(event) => setNewVisibility(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="PRIVATE">Private · invitation only</option><option value="PUBLIC">Public · membership request</option></select></label>}
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{createKind === 'DIRECT' ? 'Person' : createKind === 'FORUM' ? 'Participants (optional)' : 'Add students or lecturers'}<div className="mt-1.5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-800"><Search size={14} className="text-slate-400" /><input value={userQuery} onChange={(event) => setUserQuery(event.target.value)} placeholder="Search name, registration no., department..." className="min-w-0 flex-1 bg-transparent py-2.5 text-xs outline-none dark:text-white" /></div></label>
           {selectedUsers.length > 0 && <div className="flex flex-wrap gap-1.5">{selectedUsers.map((person) => <button key={person.id} type="button" onClick={() => setSelectedUsers((items) => items.filter((item) => item.id !== person.id))} className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">{person.fullName} <X size={10} className="inline" /></button>)}</div>}

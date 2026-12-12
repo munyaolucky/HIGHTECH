@@ -17,6 +17,7 @@ import { SecureExamHttpError, secureExamService } from './secureExam.service.ts'
 import { parseExamDocumentUpload, STUDIO_QUESTION_TYPES } from './examPdfParser.service.ts';
 import { examMessagingHub } from './examMessagingWs.ts';
 import { examEventsStream } from './examEventsStream.ts';
+import { studentAcademicService } from '../../student/studentAcademic.service.ts';
 import type {
   ExamIncidentStatus,
   ExamMessageKind,
@@ -84,6 +85,17 @@ export function resolveStudentIdentity(req: Request): {
     studentRegNo: portal.registrationNumber.trim(),
     studentName: portal.fullName,
   };
+}
+
+async function eligibleExamUnits(req: Request, identity: ReturnType<typeof resolveStudentIdentity>): Promise<string[]> {
+  const academic = await studentAcademicService.getUnits({
+    studentId: identity.studentId,
+    pgUserId: req.portalUser?.pgUserId,
+    studentRegNo: identity.studentRegNo,
+    studentName: identity.studentName,
+    departmentId: req.portalUser?.departmentId,
+  });
+  return academic.units.filter((unit) => unit.examEligible).map((unit) => unit.code);
 }
 
 function requireStudentCandidate(
@@ -200,7 +212,7 @@ function draftExamFields(
 ): Pick<
   SecureExamDefinitionRecord,
   'code' | 'title' | 'subject' | 'unitCode' | 'durationMinutes' | 'totalMarks' |
-  'startsAt' | 'endsAt' | 'maxAttempts' | 'instructions' | 'questions' |
+  'passMarks' | 'startsAt' | 'endsAt' | 'maxAttempts' | 'instructions' | 'questions' |
   'deliveryMode' | 'sourceDocumentName'
 > {
   const code = studioText(body.code ?? existing?.code, 'Exam code', 80);
@@ -218,6 +230,10 @@ function draftExamFields(
   }
   const questions = studioQuestions(body.questions ?? existing?.questions);
   const totalMarks = questions.reduce((total, question) => total + question.marks, 0);
+  const passMarks = Number(body.passMarks ?? existing?.passMarks ?? Math.ceil(totalMarks / 2));
+  if (!Number.isInteger(passMarks) || passMarks < 0 || passMarks > totalMarks) {
+    throw new SecureExamHttpError(400, 'Pass marks must be between zero and the total examination marks.');
+  }
   const parseDate = (input: unknown, fallback: string | undefined, field: string) => {
     if (input === undefined && fallback) return fallback;
     if (typeof input !== 'string' || Number.isNaN(Date.parse(input))) {
@@ -259,6 +275,7 @@ function draftExamFields(
     unitCode,
     durationMinutes,
     totalMarks,
+    passMarks,
     startsAt,
     endsAt,
     maxAttempts,
@@ -278,6 +295,7 @@ function studioExamSummary(exam: SecureExamDefinitionRecord) {
     unitCode: exam.unitCode,
     durationMinutes: exam.durationMinutes,
     totalMarks: exam.totalMarks,
+    passMarks: exam.passMarks ?? Math.ceil(exam.totalMarks / 2),
     isPublished: exam.isPublished,
     deliveryMode: exam.deliveryMode ?? 'ONLINE',
     sourceDocumentName: exam.sourceDocumentName ?? null,
@@ -295,22 +313,25 @@ export const studentSecureExamRoutes = Router();
 
 studentSecureExamRoutes.use(requirePortalAuth, requireStudentCandidate);
 
-studentSecureExamRoutes.get('/exams', (req, res) => {
+studentSecureExamRoutes.get('/exams', async (req, res) => {
   try {
     const identity = resolveStudentIdentity(req);
-    const data = secureExamService.listAvailableExamsForStudent(identity.studentId);
+    const eligibleUnits = await eligibleExamUnits(req, identity);
+    const data = secureExamService.listAvailableExamsForStudent(identity.studentId, eligibleUnits);
     res.json({ success: true, data });
   } catch (err) {
     handleSecureExamError(res, err);
   }
 });
 
-studentSecureExamRoutes.post('/start', (req, res) => {
+studentSecureExamRoutes.post('/start', async (req, res) => {
   try {
     const identity = resolveStudentIdentity(req);
+    const eligibleUnits = await eligibleExamUnits(req, identity);
     const data = secureExamService.startExamSession({
       examId: String(req.body?.examId ?? ''),
       ...identity,
+      eligibleUnitCodes: eligibleUnits,
     });
     res.status(201).json({ success: true, data });
   } catch (err) {
@@ -318,12 +339,14 @@ studentSecureExamRoutes.post('/start', (req, res) => {
   }
 });
 
-studentSecureExamRoutes.post('/:examId/start', (req, res) => {
+studentSecureExamRoutes.post('/:examId/start', async (req, res) => {
   try {
     const identity = resolveStudentIdentity(req);
+    const eligibleUnits = await eligibleExamUnits(req, identity);
     const data = secureExamService.startExamSession({
       examId: String(req.params.examId),
       ...identity,
+      eligibleUnitCodes: eligibleUnits,
     });
     res.status(201).json({ success: true, data });
   } catch (err) {

@@ -1326,6 +1326,7 @@ export async function syncPortalStoreToPostgres(storeData: PortalDatabase): Prom
           unitCode: exam.unitCode,
           durationMinutes: exam.durationMinutes,
           totalMarks: exam.totalMarks,
+          passMarks: exam.passMarks ?? Math.ceil(exam.totalMarks / 2),
           isPublished: exam.isPublished,
           startsAt: exam.startsAt,
           endsAt: exam.endsAt,

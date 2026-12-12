@@ -105,6 +105,7 @@ export interface SecureExamDefinitionRecord {
   unitCode: string;
   durationMinutes: number;
   totalMarks: number;
+  passMarks?: number;
   isPublished: boolean;
   startsAt: string;
   endsAt: string;

@@ -49,11 +49,13 @@ import InvigilatorPortalWorkspace from './InvigilatorPortalWorkspace';
 import ModuleDocumentRepository from '../documents/ModuleDocumentRepository';
 import ExamTimetableScheduler from './ExamTimetableScheduler';
 import ExamPdfCentre from './components/ExamPdfCentre';
+import ExaminationStudioWorkspace from './components/ExaminationStudioWorkspace';
 
 type ExamTab =
   | 'schedule'
   | 'questions'
   | 'studio'
+  | 'online-studio'
   | 'runner'
   | 'marking'
   | 'incidents'
@@ -325,6 +327,7 @@ export default function ExaminationPortal() {
     { id: 'schedule', label: 'Schedule & Seating', icon: Calendar },
     { id: 'questions', label: 'Question Bank & 63 Formats', icon: Layers },
     { id: 'studio', label: 'Assessment Studio', icon: BookOpen },
+    { id: 'online-studio', label: 'Online Exam Builder', icon: FileCheck2 },
     { id: 'runner', label: 'Live CBT Runner', icon: Code2 },
     { id: 'marking', label: 'Anonymous Marking & Analysis', icon: ClipboardCheck },
     { id: 'incidents', label: 'Incidents & Supplementary', icon: ShieldAlert },
@@ -1349,12 +1352,20 @@ export default function ExaminationPortal() {
                         <Play size={14} /> Launch Candidate CBT
                       </button>
                     )}
+
                   </div>
                 </div>
               </div>
             ))}
           </div>
         </div>
+      )}
+
+      {activeTab === 'online-studio' && (
+        <ExaminationStudioWorkspace
+          mode={role === 'EXAM_OFFICER' ? 'EXAM_OFFICE' : 'LECTURER'}
+          onNotify={notify}
+        />
       )}
 
       {/* ====================================================================

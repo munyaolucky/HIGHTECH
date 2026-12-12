@@ -626,6 +626,13 @@ router.delete(
       .update(chatMessages)
       .set({ body: '', deletedAt: new Date() })
       .where(eq(chatMessages.id, existing.id));
+    await db
+      .update(chatConversations)
+      .set({ acceptedAnswerMessageId: null, topicStatus: 'OPEN', updatedAt: new Date() })
+      .where(and(
+        eq(chatConversations.id, existing.conversationId),
+        eq(chatConversations.acceptedAnswerMessageId, existing.id)
+      ));
     collegeConnectHub.broadcastConversation(existing.conversationId, {
       type: 'message:updated',
       conversationId: existing.conversationId,
@@ -740,6 +747,26 @@ router.patch(
     }
     if (req.body?.topicStatus === 'OPEN' || req.body?.topicStatus === 'ANSWERED') {
       patch.topicStatus = req.body.topicStatus;
+    }
+    if (req.body?.acceptedAnswerMessageId !== undefined) {
+      const answerId = typeof req.body.acceptedAnswerMessageId === 'string' &&
+        req.body.acceptedAnswerMessageId.trim()
+        ? req.body.acceptedAnswerMessageId.trim()
+        : null;
+      if (answerId) {
+        const [answer] = await db
+          .select({ id: chatMessages.id })
+          .from(chatMessages)
+          .where(and(
+            eq(chatMessages.id, answerId),
+            eq(chatMessages.conversationId, conversationId),
+            isNull(chatMessages.deletedAt)
+          ))
+          .limit(1);
+        if (!answer) throw new HttpRouteError(404, 'The selected answer is unavailable in this discussion.');
+      }
+      patch.acceptedAnswerMessageId = answerId;
+      patch.topicStatus = answerId ? 'ANSWERED' : 'OPEN';
     }
     const [updated] = await db
       .update(chatConversations)
