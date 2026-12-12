@@ -692,7 +692,7 @@ export default function StudentDashboard({
   return (
     <div className="min-h-screen bg-[#F6F8FB] dark:bg-[#0B1322] text-[#102D50] dark:text-slate-100 font-sans flex flex-col transition-colors">
       {/* TOP PORTAL HEADER */}
-      <header className="sticky top-0 z-40 h-16 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between gap-4 transition-colors">
+      <header aria-label="Student primary top navigation" className="sticky top-0 z-40 h-16 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between gap-4 transition-colors">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -765,7 +765,7 @@ export default function StudentDashboard({
                   }
                   if (e.key === 'Escape') setSearchValue('');
                 }}
-                placeholder="Search sections, units, receipts..."
+                placeholder="Search anything..."
                 aria-label="Search student portal"
                 className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
               />
@@ -984,7 +984,7 @@ export default function StudentDashboard({
                 }
               }}
               autoFocus
-              placeholder="Search sections, units, receipts..."
+              placeholder="Search anything..."
               aria-label="Search student portal on mobile"
               className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
             />

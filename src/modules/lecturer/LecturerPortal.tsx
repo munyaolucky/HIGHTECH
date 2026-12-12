@@ -62,6 +62,7 @@ import AbsenceCasesReviewPage from "./components/AbsenceCasesReviewPage";
 import SchemeCoveragePage from "./components/SchemeCoveragePage";
 import TeachingReportsPage from "./components/TeachingReportsPage";
 import { teachingModuleApi } from "../../services/teachingModuleApi";
+import ExaminationStudioWorkspace from "../examination/components/ExaminationStudioWorkspace";
 
 export type LecturerTab =
   | "dashboard"
@@ -88,7 +89,8 @@ export type LecturerTab =
   | "create_assessment"
   | "assessment_details"
   | "questions"
-  | "create_question";
+  | "create_question"
+  | "exam_studio";
 
 interface LecturerPortalProps {
   onLogout?: () => void;
@@ -113,6 +115,7 @@ const LECTURER_SEARCH_ITEMS: { id: LecturerTab; label: string; group: string }[]
   { id: "assessments", label: "Assessments & CATs", group: "Assessment & Exams" },
   { id: "create_assessment", label: "Create CAT / Assessment", group: "Assessment & Exams" },
   { id: "questions", label: "Question Bank (63 Types)", group: "Assessment & Exams" },
+  { id: "exam_studio", label: "PDF Exam Studio", group: "Assessment & Exams" },
   { id: "classrooms", label: "Classroom Venues", group: "Facilities & Labs" },
   { id: "laboratories", label: "Lab Equipment & Faults", group: "Facilities & Labs" },
   { id: "online_classes", label: "Online Classes", group: "Facilities & Labs" },
@@ -397,6 +400,15 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
             <HelpCircle size={16} />
             <span>Question Bank (63 Types)</span>
           </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("exam_studio")}
+            aria-current={activeTab === "exam_studio" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "exam_studio" ? "active" : ""}`}
+          >
+            <Cpu size={16} />
+            <span>PDF Exam Studio</span>
+          </button>
 
           <div className="nav-section">Facilities &amp; Labs</div>
           <button
@@ -479,11 +491,19 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
 
         {/* LECTURER PROFILE FOOTER */}
         <div className="lecturer-footer-profile">
-          <div className="profile-avatar-sm">PO</div>
+          <div className="profile-avatar-sm">
+            {lecturerName
+              .replace(/^Dr\.?\s+/i, '')
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((part) => part.charAt(0).toUpperCase())
+              .join('') || 'L'}
+          </div>
           <div className="min-w-0 flex-1">
-            <strong className="text-white text-xs block truncate">Dr. Peter Otieno</strong>
+            <strong className="text-white text-xs block truncate">{lecturerName}</strong>
             <small className="text-amber-300 font-mono text-[10px] block truncate">
-              HCA/LECT/2026/001
+              {lecturerRegNo}
             </small>
           </div>
           {onLogout && (
@@ -503,7 +523,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
       {/* MAIN CONTENT AREA */}
       <div className="lecturer-main">
         {/* TOP HEADER */}
-        <header className="lecturer-header">
+        <header className="lecturer-header" aria-label="Lecturer top navigation">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -800,6 +820,10 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
               onBack={() => setActiveTab("questions")}
               onQuestionSaved={() => setActiveTab("questions")}
             />
+          )}
+
+          {activeTab === "exam_studio" && (
+            <ExaminationStudioWorkspace mode="LECTURER" />
           )}
         </div>
       </div>

@@ -259,7 +259,7 @@ export default function UserPortalShell({
   return (
     <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] font-sans flex flex-col transition-colors">
       {/* TOP USER WORKSPACE BAR */}
-      <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] flex items-center justify-between gap-4">
+      <header aria-label="Workspace top navigation" className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -321,7 +321,7 @@ export default function UserPortalShell({
                     selectTab(searchMatches[0].id);
                   }
                 }}
-                placeholder="Jump to workspace tool..."
+                placeholder="Search anything..."
                 aria-label="Search portal modules"
                 className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none"
               />
@@ -478,7 +478,7 @@ export default function UserPortalShell({
                   selectTab(searchMatches[0].id);
                 }
               }}
-              placeholder="Jump to workspace tool..."
+              placeholder="Search anything..."
               aria-label="Search portal modules"
               className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 outline-none"
             />

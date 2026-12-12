@@ -280,7 +280,7 @@ export default function StaffHeader({
         </div>
       )}
 
-      <header className="flex h-16 items-center justify-between gap-3 border-b border-[var(--ht-border)] bg-[var(--ht-surface)]/95 px-4 backdrop-blur md:px-6">
+      <header aria-label="Staff primary top navigation" className="flex h-16 items-center justify-between gap-3 border-b border-[var(--ht-border)] bg-[var(--ht-surface)]/95 px-4 backdrop-blur md:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
@@ -356,7 +356,7 @@ export default function StaffHeader({
                   setSearchQuery('');
                 }
               }}
-              placeholder={language === 'sw' ? 'Tafuta moduli au kazi...' : 'Search modules or tasks...'}
+              placeholder={language === 'sw' ? 'Tafuta moduli au kazi...' : 'Search anything...'}
               aria-label="Search staff portal"
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-1.5 pl-9 pr-14 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-[#1769AA] focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-[#1769AA]/20"
             />
