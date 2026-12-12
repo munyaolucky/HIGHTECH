@@ -10,6 +10,21 @@ function actorFromStaff(req: Request): ExamPdfActor {
   return { id: req.staffUser.id, name: req.staffUser.fullName, role: req.staffUser.role ?? 'STAFF' };
 }
 
+function requireQuestionPaperPermission(req: Request, res: Response, next: () => void): void {
+  const permission = req.query.allowDraft === 'true'
+    ? STAFF_PERMISSIONS.EXAM_AI_REVIEW
+    : STAFF_PERMISSIONS.EXAMINATIONS_MANAGE;
+  if (!req.staffUser) {
+    res.status(401).json({ success: false, error: 'Staff authentication required.' });
+    return;
+  }
+  if (!req.staffUser.permissions.includes(permission)) {
+    res.status(403).json({ success: false, error: `Access denied. Requires ${permission} permission.` });
+    return;
+  }
+  next();
+}
+
 function sendPdf(res: Response, filename: string, bytes: Uint8Array): void {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${filename.replace(/[\r\n"\\]/g, '_')}"`);
@@ -54,10 +69,11 @@ staffExamPdfRoutes.use(requireAuth);
 
 staffExamPdfRoutes.get(
   '/:examId/question-paper',
-  requirePermission(STAFF_PERMISSIONS.EXAMINATIONS_MANAGE),
+  requireQuestionPaperPermission,
   (req, res) => {
     try {
-      const result = examPdfService.questionPaper(String(req.params.examId), actorFromStaff(req));
+      const allowDraft = req.query.allowDraft === 'true';
+      const result = examPdfService.questionPaper(String(req.params.examId), actorFromStaff(req), { allowDraft });
       sendPdf(res, result.filename, result.bytes);
     } catch (error) { handleError(res, error); }
   }

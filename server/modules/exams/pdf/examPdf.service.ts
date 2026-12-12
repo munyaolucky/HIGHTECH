@@ -34,6 +34,7 @@ export interface ExamPdfOptions {
   includeExplanations?: boolean;
   includeMarkerDetails?: boolean;
   watermark?: string;
+  allowDraft?: boolean;
 }
 
 interface PdfQuestionResult {
@@ -667,8 +668,13 @@ function buildExaminationPack(exam: SecureExamDefinitionRecord): Uint8Array {
 export const examPdfService = {
   questionPaper(examId: string, actor: ExamPdfActor, options: ExamPdfOptions = {}) {
     const exam = findExam(examId);
-    if (!exam.isPublished) throw new SecureExamHttpError(403, 'Only published examinations can produce a candidate question paper.');
-    return { filename: `${exam.code}-question-paper.pdf`, bytes: buildQuestionPaper(exam, actor, options) };
+    if (!exam.isPublished && !options.allowDraft) {
+      throw new SecureExamHttpError(403, 'Only published examinations can produce a candidate question paper.');
+    }
+    const pdfOptions = exam.isPublished
+      ? options
+      : { ...options, watermark: options.watermark ?? 'DRAFT - NOT FOR CANDIDATE USE' };
+    return { filename: `${exam.code}-question-paper.pdf`, bytes: buildQuestionPaper(exam, actor, pdfOptions) };
   },
 
   answerKey(examId: string, actor: ExamPdfActor) {

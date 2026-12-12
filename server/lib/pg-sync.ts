@@ -1333,6 +1333,10 @@ export async function syncPortalStoreToPostgres(storeData: PortalDatabase): Prom
           instructions: exam.instructions,
           securityPolicy: exam.securityPolicy as unknown as Record<string, unknown>,
           questions: exam.questions as unknown as Record<string, unknown>[],
+          deliveryMode: exam.deliveryMode ?? 'ONLINE',
+          sourceDocumentName: exam.sourceDocumentName ?? null,
+          createdById: exam.createdById ?? null,
+          createdByName: exam.createdByName ?? null,
           updatedAt: exam.updatedAt,
         })
         .onConflictDoUpdate({

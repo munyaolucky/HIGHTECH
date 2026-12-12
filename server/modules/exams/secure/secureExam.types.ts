@@ -112,6 +112,10 @@ export interface SecureExamDefinitionRecord {
   instructions: string[];
   securityPolicy: ExamSecurityPolicy;
   questions: SecureExamQuestionRecord[];
+  deliveryMode?: 'ONLINE' | 'PAPER' | 'HYBRID';
+  sourceDocumentName?: string | null;
+  createdById?: string | null;
+  createdByName?: string | null;
   updatedAt: string;
 }
 

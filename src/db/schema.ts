@@ -1550,6 +1550,10 @@ export const secureExamDefinitions = pgTable('secure_exam_definitions', {
   instructions: jsonb('instructions').$type<string[]>().notNull().default([]),
   securityPolicy: jsonb('security_policy').$type<Record<string, unknown>>().notNull(),
   questions: jsonb('questions').$type<Record<string, unknown>[]>().notNull().default([]),
+  deliveryMode: text('delivery_mode').notNull().default('ONLINE'),
+  sourceDocumentName: text('source_document_name'),
+  createdById: text('created_by_id'),
+  createdByName: text('created_by_name'),
   updatedAt: text('updated_at').notNull(),
 });
 
