@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import { buildICalendar } from '../../server/modules/calendar/calendar.ical.ts';
 
 describe('iCalendar export', () => {
