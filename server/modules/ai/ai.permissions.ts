@@ -1,0 +1,15 @@
+export const AI_PERMISSIONS = [
+  'ai.use',
+  'ai.tutor.use',
+  'ai.lecturer.use',
+  'ai.exams.generate',
+  'ai.exams.review',
+  'ai.documents.analyse',
+  'ai.models.read',
+  'ai.models.manage',
+  'ai.routing.manage',
+  'ai.usage.read',
+  'ai.governance.manage',
+  'ai.approvals.review',
+  'ai.knowledge.manage',
+] as const;
