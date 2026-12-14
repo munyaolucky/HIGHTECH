@@ -80,8 +80,8 @@ function assertStaffManageOrStudentOwner(req: Request, record: ExamRemarkRequest
 
 export const examRemarkRoutes = Router();
 
-function resolveAnyAuth(req: Request, res: Response, next: () => void): void {
-  const { staffUser, portalUser } = resolveSessionContextFromCookieHeader(req.headers.cookie);
+async function resolveAnyAuth(req: Request, res: Response, next: () => void): Promise<void> {
+  const { staffUser, portalUser } = await resolveSessionContextFromCookieHeader(req.headers.cookie);
   if (!staffUser && !portalUser) {
     res.status(401).json({ success: false, error: 'Authentication required.' });
     return;
@@ -153,7 +153,7 @@ examRemarkRoutes.post('/', requirePortalAuth, (req, res) => {
   }
 });
 
-examRemarkRoutes.get('/', (req, res) => {
+examRemarkRoutes.get('/', resolveAnyAuth, (req, res) => {
   try {
     const requests = getRemarkRequests();
     const portalRole = req.portalUser?.primaryRole?.toUpperCase();
@@ -181,7 +181,7 @@ examRemarkRoutes.get('/', (req, res) => {
   }
 });
 
-examRemarkRoutes.get('/:id', (req, res) => {
+examRemarkRoutes.get('/:id', resolveAnyAuth, (req, res) => {
   try {
     const record = getRemarkRequests().find((r) => r.id === String(req.params.id));
     if (!record) {
