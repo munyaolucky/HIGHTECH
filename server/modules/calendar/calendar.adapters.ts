@@ -10,7 +10,7 @@ export interface ExaminationCalendarReader {
 }
 
 export class TimetableCalendarAdapter implements CalendarLinkedSource {
-  readonly source: CalendarSource = 'TIMETABLE';
+  readonly source = 'TIMETABLE';
   constructor(private readonly reader: TimetableCalendarReader) {}
   async list(query: CalendarQuery, actor: CalendarActor): Promise<UnifiedCalendarItem[]> {
     const sessions = await this.reader.listPublishedSessions({ from: query.from, to: query.to, actor });
@@ -21,7 +21,7 @@ export class TimetableCalendarAdapter implements CalendarLinkedSource {
 }
 
 export class ExaminationCalendarAdapter implements CalendarLinkedSource {
-  readonly source: CalendarSource = 'EXAMINATION';
+  readonly source = 'EXAMINATION';
   constructor(private readonly reader: ExaminationCalendarReader) {}
   async list(query: CalendarQuery, actor: CalendarActor): Promise<UnifiedCalendarItem[]> {
     const examinations = await this.reader.listEligibleExaminations({ from: query.from, to: query.to, actor });

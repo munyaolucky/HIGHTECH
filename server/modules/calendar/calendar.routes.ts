@@ -57,7 +57,7 @@ export function createCalendarRouter(dependencies: CalendarRouteDependencies): R
     try {
       const actor = await resolveActor(req);
       const input = validateCalendarEventCreate(req.body ?? {});
-      const event = await service.create(actor, input);
+      const event = await service.create(actor, input as unknown as Record<string, unknown>);
       res.status(201).json({ success: true, data: event });
     } catch (error) { sendError(res, error); }
   });
