@@ -87,7 +87,7 @@ export function useExamMessaging({
 }: UseExamMessagingOptions) {
   const [messages, setMessages] = useState<ExamChatMessage[]>(() => {
     if (initialMessages) return initialMessages;
-    return role === 'supervisor' ? createSeededSupervisorPreviewMessages() : [];
+    return role === 'supervisor' && localPreviewMode ? createSeededSupervisorPreviewMessages() : [];
   });
   const [connectionState, setConnectionState] = useState<ExamMessagingConnectionState>(
     localPreviewMode ? 'preview' : 'connecting'
@@ -374,12 +374,12 @@ export function useExamMessaging({
         if (localPreviewMode || connectionState === 'preview' || typeof fetch !== 'function') {
           const previewMsg: ExamChatMessage = {
             id: `PREVIEW-BCAST-${Date.now()}`,
-            sessionId: sessionId || 'EXAM-SESSION-001',
+            sessionId: sessionId || '',
             examId: input.examId,
             examTitle,
-            studentId: 'stu-sample-002',
-            studentName: 'Brian Kipkorir',
-            studentRegNo: 'HCA/STU/2026/014',
+            studentId: '',
+            studentName: 'Cohort Broadcast',
+            studentRegNo: '',
             senderRole: 'SUPERVISOR',
             senderId: 'supervisor-preview',
             senderName: 'Examination Supervisor',

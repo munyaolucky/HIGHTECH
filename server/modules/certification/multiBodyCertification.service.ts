@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getDb, saveDb } from '../../data/store.ts';
+import { isCleanNoDemoRuntime } from '../../lib/productionDataPolicy.ts';
 import { CertificationHttpError, type CertificationActor } from './certification.service.ts';
 import { createMultiBodyCertificationSeed } from './multiBodyCertification.seed.ts';
 import type {
@@ -56,14 +57,15 @@ function ensureCollections(state: CertificationModuleState): CertificationModule
   if (!Array.isArray(state.qualificationRequirements) || state.qualificationRequirements.length === 0) {
     state.qualificationRequirements = seed.qualificationRequirements;
   }
+  const cleanRuntime = isCleanNoDemoRuntime();
   if (!Array.isArray(state.studentQualifications)) {
-    state.studentQualifications = seed.studentQualifications;
+    state.studentQualifications = cleanRuntime ? [] : seed.studentQualifications;
   }
   if (!Array.isArray(state.studentQualificationEvidence)) {
-    state.studentQualificationEvidence = seed.studentQualificationEvidence;
+    state.studentQualificationEvidence = cleanRuntime ? [] : seed.studentQualificationEvidence;
   }
   if (!Array.isArray(state.qualificationEligibilityAudits)) {
-    state.qualificationEligibilityAudits = seed.qualificationEligibilityAudits;
+    state.qualificationEligibilityAudits = cleanRuntime ? [] : seed.qualificationEligibilityAudits;
   }
   if (!Array.isArray(state.learningPathways) || state.learningPathways.length === 0) {
     state.learningPathways = seed.learningPathways;
@@ -78,16 +80,16 @@ function ensureCollections(state: CertificationModuleState): CertificationModule
     state.learningExercises = seed.learningExercises;
   }
   if (!Array.isArray(state.learningEnrollments)) {
-    state.learningEnrollments = seed.learningEnrollments;
+    state.learningEnrollments = cleanRuntime ? [] : seed.learningEnrollments;
   }
   if (!Array.isArray(state.learningLessonProgress)) {
-    state.learningLessonProgress = seed.learningLessonProgress;
+    state.learningLessonProgress = cleanRuntime ? [] : seed.learningLessonProgress;
   }
   if (!Array.isArray(state.learningExerciseAttempts)) {
-    state.learningExerciseAttempts = seed.learningExerciseAttempts;
+    state.learningExerciseAttempts = cleanRuntime ? [] : seed.learningExerciseAttempts;
   }
   if (!Array.isArray(state.learningXpTransactions)) {
-    state.learningXpTransactions = seed.learningXpTransactions;
+    state.learningXpTransactions = cleanRuntime ? [] : seed.learningXpTransactions;
   }
   return state;
 }

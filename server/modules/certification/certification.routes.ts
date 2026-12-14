@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import {
   requireAuth,
@@ -5,6 +6,9 @@ import {
   requirePortalAuth,
 } from '../../middleware/auth.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
+import { getDb, saveDb, type ExamWorkspaceState } from '../../data/store.ts';
+import { db as pgDb, isPostgresConfigured } from '../../../src/db/index.ts';
+import { studentProfiles } from '../../../src/db/schema.ts';
 import {
   CertificationHttpError,
   certificationService,
@@ -60,8 +64,8 @@ function resolveCandidateIdentity(req: Request): {
   if (req.staffUser) {
     return {
       id: req.staffUser.id,
-      studentRegNo: 'HCA/STU/2026/001',
-      studentName: 'Amina Wanjiku',
+      studentRegNo: req.staffUser.id,
+      studentName: req.staffUser.fullName,
     };
   }
   throw new CertificationHttpError(401, 'Candidate authentication required.');
@@ -924,6 +928,635 @@ examAdminRoutes.post(
     }
   }
 );
+
+function getExamWorkspace(): ExamWorkspaceState {
+  const store = getDb();
+  if (!store.examWorkspaceState) {
+    store.examWorkspaceState = {
+      questions: [],
+      assessments: [],
+      attempts: [],
+      seatingAllocations: [],
+      incidents: [],
+      supplementaryDecisions: [],
+      auditLog: [],
+    };
+    saveDb(store);
+  }
+  return store.examWorkspaceState;
+}
+
+function appendExamWorkspaceAudit(
+  ws: ExamWorkspaceState,
+  actor: string,
+  action: string,
+  detail: string
+) {
+  ws.auditLog.unshift({
+    id: `exaud-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    timestampIso: new Date().toISOString(),
+    actor,
+    action,
+    detail,
+  });
+}
+
+examAdminRoutes.get('/workspace', async (req, res) => {
+  try {
+    const ws = getExamWorkspace();
+    const store = getDb();
+    let enrolledStudents: Array<{ regNo: string; fullName: string; programmeName: string }> = [];
+    if (isPostgresConfigured()) {
+      try {
+        const rows = await pgDb
+          .select({
+            regNo: studentProfiles.registrationNumber,
+            fullName: studentProfiles.fullName,
+            programmeName: studentProfiles.programmeName,
+          })
+          .from(studentProfiles);
+        enrolledStudents = rows.map((r) => ({
+          regNo: r.regNo,
+          fullName: r.fullName,
+          programmeName: r.programmeName || 'Programme',
+        }));
+      } catch {
+        enrolledStudents = [];
+      }
+    } else {
+      enrolledStudents = store.studentAccounts.map((s) => ({
+        regNo: s.admissionNumber,
+        fullName: s.fullName,
+        programmeName: s.programme,
+      }));
+    }
+    res.json({
+      success: true,
+      data: {
+        ...ws,
+        enrolledStudents,
+        venues: (store.examTimetableState?.venues ?? []).map((v) => v.name),
+      },
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/questions', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const rec = {
+      ...(req.body || {}),
+      id: `eq-${Date.now()}`,
+      version: 1,
+      status: 'DRAFT',
+      authorId: actor.id,
+      authorName: actor.name,
+      createdAtIso: new Date().toISOString(),
+    };
+    ws.questions.unshift(rec);
+    appendExamWorkspaceAudit(ws, actor.name, 'QUESTION_DRAFT_CREATED', `Created draft ${rec.code || rec.id}`);
+    saveDb(store);
+    res.status(201).json({ success: true, data: rec });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/questions/:id/review', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const q = ws.questions.find((item) => String(item.id) === String(req.params.id));
+    if (!q) {
+      res.status(404).json({ success: false, error: 'Question not found.' });
+      return;
+    }
+    const targetStatus = String(req.body?.status || 'IN_REVIEW').toUpperCase();
+    if (
+      targetStatus === 'APPROVED' &&
+      q.authorId === actor.id &&
+      req.staffUser?.role !== 'super_admin'
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Author cannot approve their own question (four-eyes governance).',
+      });
+      return;
+    }
+    q.status = targetStatus;
+    if (targetStatus === 'APPROVED') {
+      q.reviewerId = actor.id;
+      q.reviewerName = actor.name;
+      q.approvedAt = new Date().toISOString();
+    }
+    if (typeof req.body?.reviewNote === 'string') {
+      q.reviewNote = req.body.reviewNote;
+    }
+    appendExamWorkspaceAudit(ws, actor.name, `QUESTION_${targetStatus}`, `Marked ${q.code || q.id} ${targetStatus}`);
+    saveDb(store);
+    res.json({ success: true, data: q });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/questions/:id/branch', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const q = ws.questions.find((item) => String(item.id) === String(req.params.id));
+    if (!q) {
+      res.status(404).json({ success: false, error: 'Question not found.' });
+      return;
+    }
+    const nextVersion = Number(q.version || 1) + 1;
+    const branched = {
+      ...q,
+      id: `eq-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      parentQuestionId: q.id,
+      version: nextVersion,
+      prompt: typeof req.body?.prompt === 'string' && req.body.prompt.trim()
+        ? req.body.prompt.trim()
+        : `${q.prompt} [Revised v${nextVersion}]`,
+      marks: req.body?.marks !== undefined ? Number(req.body.marks) : Number(q.marks || 1),
+      status: 'DRAFT',
+      authorId: actor.id,
+      authorName: actor.name,
+      reviewerId: undefined,
+      reviewerName: undefined,
+      reviewNote: undefined,
+      createdAt: new Date().toISOString(),
+    };
+    ws.questions.unshift(branched);
+    appendExamWorkspaceAudit(ws, actor.name, 'QUESTION_BRANCHED', `Branched ${q.code || q.id} into v${nextVersion} DRAFT`);
+    saveDb(store);
+    res.status(201).json({ success: true, data: branched });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/assessments', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const body = req.body || {};
+    const fixedQuestionIds: string[] = Array.isArray(body.fixedQuestionIds) ? body.fixedQuestionIds : [];
+    const randomPools = Array.isArray(body.randomPools) ? body.randomPools : [];
+    const fixedMarks = ws.questions
+      .filter((q) => fixedQuestionIds.includes(String(q.id)))
+      .reduce((sum, q) => sum + Number(q.marks || 0), 0);
+    const poolMarks = randomPools.reduce(
+      (sum: number, p: any) => sum + Number(p.count || 0) * Number(p.marksPerQuestion || 5),
+      0
+    );
+    const rec = {
+      ...body,
+      id: `asm-${Date.now()}`,
+      fixedQuestionIds,
+      randomPools,
+      totalMarks: Number(body.totalMarks || fixedMarks + poolMarks),
+      status: 'DRAFT',
+      authorId: actor.id,
+      authorName: actor.name,
+      createdAtIso: new Date().toISOString(),
+    };
+    ws.assessments.unshift(rec);
+    appendExamWorkspaceAudit(ws, actor.name, 'ASSESSMENT_CREATED', `Created ${rec.code || rec.title}`);
+    saveDb(store);
+    res.status(201).json({ success: true, data: rec });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/assessments/:id/publish', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const asm = ws.assessments.find((a) => String(a.id) === String(req.params.id));
+    if (!asm) {
+      res.status(404).json({ success: false, error: 'Assessment not found.' });
+      return;
+    }
+    if (asm.authorId === actor.id && req.staffUser?.role !== 'super_admin') {
+      res.status(403).json({ success: false, error: 'Independent publisher required: author cannot publish their own assessment.' });
+      return;
+    }
+    asm.status = 'PUBLISHED';
+    asm.publisherId = actor.id;
+    asm.publisherName = actor.name;
+    asm.publishedAt = new Date().toISOString();
+    appendExamWorkspaceAudit(ws, actor.name, 'ASSESSMENT_PUBLISHED', `Published ${asm.code || asm.title}`);
+    saveDb(store);
+    res.json({ success: true, data: asm });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+function isAutoMarkableKind(kind: string): boolean {
+  return [
+    'MCQ_SINGLE',
+    'MCQ_MULTI',
+    'TRUE_FALSE_UNCERTAIN',
+    'FILL_BLANK_EXACT',
+    'FILL_BLANK_FUZZY',
+    'DROPDOWN_CLOZE',
+    'MATCHING',
+    'ORDERING',
+    'NUMERIC_TOLERANCE',
+    'FORMULA_SAFE',
+    'HOTSPOT_GRID',
+  ].includes(kind);
+}
+
+examAdminRoutes.post('/workspace/attempts/start', (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const asm = ws.assessments.find((a) => String(a.id) === String(req.body?.assessmentId));
+    if (!asm) {
+      res.status(404).json({ success: false, error: 'Assessment not found.' });
+      return;
+    }
+    const fixedIds = Array.isArray(asm.fixedQuestionIds)
+      ? asm.fixedQuestionIds.map(String)
+      : Array.isArray(asm.questionIds)
+      ? asm.questionIds.map(String)
+      : [];
+    const selectedQuestions = ws.questions.filter((q) => fixedIds.includes(String(q.id)));
+    const extraTimePct = Number(req.body?.extraTimePercent || 0);
+    const baseMs = Number(asm.durationMinutes || 30) * 60000;
+    const effectiveDeadlineIso = new Date(Date.now() + Math.round(baseMs * (1 + extraTimePct / 100))).toISOString();
+    const frozenQuestions = selectedQuestions.map((q) => ({
+      snapshotId: `snap-${q.id}-${Date.now()}`,
+      questionId: String(q.id),
+      code: String(q.code || q.id),
+      version: Number(q.version || 1),
+      kind: String(q.kind || 'MCQ_SINGLE'),
+      catalogueTypeId: Number(q.catalogueTypeId || 1),
+      autoMarkable: isAutoMarkableKind(String(q.kind || '')),
+      marks: Number(q.marks || 1),
+      prompt: String(q.prompt || ''),
+      options: Array.isArray(q.options) ? q.options : undefined,
+      rubricCriteria: Array.isArray(q.rubricCriteria) ? q.rubricCriteria : undefined,
+    }));
+    const maxPossibleMarks = frozenQuestions.reduce((s, fq) => s + fq.marks, 0);
+    const hasUnmarkedItems = frozenQuestions.some((fq) => !fq.autoMarkable);
+    const attempt = {
+      id: `att-${Date.now()}`,
+      anonymousScriptId: `ANON-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      assessmentId: asm.id,
+      assessmentTitle: asm.title,
+      unitCode: asm.unitCode || '',
+      studentRegNo: String(req.body?.studentRegNo || actor.id),
+      studentName: String(req.body?.studentName || actor.name),
+      extraTimePercent: extraTimePct,
+      startedAtIso: new Date().toISOString(),
+      effectiveDeadlineIso,
+      ignoredLateSaveCount: 0,
+      frozenQuestions,
+      responses: {},
+      questionMarks: frozenQuestions.map((fq) => ({
+        questionId: fq.questionId,
+        code: fq.code,
+        maxMarks: fq.marks,
+        awardedMarks: null,
+        autoMarked: fq.autoMarkable,
+      })),
+      totalAwarded: 0,
+      maxPossibleMarks,
+      hasUnmarkedItems,
+      passFailOutcome: null,
+      moderationStatus: hasUnmarkedItems ? 'AUTO_PENDING_HUMAN' : 'MARKED_AWAITING_MODERATOR',
+    };
+    ws.attempts.unshift(attempt);
+    appendExamWorkspaceAudit(ws, actor.name, 'CBT_ATTEMPT_STARTED', `Started ${attempt.anonymousScriptId}`);
+    saveDb(store);
+    res.status(201).json({ success: true, data: attempt });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/attempts/:id/answer', (req, res) => {
+  try {
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const att = ws.attempts.find((a) => String(a.id) === String(req.params.id));
+    if (!att) {
+      res.status(404).json({ success: false, error: 'Attempt not found.' });
+      return;
+    }
+    const simulateOffset = Number(req.body?.simulateClockOffsetMs || 0);
+    const nowMs = Date.now() + simulateOffset;
+    const deadlineMs = new Date(String(att.effectiveDeadlineIso || '')).getTime();
+    if (Number.isFinite(deadlineMs) && nowMs > deadlineMs + 30_000) {
+      att.ignoredLateSaveCount = Number(att.ignoredLateSaveCount || 0) + 1;
+      saveDb(store);
+      res.status(400).json({ success: false, error: 'Answer rejected: past deadline + 30s grace window.' });
+      return;
+    }
+    const responses = (att.responses ?? {}) as Record<string, unknown>;
+    responses[String(req.body?.questionId)] = req.body?.value;
+    att.responses = responses;
+    att.lastAutosavedAtIso = new Date().toISOString();
+    saveDb(store);
+    res.json({ success: true, data: { savedAtIso: att.lastAutosavedAtIso } });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/attempts/:id/submit', (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const att = ws.attempts.find((a) => String(a.id) === String(req.params.id));
+    if (!att) {
+      res.status(404).json({ success: false, error: 'Attempt not found.' });
+      return;
+    }
+    const responses = (att.responses ?? {}) as Record<string, unknown>;
+    const frozen = Array.isArray(att.frozenQuestions) ? att.frozenQuestions : [];
+    const qMarks = frozen.map((fq: any) => {
+      const qDef = ws.questions.find((q) => String(q.id) === String(fq.questionId));
+      const resp = responses[String(fq.questionId)];
+      let awarded: number | null = null;
+      if (fq.autoMarkable && qDef) {
+        if (fq.kind === 'MCQ_SINGLE' || fq.kind === 'TRUE_FALSE_UNCERTAIN') {
+          const correct = Array.isArray(qDef.correctOptions) ? qDef.correctOptions[0] : undefined;
+          awarded = resp && correct && String(resp) === String(correct) ? Number(fq.marks || 0) : 0;
+        } else if (fq.kind === 'MCQ_MULTI' && Array.isArray(qDef.correctOptions)) {
+          const chosen = Array.isArray(resp) ? resp.map(String) : [];
+          const expected = qDef.correctOptions.map(String);
+          const hits = chosen.filter((c: string) => expected.includes(c)).length;
+          awarded = expected.length > 0 ? Math.round((hits / expected.length) * Number(fq.marks || 0) * 10) / 10 : 0;
+        } else if (qDef.correctText !== undefined) {
+          awarded =
+            String(resp ?? '').trim().toLowerCase() === String(qDef.correctText).trim().toLowerCase()
+              ? Number(fq.marks || 0)
+              : 0;
+        } else if (qDef.numericTarget !== undefined) {
+          const val = Number(resp);
+          const tol = Number(qDef.numericTolerance ?? 2) / 100;
+          const target = Number(qDef.numericTarget);
+          awarded = Number.isFinite(val) && Math.abs(val - target) <= Math.max(0.01, Math.abs(target) * tol)
+            ? Number(fq.marks || 0)
+            : 0;
+        } else {
+          awarded = 0;
+        }
+      }
+      return {
+        questionId: fq.questionId,
+        code: fq.code,
+        maxMarks: Number(fq.marks || 0),
+        awardedMarks: awarded,
+        autoMarked: Boolean(fq.autoMarkable),
+      };
+    });
+    att.questionMarks = qMarks;
+    att.totalAwarded = qMarks.reduce((s: number, m: any) => s + (typeof m.awardedMarks === 'number' ? m.awardedMarks : 0), 0);
+    att.hasUnmarkedItems = qMarks.some((m: any) => m.awardedMarks === null);
+    att.submittedAtIso = new Date().toISOString();
+    att.moderationStatus = att.hasUnmarkedItems ? 'AUTO_PENDING_HUMAN' : 'MARKED_AWAITING_MODERATOR';
+    appendExamWorkspaceAudit(ws, actor.name, 'CBT_ATTEMPT_SUBMITTED', `Submitted ${att.anonymousScriptId}`);
+    saveDb(store);
+    res.json({ success: true, data: att });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/attempts/:id/score', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const att = ws.attempts.find((a) => String(a.id) === String(req.params.id));
+    if (!att) {
+      res.status(404).json({ success: false, error: 'Attempt not found.' });
+      return;
+    }
+    const questionId = String(req.body?.questionId || '');
+    const rubricScores = (req.body?.rubricScores ?? {}) as Record<string, number>;
+    const markerNote = typeof req.body?.markerNote === 'string' ? req.body.markerNote : '';
+    const qMarks = Array.isArray(att.questionMarks) ? att.questionMarks : [];
+    const target = qMarks.find((m: any) => String(m.questionId) === questionId);
+    if (!target) {
+      res.status(404).json({ success: false, error: 'Question mark entry not found.' });
+      return;
+    }
+    const sum = Object.values(rubricScores).reduce((s, n) => s + Number(n || 0), 0);
+    target.rubricScores = rubricScores;
+    target.markerNote = markerNote;
+    target.awardedMarks = Math.min(Number(target.maxMarks || 0), Math.max(0, sum));
+    att.totalAwarded = qMarks.reduce((s: number, m: any) => s + (typeof m.awardedMarks === 'number' ? m.awardedMarks : 0), 0);
+    att.hasUnmarkedItems = qMarks.some((m: any) => m.awardedMarks === null);
+    if (!att.hasUnmarkedItems && att.moderationStatus === 'AUTO_PENDING_HUMAN') {
+      att.moderationStatus = 'MARKED_AWAITING_MODERATOR';
+    }
+    appendExamWorkspaceAudit(ws, actor.name, 'RUBRIC_SCORED', `Scored ${target.code} on ${att.anonymousScriptId}`);
+    saveDb(store);
+    res.json({ success: true, data: att });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/attempts/:id/release', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const att = ws.attempts.find((a) => String(a.id) === String(req.params.id));
+    if (!att) {
+      res.status(404).json({ success: false, error: 'Attempt not found.' });
+      return;
+    }
+    if (att.hasUnmarkedItems) {
+      res.status(400).json({ success: false, error: 'Complete all unmarked rubric items before controlled release.' });
+      return;
+    }
+    const asm = ws.assessments.find((a) => String(a.id) === String(att.assessmentId));
+    const passThreshold = Number(asm?.passMarkPercent ?? 50);
+    const maxMarks = Math.max(1, Number(att.maxPossibleMarks || 1));
+    const pct = (Number(att.totalAwarded || 0) / maxMarks) * 100;
+    att.moderationStatus = 'RELEASED';
+    att.passFailOutcome = pct >= passThreshold ? 'PASS' : 'FAIL';
+    att.releasedBy = actor.name;
+    att.releasedAtIso = new Date().toISOString();
+    appendExamWorkspaceAudit(ws, actor.name, 'ATTEMPT_RELEASED', `Released moderated script ${att.anonymousScriptId}`);
+    saveDb(store);
+    res.json({ success: true, data: att });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/seating', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const body = req.body || {};
+    const attPct = Number(body.attendancePercent ?? 0);
+    const feePct = Number(body.feeClearedPercent ?? 0);
+    const conflict = ws.seatingAllocations.find(
+      (s) =>
+        s.venue === body.venue &&
+        s.seatNumber === body.seatNumber &&
+        s.examDate === body.examDate &&
+        s.timeWindow === body.timeWindow
+    );
+    if (conflict) {
+      res.status(409).json({ success: false, error: `Seat ${body.seatNumber} in ${body.venue} is already occupied for ${body.examDate}.` });
+      return;
+    }
+    const permitStatus =
+      feePct < 100 ? 'BLOCKED_FEE' : attPct < 75 ? 'BLOCKED_ATTENDANCE' : 'CLEARED';
+    const seat = {
+      ...body,
+      id: `seat-${Date.now()}`,
+      examId: String(body.examId || `ex-${Date.now()}`),
+      permitStatus,
+      checkedIn: false,
+      createdAtIso: new Date().toISOString(),
+    };
+    ws.seatingAllocations.unshift(seat);
+    appendExamWorkspaceAudit(ws, actor.name, 'SEAT_ALLOCATED', `Allocated ${seat.seatNumber} to ${seat.studentRegNo}`);
+    saveDb(store);
+    res.status(201).json({ success: true, data: seat });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/seating/:id/checkin', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const seat = ws.seatingAllocations.find((s) => String(s.id) === String(req.params.id));
+    if (!seat) {
+      res.status(404).json({ success: false, error: 'Seat allocation not found.' });
+      return;
+    }
+    if (seat.permitStatus !== 'CLEARED') {
+      res.status(403).json({ success: false, error: `Cannot check in candidate with permit status ${seat.permitStatus}.` });
+      return;
+    }
+    seat.checkedIn = !Boolean(seat.checkedIn);
+    appendExamWorkspaceAudit(ws, actor.name, 'SEAT_CHECKIN', `${seat.checkedIn ? 'Checked in' : 'Undid check-in for'} ${seat.studentRegNo}`);
+    saveDb(store);
+    res.json({ success: true, data: seat });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/incidents', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const inc = {
+      ...(req.body || {}),
+      id: `einc-${Date.now()}`,
+      recordedBy: actor.name,
+      recordedAtIso: new Date().toISOString(),
+      resolutionStatus: 'OPEN',
+    };
+    ws.incidents.unshift(inc);
+    appendExamWorkspaceAudit(ws, actor.name, 'INCIDENT_LOGGED', `Logged ${inc.category} at ${inc.venue}`);
+    saveDb(store);
+    res.status(201).json({ success: true, data: inc });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/incidents/:id/resolve', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const inc = ws.incidents.find((i) => String(i.id) === String(req.params.id));
+    if (!inc) {
+      res.status(404).json({ success: false, error: 'Incident not found.' });
+      return;
+    }
+    inc.resolutionStatus = 'RESOLVED';
+    inc.resolvedBy = actor.name;
+    inc.resolvedAtIso = new Date().toISOString();
+    appendExamWorkspaceAudit(ws, actor.name, 'INCIDENT_RESOLVED', `Resolved incident ${inc.id}`);
+    saveDb(store);
+    res.json({ success: true, data: inc });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/supplementary', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const dec = {
+      ...(req.body || {}),
+      id: `sup-${Date.now()}`,
+      proposedById: actor.id,
+      proposedByName: actor.name,
+      status: 'PENDING_BOARD',
+      proposedAtIso: new Date().toISOString(),
+    };
+    ws.supplementaryDecisions.unshift(dec);
+    appendExamWorkspaceAudit(ws, actor.name, 'SUPPLEMENTARY_PROPOSED', `${dec.decisionType} proposed for ${dec.studentRegNo}`);
+    saveDb(store);
+    res.status(201).json({ success: true, data: dec });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+examAdminRoutes.post('/workspace/supplementary/:id/decide', requireExamBankAccess, (req, res) => {
+  try {
+    const actor = getStaffActor(req);
+    const store = getDb();
+    const ws = getExamWorkspace();
+    const dec = ws.supplementaryDecisions.find((d) => String(d.id) === String(req.params.id));
+    if (!dec) {
+      res.status(404).json({ success: false, error: 'Board recommendation not found.' });
+      return;
+    }
+    if (dec.proposedById === actor.id && req.staffUser?.role !== 'super_admin') {
+      res.status(403).json({ success: false, error: 'Independent Board member required: proposer cannot approve own recommendation.' });
+      return;
+    }
+    const status = String(req.body?.status || 'APPROVED').toUpperCase();
+    dec.status = status === 'REJECTED' ? 'REJECTED' : 'APPROVED';
+    dec.approvedById = actor.id;
+    dec.approvedByName = actor.name;
+    dec.decidedAtIso = new Date().toISOString();
+    appendExamWorkspaceAudit(ws, actor.name, `SUPPLEMENTARY_${dec.status}`, `${dec.status} ${dec.decisionType} for ${dec.studentRegNo}`);
+    saveDb(store);
+    res.json({ success: true, data: dec });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
 
 // ============================================================================
 // 5. INVIGILATOR PORTAL OPERATIONS (/api/invigilator)

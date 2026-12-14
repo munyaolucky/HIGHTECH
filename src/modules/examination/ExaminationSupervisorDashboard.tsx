@@ -109,158 +109,26 @@ interface ExaminationSupervisorDashboardProps {
   onNotify?: (type: 'ok' | 'err', message: string) => void;
 }
 
-function createInitialSupervisorState(): SupervisorDashboardState {
-  const now = Date.now();
-  return {
-    counts: {
-      total: 3,
-      active: 2,
-      disconnected: 0,
-      submitted: 1,
-      expired: 0,
-      openIncidents: 1,
-    },
-    sessions: [
-      {
-        id: 'EXAM-SESSION-001',
-        examId: 'sec-exam-net-cat',
-        examTitle: 'Computer Networking CAT',
-        unitCode: 'ICT 204',
-        studentRegNo: 'HCA/STU/2026/014',
-        studentName: 'Brian Kipkorir',
-        attemptNumber: 1,
-        status: 'ACTIVE',
-        isDisconnected: false,
-        startedAt: new Date(now - 35 * 60 * 1000).toISOString(),
-        expiresAt: new Date(now + 25 * 60 * 1000).toISOString(),
-        submittedAt: null,
-        lastSavedAt: new Date(now - 90 * 1000).toISOString(),
-        answeredCount: 3,
-        totalQuestions: 5,
-        securityEventCount: 3,
-        tabSwitchCount: 1,
-        fullscreenExitCount: 1,
-        openIncidentCount: 1,
-      },
-      {
-        id: 'EXAM-SESSION-003',
-        examId: 'sec-exam-net-cat',
-        examTitle: 'Computer Networking CAT',
-        unitCode: 'ICT 204',
-        studentRegNo: 'HCA/STU/2026/025',
-        studentName: 'Mercy Nyambura',
-        attemptNumber: 1,
-        status: 'ACTIVE',
-        isDisconnected: false,
-        startedAt: new Date(now - 22 * 60 * 1000).toISOString(),
-        expiresAt: new Date(now + 38 * 60 * 1000).toISOString(),
-        submittedAt: null,
-        lastSavedAt: new Date(now - 30 * 1000).toISOString(),
-        answeredCount: 4,
-        totalQuestions: 5,
-        securityEventCount: 0,
-        tabSwitchCount: 0,
-        fullscreenExitCount: 0,
-        openIncidentCount: 0,
-      },
-      {
-        id: 'EXAM-SESSION-002',
-        examId: 'sec-exam-csc301',
-        examTitle: 'CSC 301 Data Structures & Algorithms CBT',
-        unitCode: 'CSC 301',
-        studentRegNo: 'HCA/STU/2026/001',
-        studentName: 'Amina Wanjiku',
-        attemptNumber: 1,
-        status: 'SUBMITTED',
-        isDisconnected: false,
-        startedAt: new Date(now - 90 * 60 * 1000).toISOString(),
-        expiresAt: new Date(now - 45 * 60 * 1000).toISOString(),
-        submittedAt: new Date(now - 48 * 60 * 1000).toISOString(),
-        lastSavedAt: new Date(now - 48 * 60 * 1000).toISOString(),
-        answeredCount: 3,
-        totalQuestions: 3,
-        securityEventCount: 0,
-        tabSwitchCount: 0,
-        fullscreenExitCount: 0,
-        openIncidentCount: 0,
-      },
-    ],
-    incidents: [
-      {
-        id: 'INC-2026-001',
-        sessionId: 'EXAM-SESSION-001',
-        examId: 'sec-exam-net-cat',
-        examTitle: 'Computer Networking CAT',
-        studentId: 'stu-sample-002',
-        studentRegNo: 'HCA/STU/2026/014',
-        studentName: 'Brian Kipkorir',
-        status: 'UNDER_REVIEW',
-        severity: 'MEDIUM',
-        summary:
-          'Multiple focus/fullscreen interruptions and blocked clipboard copy attempt recorded.',
-        eventCount: 3,
-        createdAt: new Date(now - 11 * 60 * 1000).toISOString(),
-        updatedAt: new Date(now - 8 * 60 * 1000).toISOString(),
-      },
-    ],
-    securityEvents: [
-      {
-        id: 'sec-ev-003',
-        sessionId: 'EXAM-SESSION-001',
-        studentName: 'Brian Kipkorir',
-        studentRegNo: 'HCA/STU/2026/014',
-        examTitle: 'Computer Networking CAT',
-        eventType: 'COPY_ATTEMPT',
-        occurredAt: new Date(now - 8 * 60 * 1000).toISOString(),
-        receivedAt: new Date(now - 8 * 60 * 1000).toISOString(),
-        details: 'Clipboard copy blocked inside exam workspace.',
-        responseTriggered: 'BLOCK_AND_LOG',
-      },
-      {
-        id: 'sec-ev-002',
-        sessionId: 'EXAM-SESSION-001',
-        studentName: 'Brian Kipkorir',
-        studentRegNo: 'HCA/STU/2026/014',
-        examTitle: 'Computer Networking CAT',
-        eventType: 'FULLSCREEN_EXIT',
-        occurredAt: new Date(now - 11 * 60 * 1000).toISOString(),
-        receivedAt: new Date(now - 11 * 60 * 1000).toISOString(),
-        details: 'Browser exited fullscreen during active session.',
-        responseTriggered: 'WARNING_AND_LOG',
-      },
-      {
-        id: 'sec-ev-001',
-        sessionId: 'EXAM-SESSION-001',
-        studentName: 'Brian Kipkorir',
-        studentRegNo: 'HCA/STU/2026/014',
-        examTitle: 'Computer Networking CAT',
-        eventType: 'TAB_HIDDEN',
-        occurredAt: new Date(now - 12 * 60 * 1000).toISOString(),
-        receivedAt: new Date(now - 12 * 60 * 1000).toISOString(),
-        details: 'Candidate tab visibility changed to hidden.',
-        responseTriggered: 'WARNING',
-      },
-    ],
-    auditLogs: [
-      {
-        id: 'AUD-SEED-001',
-        sessionId: 'EXAM-SESSION-001',
-        examId: 'sec-exam-net-cat',
-        actorId: 'usr-exam-01',
-        actorName: 'Dr. Kiprop Chemweno',
-        action: 'SESSION_PROCTORING_STARTED',
-        detail: 'Live proctoring telemetry started for Computer Networking CAT cohort.',
-        createdAt: new Date(now - 35 * 60 * 1000).toISOString(),
-      },
-    ],
-  };
-}
+const EMPTY_SUPERVISOR_STATE: SupervisorDashboardState = {
+  counts: {
+    total: 0,
+    active: 0,
+    disconnected: 0,
+    submitted: 0,
+    expired: 0,
+    openIncidents: 0,
+  },
+  sessions: [],
+  incidents: [],
+  securityEvents: [],
+  auditLogs: [],
+};
 
 export default function ExaminationSupervisorDashboard({
   onNotify,
 }: ExaminationSupervisorDashboardProps) {
   const { toast } = useToast();
-  const [data, setData] = useState<SupervisorDashboardState>(() => createInitialSupervisorState());
+  const [data, setData] = useState<SupervisorDashboardState>(EMPTY_SUPERVISOR_STATE);
   const [serverConnected, setServerConnected] = useState(false);
   const [sseStatus, setSseStatus] = useState<'connecting' | 'live' | 'polling'>('polling');
   const [loading, setLoading] = useState(false);
@@ -290,7 +158,7 @@ export default function ExaminationSupervisorDashboard({
   const [controlReason, setControlReason] = useState('');
   const [controlBusy, setControlBusy] = useState(false);
 
-  const [selectedChatSessionId, setSelectedChatSessionId] = useState('EXAM-SESSION-001');
+  const [selectedChatSessionId, setSelectedChatSessionId] = useState('');
   const messagingPanelRef = useRef<HTMLDivElement | null>(null);
 
   const messaging = useExamMessaging({
@@ -337,6 +205,7 @@ export default function ExaminationSupervisorDashboard({
           securityEvents: payload.data.securityEvents ?? [],
           auditLogs: payload.data.auditLogs ?? [],
         });
+        setSelectedChatSessionId((prev) => prev || payload.data?.sessions?.[0]?.id || '');
         setServerConnected(true);
         setLastUpdatedIso(new Date().toISOString());
       }

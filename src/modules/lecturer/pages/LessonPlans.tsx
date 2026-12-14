@@ -1,26 +1,27 @@
 import React, { useState } from "react";
 import { Plus, FileText, CalendarDays, Clock, CheckCircle2, Send, X, BookOpen } from "lucide-react";
-import { lecturerApi, LessonPlanItem } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 export default function LessonPlans() {
-  const [lessons, setLessons] = useState<LessonPlanItem[]>(lecturerApi.getLessonPlans());
-  const [assignments] = useState(lecturerApi.getAssignments());
+  useLecturerWorkspaceSync();
+  const lessons = lecturerApi.getLessonPlans();
+  const assignments = lecturerApi.getAssignments();
   const [showForm, setShowForm] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
   const [form, setForm] = useState({
     assignmentId: assignments[0]?.id || "",
-    unitCode: assignments[0]?.unitId || "CSC 301",
-    unitTitle: assignments[0]?.unitName || "Advanced Data Structures & Algorithms",
-    lessonDate: "2026-03-09",
-    durationMinutes: 180,
+    unitCode: assignments[0]?.unitId || "",
+    unitTitle: assignments[0]?.unitName || "",
+    lessonDate: new Date().toISOString().split("T")[0],
+    durationMinutes: 120,
     topic: "",
     subtopic: "",
     objectives: "",
-    teachingMethods: "Interactive whiteboard lecture, live debugger demonstration, algorithmic tracing.",
-    activities: "Whiteboard derivations, paired coding exercises in Lab 3B.",
-    resources: "Course Lecture Notes, Online Tree Visualizer, Lab Worksheet.",
-    assessmentMethods: "Formative coding quiz and peer-reviewed complexity proofs.",
+    teachingMethods: "",
+    activities: "",
+    resources: "",
+    assessmentMethods: "",
     remarks: "",
   });
 
@@ -39,10 +40,11 @@ export default function LessonPlans() {
     e.preventDefault();
     if (!form.topic.trim() || !form.objectives.trim()) return;
 
-    const newLesson = lecturerApi.createLessonPlan({
-      assignmentId: form.assignmentId,
-      unitCode: form.unitCode,
-      unitTitle: form.unitTitle,
+    const selectedAssignment = assignments.find((a) => a.id === form.assignmentId) || assignments[0];
+    lecturerApi.createLessonPlan({
+      assignmentId: form.assignmentId || selectedAssignment?.id || "",
+      unitCode: form.unitCode || selectedAssignment?.unitId || "GENERAL",
+      unitTitle: form.unitTitle || selectedAssignment?.unitName || "Academic Unit",
       lessonDate: form.lessonDate,
       durationMinutes: Number(form.durationMinutes),
       topic: form.topic.trim(),
@@ -55,7 +57,6 @@ export default function LessonPlans() {
       remarks: form.remarks.trim(),
     });
 
-    setLessons([newLesson, ...lessons]);
     setShowForm(false);
     setForm({
       ...form,
@@ -109,6 +110,7 @@ export default function LessonPlans() {
                   value={form.assignmentId}
                   onChange={handleAssignmentChange}
                 >
+                  {assignments.length === 0 && <option value="">No allocated units</option>}
                   {assignments.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.unitId}: {a.unitName}
@@ -246,6 +248,11 @@ export default function LessonPlans() {
         <h3 className="text-sm font-bold text-slate-800">Approved &amp; Submitted Lesson Plans</h3>
 
         <div className="space-y-3">
+          {lessons.length === 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+              No lesson plans submitted yet. Use &ldquo;Create Lesson Plan&rdquo; to submit a weekly plan.
+            </div>
+          )}
           {lessons.map((lesson) => (
             <article
               key={lesson.id}

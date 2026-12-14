@@ -218,20 +218,20 @@ export default function ExamTimetableScheduler({
   const [selectedStudentReg, setSelectedStudentReg] = useState<string>('');
 
   const [regForm, setRegForm] = useState({
-    studentRegNo: 'HCA/STU/2026/001',
-    studentName: 'Amina Wanjiku Kamau',
+    studentRegNo: '',
+    studentName: '',
     campusId: 'cmp-nairobi',
-    unitCode: 'CSC 305',
-    unitTitle: 'Distributed Cloud Systems',
+    unitCode: '',
+    unitTitle: '',
     deliveryMode: 'WRITTEN_HALL' as 'WRITTEN_HALL' | 'CBT_LAB',
     examBody: 'HI-TECH INTERNAL' as 'HI-TECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB',
   });
   const [venueForm, setVenueForm] = useState({
-    code: 'NRB-HALL-C',
-    name: 'Academic Towers Lecture Hall C',
+    code: '',
+    name: '',
     campusId: 'cmp-nairobi',
     venueType: 'WRITTEN_HALL' as 'WRITTEN_HALL' | 'CBT_LAB',
-    capacity: 75,
+    capacity: 60,
   });
 
   const emitToast = (type: 'ok' | 'err', text: string) => {

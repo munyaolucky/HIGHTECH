@@ -7,6 +7,10 @@ import {
 } from '../../../../src/db/schema.ts';
 import { getDb, saveDb } from '../../../data/store.ts';
 import {
+  cleanOperationalSliceIfNoDemo,
+  isCleanNoDemoRuntime,
+} from '../../../lib/productionDataPolicy.ts';
+import {
   createBaselineCohortRegistrations,
   createExamTimetableSeed,
   DEFAULT_EXAM_TIME_SLOTS,
@@ -48,7 +52,10 @@ export interface ExamTimetableActor {
 function getModuleState(): ExamTimetableModuleState {
   const store = getDb();
   if (!store.examTimetableState) {
-    store.examTimetableState = createExamTimetableSeed();
+    store.examTimetableState = cleanOperationalSliceIfNoDemo(
+      'examTimetableState',
+      createExamTimetableSeed()
+    );
     saveDb(store);
   }
   return store.examTimetableState;
@@ -385,8 +392,10 @@ export const examTimetableService = {
       }
     };
 
-    for (const row of createBaselineCohortRegistrations()) {
-      upsertItem(row);
+    if (!isCleanNoDemoRuntime()) {
+      for (const row of createBaselineCohortRegistrations()) {
+        upsertItem(row);
+      }
     }
 
     if (isPostgresConfigured() && !isTestRuntime()) {

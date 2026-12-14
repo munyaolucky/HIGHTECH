@@ -4,6 +4,7 @@ import { getDb, saveDb } from '../../data/store.ts';
 import { hasAnyStaffPermission, resolveActorIdentity } from '../../lib/accessScope.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import {
   createLibraryModuleSeed,
@@ -19,7 +20,7 @@ router.use(requirePortalAuth);
 function getLibraryState(): LibraryModuleState {
   const db = getDb();
   if (!db.libraryState) {
-    db.libraryState = createLibraryModuleSeed();
+    db.libraryState = cleanOperationalSliceIfNoDemo('libraryState', createLibraryModuleSeed());
     saveDb(db);
   }
   return db.libraryState;

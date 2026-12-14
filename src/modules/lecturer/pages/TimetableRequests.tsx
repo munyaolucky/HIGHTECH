@@ -1,21 +1,23 @@
 import React, { useState } from "react";
 import { ArrowLeft, Calendar, Send, CheckCircle2, Clock, X } from "lucide-react";
-import { lecturerApi, TimetableChangeRequestItem } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface TimetableRequestsProps {
   onBack: () => void;
 }
 
 export default function TimetableRequests({ onBack }: TimetableRequestsProps) {
-  const [requests, setRequests] = useState<TimetableChangeRequestItem[]>(lecturerApi.getTimetableRequests());
+  useLecturerWorkspaceSync();
+  const requests = lecturerApi.getTimetableRequests();
   const assignments = lecturerApi.getAssignments();
   const [successMsg, setSuccessMsg] = useState("");
+  const todayIso = new Date().toISOString().split("T")[0];
 
   const [form, setForm] = useState({
     assignmentId: assignments[0]?.id || "",
-    unitCode: assignments[0]?.unitId || "CSC 301",
-    currentDate: "2026-03-09",
-    requestedDate: "2026-03-10",
+    unitCode: assignments[0]?.unitId || "",
+    currentDate: todayIso,
+    requestedDate: todayIso,
     currentStart: "08:00 AM",
     requestedStart: "02:00 PM",
     reason: "",
@@ -25,9 +27,10 @@ export default function TimetableRequests({ onBack }: TimetableRequestsProps) {
     e.preventDefault();
     if (!form.reason.trim()) return;
 
-    const newReq = lecturerApi.createTimetableRequest({
-      assignmentId: form.assignmentId,
-      unitCode: form.unitCode,
+    const selected = assignments.find((a) => a.id === form.assignmentId) || assignments[0];
+    lecturerApi.createTimetableRequest({
+      assignmentId: form.assignmentId || selected?.id || "",
+      unitCode: form.unitCode || selected?.unitId || "GENERAL",
       currentDate: form.currentDate,
       requestedDate: form.requestedDate,
       currentStart: form.currentStart,
@@ -35,7 +38,6 @@ export default function TimetableRequests({ onBack }: TimetableRequestsProps) {
       reason: form.reason.trim(),
     });
 
-    setRequests([newReq, ...requests]);
     setForm({
       ...form,
       reason: "",
@@ -87,6 +89,7 @@ export default function TimetableRequests({ onBack }: TimetableRequestsProps) {
                   });
                 }}
               >
+                {assignments.length === 0 && <option value="">No allocated units</option>}
                 {assignments.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.unitId}: {a.unitName}
@@ -204,6 +207,13 @@ export default function TimetableRequests({ onBack }: TimetableRequestsProps) {
                   </td>
                 </tr>
               ))}
+              {requests.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="text-center py-6 text-slate-400">
+                    No timetable adjustment requests submitted yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

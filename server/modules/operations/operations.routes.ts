@@ -5,6 +5,7 @@ import { resolveActorIdentity } from '../../lib/accessScope.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { buildCsvDocument } from '../../lib/csv.ts';
 import { requireAuth } from '../../middleware/auth.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import {
   createOperationsEntriesSeed,
   type StaffOperationalEntryRecord,
@@ -82,7 +83,7 @@ const CATEGORY_ROLE_ALLOWLIST: Record<OpsCategory, string[]> = {
 function getOperationsEntries(): StaffOperationalEntryRecord[] {
   const db = getDb();
   if (!db.operationsEntries) {
-    db.operationsEntries = createOperationsEntriesSeed();
+    db.operationsEntries = cleanOperationalSliceIfNoDemo('operationsEntries', createOperationsEntriesSeed());
     saveDb(db);
   }
   return db.operationsEntries;

@@ -1,27 +1,35 @@
 import React, { useState } from "react";
 import { User, Shield, Briefcase, GraduationCap, Phone, Mail, Building, MapPin, Send, CheckCircle2, Clock } from "lucide-react";
-import { lecturerApi, LecturerProfileData, ProfileCorrectionRequest } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 export default function LecturerProfile() {
-  const [profile, setProfile] = useState<LecturerProfileData>(lecturerApi.getProfile());
-  const [corrections, setCorrections] = useState<ProfileCorrectionRequest[]>(lecturerApi.getProfileCorrections());
+  useLecturerWorkspaceSync();
+  const profile = lecturerApi.getProfile();
+  const corrections = lecturerApi.getProfileCorrections();
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [selectedField, setSelectedField] = useState("phone");
   const [newValue, setNewValue] = useState("");
   const [reason, setReason] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
+  const initials =
+    (profile.fullName || "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("") || "LT";
+
   const handleCorrectionSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newValue.trim() || !reason.trim()) return;
 
-    const req = lecturerApi.requestProfileCorrection({
+    lecturerApi.requestProfileCorrection({
       fieldName: selectedField,
       newValue: newValue.trim(),
       reason: reason.trim(),
     });
 
-    setCorrections([req, ...corrections]);
     setShowRequestModal(false);
     setNewValue("");
     setReason("");
@@ -59,35 +67,37 @@ export default function LecturerProfile() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center text-center">
           <div className="w-24 h-24 rounded-full bg-[#153b70] text-white flex items-center justify-center text-2xl font-black border-4 border-amber-400 shadow-md mb-4">
-            PO
+            {initials}
           </div>
-          <h2 className="text-lg font-bold text-slate-900">{profile.fullName}</h2>
-          <p className="text-xs font-semibold text-blue-700 mt-0.5">{profile.designation}</p>
+          <h2 className="text-lg font-bold text-slate-900">{profile.fullName || "Signed-in Lecturer"}</h2>
+          <p className="text-xs font-semibold text-blue-700 mt-0.5">{profile.designation || "Lecturer"}</p>
           <div className="mt-3 flex items-center gap-2">
             <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 text-[11px] font-bold rounded-full">
-              {profile.employmentStatus}
+              {profile.employmentStatus || "ACTIVE"}
             </span>
-            <span className="px-2.5 py-1 bg-blue-100 text-blue-800 text-[11px] font-bold rounded-full">
-              {profile.employmentType}
-            </span>
+            {profile.employmentType && (
+              <span className="px-2.5 py-1 bg-blue-100 text-blue-800 text-[11px] font-bold rounded-full">
+                {profile.employmentType}
+              </span>
+            )}
           </div>
 
           <div className="w-full mt-6 pt-6 border-t border-slate-100 text-left space-y-3 text-xs">
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Lecturer Reg No:</span>
-              <span className="font-mono font-bold text-blue-900">{profile.registrationNumber}</span>
+              <span className="font-mono font-bold text-blue-900">{profile.registrationNumber || "—"}</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Staff Identity:</span>
-              <span className="font-mono font-bold text-amber-700">{profile.staffRegistrationNumber}</span>
+              <span className="font-mono font-bold text-amber-700">{profile.staffRegistrationNumber || "—"}</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Campus:</span>
-              <span className="font-semibold text-slate-800">{profile.campus}</span>
+              <span className="font-semibold text-slate-800">{profile.campus || "—"}</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Hire Date:</span>
-              <span className="font-semibold text-slate-800">{profile.hireDate}</span>
+              <span className="font-semibold text-slate-800">{profile.hireDate || "—"}</span>
             </div>
           </div>
         </div>
@@ -103,30 +113,30 @@ export default function LecturerProfile() {
               <div>
                 <span className="text-slate-500 block mb-1">Official Email Address</span>
                 <p className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <Mail size={14} className="text-slate-400" /> {profile.officialEmail}
+                  <Mail size={14} className="text-slate-400" /> {profile.officialEmail || "—"}
                 </p>
               </div>
               <div>
                 <span className="text-slate-500 block mb-1">Mobile Contact Phone</span>
                 <p className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <Phone size={14} className="text-slate-400" /> {profile.phone}
+                  <Phone size={14} className="text-slate-400" /> {profile.phone || "—"}
                 </p>
               </div>
               <div>
                 <span className="text-slate-500 block mb-1">Department</span>
                 <p className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <Building size={14} className="text-slate-400" /> {profile.department}
+                  <Building size={14} className="text-slate-400" /> {profile.department || "—"}
                 </p>
               </div>
               <div>
                 <span className="text-slate-500 block mb-1">Office Location</span>
                 <p className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <MapPin size={14} className="text-slate-400" /> {profile.officeLocation}
+                  <MapPin size={14} className="text-slate-400" /> {profile.officeLocation || "—"}
                 </p>
               </div>
               <div className="sm:col-span-2">
                 <span className="text-slate-500 block mb-1">Reporting Head of Department</span>
-                <p className="font-semibold text-slate-800">{profile.reportingHod}</p>
+                <p className="font-semibold text-slate-800">{profile.reportingHod || "—"}</p>
               </div>
             </div>
           </div>
@@ -140,19 +150,19 @@ export default function LecturerProfile() {
               <div>
                 <span className="text-slate-500 block mb-0.5">Academic Qualifications</span>
                 <p className="font-semibold text-slate-900 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                  {profile.academicQualifications}
+                  {profile.academicQualifications || "Not yet recorded"}
                 </p>
               </div>
               <div>
                 <span className="text-slate-500 block mb-0.5">Professional Accreditations</span>
                 <p className="font-semibold text-slate-900 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                  {profile.professionalQualifications}
+                  {profile.professionalQualifications || "Not yet recorded"}
                 </p>
               </div>
               <div>
                 <span className="text-slate-500 block mb-0.5">Research &amp; Teaching Specialization</span>
                 <p className="font-semibold text-slate-900 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                  {profile.specialization}
+                  {profile.specialization || "Not yet recorded"}
                 </p>
               </div>
             </div>
@@ -201,6 +211,13 @@ export default function LecturerProfile() {
                   </td>
                 </tr>
               ))}
+              {corrections.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="text-center py-6 text-slate-400">
+                    No HR profile correction requests submitted yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

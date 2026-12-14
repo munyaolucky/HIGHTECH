@@ -462,6 +462,255 @@ teachingRoutes.post(
   }
 );
 
+// Workspace APIs (Lecturer Portal full-stack persistence)
+teachingRoutes.get(
+  '/workspace/state',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_VIEW),
+  async (req, res) => {
+    try {
+      const data = await teachingService.getWorkspaceState(toTeachingActor(req));
+      res.json({ success: true, data });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/profile-corrections',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_VIEW),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const created = teachingService.mutateWorkspace(actor, (ws) => {
+        const rec = {
+          id: `pcr-${Date.now()}`,
+          lecturerId: actor.id,
+          fieldName: String(req.body?.fieldName ?? ''),
+          oldValue: String(req.body?.oldValue ?? ''),
+          newValue: String(req.body?.newValue ?? ''),
+          reason: String(req.body?.reason ?? ''),
+          status: 'PENDING',
+          submittedAt: new Date().toISOString().split('T')[0],
+        };
+        ws.profileCorrections.unshift(rec);
+        return rec;
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/lesson-plans',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_MANAGE),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const created = teachingService.mutateWorkspace(actor, (ws) => {
+        const rec = {
+          ...(req.body || {}),
+          id: `lp-${Date.now()}`,
+          lecturerId: actor.id,
+          status: 'SUBMITTED',
+          createdAt: new Date().toISOString().split('T')[0],
+        };
+        ws.lessonPlans.unshift(rec);
+        return rec;
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/materials',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_MANAGE),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const created = teachingService.mutateWorkspace(actor, (ws) => {
+        const rec = {
+          ...(req.body || {}),
+          id: `mat-${Date.now()}`,
+          lecturerId: actor.id,
+          downloadCount: 0,
+        };
+        ws.materials.unshift(rec);
+        return rec;
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.patch(
+  '/workspace/materials/:id/publish',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_MANAGE),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const updated = teachingService.mutateWorkspace(actor, (ws) => {
+        const item = ws.materials.find((m) => String(m.id) === String(req.params.id));
+        if (!item) throw new TeachingHttpError(404, 'Material not found.');
+        item.published = !item.published;
+        if (item.published) {
+          item.publishedAt = new Date().toISOString().split('T')[0];
+        }
+        return item;
+      });
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/timetable-requests',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_VIEW),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const created = teachingService.mutateWorkspace(actor, (ws) => {
+        const rec = {
+          ...(req.body || {}),
+          id: `ttr-${Date.now()}`,
+          lecturerId: actor.id,
+          status: 'PENDING',
+          createdAt: new Date().toISOString().split('T')[0],
+        };
+        ws.timetableRequests.unshift(rec);
+        return rec;
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/faults',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_VIEW),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const created = teachingService.mutateWorkspace(actor, (ws) => {
+        const rec = {
+          ...(req.body || {}),
+          id: `flt-${Date.now()}`,
+          reportedBy: actor.fullName,
+          status: 'REPORTED',
+          reportedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+        };
+        ws.faults.unshift(rec);
+        return rec;
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/online-classes',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_MANAGE),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const created = teachingService.mutateWorkspace(actor, (ws) => {
+        const rec = {
+          ...(req.body || {}),
+          id: `onc-${Date.now()}`,
+          lecturerId: actor.id,
+          status: 'SCHEDULED',
+        };
+        ws.onlineClasses.unshift(rec);
+        return rec;
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/assessments',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_MANAGE),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const created = teachingService.mutateWorkspace(actor, (ws) => {
+        const rec = {
+          ...(req.body || {}),
+          id: `ass-${Date.now()}`,
+          lecturerId: actor.id,
+          questionsCount: 0,
+          submissionsCount: 0,
+          createdAt: new Date().toISOString().split('T')[0],
+        };
+        ws.assessments.unshift(rec);
+        return rec;
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/assessments/:id/questions',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_MANAGE),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const qIds = Array.isArray(req.body?.questionIds) ? req.body.questionIds : [];
+      const updated = teachingService.mutateWorkspace(actor, (ws) => {
+        const item = ws.assessments.find((a) => String(a.id) === String(req.params.id));
+        if (!item) throw new TeachingHttpError(404, 'Assessment not found.');
+        item.questionsCount = Number(item.questionsCount || 0) + qIds.length;
+        return item;
+      });
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
+teachingRoutes.post(
+  '/workspace/questions',
+  requirePermission(STAFF_PERMISSIONS.TEACHING_MANAGE),
+  (req, res) => {
+    try {
+      const actor = toTeachingActor(req);
+      const created = teachingService.mutateWorkspace(actor, (ws) => {
+        const rec = {
+          ...(req.body || {}),
+          id: `q-${Date.now()}`,
+          lecturerId: actor.id,
+          updatedAt: new Date().toISOString().split('T')[0],
+        };
+        ws.questions.unshift(rec);
+        return rec;
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      handleTeachingError(res, err);
+    }
+  }
+);
+
 // 2. /api/absence/*
 export const absenceRoutes = Router();
 

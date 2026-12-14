@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Plus, ClipboardCheck, Clock, Users, ArrowRight, Award, CheckCircle2 } from "lucide-react";
-import { lecturerApi, LecturerAssessmentItem } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface MyAssessmentsProps {
   onCreateNew: () => void;
@@ -8,7 +8,8 @@ interface MyAssessmentsProps {
 }
 
 export default function MyAssessments({ onCreateNew, onSelectAssessment }: MyAssessmentsProps) {
-  const [assessments] = useState<LecturerAssessmentItem[]>(lecturerApi.getAssessments());
+  useLecturerWorkspaceSync();
+  const assessments = lecturerApi.getAssessments();
   const [filterType, setFilterType] = useState("ALL");
 
   const filtered = assessments.filter((a) => {
@@ -48,6 +49,11 @@ export default function MyAssessments({ onCreateNew, onSelectAssessment }: MyAss
       </div>
 
       {/* ASSESSMENTS LIST */}
+      {filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+          No assessments or CATs created yet. Click &ldquo;Create Assessment&rdquo; to build one.
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {filtered.map((item) => (
           <div
@@ -111,6 +117,7 @@ export default function MyAssessments({ onCreateNew, onSelectAssessment }: MyAss
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }

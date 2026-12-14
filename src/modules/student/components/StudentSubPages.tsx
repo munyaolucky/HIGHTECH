@@ -90,6 +90,7 @@ import MobileStudentCompanion, { type MobileCompanionTab } from './MobileStudent
 import StudentAcademicExtras from './StudentAcademicExtras';
 import StudentDmsWorkspace from './StudentDmsWorkspace';
 import StudentEventsPanel from './StudentEventsPanel';
+import LearningCommunicationHub from '../../learning-communication/LearningCommunicationHub';
 
 interface StudentSubPagesProps {
   activeSection: StudentPortalSection;
@@ -301,6 +302,10 @@ const SECTION_META: Record<
   elearning: {
     title: 'E-Learning & Course Materials',
     subtitle: 'Downloadable lecture notes, recorded classes, and practical lab manuals',
+  },
+  'learning-communication': {
+    title: 'Learning & Communication',
+    subtitle: 'Course discussions, online & physical classes, CBT exams, live chat, notifications, and urgent alerts',
   },
   examinations: {
     title: 'Exams & Assessments Overview',
@@ -844,6 +849,15 @@ export default function StudentSubPages({
     onSwitchPortal,
     onLaunchSecureExam,
   };
+
+  if (activeSection === 'learning-communication') {
+    return (
+      <div className="space-y-5">
+        {SectionShellHeader()}
+        <LearningCommunicationHub initialTab="discussions" />
+      </div>
+    );
+  }
 
   if (activeSection === 'examinations') return <StudentExamDashboard {...examWorkspaceProps} />;
   if (activeSection === 'exams-assessments') return <MyAssessmentsPage {...examWorkspaceProps} />;

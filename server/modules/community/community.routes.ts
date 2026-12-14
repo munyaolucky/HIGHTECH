@@ -4,6 +4,7 @@ import { getDb, saveDb } from '../../data/store.ts';
 import { resolveActorIdentity } from '../../lib/accessScope.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import {
   createCommunityModuleSeed,
   type CommunityModuleState,
@@ -30,7 +31,7 @@ const STAGE_ORDER: ElectionStage[] = [
 function getCommunityState(): CommunityModuleState {
   const db = getDb();
   if (!db.communityState) {
-    db.communityState = createCommunityModuleSeed();
+    db.communityState = cleanOperationalSliceIfNoDemo('communityState', createCommunityModuleSeed());
     saveDb(db);
   }
   return db.communityState;

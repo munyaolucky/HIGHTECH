@@ -13,6 +13,8 @@ import accountRoutes from './server/modules/account/account.routes.ts';
 import notificationsRoutes from './server/modules/notifications/notifications.routes.ts';
 import collegeConnectRoutes from './server/modules/college-connect/collegeConnect.routes.ts';
 import { attachCollegeConnectWebSocket } from './server/modules/college-connect/collegeConnect.ws.ts';
+import learningCommunicationRoutes from './server/modules/learning-communication/learningCommunication.routes.ts';
+import { attachLearningCommunicationWebSocket } from './server/modules/learning-communication/learningCommunication.socket.ts';
 import signaturesRoutes from './server/modules/signatures/signatures.routes.ts';
 import sisRoutes from './server/modules/sis/sis.routes.ts';
 import platformRoutes, {
@@ -196,6 +198,7 @@ async function startServer() {
   app.use('/api/account', accountRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/college-connect', collegeConnectRoutes);
+  app.use('/api/learning-communication', learningCommunicationRoutes);
   app.use('/api/staff', staffRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/portal/navigation', portalNavigationRoutes);
@@ -300,6 +303,7 @@ async function startServer() {
 
   attachExamMessagingWebSocket(server);
   attachCollegeConnectWebSocket(server);
+  attachLearningCommunicationWebSocket(server);
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`HI-TECH College full-stack portal listening on http://0.0.0.0:${PORT}`);

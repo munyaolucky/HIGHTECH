@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { ArrowLeft, User, Award, CheckCircle2, AlertTriangle, Calendar, BookOpen, Send } from "lucide-react";
-import { lecturerApi, EnrolledStudentItem } from "../services/lecturerApi";
+import { ArrowLeft, Award, CheckCircle2, AlertTriangle, BookOpen, Send, User } from "lucide-react";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface StudentAcademicProfileProps {
   studentId: string;
@@ -8,35 +8,12 @@ interface StudentAcademicProfileProps {
 }
 
 export default function StudentAcademicProfile({ studentId, onBack }: StudentAcademicProfileProps) {
-  const student = lecturerApi.getStudentProfile(studentId) || {
-    id: "stu-001",
-    studentId: "stu-001",
-    registrationNumber: "HCA/STU/2026/001",
-    fullName: "Faith Wangari Ndung'u",
-    email: "f.wangari@student.hitech.ac.ke",
-    phone: "+254 711 223 344",
-    courseName: "BSc Computer Science",
-    studyYear: "Year 3 Sem 1",
-    attendancePercentage: 96,
-    catAverage: 88,
-    status: "APPROVED" as const,
-  };
+  useLecturerWorkspaceSync();
+  const student = studentId ? lecturerApi.getStudentProfile(studentId) : undefined;
+  const profile = lecturerApi.getProfile();
+  const unitAssessments = lecturerApi.getAssessments();
 
-  const [notes, setNotes] = useState([
-    {
-      id: "note-1",
-      date: "2026-02-20",
-      author: "Dr. Peter Otieno",
-      text: "Demonstrated exceptional problem solving in AVL Tree rebalancing proofs. Recommended for ICPC college algorithmic programming team.",
-    },
-    {
-      id: "note-2",
-      date: "2026-01-25",
-      author: "Prof. Grace Wanjiku (HOD)",
-      text: "All prerequisite units (CSC 201 & CSC 202) cleared with Grade A.",
-    },
-  ]);
-
+  const [notes, setNotes] = useState<Array<{ id: string; date: string; author: string; text: string }>>([]);
   const [newNote, setNewNote] = useState("");
 
   const handleAddNote = (e: React.FormEvent) => {
@@ -46,13 +23,36 @@ export default function StudentAcademicProfile({ studentId, onBack }: StudentAca
       {
         id: "note-" + Date.now(),
         date: new Date().toISOString().split("T")[0],
-        author: "Dr. Peter Otieno (Lecturer)",
+        author: profile.fullName || "Signed-in Lecturer",
         text: newNote.trim(),
       },
       ...notes,
     ]);
     setNewNote("");
   };
+
+  if (!student) {
+    return (
+      <div className="space-y-6">
+        <div className="page-heading">
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={onBack} className="secondary-button py-1.5 px-3">
+              <ArrowLeft size={15} /> Back to Register
+            </button>
+            <div>
+              <span className="eyebrow">ACADEMIC PROFILE &amp; RECORD</span>
+              <h1>Student Profile Unavailable</h1>
+              <p>Select an enrolled student from an active class register to inspect academic progress.</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center space-y-2">
+          <User size={28} className="mx-auto text-slate-400" />
+          <p className="text-sm font-semibold text-slate-700">No student selected or student record is not enrolled yet.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -64,7 +64,10 @@ export default function StudentAcademicProfile({ studentId, onBack }: StudentAca
           <div>
             <span className="eyebrow">ACADEMIC PROFILE &amp; RECORD</span>
             <h1>{student.fullName}</h1>
-            <p>Registration No: <strong className="font-mono text-blue-900">{student.registrationNumber}</strong> · {student.courseName}</p>
+            <p>
+              Registration No: <strong className="font-mono text-blue-900">{student.registrationNumber}</strong> ·{" "}
+              {student.courseName}
+            </p>
           </div>
         </div>
 
@@ -86,25 +89,25 @@ export default function StudentAcademicProfile({ studentId, onBack }: StudentAca
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <span className="text-xs text-slate-500 font-semibold">Attendance Rate</span>
           <h2 className="text-2xl font-black text-slate-900 mt-1">{student.attendancePercentage}%</h2>
-          <p className="text-[11px] text-emerald-600 font-medium mt-1">24 of 25 Sessions Present</p>
+          <p className="text-[11px] text-slate-500 font-medium mt-1">Recorded session register average</p>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <span className="text-xs text-slate-500 font-semibold">Continuous Assessment</span>
           <h2 className="text-2xl font-black text-blue-900 mt-1">{student.catAverage}%</h2>
-          <p className="text-[11px] text-slate-500 font-medium mt-1">Grade: A (Distinction)</p>
+          <p className="text-[11px] text-slate-500 font-medium mt-1">Recorded CAT average</p>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <span className="text-xs text-slate-500 font-semibold">Enrolment Standing</span>
           <h2 className="text-xl font-bold text-slate-900 mt-1.5">{student.status}</h2>
-          <p className="text-[11px] text-slate-500 font-medium mt-1">Tuition Fees Cleared</p>
+          <p className="text-[11px] text-slate-500 font-medium mt-1">Registry Status</p>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <span className="text-xs text-slate-500 font-semibold">Study Cohort</span>
-          <h2 className="text-xl font-bold text-slate-900 mt-1.5">{student.studyYear}</h2>
-          <p className="text-[11px] text-slate-500 font-medium mt-1">Class Group CS-3A</p>
+          <h2 className="text-xl font-bold text-slate-900 mt-1.5">{student.studyYear || "—"}</h2>
+          <p className="text-[11px] text-slate-500 font-medium mt-1">{student.courseName}</p>
         </div>
       </div>
 
@@ -116,24 +119,26 @@ export default function StudentAcademicProfile({ studentId, onBack }: StudentAca
             <Award size={16} className="text-blue-700" /> Unit Continuous Assessments
           </h3>
 
-          <div className="space-y-3">
-            {[
-              { title: "CAT 1 (Balanced BSTs & Heaps)", score: "28 / 30", grade: "A", date: "2026-02-15" },
-              { title: "Practical Lab 1 (AVL Tree Verification)", score: "19 / 20", grade: "A", date: "2026-02-22" },
-              { title: "Assignment 1 (Dijkstra Proofs)", score: "18 / 20", grade: "A-", date: "2026-02-28" },
-            ].map((a, i) => (
-              <div key={i} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
-                <div>
-                  <strong className="text-slate-900 block">{a.title}</strong>
-                  <span className="text-slate-500">{a.date}</span>
+          {unitAssessments.length === 0 ? (
+            <p className="text-xs text-slate-500 py-6 text-center">
+              No continuous assessment records logged for this cohort yet.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {unitAssessments.map((a) => (
+                <div key={a.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
+                  <div>
+                    <strong className="text-slate-900 block">{a.title}</strong>
+                    <span className="text-slate-500">{a.unitCode} · {a.dueDate}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-mono font-bold text-blue-900 text-sm">{a.totalMarks} marks</span>
+                    <span className="ml-2 font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px]">{a.status}</span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="font-mono font-bold text-blue-900 text-sm">{a.score}</span>
-                  <span className="ml-2 font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px]">{a.grade}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* LECTURER ADVISORY NOTES */}
@@ -156,15 +161,19 @@ export default function StudentAcademicProfile({ studentId, onBack }: StudentAca
           </form>
 
           <div className="space-y-3 pt-2">
-            {notes.map((n) => (
-              <div key={n.id} className="p-3 bg-blue-50/60 rounded-xl border border-blue-100 text-xs space-y-1">
-                <div className="flex justify-between items-center text-slate-500 text-[11px]">
-                  <span className="font-semibold text-blue-900">{n.author}</span>
-                  <span>{n.date}</span>
+            {notes.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">No advisory remarks added yet.</p>
+            ) : (
+              notes.map((n) => (
+                <div key={n.id} className="p-3 bg-blue-50/60 rounded-xl border border-blue-100 text-xs space-y-1">
+                  <div className="flex justify-between items-center text-slate-500 text-[11px]">
+                    <span className="font-semibold text-blue-900">{n.author}</span>
+                    <span>{n.date}</span>
+                  </div>
+                  <p className="text-slate-800">{n.text}</p>
                 </div>
-                <p className="text-slate-800">{n.text}</p>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

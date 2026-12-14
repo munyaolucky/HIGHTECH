@@ -11,12 +11,14 @@ import {
   HeartHandshake,
   Lock,
   LogOut,
+  MessageCircle,
   Plus,
   RefreshCw,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import type { PortalCapabilities } from './CollegeRoleDashboard';
+import LearningCommunicationHub from '../learning-communication/LearningCommunicationHub';
 
 export type StakeholderPortalRole = 'parent' | 'alumni' | 'employer' | 'contractor' | 'partner';
 
@@ -143,6 +145,7 @@ export default function StakeholderPortalWorkspace({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [parentView, setParentView] = useState<'overview' | 'communication'>('overview');
 
   const [parentForm, setParentForm] = useState({
     studentRegNo: '',
@@ -319,7 +322,42 @@ export default function StakeholderPortalWorkspace({
           </div>
         ) : (
           workspace && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <>
+              {role === 'parent' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setParentView('overview')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 ${
+                      parentView === 'overview'
+                        ? 'bg-[#092c60] text-white border-[#092c60]'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    Student Progress &amp; Consent
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setParentView('communication')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      parentView === 'communication'
+                        ? 'bg-[#092c60] text-white border-[#092c60]'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <MessageCircle size={14} />
+                    <span>Learning &amp; Communication</span>
+                  </button>
+                </div>
+              )}
+
+              {role === 'parent' && parentView === 'communication' ? (
+                <LearningCommunicationHub
+                  initialTab="chat"
+                  title="Parent & Guardian Communication Centre"
+                />
+              ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* LEFT: ACTION FORM */}
               <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 text-xs">
                 {role === 'parent' && (
@@ -857,7 +895,9 @@ export default function StakeholderPortalWorkspace({
                   </div>
                 )}
               </div>
-            </div>
+              </div>
+              )}
+            </>
           )
         )}
       </div>

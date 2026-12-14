@@ -4,6 +4,7 @@ import { getDb, saveDb } from '../../data/store.ts';
 import { hasAnyStaffPermission, resolveActorIdentity } from '../../lib/accessScope.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import {
   createHostelsModuleSeed,
@@ -28,7 +29,7 @@ router.use(requirePortalAuth);
 function getHostelsState(): HostelsModuleState {
   const db = getDb();
   if (!db.hostelsState) {
-    db.hostelsState = createHostelsModuleSeed();
+    db.hostelsState = cleanOperationalSliceIfNoDemo('hostelsState', createHostelsModuleSeed());
     saveDb(db);
   }
   return db.hostelsState;

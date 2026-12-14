@@ -12,7 +12,7 @@ import {
   UserX,
   FileSpreadsheet,
 } from 'lucide-react';
-import { lecturerApi } from '../services/lecturerApi';
+import { lecturerApi, useLecturerWorkspaceSync } from '../services/lecturerApi';
 import { teachingModuleApi } from '../../../services/teachingModuleApi';
 
 interface LecturerDashboardProps {
@@ -20,6 +20,7 @@ interface LecturerDashboardProps {
 }
 
 export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps) {
+  useLecturerWorkspaceSync();
   const [data, setData] = useState<any>(null);
   const [teachingSummary, setTeachingSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -69,10 +70,10 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
   }
 
   const teachingKpis = teachingSummary?.kpis ?? {
-    todaysClassesCount: 5,
-    lessonsRecordedCount: 4,
-    documentsUploadedCount: 3,
-    absenceCasesToReviewCount: 6,
+    todaysClassesCount: lecturerApi.getTimetable().length,
+    lessonsRecordedCount: lecturerApi.getLessonPlans().length,
+    documentsUploadedCount: lecturerApi.getMaterials().length,
+    absenceCasesToReviewCount: 0,
   };
 
   const myTeachingCards = [
@@ -106,10 +107,11 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
     },
   ];
 
+  const liveStudentsCount = lecturerApi.getClassStudents().length;
   const stats = [
-    { title: 'Assigned Units', value: data.statistics.assignedUnits, icon: BookOpen, color: 'blue', tab: 'courses' },
-    { title: 'Enrolled Students', value: '80 Active', icon: Users, color: 'orange', tab: 'classes' },
-    { title: 'Active Assessments', value: data.statistics.pendingAssessments, icon: ClipboardCheck, color: 'green', tab: 'assessments' },
+    { title: 'Assigned Units', value: lecturerApi.getAssignments().length || data.statistics.assignedUnits, icon: BookOpen, color: 'blue', tab: 'courses' },
+    { title: 'Enrolled Students', value: `${liveStudentsCount} Active`, icon: Users, color: 'orange', tab: 'classes' },
+    { title: 'Active Assessments', value: lecturerApi.getAssessments().length || data.statistics.pendingAssessments, icon: ClipboardCheck, color: 'green', tab: 'assessments' },
     { title: '14 Standard Reports', value: 'CSV / PDF', icon: FileSpreadsheet, color: 'purple', tab: 'teaching_reports' },
   ];
 
@@ -248,28 +250,34 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
           </div>
 
           <div className="space-y-1">
-            {(teachingSummary?.alerts?.length ? teachingSummary.alerts : data.notifications).map((item: any) => (
-              <button
-                type="button"
-                className="notification-item"
-                key={item.id}
-                onClick={() =>
-                  onNavigate(
-                    String(item.category || '').includes('DOCUMENT')
-                      ? 'teaching_documents'
-                      : String(item.category || '').includes('ABSENCE') || String(item.category || '').includes('EXPLANATION')
-                      ? 'absence_review'
-                      : 'attendance'
-                  )
-                }
-              >
-                <Clock size={16} className="text-[#1769AA] dark:text-blue-400 shrink-0 mt-0.5" />
-                <div className="min-w-0 flex-1">
-                  <strong>{item.title}</strong>
-                  <p>{item.message}</p>
-                </div>
-              </button>
-            ))}
+            {(teachingSummary?.alerts?.length ? teachingSummary.alerts : data.notifications).length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">
+                No pending teaching alerts or absence notifications.
+              </p>
+            ) : (
+              (teachingSummary?.alerts?.length ? teachingSummary.alerts : data.notifications).map((item: any) => (
+                <button
+                  type="button"
+                  className="notification-item"
+                  key={item.id}
+                  onClick={() =>
+                    onNavigate(
+                      String(item.category || '').includes('DOCUMENT')
+                        ? 'teaching_documents'
+                        : String(item.category || '').includes('ABSENCE') || String(item.category || '').includes('EXPLANATION')
+                        ? 'absence_review'
+                        : 'attendance'
+                    )
+                  }
+                >
+                  <Clock size={16} className="text-[#1769AA] dark:text-blue-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <strong>{item.title}</strong>
+                    <p>{item.message}</p>
+                  </div>
+                </button>
+              ))
+            )}
           </div>
         </section>
       </div>

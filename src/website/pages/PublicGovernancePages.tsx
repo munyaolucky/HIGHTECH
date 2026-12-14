@@ -15,7 +15,6 @@ import {
   Wallet,
 } from 'lucide-react';
 import { COLLEGE_INFO } from '../../data/college';
-import { campusServicesService } from '../../services/campusServicesService';
 import {
   CONSENT_VERSION,
   STORAGE_INVENTORY,
@@ -101,26 +100,31 @@ export default function PublicGovernancePages({
           return;
         }
       }
+
+      const campusVerifyRes = await fetch(`/api/campus-services/public/verify/${encodeURIComponent(clean)}`);
+      if (campusVerifyRes.ok) {
+        const campusJson = await campusVerifyRes.json();
+        const match = campusJson?.data;
+        if (match?.found) {
+          setVerifyResult({
+            found: true,
+            code: match.verificationCode || clean,
+            kind: match.awardType || 'Credential',
+            title: match.programme,
+            holder: match.maskedHolderName,
+            status: match.status,
+            detail: `Award: ${match.awardType} · Issued: ${match.issueDate}`,
+            meta: `Verification Count: ${match.verificationCount}`,
+          });
+          return;
+        }
+      }
+
+      setVerifyResult({ found: false, code: clean });
     } catch {
-      // Fallback cleanly
+      setVerifyResult({ found: false, code: clean });
     } finally {
       setVerifying(false);
-    }
-
-    const localMatch = campusServicesService.verifyPublicCredential(clean);
-    if (localMatch.found) {
-      setVerifyResult({
-        found: true,
-        code: localMatch.verificationCode || clean,
-        kind: localMatch.awardType || 'Credential',
-        title: localMatch.programme,
-        holder: localMatch.maskedHolderName,
-        status: localMatch.status,
-        detail: `Award: ${localMatch.awardType} · Issued: ${localMatch.issueDate}`,
-        meta: `Verification Count: ${localMatch.verificationCount}`,
-      });
-    } else {
-      setVerifyResult({ found: false, code: clean });
     }
   }, []);
 

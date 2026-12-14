@@ -1,16 +1,25 @@
 import React, { useState } from "react";
 import { Plus, Search, Filter, BookOpen, CheckCircle2, Award, ArrowRight } from "lucide-react";
-import { lecturerApi, QuestionBankItem } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface QuestionBankProps {
   onCreateQuestion: () => void;
 }
 
 export default function QuestionBank({ onCreateQuestion }: QuestionBankProps) {
+  useLecturerWorkspaceSync();
   const [search, setSearch] = useState("");
   const [selectedType, setSelectedType] = useState("ALL");
   const [selectedDifficulty, setSelectedDifficulty] = useState("ALL");
   const [selectedUnit, setSelectedUnit] = useState("ALL");
+
+  const assignments = lecturerApi.getAssignments();
+  const unitOptions = Array.from(
+    new Set([
+      ...assignments.map((a) => a.unitId).filter(Boolean),
+      ...lecturerApi.getQuestions().map((q) => q.unitCode).filter(Boolean),
+    ])
+  );
 
   const questions = lecturerApi.getQuestions({
     search,
@@ -83,8 +92,11 @@ export default function QuestionBank({ onCreateQuestion }: QuestionBankProps) {
             className="w-full p-2 border border-slate-300 rounded-lg bg-white"
           >
             <option value="ALL">All Course Units</option>
-            <option value="CSC 301">CSC 301: Advanced Data Structures</option>
-            <option value="NET 303">NET 303: Cybersecurity Forensics</option>
+            {unitOptions.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
           </select>
         </div>
       </div>

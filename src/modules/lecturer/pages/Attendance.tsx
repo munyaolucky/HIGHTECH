@@ -12,15 +12,7 @@ import {
   teachingModuleApi,
   type AttendanceSessionDTO,
 } from '../../../services/teachingModuleApi';
-
-const DEFAULT_ROSTER = [
-  { studentRegNo: 'HCA/STU/2026/001', studentName: 'Amina Wanjiku Kamau', status: 'PRESENT' as const },
-  { studentRegNo: 'HCA/STU/2026/0001', studentName: "Faith Wangari Ndung'u", status: 'PRESENT' as const },
-  { studentRegNo: 'HCA/STU/2026/002', studentName: 'Brian Kipruto Korir', status: 'PRESENT' as const },
-  { studentRegNo: 'HCA/STU/2025/110', studentName: 'Samuel Ochieng Odhiambo', status: 'LATE' as const },
-  { studentRegNo: 'HCA/STU/2025/142', studentName: 'Dennis Mutiso Kyalo', status: 'ABSENT' as const },
-  { studentRegNo: 'HCA/STU/2026/044', studentName: 'Mercy Chepngetich', status: 'PRESENT' as const },
-];
+import { lecturerApi } from '../services/lecturerApi';
 
 export default function Attendance() {
   const [sessions, setSessions] = useState<AttendanceSessionDTO[]>([]);
@@ -28,9 +20,9 @@ export default function Attendance() {
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [entries, setEntries] = useState<
     Array<{ id?: string; studentRegNo: string; studentName: string; status: 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED'; method?: string; remarks?: string }>
-  >(DEFAULT_ROSTER);
-  const [unitCode, setUnitCode] = useState('CSC 301');
-  const [sessionDate, setSessionDate] = useState('2026-11-19');
+  >([]);
+  const [unitCode, setUnitCode] = useState('');
+  const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +58,13 @@ export default function Attendance() {
             }))
           );
         } else {
-          setEntries(DEFAULT_ROSTER);
+          setEntries(
+            lecturerApi.getClassStudents().map((s) => ({
+              studentRegNo: s.registrationNumber,
+              studentName: s.fullName,
+              status: 'PRESENT' as const,
+            }))
+          );
         }
       }
     } catch (err) {
@@ -96,7 +94,11 @@ export default function Attendance() {
             method: r.method,
             remarks: r.remarks,
           }))
-        : DEFAULT_ROSTER
+        : lecturerApi.getClassStudents().map((s) => ({
+            studentRegNo: s.registrationNumber,
+            studentName: s.fullName,
+            status: 'PRESENT' as const,
+          }))
     );
   };
 
@@ -432,6 +434,13 @@ export default function Attendance() {
                     </td>
                   </tr>
                 ))}
+                {entries.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-slate-500">
+                      No enrolled students found in this session register yet.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

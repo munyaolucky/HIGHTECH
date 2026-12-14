@@ -25,8 +25,8 @@ export default function RecordLessonDeliveryPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   // Form state
-  const [unitCode, setUnitCode] = useState('CSC 301');
-  const [lessonDate, setLessonDate] = useState('2026-11-19');
+  const [unitCode, setUnitCode] = useState('');
+  const [lessonDate, setLessonDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [timetableEntryId, setTimetableEntryId] = useState('');
   const [schemeTopicId, setSchemeTopicId] = useState('');
   const [status, setStatus] = useState<'CONDUCTED' | 'PARTIALLY_CONDUCTED' | 'NOT_CONDUCTED' | 'RESCHEDULED'>('CONDUCTED');
@@ -34,7 +34,7 @@ export default function RecordLessonDeliveryPage() {
   const [actualTopicTaught, setActualTopicTaught] = useState('');
   const [subtopicsCovered, setSubtopicsCovered] = useState('');
   const [learningObjectivesAchieved, setLearningObjectivesAchieved] = useState('');
-  const [teachingMethods, setTeachingMethods] = useState('Interactive Lecture & Live Lab Demo');
+  const [teachingMethods, setTeachingMethods] = useState('');
   const [practicalsDone, setPracticalsDone] = useState('');
   const [pagesOrSectionsCovered, setPagesOrSectionsCovered] = useState('');
   const [challengesFaced, setChallengesFaced] = useState('');
@@ -177,6 +177,7 @@ export default function RecordLessonDeliveryPage() {
               }}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
             >
+              {timetable.length === 0 && <option value="">No allocated timetable slots</option>}
               {timetable.map((slot) => (
                 <option key={slot.id} value={slot.id}>
                   {slot.unitCode} ({slot.startTime}-{slot.endTime}) · {slot.roomName}
@@ -387,6 +388,10 @@ export default function RecordLessonDeliveryPage() {
 
         {loading ? (
           <div className="p-6 text-center text-xs text-slate-600 dark:text-slate-300">Loading lesson logs...</div>
+        ) : lessons.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-500">
+            No lesson delivery records logged yet.
+          </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {lessons.map((l) => (

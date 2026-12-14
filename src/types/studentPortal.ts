@@ -8,6 +8,7 @@ export type StudentPortalSection =
   | 'calendar'
   | 'attendance'
   | 'elearning'
+  | 'learning-communication'
   | 'examinations'
   | 'exams-assessments'
   | 'exams-assignments'
@@ -58,6 +59,7 @@ export const STUDENT_SECTION_PATHS: Record<StudentPortalSection, string> = {
   calendar: '/portal/student/calendar',
   attendance: '/portal/student/attendance',
   elearning: '/portal/student/learning',
+  'learning-communication': '/portal/student/learning-communication',
   examinations: '/portal/student/exams',
   'exams-assessments': '/portal/student/exams/assessments',
   'exams-assignments': '/portal/student/exams/assignments',
@@ -103,6 +105,7 @@ export function resolveStudentSectionFromPath(pathname: string): StudentPortalSe
   const clean = pathname.replace(/\/+$/, '') || '/portal/student';
   if (clean === '/portal/student') return 'dashboard';
   if (clean === '/portal/student/learning') return 'elearning';
+  if (clean === '/portal/student/learning-communication') return 'learning-communication';
   if (clean === '/portal/student/connect') return 'college-connect';
   if (clean === '/portal/student/exams') return 'examinations';
   if (clean === '/portal/student/exams/assessments') return 'exams-assessments';

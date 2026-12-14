@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { getDb, saveDb } from '../../data/store.ts';
+import { isCleanNoDemoRuntime } from '../../lib/productionDataPolicy.ts';
 import { createMultiBodyCertificationSeed } from './multiBodyCertification.seed.ts';
 import type {
   CandidateAttendanceStatus,
@@ -99,14 +100,15 @@ function ensureExamAdminCollections(state: CertificationModuleState): void {
   if (!Array.isArray(state.qualificationRequirements) || state.qualificationRequirements.length === 0) {
     state.qualificationRequirements = mbSeed.qualificationRequirements;
   }
+  const cleanRuntime = isCleanNoDemoRuntime();
   if (!Array.isArray(state.studentQualifications)) {
-    state.studentQualifications = mbSeed.studentQualifications;
+    state.studentQualifications = cleanRuntime ? [] : mbSeed.studentQualifications;
   }
   if (!Array.isArray(state.studentQualificationEvidence)) {
-    state.studentQualificationEvidence = mbSeed.studentQualificationEvidence;
+    state.studentQualificationEvidence = cleanRuntime ? [] : mbSeed.studentQualificationEvidence;
   }
   if (!Array.isArray(state.qualificationEligibilityAudits)) {
-    state.qualificationEligibilityAudits = mbSeed.qualificationEligibilityAudits;
+    state.qualificationEligibilityAudits = cleanRuntime ? [] : mbSeed.qualificationEligibilityAudits;
   }
   if (!Array.isArray(state.learningPathways) || state.learningPathways.length === 0) {
     state.learningPathways = mbSeed.learningPathways;
@@ -121,16 +123,16 @@ function ensureExamAdminCollections(state: CertificationModuleState): void {
     state.learningExercises = mbSeed.learningExercises;
   }
   if (!Array.isArray(state.learningEnrollments)) {
-    state.learningEnrollments = mbSeed.learningEnrollments;
+    state.learningEnrollments = cleanRuntime ? [] : mbSeed.learningEnrollments;
   }
   if (!Array.isArray(state.learningLessonProgress)) {
-    state.learningLessonProgress = mbSeed.learningLessonProgress;
+    state.learningLessonProgress = cleanRuntime ? [] : mbSeed.learningLessonProgress;
   }
   if (!Array.isArray(state.learningExerciseAttempts)) {
-    state.learningExerciseAttempts = mbSeed.learningExerciseAttempts;
+    state.learningExerciseAttempts = cleanRuntime ? [] : mbSeed.learningExerciseAttempts;
   }
   if (!Array.isArray(state.learningXpTransactions)) {
-    state.learningXpTransactions = mbSeed.learningXpTransactions;
+    state.learningXpTransactions = cleanRuntime ? [] : mbSeed.learningXpTransactions;
   }
 }
 

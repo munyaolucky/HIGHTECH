@@ -34,9 +34,9 @@ export default function AbsenceCasesReviewPage() {
 
   // Catch-up schedule modal
   const [catchUpCase, setCatchUpCase] = useState<AbsenceCaseDTO | null>(null);
-  const [cuDate, setCuDate] = useState('2026-11-24');
+  const [cuDate, setCuDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [cuTime, setCuTime] = useState('14:00 - 15:30');
-  const [cuVenue, setCuVenue] = useState('Computer Lab 3B');
+  const [cuVenue, setCuVenue] = useState('');
   const [cuMaterials, setCuMaterials] = useState('');
 
   const load = useCallback(async () => {

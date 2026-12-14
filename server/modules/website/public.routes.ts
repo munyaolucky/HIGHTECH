@@ -11,6 +11,7 @@ import {
 } from '../../../src/db/schema.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { getDb, saveDb } from '../../data/store.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import { createDefaultReceptionState } from '../reception/reception.state.ts';
 import type {
   ReceptionDepartment,
@@ -254,7 +255,10 @@ router.post('/enquiries', (req, res) => {
     db.receptionState = createDefaultReceptionState();
   }
   if (!db.campusServicesState) {
-    db.campusServicesState = createCampusServicesModuleSeed();
+    db.campusServicesState = cleanOperationalSliceIfNoDemo(
+      'campusServicesState',
+      createCampusServicesModuleSeed()
+    );
   }
 
   const nowIso = new Date().toISOString();

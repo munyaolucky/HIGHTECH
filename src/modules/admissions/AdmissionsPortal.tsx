@@ -15,7 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { collegeErpService } from "../../services/collegeErpService";
+import { useAuth } from "../../auth/useAuth";
 import { AdmissionApplication, PortalRole } from "../../types";
 import { useSyncedPortalTab } from "../../context/PortalShellContext";
 import { institutionalEventBus } from "../../services/institutionalEventBus";
@@ -89,6 +89,7 @@ function toModalApp(item: ApiAdmissionApplication): AdmissionApplication {
 }
 
 export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalProps) {
+  const { user } = useAuth();
   const [applications, setApplications] = useState<ApiAdmissionApplication[]>([]);
   const [summary, setSummary] = useState({
     total: 0,
@@ -125,9 +126,9 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
   const [targetCampus, setTargetCampus] = useState("Nairobi Main Campus");
   const [intake, setIntake] = useState("September 2026 Intake");
   const [meanGrade, setMeanGrade] = useState("B+");
-  const [docKcseSlip, setDocKcseSlip] = useState<string>("kcse_slip_verified.pdf");
-  const [docNationalId, setDocNationalId] = useState<string>("national_id_card.pdf");
-  const [docPassportPhoto, setDocPassportPhoto] = useState<string>("passport_photo_clean.jpg");
+  const [docKcseSlip, setDocKcseSlip] = useState<string>("");
+  const [docNationalId, setDocNationalId] = useState<string>("");
+  const [docPassportPhoto, setDocPassportPhoto] = useState<string>("");
   const [applicationSuccess, setApplicationSuccess] = useState<string | null>(null);
 
   const loadApplications = useCallback(async () => {
@@ -183,17 +184,6 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
         throw new Error(json?.error || "Unable to create admission application.");
       }
 
-      collegeErpService.submitOnlineApplication({
-        applicantName,
-        email: applicantEmail,
-        phoneNumber: applicantPhone,
-        nationalIdOrIndex,
-        targetProgramme,
-        targetCampus,
-        intake,
-        meanGrade,
-      });
-
       setApplicationSuccess(
         `Application ${json.data.applicationNumber} created and persisted in the Admissions Registry.`
       );
@@ -203,8 +193,8 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
         summary: `${applicantName} applied for ${targetProgramme} (${json.data.applicationNumber}).`,
         severity: "ACTION_REQUIRED",
         sourceRole: "Admissions Intake Desk",
-        targetStaffName: "Grace Wangari",
-        targetStaffRegNo: "HCA/STAFF/2026/007",
+        targetStaffName: user?.fullName || "Admissions Officer",
+        targetStaffRegNo: user?.registrationNumber || user?.uid || "ADMISSIONS",
         actionLabel: "Review Application",
         actionTab: "applications",
         actionRole: "admissions",
@@ -254,8 +244,8 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
         }.`,
         severity: status === "OFFER_SENT" || status === "APPROVED" ? "SUCCESS" : "INFO",
         sourceRole: "Admissions Desk",
-        targetStaffName: "Grace Wangari",
-        targetStaffRegNo: "HCA/STAFF/2026/007",
+        targetStaffName: user?.fullName || "Admissions Officer",
+        targetStaffRegNo: user?.registrationNumber || user?.uid || "ADMISSIONS",
         status: "ACKNOWLEDGED",
         actionLabel: "Open Pipeline",
         actionTab: "applications",
@@ -297,8 +287,8 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
         summary: `${app.applicantName} enrolled with registration number ${json.data.generatedStudentRegNo}.`,
         severity: "SUCCESS",
         sourceRole: "Admissions Conversion Engine",
-        targetStaffName: "Dr. Kiprop Chemweno",
-        targetStaffRegNo: "HCA/STAFF/2026/001",
+        targetStaffName: "Office of the Academic Registrar",
+        targetStaffRegNo: "REGISTRAR",
         status: "PENDING",
         actionLabel: "View Nominal Roll",
         actionTab: "nominal",
@@ -792,7 +782,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
                     type="text"
                     value={applicantName}
                     onChange={(e) => setApplicantName(e.target.value)}
-                    placeholder="e.g. Dennis Mutiso"
+                    placeholder="Full legal name of applicant"
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-lg"
                     required
                   />
@@ -805,7 +795,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
                     type="text"
                     value={nationalIdOrIndex}
                     onChange={(e) => setNationalIdOrIndex(e.target.value)}
-                    placeholder="e.g. KCSE-2025-901823"
+                    placeholder="National ID or KCSE index"
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-lg font-mono"
                     required
                   />
@@ -912,7 +902,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
                     <label className="flex items-center gap-2 p-2 border border-dashed border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
                       <UploadCloud size={16} className="text-blue-600 shrink-0" />
                       <span className="text-[10px] text-slate-600 truncate font-mono">
-                        {docKcseSlip}
+                        {docKcseSlip || "Upload PDF / Image..."}
                       </span>
                       <input
                         type="file"
@@ -933,7 +923,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
                     <label className="flex items-center gap-2 p-2 border border-dashed border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
                       <UploadCloud size={16} className="text-blue-600 shrink-0" />
                       <span className="text-[10px] text-slate-600 truncate font-mono">
-                        {docNationalId}
+                        {docNationalId || "Upload PDF / Image..."}
                       </span>
                       <input
                         type="file"
@@ -954,7 +944,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
                     <label className="flex items-center gap-2 p-2 border border-dashed border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
                       <UploadCloud size={16} className="text-blue-600 shrink-0" />
                       <span className="text-[10px] text-slate-600 truncate font-mono">
-                        {docPassportPhoto}
+                        {docPassportPhoto || "Upload Image..."}
                       </span>
                       <input
                         type="file"
@@ -1003,8 +993,8 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
               summary: `${created.length} student(s) enrolled with HCA/STU numbers via Admissions Bulk Upload.`,
               severity: "SUCCESS",
               sourceRole: "Admissions Bulk Upload",
-              targetStaffName: "H. Oduor",
-              targetStaffRegNo: "HCA/STAFF/2026/001",
+              targetStaffName: user?.fullName || "Admissions Officer",
+              targetStaffRegNo: user?.registrationNumber || user?.uid || "ADMISSIONS",
               actionLabel: "View Application Queue",
               actionTab: "applications",
               actionRole: "admissions",

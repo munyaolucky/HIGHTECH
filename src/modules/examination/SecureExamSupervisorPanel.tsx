@@ -10,7 +10,6 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import type { ExamSecurityPolicy } from '../student/exams/secure/examTypes';
-import { DEFAULT_CLIENT_SECURITY_POLICY } from '../student/exams/secure/secureExamData';
 
 type IncidentStatus = 'OPEN' | 'UNDER_REVIEW' | 'DISMISSED' | 'CONFIRMED';
 
@@ -224,167 +223,24 @@ const SECURITY_TOGGLES: {
   },
 ];
 
-function createFallbackOverview(): SupervisorOverviewPayload {
-  const now = Date.now();
-  const startedIso = new Date(now - 35 * 60 * 1000).toISOString();
-  const expiresIso = new Date(now + 25 * 60 * 1000).toISOString();
-
-  return {
-    counts: {
-      total: 2,
-      active: 1,
-      disconnected: 0,
-      submitted: 1,
-      expired: 0,
-      openIncidents: 1,
-    },
-    exams: [
-      {
-        id: 'sec-exam-net-cat',
-        code: 'NET-204-CAT',
-        title: 'Computer Networking CAT',
-        unitCode: 'ICT 204',
-        durationMinutes: 60,
-        totalMarks: 30,
-        isPublished: true,
-        startsAt: new Date(now - 86_400_000).toISOString(),
-        endsAt: new Date(now + 14 * 86_400_000).toISOString(),
-        questionCount: 5,
-        securityPolicy: { ...DEFAULT_CLIENT_SECURITY_POLICY },
-      },
-      {
-        id: 'sec-exam-csc301',
-        code: 'CSC-301-MID',
-        title: 'CSC 301 Data Structures & Algorithms CBT',
-        unitCode: 'CSC 301',
-        durationMinutes: 45,
-        totalMarks: 25,
-        isPublished: true,
-        startsAt: new Date(now - 86_400_000).toISOString(),
-        endsAt: new Date(now + 14 * 86_400_000).toISOString(),
-        questionCount: 3,
-        securityPolicy: { ...DEFAULT_CLIENT_SECURITY_POLICY },
-      },
-    ],
-    sessions: [
-      {
-        id: 'EXAM-SESSION-001',
-        examId: 'sec-exam-net-cat',
-        examTitle: 'Computer Networking CAT',
-        unitCode: 'ICT 204',
-        studentRegNo: 'HCA/STU/2026/014',
-        studentName: 'Brian Kipkorir',
-        attemptNumber: 1,
-        status: 'ACTIVE',
-        isDisconnected: false,
-        startedAt: startedIso,
-        expiresAt: expiresIso,
-        submittedAt: null,
-        lastSavedAt: new Date(now - 2 * 60 * 1000).toISOString(),
-        answeredCount: 3,
-        totalQuestions: 5,
-        securityEventCount: 3,
-        tabSwitchCount: 1,
-        fullscreenExitCount: 1,
-        openIncidentCount: 1,
-      },
-      {
-        id: 'EXAM-SESSION-002',
-        examId: 'sec-exam-csc301',
-        examTitle: 'CSC 301 Data Structures & Algorithms CBT',
-        unitCode: 'CSC 301',
-        studentRegNo: 'HCA/STU/2026/001',
-        studentName: 'Amina Wanjiku',
-        attemptNumber: 1,
-        status: 'SUBMITTED',
-        isDisconnected: false,
-        startedAt: new Date(now - 90 * 60 * 1000).toISOString(),
-        expiresAt: new Date(now - 45 * 60 * 1000).toISOString(),
-        submittedAt: new Date(now - 48 * 60 * 1000).toISOString(),
-        lastSavedAt: new Date(now - 48 * 60 * 1000).toISOString(),
-        answeredCount: 3,
-        totalQuestions: 3,
-        securityEventCount: 0,
-        tabSwitchCount: 0,
-        fullscreenExitCount: 0,
-        openIncidentCount: 0,
-      },
-    ],
-    incidents: [
-      {
-        id: 'INC-2026-001',
-        sessionId: 'EXAM-SESSION-001',
-        examId: 'sec-exam-net-cat',
-        examTitle: 'Computer Networking CAT',
-        studentId: 'stu-sample-002',
-        studentRegNo: 'HCA/STU/2026/014',
-        studentName: 'Brian Kipkorir',
-        status: 'UNDER_REVIEW',
-        severity: 'MEDIUM',
-        summary:
-          'Multiple focus/fullscreen interruptions and blocked clipboard copy attempt recorded.',
-        eventCount: 3,
-        createdAt: new Date(now - 11 * 60 * 1000).toISOString(),
-        updatedAt: new Date(now - 8 * 60 * 1000).toISOString(),
-      },
-    ],
-  };
-}
-
-function createFallbackInspection(session: SupervisorSessionRow): InspectedSessionDetail {
-  const now = Date.now();
-  const events: SupervisorEventRow[] =
-    session.securityEventCount > 0
-      ? [
-          {
-            id: 'sec-ev-001',
-            sessionId: session.id,
-            eventType: 'TAB_HIDDEN',
-            occurredAt: new Date(now - 12 * 60 * 1000).toISOString(),
-            receivedAt: new Date(now - 12 * 60 * 1000).toISOString(),
-            details: 'Candidate tab visibility changed to hidden.',
-            responseTriggered: 'WARNING',
-          },
-          {
-            id: 'sec-ev-002',
-            sessionId: session.id,
-            eventType: 'FULLSCREEN_EXIT',
-            occurredAt: new Date(now - 11 * 60 * 1000).toISOString(),
-            receivedAt: new Date(now - 11 * 60 * 1000).toISOString(),
-            details: 'Browser exited fullscreen during active session.',
-            responseTriggered: 'WARNING_AND_LOG',
-          },
-          {
-            id: 'sec-ev-003',
-            sessionId: session.id,
-            eventType: 'COPY_ATTEMPT',
-            occurredAt: new Date(now - 8 * 60 * 1000).toISOString(),
-            receivedAt: new Date(now - 8 * 60 * 1000).toISOString(),
-            details: 'Clipboard copy blocked inside exam workspace.',
-            responseTriggered: 'BLOCK_AND_LOG',
-          },
-        ]
-      : [];
-
-  return {
-    sessionId: session.id,
-    examTitle: session.examTitle,
-    unitCode: session.unitCode,
-    studentName: session.studentName,
-    studentRegNo: session.studentRegNo,
-    status: session.status,
-    answeredCount: session.answeredCount,
-    totalQuestions: session.totalQuestions,
-    events,
-  };
-}
+const EMPTY_SUPERVISOR_OVERVIEW: SupervisorOverviewPayload = {
+  counts: {
+    total: 0,
+    active: 0,
+    disconnected: 0,
+    submitted: 0,
+    expired: 0,
+    openIncidents: 0,
+  },
+  exams: [],
+  sessions: [],
+  incidents: [],
+};
 
 export default function SecureExamSupervisorPanel({
   onNotify,
 }: SecureExamSupervisorPanelProps) {
-  const [overview, setOverview] = useState<SupervisorOverviewPayload>(() =>
-    createFallbackOverview()
-  );
+  const [overview, setOverview] = useState<SupervisorOverviewPayload>(EMPTY_SUPERVISOR_OVERVIEW);
   const [serverConnected, setServerConnected] = useState(false);
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<
@@ -396,7 +252,7 @@ export default function SecureExamSupervisorPanel({
   const [interveneReason, setInterveneReason] = useState('');
   const [incidentNotes, setIncidentNotes] = useState<Record<string, string>>({});
 
-  const [selectedConfigExamId, setSelectedConfigExamId] = useState<string>('sec-exam-net-cat');
+  const [selectedConfigExamId, setSelectedConfigExamId] = useState<string>('');
   const [savingPolicy, setSavingPolicy] = useState(false);
 
   const loadOverview = useCallback(async () => {
@@ -416,6 +272,7 @@ export default function SecureExamSupervisorPanel({
       };
       if (payload.success && payload.data) {
         setOverview(payload.data);
+        setSelectedConfigExamId((prev) => prev || payload.data?.exams?.[0]?.id || '');
         setServerConnected(true);
       }
     } catch {
@@ -503,7 +360,17 @@ export default function SecureExamSupervisorPanel({
         // Fallback below
       }
     }
-    setInspected(createFallbackInspection(session));
+    setInspected({
+      sessionId: session.id,
+      examTitle: session.examTitle,
+      unitCode: session.unitCode,
+      studentName: session.studentName,
+      studentRegNo: session.studentRegNo,
+      status: session.status,
+      answeredCount: session.answeredCount,
+      totalQuestions: session.totalQuestions,
+      events: [],
+    });
   };
 
   const handleIntervene = async (

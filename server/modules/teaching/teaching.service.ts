@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { getDb, saveDb } from '../../data/store.ts';
+import { getDb, saveDb, type LecturerWorkspaceState } from '../../data/store.ts';
+import { db as pgDb, isPostgresConfigured } from '../../../src/db/index.ts';
+import { studentProfiles } from '../../../src/db/schema.ts';
 import type { StaffRoleCode } from '../staff/staff.permissions.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import {
@@ -2454,5 +2456,333 @@ export const teachingService = {
       fileName: `hitech_${reportKey}_${nowIso().slice(0, 10)}.csv`,
       csv: `${header}\n${body}`,
     };
+  },
+
+  async getWorkspaceState(actor: TeachingActor) {
+    const db = getDb();
+    if (!db.lecturerWorkspace) {
+      db.lecturerWorkspace = {
+        lessonPlans: [],
+        materials: [],
+        timetableRequests: [],
+        classrooms: [],
+        labEquipment: [],
+        faults: [],
+        onlineClasses: [],
+        assessments: [],
+        questions: [],
+        profileCorrections: [],
+      };
+      saveDb(db);
+    }
+    const ws = db.lecturerWorkspace;
+    const staffAcc = db.staffAccounts.find((s) => s.id === actor.id);
+    const deptHod = db.staffAccounts.find(
+      (s) =>
+        s.role === 'HOD' &&
+        s.status === 'ACTIVE' &&
+        (!actor.departmentId || s.departmentId === actor.departmentId)
+    );
+
+    const profile = {
+      id: actor.id,
+      staffId: actor.id,
+      registrationNumber: staffAcc?.employeeNumber || actor.id,
+      staffRegistrationNumber: staffAcc?.employeeNumber || actor.id,
+      fullName: staffAcc?.fullName || actor.fullName,
+      officialEmail: staffAcc?.email || '',
+      phone: staffAcc?.phone || '',
+      designation: staffAcc?.roleTitle || actor.role,
+      employmentType: 'Institutional Staff',
+      specialization: staffAcc?.bio || '',
+      academicQualifications: '',
+      professionalQualifications: '',
+      employmentStatus: staffAcc?.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
+      department: staffAcc?.department || actor.department || 'Academic Department',
+      school: staffAcc?.department || actor.department || 'HI-TECH College',
+      campus: staffAcc?.campus || 'Main Campus',
+      reportingHod: deptHod ? `${deptHod.fullName} (${deptHod.roleTitle || 'HOD'})` : 'Unassigned',
+      officeLocation: staffAcc?.officeLocation || '',
+      hireDate: staffAcc?.updatedAt?.slice(0, 10) || nowIso().slice(0, 10),
+    };
+
+    const isElevated = ['HOD', 'PRINCIPAL', 'REGISTRAR', 'ADMIN', 'ACADEMIC_DEAN'].includes(
+      String(actor.role).toUpperCase()
+    );
+
+    const allocations = (db.certificationState?.lecturerAllocations ?? []).filter((a) =>
+      isElevated ? true : a.lecturerId === actor.id || a.lecturerName === profile.fullName
+    );
+    const timetableSlots = db.teachingTimetableSlots.filter((t) =>
+      isElevated ? true : t.lecturerId === actor.id
+    );
+
+    const assignmentMap = new Map<string, Record<string, unknown>>();
+    for (const al of allocations) {
+      assignmentMap.set(al.id, {
+        id: al.id,
+        lecturerId: al.lecturerId,
+        courseId: al.programmeId || al.classCohortId || al.moduleCode,
+        courseName: al.programmeTitle || al.className || 'Academic Programme',
+        unitId: al.moduleCode,
+        unitName: al.moduleTitle,
+        classGroupId: al.className || 'Cohort',
+        academicYear: al.academicYear || '2026',
+        semester: al.semesterName || 'Current Term',
+        campusId: 'cmp-main',
+        campusName: profile.campus,
+        enrolledStudentsCount: 0,
+        active: al.status === 'ACTIVE',
+      });
+    }
+    for (const sl of timetableSlots) {
+      if (!assignmentMap.has(sl.assignmentId)) {
+        assignmentMap.set(sl.assignmentId, {
+          id: sl.assignmentId,
+          lecturerId: sl.lecturerId,
+          courseId: sl.courseName,
+          courseName: sl.courseName,
+          unitId: sl.unitCode,
+          unitName: sl.unitTitle,
+          classGroupId: sl.classGroupId,
+          academicYear: '2026',
+          semester: 'Current Term',
+          campusId: 'cmp-main',
+          campusName: profile.campus,
+          enrolledStudentsCount: 0,
+          active: true,
+        });
+      }
+    }
+    for (const unitCode of staffAcc?.assignedUnits ?? []) {
+      const hasUnit = Array.from(assignmentMap.values()).some((a) => a.unitId === unitCode);
+      if (!hasUnit) {
+        assignmentMap.set(`asg-${unitCode}`, {
+          id: `asg-${unitCode}`,
+          lecturerId: actor.id,
+          courseId: unitCode,
+          courseName: profile.department,
+          unitId: unitCode,
+          unitName: unitCode,
+          classGroupId: 'Assigned Cohort',
+          academicYear: '2026',
+          semester: 'Current Term',
+          campusId: staffAcc?.campusId || 'cmp-main',
+          campusName: profile.campus,
+          enrolledStudentsCount: 0,
+          active: true,
+        });
+      }
+    }
+
+    let realStudents: Array<{
+      id: string;
+      studentId: string;
+      registrationNumber: string;
+      fullName: string;
+      email: string;
+      phone: string;
+      courseName: string;
+      studyYear: string;
+      attendancePercentage: number;
+      catAverage: number;
+      status: 'APPROVED' | 'PROVISIONAL' | 'SUSPENDED';
+    }> = [];
+
+    if (isPostgresConfigured()) {
+      try {
+        const pgStudents = await pgDb.select().from(studentProfiles);
+        realStudents = pgStudents.map((st) => {
+          const attRecords = db.attendanceSessions.flatMap((ses) =>
+            ses.records.filter((r) => r.studentRegNo.toUpperCase() === st.registrationNumber.toUpperCase())
+          );
+          const attended = attRecords.filter(
+            (r) => r.status === 'PRESENT' || r.status === 'LATE' || r.status === 'EXCUSED'
+          ).length;
+          const pct = attRecords.length > 0 ? Math.round((attended / attRecords.length) * 100) : 100;
+          return {
+            id: st.id,
+            studentId: st.id,
+            registrationNumber: st.registrationNumber,
+            fullName: st.fullName,
+            email: st.email,
+            phone: st.phoneNumber || '',
+            courseName: st.programmeName || 'Unassigned Programme',
+            studyYear: `Year ${st.yearOfStudy || 1}`,
+            attendancePercentage: pct,
+            catAverage: 0,
+            status:
+              st.status === 'SUSPENDED' || st.status === 'DEFERRED'
+                ? 'SUSPENDED'
+                : st.status === 'ADMITTED'
+                ? 'PROVISIONAL'
+                : 'APPROVED',
+          };
+        });
+      } catch {
+        realStudents = [];
+      }
+    }
+    if (realStudents.length === 0 && db.studentAccounts.length > 0) {
+      realStudents = db.studentAccounts.map((acc) => ({
+        id: acc.id,
+        studentId: acc.id,
+        registrationNumber: acc.admissionNumber,
+        fullName: acc.fullName,
+        email: acc.email,
+        phone: '',
+        courseName: acc.programme,
+        studyYear: 'Year 1',
+        attendancePercentage: 100,
+        catAverage: 0,
+        status: acc.status === 'SUSPENDED' ? 'SUSPENDED' : acc.status === 'PROVISIONAL' ? 'PROVISIONAL' : 'APPROVED',
+      }));
+    }
+
+    const classroomMap = new Map<string, Record<string, unknown>>();
+    for (const v of db.examTimetableState?.venues ?? []) {
+      classroomMap.set(v.id, {
+        id: v.id,
+        campusName: v.campusName,
+        building: v.campusName,
+        roomName: v.name,
+        roomCode: v.code,
+        capacity: v.capacity,
+        roomType: v.venueType === 'CBT_LAB' ? 'COMPUTER_LAB' : 'LECTURE_HALL',
+        active: v.active,
+      });
+    }
+    for (const c of ws.classrooms) {
+      const id = String(c.id || '');
+      if (id) classroomMap.set(id, c);
+    }
+
+    const mappedSchemes = [
+      ...db.schemesOfWork
+        .filter((s) => (isElevated ? true : s.lecturerId === actor.id))
+        .map((s) => ({
+          id: s.id,
+          assignmentId: s.assignmentId,
+          unitCode: s.unitCode,
+          unitTitle: s.unitTitle,
+          title: s.title,
+          academicYear: s.academicYear,
+          semester: s.term,
+          status: s.status,
+          createdAt: s.createdAt.slice(0, 10),
+          weeks: s.topics.map((t) => ({
+            weekNumber: t.weekNumber,
+            plannedDate: t.plannedDate,
+            actualDate: t.actualCoveredDate ?? undefined,
+            topic: t.topicTitle,
+            subtopic: t.subtopics,
+            learningOutcome: t.learningOutcomes,
+            activities: t.activities,
+            resources: t.resources,
+            completed: t.covered,
+            remarks: t.remarks,
+          })),
+        })),
+    ];
+
+    const summary = this.getLecturerDashboardSummary(actor);
+    const wsLessonPlans = ws.lessonPlans.filter((p) =>
+      isElevated ? true : !p.lecturerId || p.lecturerId === actor.id
+    );
+    const wsAssessments = ws.assessments.filter((a) =>
+      isElevated ? true : !a.lecturerId || a.lecturerId === actor.id
+    );
+
+    return {
+      profile,
+      profileCorrections: ws.profileCorrections.filter((c) =>
+        isElevated ? true : !c.lecturerId || c.lecturerId === actor.id
+      ),
+      assignments: Array.from(assignmentMap.values()),
+      students: realStudents,
+      lessonPlans: wsLessonPlans,
+      schemes: mappedSchemes,
+      materials: ws.materials.filter((m) =>
+        isElevated ? true : !m.lecturerId || m.lecturerId === actor.id
+      ),
+      timetable: timetableSlots.map((t) => ({
+        id: t.id,
+        assignmentId: t.assignmentId,
+        unitCode: t.unitCode,
+        unitTitle: t.unitTitle,
+        classGroupId: t.classGroupId,
+        roomName: t.roomName,
+        roomCode: t.roomName,
+        building: t.departmentName,
+        startTime: t.startTime,
+        endTime: t.endTime,
+        dayOfWeek: t.dayOfWeek,
+        sessionType: t.sessionType,
+      })),
+      timetableRequests: ws.timetableRequests.filter((r) =>
+        isElevated ? true : !r.lecturerId || r.lecturerId === actor.id
+      ),
+      classrooms: Array.from(classroomMap.values()),
+      labEquipment: ws.labEquipment,
+      faults: ws.faults,
+      onlineClasses: ws.onlineClasses.filter((c) =>
+        isElevated ? true : !c.lecturerId || c.lecturerId === actor.id
+      ),
+      assessments: wsAssessments,
+      questions: ws.questions.filter((q) =>
+        isElevated ? true : !q.lecturerId || q.lecturerId === actor.id
+      ),
+      dashboard: {
+        lecturer: {
+          id: profile.id,
+          name: profile.fullName,
+          registrationNumber: profile.registrationNumber,
+          staffRegistrationNumber: profile.staffRegistrationNumber,
+          employmentStatus: profile.employmentStatus,
+          designation: profile.designation,
+          department: profile.department,
+        },
+        statistics: {
+          assignedUnits: assignmentMap.size,
+          pendingLessonPlans: wsLessonPlans.filter(
+            (l) => l.status === 'SUBMITTED' || l.status === 'DRAFT'
+          ).length,
+          pendingAttendance: summary.kpis.todaysClassesCount,
+          pendingAssessments: wsAssessments.filter(
+            (a) => a.status === 'DRAFT' || a.status === 'PENDING_APPROVAL'
+          ).length,
+          pendingResults: summary.kpis.absenceCasesToReviewCount,
+        },
+        notifications: summary.alerts.map((a) => ({
+          id: a.id,
+          title: a.title,
+          message: a.message,
+        })),
+      },
+    };
+  },
+
+  mutateWorkspace(
+    actor: TeachingActor,
+    action: (ws: LecturerWorkspaceState) => unknown
+  ) {
+    const db = getDb();
+    if (!db.lecturerWorkspace) {
+      db.lecturerWorkspace = {
+        lessonPlans: [],
+        materials: [],
+        timetableRequests: [],
+        classrooms: [],
+        labEquipment: [],
+        faults: [],
+        onlineClasses: [],
+        assessments: [],
+        questions: [],
+        profileCorrections: [],
+      };
+    }
+    const result = action(db.lecturerWorkspace);
+    saveDb(db);
+    return result;
   },
 };
