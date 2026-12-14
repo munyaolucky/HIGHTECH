@@ -1,30 +1,33 @@
 import { GoogleGenAI } from '@google/genai';
-import type { AiGenerateInput, AiGenerateOutput, AiProvider } from '../ai.providers.js';
+import type { AIProvider, AIRequest, AIResponse } from './ai-provider.types.js';
 
-export class GeminiProvider implements AiProvider {
-  name = 'gemini' as const;
+export class GeminiProvider implements AIProvider {
+  readonly name = 'gemini';
+  private apiKey: string;
 
-  isAvailable(): boolean {
-    return !!process.env.GEMINI_API_KEY?.trim();
+  constructor(apiKey: string) {
+    if (!apiKey) throw new Error('GEMINI_API_KEY is required');
+    this.apiKey = apiKey;
   }
 
-  async generate(input: AiGenerateInput): Promise<AiGenerateOutput> {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
-
-    const model = input.model || 'gemini-2.5-flash';
-    const ai = new GoogleGenAI({ apiKey });
+  async generate(request: AIRequest): Promise<AIResponse> {
+    const model = request.model || 'gemini-2.5-flash';
+    const ai = new GoogleGenAI({ apiKey: this.apiKey });
     const response = await ai.models.generateContent({
       model,
-      contents: input.prompt,
+      contents: request.messages.map((m) => m.content).join('\n'),
       config: {
-        systemInstruction: input.systemInstruction,
-        maxOutputTokens: input.maxOutputTokens ?? 1024,
-        temperature: input.temperature ?? 0.3,
+        systemInstruction: request.systemInstruction,
+        maxOutputTokens: request.maxOutputTokens ?? 1024,
+        temperature: request.temperature ?? 0.3,
       },
     });
     const text = response.text?.trim();
     if (!text) throw new Error('Gemini returned empty response');
-    return { text, model, provider: 'gemini' };
+    return { content: text, provider: this.name, model: request.model, inputTokens: 0, outputTokens: 0 };
+  }
+
+  async healthCheck(): Promise<boolean> {
+    return !!this.apiKey;
   }
 }
