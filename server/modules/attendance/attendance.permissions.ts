@@ -1,0 +1,17 @@
+export const ATTENDANCE_PERMISSIONS = {
+  view: 'attendance.view',
+  viewOwn: 'attendance.view.own',
+  viewDepartment: 'attendance.view.department',
+  registerOpen: 'attendance.register.open',
+  registerClose: 'attendance.register.close',
+  recordManual: 'attendance.record.manual',
+  recordQr: 'attendance.record.qr',
+  recordOnline: 'attendance.record.online',
+  correctOwn: 'attendance.correction.submit',
+  correctReview: 'attendance.correction.review',
+  leaveSubmit: 'attendance.leave.submit',
+  leaveReview: 'attendance.leave.review',
+  deviceManage: 'attendance.device.manage',
+  reportView: 'attendance.report.view',
+  reportExport: 'attendance.report.export',
+} as const;
