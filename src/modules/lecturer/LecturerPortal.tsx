@@ -23,6 +23,7 @@ import {
   Moon,
   ArrowRight,
   Bell,
+  MessageCircle,
 } from "lucide-react";
 import { PortalRole } from "../../types";
 import { usePortalShellContext } from "../../context/PortalShellContext";
@@ -45,6 +46,7 @@ import StudentAcademicProfile from "./pages/StudentAcademicProfile";
 import LessonPlans from "./pages/LessonPlans";
 import SchemesOfWork from "./pages/SchemesOfWork";
 import LearningMaterials from "./pages/LearningMaterials";
+import DiscussionCentre from "./pages/DiscussionCentre";
 import LecturerTimetable from "./pages/LecturerTimetable";
 import TimetableRequests from "./pages/TimetableRequests";
 import ClassroomManagement from "./pages/ClassroomManagement";
@@ -79,6 +81,7 @@ export type LecturerTab =
   | "teaching_reports"
   | "schemes"
   | "materials"
+  | "discussions"
   | "timetable"
   | "timetable_requests"
   | "classrooms"
@@ -109,6 +112,7 @@ const LECTURER_SEARCH_ITEMS: { id: LecturerTab; label: string; group: string }[]
   { id: "lessons", label: "Lesson Plans", group: "Teaching Operations" },
   { id: "schemes", label: "Schemes of Work", group: "Teaching Operations" },
   { id: "materials", label: "Learning Materials", group: "Teaching Operations" },
+  { id: "discussions", label: "Academic Discussion Centre", group: "Teaching Operations" },
   { id: "classes", label: "Classes & Students", group: "Classroom & Academic" },
   { id: "attendance", label: "Attendance Register", group: "Classroom & Academic" },
   { id: "timetable", label: "Weekly Timetable", group: "Classroom & Academic" },
@@ -341,6 +345,15 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           >
             <GraduationCap size={16} />
             <span>Learning Materials</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("discussions")}
+            aria-current={activeTab === "discussions" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "discussions" ? "active" : ""}`}
+          >
+            <MessageCircle size={16} />
+            <span>Discussion Centre</span>
           </button>
 
           <div className="nav-section">Classroom &amp; Academic</div>
@@ -758,6 +771,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           {activeTab === "schemes" && <SchemesOfWork />}
 
           {activeTab === "materials" && <LearningMaterials />}
+          {activeTab === "discussions" && <DiscussionCentre />}
 
           {activeTab === "timetable" && (
             <LecturerTimetable
