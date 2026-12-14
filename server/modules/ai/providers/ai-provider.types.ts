@@ -7,11 +7,14 @@ export interface AIMessage {
   content: string;
 }
 
+export type AIProviderName = 'openai' | 'anthropic' | 'gemini' | 'self-hosted';
+
 export interface AIRequest {
   model: string;
   messages: AIMessage[];
   temperature?: number;
   maxOutputTokens?: number;
+  systemInstruction?: string;
   metadata?: Record<string, string>;
 }
 

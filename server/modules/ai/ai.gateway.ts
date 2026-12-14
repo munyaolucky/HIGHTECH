@@ -27,3 +27,9 @@ export function resolveProvider(name?: AIProviderName): AIProvider | null {
 }
 
 export { registry };
+
+export async function aiGenerate(input: any, preferred?: any): Promise<any> {
+  const provider = resolveProvider(preferred);
+  if (!provider) throw new Error('No AI provider available');
+  return provider.generate(input);
+}
