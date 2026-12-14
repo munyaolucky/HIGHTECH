@@ -50,6 +50,45 @@ function createId(prefix: string): string {
   return `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
 
+function seededShuffle<T>(items: readonly T[], seed: string): T[] {
+  const result = [...items];
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  let state = hash >>> 0;
+  const nextRandom = (): number => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRandom() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function buildSessionQuestionOrder(
+  sessionId: string,
+  exam: SecureExamDefinitionRecord
+): { questionOrder: string[]; optionOrder: Record<string, string[]> } {
+  const questionOrder = seededShuffle(
+    exam.questions.map((q) => q.id),
+    `${sessionId}:questions`
+  );
+  const optionOrder: Record<string, string[]> = {};
+  for (const question of exam.questions) {
+    if (question.options && question.options.length > 1) {
+      optionOrder[question.id] = seededShuffle(
+        question.options.map((o) => o.id),
+        `${sessionId}:${question.id}:options`
+      );
+    }
+  }
+  return { questionOrder, optionOrder };
+}
+
 function appendAuditLog(
   sessionId: string | undefined,
   examId: string | undefined,
@@ -139,15 +178,44 @@ function buildSessionDto(
       instructions: [...exam.instructions],
       startsAt: exam.startsAt,
       endsAt: exam.endsAt,
-      questions: exam.questions.map((q) => ({
-        id: q.id,
-        number: q.number,
-        type: q.type,
-        instruction: q.instruction,
-        text: q.text,
-        marks: q.marks,
-        options: q.options ? q.options.map((o) => ({ ...o })) : undefined,
-      })),
+      questions: (() => {
+        const byId = new Map(exam.questions.map((q) => [q.id, q]));
+        const orderedIds =
+          session.questionOrder && session.questionOrder.length > 0
+            ? session.questionOrder
+            : exam.questions.map((q) => q.id);
+        const seen = new Set<string>();
+        const served: typeof exam.questions = [];
+        for (const id of orderedIds) {
+          const question = byId.get(id);
+          if (question && !seen.has(id)) {
+            served.push(question);
+            seen.add(id);
+          }
+        }
+        for (const question of exam.questions) {
+          if (!seen.has(question.id)) served.push(question);
+        }
+        return served.map((q, index) => {
+          const optionIds = session.optionOrder?.[q.id];
+          const orderedOptions =
+            optionIds && optionIds.length > 0 && q.options
+              ? optionIds
+                  .map((oid) => q.options?.find((o) => o.id === oid))
+                  .filter((o): o is NonNullable<typeof o> => Boolean(o))
+                  .concat(q.options.filter((o) => !optionIds.includes(o.id)))
+              : q.options;
+          return {
+            id: q.id,
+            number: session.questionOrder ? index + 1 : q.number,
+            type: q.type,
+            instruction: q.instruction,
+            text: q.text,
+            marks: q.marks,
+            options: orderedOptions ? orderedOptions.map((o) => ({ ...o })) : undefined,
+          };
+        });
+      })(),
     },
     answers: session.answers.map((a) => ({
       questionId: a.questionId,
@@ -299,8 +367,12 @@ export const secureExamService = {
       !Number.isNaN(endsMs) && endsMs < durationExpiryMs ? endsMs : durationExpiryMs;
 
     const nowIso = new Date(nowMs).toISOString();
+    const sessionId = createId('EXAMSESS');
+    const randomization = exam.randomizeQuestions
+      ? buildSessionQuestionOrder(sessionId, exam)
+      : { questionOrder: undefined, optionOrder: undefined };
     const session: SecureExamSessionRecord = {
-      id: createId('EXAMSESS'),
+      id: sessionId,
       examId: exam.id,
       studentId: input.studentId,
       studentRegNo: input.studentRegNo,
@@ -311,6 +383,8 @@ export const secureExamService = {
       expiresAt: new Date(effectiveExpiryMs).toISOString(),
       lastHeartbeatAt: nowIso,
       connectionLost: false,
+      questionOrder: randomization.questionOrder,
+      optionOrder: randomization.optionOrder,
       answers: [],
       createdAt: nowIso,
       updatedAt: nowIso,

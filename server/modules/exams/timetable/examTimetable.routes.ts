@@ -35,6 +35,9 @@ function getActor(req: Request): ExamTimetableActor {
     id: req.staffUser.id,
     name: req.staffUser.fullName,
     role: req.staffUser.role,
+    canManageExams: (req.staffUser.permissions ?? []).includes(
+      STAFF_PERMISSIONS.EXAMINATIONS_MANAGE
+    ),
   };
 }
 
@@ -190,6 +193,52 @@ router.patch(
         getActor(req)
       );
       res.json({ success: true, data: run });
+    } catch (err) {
+      handleError(res, err);
+    }
+  }
+);
+
+router.get(
+  '/runs/:runId/sessions/:sessionId/attendance',
+  (req, res) => {
+    try {
+      const data = examTimetableService.getSessionAttendance(
+        String(req.params.runId),
+        String(req.params.sessionId),
+        getActor(req)
+      );
+      res.json({ success: true, data });
+    } catch (err) {
+      handleError(res, err);
+    }
+  }
+);
+
+router.post(
+  '/runs/:runId/sessions/:sessionId/attendance',
+  (req, res) => {
+    try {
+      const action = String(req.body?.action ?? '').trim().toUpperCase();
+      if (!['CHECK_IN', 'MARK_ABSENT', 'COLLECT_SCRIPT'].includes(action)) {
+        handleError(
+          res,
+          new ExamTimetableHttpError(400, 'action must be CHECK_IN, MARK_ABSENT, or COLLECT_SCRIPT.')
+        );
+        return;
+      }
+      const data = examTimetableService.recordCandidateAttendance(
+        String(req.params.runId),
+        String(req.params.sessionId),
+        {
+          studentRegNo: String(req.body?.studentRegNo ?? ''),
+          action: action as 'CHECK_IN' | 'MARK_ABSENT' | 'COLLECT_SCRIPT',
+          idVerified: req.body?.idVerified === true,
+          note: typeof req.body?.note === 'string' ? req.body.note : undefined,
+        },
+        getActor(req)
+      );
+      res.json({ success: true, data });
     } catch (err) {
       handleError(res, err);
     }

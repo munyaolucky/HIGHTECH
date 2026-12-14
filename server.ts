@@ -49,6 +49,7 @@ import portalCapabilitiesRoutes from './server/modules/portal/capabilities.route
 import portalNavigationRoutes from './server/modules/portal/navigation.routes.ts';
 import stakeholderRoutes from './server/modules/portal/stakeholder.routes.ts';
 import examTimetableRoutes from './server/modules/exams/timetable/examTimetable.routes.ts';
+import examRemarkRoutes from './server/modules/exams/remarks/examRemark.routes.ts';
 import {
   academicCertificationRoutes,
   adminCertificationRoutes,
@@ -215,6 +216,7 @@ async function startServer() {
   app.use('/api/exams/pdf', staffExamPdfRoutes);
   app.use('/api/exams/supervisor', supervisorSecureExamRoutes);
   app.use('/api/exams/timetable', examTimetableRoutes);
+  app.use('/api/exams/remarks', examRemarkRoutes);
   app.use('/api/exam-supervisor', supervisorSecureExamRoutes);
   app.use('/api/public/verify-certificate', publicCertVerifyRoutes);
   app.use('/api/admin', adminCertificationRoutes);

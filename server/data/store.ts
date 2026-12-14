@@ -44,6 +44,7 @@ import type {
   WebsiteStaffProfileRecord,
 } from '../modules/website/website.types.ts';
 import type { ReceptionOfficeState } from '../modules/reception/reception.types.ts';
+import type { ExamRemarkRequestRecord } from '../modules/exams/remarks/examRemark.types.ts';
 import {
   SEED_ADMISSION_APPLICATIONS,
   SEED_DEPARTMENT_ASSIGNMENTS,
@@ -1002,6 +1003,7 @@ export interface PortalDatabase {
   operationsEntries?: StaffOperationalEntryRecord[];
   certificationState: CertificationModuleState;
   examTimetableState?: ExamTimetableModuleState;
+  examRemarkRequests?: ExamRemarkRequestRecord[];
   qrCodes: QrCodeRecord[];
   qrScanLogs: QrScanLogRecord[];
   navigationConfig?: NavigationAdminConfig;

@@ -110,6 +110,7 @@ export interface SecureExamDefinitionRecord {
   startsAt: string;
   endsAt: string;
   maxAttempts: number;
+  randomizeQuestions?: boolean;
   instructions: string[];
   securityPolicy: ExamSecurityPolicy;
   questions: SecureExamQuestionRecord[];
@@ -144,6 +145,8 @@ export interface SecureExamSessionRecord {
   terminationReason?: string;
   terminatedBy?: string;
   totalMarksAwarded?: number;
+  questionOrder?: string[];
+  optionOrder?: Record<string, string[]>;
   timeAdjustments?: SecureExamTimeAdjustmentRecord[];
   answers: SecureExamAnswerRecord[];
   createdAt: string;

@@ -81,6 +81,7 @@ export interface StudioExamSummary {
   startsAt: string;
   endsAt: string;
   maxAttempts: number;
+  randomizeQuestions?: boolean;
   isPublished: boolean;
   deliveryMode: 'ONLINE' | 'PAPER' | 'HYBRID';
   sourceDocumentName: string | null;
@@ -152,6 +153,7 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
   const [durationMinutes, setDurationMinutes] = useState(90);
   const [passMarks, setPassMarks] = useState(15);
   const [maxAttempts, setMaxAttempts] = useState(1);
+  const [randomizeQuestions, setRandomizeQuestions] = useState(false);
   const [startsAt, setStartsAt] = useState(() => dateTimeInputValue(new Date()));
   const [endsAt, setEndsAt] = useState(() => dateTimeInputValue(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)));
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('HYBRID');
@@ -288,6 +290,7 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
       setDurationMinutes(Number(exam.durationMinutes) || 90);
       setPassMarks(Number(exam.passMarks) || Math.ceil(Number(exam.totalMarks) / 2));
       setMaxAttempts(Number(exam.maxAttempts) || 1);
+      setRandomizeQuestions(Boolean(exam.randomizeQuestions));
       setStartsAt(dateTimeInputValue(exam.startsAt));
       setEndsAt(dateTimeInputValue(exam.endsAt));
       setDeliveryMode((exam.deliveryMode as DeliveryMode) || 'HYBRID');
@@ -411,6 +414,7 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
           durationMinutes: Number(durationMinutes) || 90,
           passMarks: Number(passMarks) || 0,
           maxAttempts: Number(maxAttempts) || 1,
+          randomizeQuestions,
           startsAt: new Date(startsAt).toISOString(),
           endsAt: new Date(endsAt).toISOString(),
           deliveryMode,
@@ -802,6 +806,15 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 font-mono"
                 />
               </div>
+              <label className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={randomizeQuestions}
+                  onChange={(e) => setRandomizeQuestions(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
+                />
+                Randomize questions &amp; options per candidate
+              </label>
               <div>
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Opens at

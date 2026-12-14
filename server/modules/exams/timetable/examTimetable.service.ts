@@ -14,6 +14,7 @@ import {
 } from './examTimetable.seed.ts';
 import type {
   DailyScheduleSummary,
+  ExamCandidateAttendanceRecord,
   ExamBodyCode,
   ExamCourseRegistration,
   ExamDeliveryMode,
@@ -41,6 +42,7 @@ export interface ExamTimetableActor {
   id: string;
   name: string;
   role: string;
+  canManageExams?: boolean;
 }
 
 function getModuleState(): ExamTimetableModuleState {
@@ -75,6 +77,79 @@ function csvSafeCell(value: unknown): string {
   const str = String(value ?? '');
   const trimmed = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
   return `"${trimmed.replace(/"/g, '""')}"`;
+}
+
+function resolveRunPaper(
+  state: ExamTimetableModuleState,
+  runId: string,
+  sessionId: string
+): ScheduledExamPaper {
+  const run = state.runs.find((r) => r.id === runId);
+  if (!run) {
+    throw new ExamTimetableHttpError(404, 'Exam timetable run not found.');
+  }
+  const paper = run.sessions.find((s) => s.id === sessionId);
+  if (!paper) {
+    throw new ExamTimetableHttpError(404, 'Scheduled exam paper not found in this run.');
+  }
+  return paper;
+}
+
+function assertAttendanceActor(paper: ScheduledExamPaper, actor: ExamTimetableActor): void {
+  if (actor.id === paper.invigilatorId || actor.canManageExams) return;
+  throw new ExamTimetableHttpError(
+    403,
+    'Only the assigned invigilator or an examinations manager can operate this venue attendance register.'
+  );
+}
+
+function ensureAttendanceRecords(paper: ScheduledExamPaper): ExamCandidateAttendanceRecord[] {
+  const existing = new Map(
+    (paper.attendanceRecords ?? []).map((r) => [r.studentRegNo.toUpperCase(), r])
+  );
+  const records: ExamCandidateAttendanceRecord[] = paper.studentRegNos.map((regNo) => {
+    const key = regNo.toUpperCase();
+    return (
+      existing.get(key) ?? {
+        studentRegNo: key,
+        status: 'EXPECTED' as const,
+        idVerified: false,
+        checkedInAt: null,
+        checkedInById: null,
+        checkedInByName: null,
+        scriptCollected: false,
+        scriptCollectedAt: null,
+        scriptCollectedByName: null,
+        note: null,
+      }
+    );
+  });
+  paper.attendanceRecords = records;
+  return records;
+}
+
+function attendanceSummary(paper: ScheduledExamPaper, records: ExamCandidateAttendanceRecord[]) {
+  const checkedIn = records.filter((r) => r.status === 'CHECKED_IN');
+  return {
+    runSessionId: paper.id,
+    unitCode: paper.unitCode,
+    unitTitle: paper.unitTitle,
+    examDate: paper.examDate,
+    startTime: paper.startTime,
+    endTime: paper.endTime,
+    venueName: paper.venueName,
+    invigilatorName: paper.invigilatorName,
+    scriptsCollectedAt: paper.scriptsCollectedAt ?? null,
+    scriptsCollectedByName: paper.scriptsCollectedByName ?? null,
+    counts: {
+      registered: records.length,
+      expected: records.filter((r) => r.status === 'EXPECTED').length,
+      checkedIn: checkedIn.length,
+      absent: records.filter((r) => r.status === 'ABSENT').length,
+      scriptsCollected: records.filter((r) => r.scriptCollected).length,
+    },
+    records,
+  };
 }
 
 function isTestRuntime(): boolean {
@@ -1154,5 +1229,94 @@ export const examTimetableService = {
       },
       sessions: published.sessions.filter((s) => s.invigilatorId === staffId),
     };
+  },
+
+  getSessionAttendance(runId: string, sessionId: string, actor: ExamTimetableActor) {
+    const state = getModuleState();
+    const paper = resolveRunPaper(state, runId, sessionId);
+    assertAttendanceActor(paper, actor);
+    const records = ensureAttendanceRecords(paper);
+    saveDb(getDb());
+    return attendanceSummary(paper, records);
+  },
+
+  recordCandidateAttendance(
+    runId: string,
+    sessionId: string,
+    input: {
+      studentRegNo: string;
+      action: 'CHECK_IN' | 'MARK_ABSENT' | 'COLLECT_SCRIPT';
+      idVerified?: boolean;
+      note?: string;
+    },
+    actor: ExamTimetableActor
+  ) {
+    const store = getDb();
+    const state = getModuleState();
+    const paper = resolveRunPaper(state, runId, sessionId);
+    assertAttendanceActor(paper, actor);
+
+    const regNo = String(input.studentRegNo ?? '').trim().toUpperCase();
+    if (!regNo) {
+      throw new ExamTimetableHttpError(400, 'studentRegNo is required.');
+    }
+    const records = ensureAttendanceRecords(paper);
+    const record = records.find((r) => r.studentRegNo === regNo);
+    if (!record) {
+      throw new ExamTimetableHttpError(
+        404,
+        `Candidate ${regNo} is not registered for ${paper.unitCode} in this venue session.`
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim() : record.note;
+
+    if (input.action === 'CHECK_IN') {
+      if (input.idVerified !== true) {
+        throw new ExamTimetableHttpError(
+          400,
+          'Candidate identity must be verified (idVerified=true) before check-in.'
+        );
+      }
+      if (record.status === 'ABSENT') {
+        throw new ExamTimetableHttpError(409, `Candidate ${regNo} was already marked absent.`);
+      }
+      record.status = 'CHECKED_IN';
+      record.idVerified = true;
+      record.checkedInAt = record.checkedInAt ?? nowIso;
+      record.checkedInById = actor.id;
+      record.checkedInByName = actor.name;
+      record.note = note;
+      appendAudit(state, actor, 'CANDIDATE_CHECKED_IN', `${regNo} checked in for ${paper.unitCode} at ${paper.venueName} with identity verified.`);
+    } else if (input.action === 'MARK_ABSENT') {
+      if (record.status === 'CHECKED_IN') {
+        throw new ExamTimetableHttpError(409, `Candidate ${regNo} is already checked in and cannot be marked absent.`);
+      }
+      record.status = 'ABSENT';
+      record.note = note;
+      appendAudit(state, actor, 'CANDIDATE_MARKED_ABSENT', `${regNo} marked absent for ${paper.unitCode} at ${paper.venueName}.`);
+    } else if (input.action === 'COLLECT_SCRIPT') {
+      if (record.status !== 'CHECKED_IN') {
+        throw new ExamTimetableHttpError(409, `Script for ${regNo} can only be collected after check-in.`);
+      }
+      if (record.scriptCollected) {
+        throw new ExamTimetableHttpError(409, `Script for ${regNo} was already collected.`);
+      }
+      record.scriptCollected = true;
+      record.scriptCollectedAt = nowIso;
+      record.scriptCollectedByName = actor.name;
+      record.note = note;
+      appendAudit(state, actor, 'SCRIPT_COLLECTED', `Answer script collected from ${regNo} for ${paper.unitCode}.`);
+      if (records.filter((r) => r.status === 'CHECKED_IN').every((r) => r.scriptCollected)) {
+        paper.scriptsCollectedAt = nowIso;
+        paper.scriptsCollectedByName = actor.name;
+      }
+    } else {
+      throw new ExamTimetableHttpError(400, 'action must be CHECK_IN, MARK_ABSENT, or COLLECT_SCRIPT.');
+    }
+
+    saveDb(store);
+    return attendanceSummary(paper, records);
   },
 };

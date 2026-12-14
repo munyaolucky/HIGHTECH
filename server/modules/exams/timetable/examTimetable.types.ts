@@ -66,6 +66,19 @@ export interface ExamTimetableGenerationConfig {
   timeSlots: ExamTimeSlot[];
 }
 
+export interface ExamCandidateAttendanceRecord {
+  studentRegNo: string;
+  status: 'EXPECTED' | 'CHECKED_IN' | 'ABSENT';
+  idVerified: boolean;
+  checkedInAt?: string | null;
+  checkedInById?: string | null;
+  checkedInByName?: string | null;
+  scriptCollected: boolean;
+  scriptCollectedAt?: string | null;
+  scriptCollectedByName?: string | null;
+  note?: string | null;
+}
+
 export interface ScheduledExamPaper {
   id: string;
   unitKey: string;
@@ -92,6 +105,9 @@ export interface ScheduledExamPaper {
   studentRegNos: string[];
   occupancyPct: number;
   softCapRelaxed: boolean;
+  attendanceRecords?: ExamCandidateAttendanceRecord[];
+  scriptsCollectedAt?: string | null;
+  scriptsCollectedByName?: string | null;
 }
 
 export interface UnscheduledPaperIssue {

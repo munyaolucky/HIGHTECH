@@ -212,7 +212,7 @@ function draftExamFields(
 ): Pick<
   SecureExamDefinitionRecord,
   'code' | 'title' | 'subject' | 'unitCode' | 'durationMinutes' | 'totalMarks' |
-  'passMarks' | 'startsAt' | 'endsAt' | 'maxAttempts' | 'instructions' | 'questions' |
+  'passMarks' | 'startsAt' | 'endsAt' | 'maxAttempts' | 'randomizeQuestions' | 'instructions' | 'questions' |
   'deliveryMode' | 'sourceDocumentName'
 > {
   const code = studioText(body.code ?? existing?.code, 'Exam code', 80);
@@ -255,6 +255,7 @@ function draftExamFields(
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10) {
     throw new SecureExamHttpError(400, 'Maximum attempts must be between 1 and 10.');
   }
+  const randomizeQuestions = Boolean(body.randomizeQuestions ?? existing?.randomizeQuestions ?? false);
   const deliveryMode = body.deliveryMode ?? existing?.deliveryMode ?? 'ONLINE';
   if (!['ONLINE', 'PAPER', 'HYBRID'].includes(String(deliveryMode))) {
     throw new SecureExamHttpError(400, 'Choose ONLINE, PAPER, or HYBRID delivery.');
@@ -279,6 +280,7 @@ function draftExamFields(
     startsAt,
     endsAt,
     maxAttempts,
+    randomizeQuestions,
     instructions: instructionValue.map((line) => line.trim()).filter(Boolean).slice(0, 50),
     questions,
     deliveryMode: String(deliveryMode) as SecureExamDefinitionRecord['deliveryMode'],
@@ -298,6 +300,7 @@ function studioExamSummary(exam: SecureExamDefinitionRecord) {
     passMarks: exam.passMarks ?? Math.ceil(exam.totalMarks / 2),
     isPublished: exam.isPublished,
     deliveryMode: exam.deliveryMode ?? 'ONLINE',
+    randomizeQuestions: exam.randomizeQuestions ?? false,
     sourceDocumentName: exam.sourceDocumentName ?? null,
     createdByName: exam.createdByName ?? null,
     questionCount: exam.questions.length,
