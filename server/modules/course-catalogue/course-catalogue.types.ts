@@ -1,0 +1,14 @@
+export const COURSE_FACULTIES = ["HEALTH_SCIENCES", "ENGINEERING", "ICT", "BUSINESS", "ACCOUNTING_FINANCE", "HUMAN_RESOURCE", "ADMINISTRATION", "CREATIVE_MEDIA", "HOSPITALITY_TOURISM", "LANGUAGES_COMMUNICATION", "ENTREPRENEURSHIP", "OTHER"] as const;
+export type CourseFaculty = (typeof COURSE_FACULTIES)[number];
+export type QualificationLevel = "SHORT_COURSE" | "ARTISAN" | "CRAFT_CERTIFICATE" | "CERTIFICATE" | "DIPLOMA" | "HIGHER_DIPLOMA" | "PROFESSIONAL" | "UNDERGRADUATE" | "POSTGRADUATE";
+export type CourseDeliveryMode = "PHYSICAL" | "ONLINE" | "HYBRID";
+export type CourseApprovalStatus = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED" | "ARCHIVED";
+export interface CourseDepartment { id: string; code: string; name: string; faculty: CourseFaculty; active: boolean; }
+export interface CourseProgramme { id: string; code: string; title: string; departmentId: string; qualificationLevel: QualificationLevel; awardingBodyId?: string; approvalStatus: CourseApprovalStatus; approvalReference?: string; approvalExpiry?: Date; }
+export interface CurriculumVersion { id: string; programmeId: string; version: string; effectiveFrom: Date; effectiveTo?: Date; status: "DRAFT" | "ACTIVE" | "RETIRED"; }
+export interface CurriculumUnit { id: string; curriculumVersionId: string; code: string; title: string; academicLevel: number; semester?: number; compulsory: boolean; credits?: number; theoryHours?: number; practicalHours?: number; prerequisites: string[]; }
+export interface CourseOffering { id: string; curriculumUnitId: string; academicPeriodId: string; classGroupId: string; lecturerIds: string[]; deliveryModes: CourseDeliveryMode[]; capacity?: number; status: "PLANNED" | "OPEN" | "ACTIVE" | "COMPLETED" | "CANCELLED"; }
+export type CourseCategory = "ICT" | "BUSINESS" | "ACCOUNTING" | "FINANCE" | "HUMAN_RESOURCE" | "ADMINISTRATION" | "CREATIVE_MEDIA" | "ENGINEERING" | "HOSPITALITY" | "LANGUAGES" | "ENTREPRENEURSHIP" | "OTHER";
+export type CourseClassification = "CORE" | "ELECTIVE" | "OPTIONAL" | "COMMON_UNIT" | "PROFESSIONAL_UNIT";
+export interface CourseCatalogueEntry { id: string; code: string; title: string; description?: string; departmentId: string; programmeId: string; qualificationId: string; curriculumVersionId: string; category: CourseCategory; classification: CourseClassification; academicLevel: number; semesterNumber?: number; creditHours?: number; theoryHours?: number; practicalHours?: number; prerequisiteCourseIds: string[]; learningOutcomes: string[]; competencies: string[]; active: boolean; }
+export interface CourseOffering2 { id: string; catalogueCourseId: string; academicPeriodId: string; classGroupId: string; lecturerIds: string[]; deliveryMode: "ONLINE" | "PHYSICAL" | "HYBRID"; registrationOpen: boolean; startDate: Date; endDate: Date; capacity?: number; status: "PLANNED" | "OPEN" | "ACTIVE" | "COMPLETED" | "CANCELLED"; }

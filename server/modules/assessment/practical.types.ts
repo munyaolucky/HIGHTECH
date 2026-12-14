@@ -1,0 +1,4 @@
+export interface PracticalCriterion { id: string; title: string; description: string; maximumMarks: number; assessmentMethod: "OBSERVATION" | "DEMONSTRATION" | "SUBMISSION" | "ORAL_QUESTION" | "WORKPLACE_EVIDENCE"; required: boolean; }
+export interface PracticalAssessment { id: string; courseOfferingId: string; title: string; instructions: string; criteria: PracticalCriterion[]; assessorIds: string[]; maximumMarks: number; status: "DRAFT" | "APPROVED" | "OPEN" | "CLOSED" | "UNDER_REVIEW" | "APPROVED_RESULTS"; }
+export interface PracticalCriterionResult { criterionId: string; marksAwarded: number; achieved: boolean; assessorComment?: string; evidenceReferences: string[]; }
+export interface PracticalAssessmentResult { assessmentId: string; studentId: string; assessorId: string; criteriaResults: PracticalCriterionResult[]; totalMarks: number; approved: boolean; approvedBy?: string; }
