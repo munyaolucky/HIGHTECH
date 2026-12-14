@@ -1,15 +1,19 @@
-export type ProgrammeStatus = 'DRAFT' | 'ACTIVE' | 'SUSPENDED' | 'DISCONTINUED';
-export type CurriculumStatus = 'DRAFT' | 'UNDER_REVIEW' | 'APPROVED' | 'PUBLISHED' | 'RETIRED';
-export type UnitType = 'CORE' | 'ELECTIVE' | 'OPTIONAL' | 'GENERAL';
-export type DeliveryMode = 'PHYSICAL' | 'ONLINE' | 'HYBRID';
-export type OfferingStatus = 'PLANNED' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-export type CreditTransferStatus = 'DRAFT' | 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+export type FacultyStatus = "ACTIVE" | "INACTIVE";
+export type ProgrammeStatus = "DRAFT" | "UNDER_REVIEW" | "APPROVED" | "SUSPENDED" | "ARCHIVED";
+export type IntakeStatus = "PLANNING" | "OPEN" | "CLOSED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+export type ApplicationStatus = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "DOCUMENTS_REQUIRED" | "QUALIFICATION_VERIFIED" | "ACCEPTED" | "CONDITIONALLY_ACCEPTED" | "REJECTED" | "WITHDRAWN";
+export type AdmissionDecision = "ACCEPT" | "CONDITIONAL_ACCEPT" | "REJECT" | "REQUEST_INFORMATION";
 
-export interface ProgrammeRecord { id: string; code: string; name: string; departmentId: string; qualificationId: string | null; description: string | null; durationMonths: number | null; status: ProgrammeStatus; }
-export interface CurriculumVersionRecord { id: string; programmeId: string; version: string; effectiveFrom: string; effectiveTo: string | null; status: CurriculumStatus; approvedBy: string | null; approvedAt: string | null; }
-export interface UnitRecord { id: string; code: string; title: string; description: string | null; unitType: UnitType; creditHours: number; learningOutcomes: string[]; assessmentDescription: string | null; active: boolean; }
-export interface CurriculumUnitRecord { id: string; curriculumVersionId: string; unitId: string; semesterNumber: number | null; recommendedYear: number | null; unitType: UnitType; sequence: number; }
-export interface UnitPrerequisiteRecord { id: string; unitId: string; prerequisiteUnitId: string; minimumGrade: string | null; }
-export interface CourseOfferingRecord { id: string; curriculumUnitId: string; academicPeriodId: string; deliveryMode: DeliveryMode; capacity: number; status: OfferingStatus; }
-export interface ClassGroupRecord { id: string; courseOfferingId: string; name: string; roomId: string | null; capacity: number; deliveryMode: DeliveryMode; }
-export interface CreditTransferRequestRecord { id: string; studentId: string; programmeId: string; curriculumVersionId: string; status: CreditTransferStatus; submittedAt: string | null; reviewedBy: string | null; reviewedAt: string | null; }
+export interface Faculty { id: string; code: string; name: string; status: FacultyStatus; }
+export interface Department { id: string; facultyId: string; code: string; name: string; status: FacultyStatus; }
+export interface Programme { id: string; departmentId: string; code: string; title: string; qualificationLevel: string; durationValue: number; durationUnit: "MONTHS" | "TERMS" | "YEARS"; awardingBodyId?: string; approvalStatus: ProgrammeStatus; approvalReference?: string; }
+export interface ProgrammeEntryRequirement { id: string; programmeId: string; requirementType: "MINIMUM_GRADE" | "SUBJECT_GRADE" | "PREREQUISITE" | "PROFESSIONAL" | "EXPERIENCE" | "DOCUMENT"; description: string; mandatory: boolean; }
+export interface AcademicIntake { id: string; code: string; name: string; startDate: Date; applicationDeadline: Date; status: IntakeStatus; }
+export interface ProgrammeIntake { id: string; programmeId: string; intakeId: string; capacity: number; availablePlaces: number; applicationOpen: boolean; }
+export interface AdmissionApplication { id: string; applicationNumber: string; applicantId: string; programmeId: string; intakeId: string; status: ApplicationStatus; submittedAt?: Date; decisionAt?: Date; }
+export interface AdmissionDecisionRecord { id: string; applicationId: string; decision: AdmissionDecision; reason: string; decidedBy: string; decidedAt: Date; conditions?: string[]; }
+export interface ApplicantQualification { qualificationName: string; awardingBody: string; overallGrade?: string; subjects: Array<{ subject: string; grade: string; }>; completionYear?: number; }
+export interface AdmissionRequirement { id: string; type: "MINIMUM_GRADE" | "SUBJECT_GRADE" | "PREREQUISITE" | "PROFESSIONAL" | "EXPERIENCE" | "DOCUMENT"; description: string; mandatory: boolean; subject?: string; acceptedGrades?: string[]; minimumGrade?: string; }
+export interface ApplicantEvidence { qualifications: ApplicantQualification[]; documents: string[]; professionalQualifications: string[]; experienceMonths: number; }
+export interface EligibilityResult { eligibleForReview: boolean; satisfied: string[]; outstanding: string[]; requiresHumanReview: boolean; }
+export class AdmissionEligibilityService { evaluate(requirements: AdmissionRequirement[], evidence: ApplicantEvidence): EligibilityResult { const satisfied: string[] = []; const outstanding: string[] = []; for (const requirement of requirements) { let met = false; switch (requirement.type) { case "DOCUMENT": met = evidence.documents.some((d) => d.toLowerCase() === requirement.description.toLowerCase()); break; case "PROFESSIONAL": met = evidence.professionalQualifications.some((q) => q.toLowerCase() === requirement.description.toLowerCase()); break; case "EXPERIENCE": met = evidence.experienceMonths >= Number(requirement.description); break; case "SUBJECT_GRADE": met = evidence.qualifications.some((q) => q.subjects.some((s) => s.subject.toLowerCase() === requirement.subject?.toLowerCase() && !!requirement.acceptedGrades?.includes(s.grade))); break; case "MINIMUM_GRADE": case "PREREQUISITE": met = false; break; } if (met) satisfied.push(requirement.id); else if (requirement.mandatory) outstanding.push(requirement.id); } return { eligibleForReview: outstanding.length === 0, satisfied, outstanding, requiresHumanReview: true }; } }
