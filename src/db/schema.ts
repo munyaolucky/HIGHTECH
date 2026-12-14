@@ -3033,4 +3033,203 @@ export const workflowAuditLogs = pgTable('workflow_audit_logs', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+// ============================================================================
+// 17. COLLEGE-WIDE SECURITY, COMPLIANCE & DISASTER RECOVERY
+// ============================================================================
+
+export const securityEvents = pgTable('security_events', {
+  id: text('id').primaryKey(),
+  eventType: text('event_type').notNull(), // LOGIN_SUCCESS | LOGIN_FAILURE | MFA_FAILURE | PASSWORD_CHANGED | SESSION_REVOKED | PERMISSION_CHANGED | SENSITIVE_DATA_EXPORT | UNAUTHORISED_ACCESS | PAYMENT_SECURITY_EVENT | EXAM_SECURITY_EVENT | BACKUP_FAILURE | RESTORE_FAILURE | SYSTEM_CONFIGURATION_CHANGED | DEVICE_REVOKED | ACCOUNT_SUSPENDED | ACCOUNT_REACTIVATED | PRIVILEGE_ESCALATION_ATTEMPT | BRUTE_FORCE_DETECTED | ANOMALOUS_ACCESS_PATTERN
+  severity: text('severity').notNull(), // INFO | LOW | MEDIUM | HIGH | CRITICAL
+  actorUserId: integer('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+  targetUserId: integer('target_user_id').references(() => users.id, { onDelete: 'set null' }),
+  resourceType: text('resource_type'), // USER | SESSION | DEVICE | EXAM | PAYMENT | DOCUMENT | BACKUP | CONFIGURATION
+  resourceId: text('resource_id'),
+  requestId: text('request_id'),
+  description: text('detail').notNull(),
+  metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+  ipAddress: text('ip_address').notNull().default('127.0.0.1'),
+  userAgent: text('user_agent').notNull().default(''),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [
+  index('security_events_type_idx').on(table.eventType),
+  index('security_events_severity_idx').on(table.severity),
+  index('security_events_actor_idx').on(table.actorUserId),
+  index('security_events_created_idx').on(table.createdAt),
+]);
+
+export const securityIncidents = pgTable('security_incidents', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  severity: text('severity').notNull(), // INFO | LOW | MEDIUM | HIGH | CRITICAL
+  status: text('status').notNull().default('OPEN'), // OPEN | INVESTIGATING | CONTAINED | RESOLVED | CLOSED
+  eventIds: jsonb('event_ids').$type<string[]>().notNull().default([]),
+  assignedToId: integer('assigned_to_id').references(() => users.id, { onDelete: 'set null' }),
+  assignedToName: text('assigned_to_name'),
+  reportedById: integer('reported_by_id').references(() => users.id, { onDelete: 'set null' }),
+  reportedByName: text('reported_by_name').notNull(),
+  containmentActions: jsonb('containment_actions').$type<string[]>().notNull().default([]),
+  resolutionSummary: text('resolution_summary'),
+  resolvedById: integer('resolved_by_id').references(() => users.id, { onDelete: 'set null' }),
+  resolvedByName: text('resolved_by_name'),
+  resolvedAt: timestamp('resolved_at'),
+  closedById: integer('closed_by_id').references(() => users.id, { onDelete: 'set null' }),
+  closedByName: text('closed_by_name'),
+  closedAt: timestamp('closed_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  index('security_incidents_status_idx').on(table.status),
+  index('security_incidents_severity_idx').on(table.severity),
+  index('security_incidents_assigned_idx').on(table.assignedToId),
+  index('security_incidents_created_idx').on(table.createdAt),
+]);
+
+export const securityIncidentTimeline = pgTable('security_incident_timeline', {
+  id: text('id').primaryKey(),
+  incidentId: text('incident_id').references(() => securityIncidents.id, { onDelete: 'cascade' }).notNull(),
+  actorId: integer('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  actorName: text('actor_name').notNull(),
+  action: text('action').notNull(),
+  detail: text('detail').notNull(),
+  metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const backupRecords = pgTable('backup_records', {
+  id: text('id').primaryKey(),
+  backupType: text('backup_type').notNull(), // FULL | INCREMENTAL | DIFFERENTIAL | LOGICAL | CONFIG_ONLY
+  status: text('status').notNull(), // PENDING | RUNNING | COMPLETED | FAILED | VERIFIED | EXPIRED
+  storageLocation: text('storage_location').notNull(), // LOCAL | CLOUD_SQL | S3 | GCS | AZURE_BLOB
+  filePath: text('file_path').notNull(),
+  fileSizeBytes: integer('file_size_bytes').notNull().default(0),
+  checksumSha256: text('checksum_sha256'),
+  tablesIncluded: jsonb('tables_included').$type<string[]>().notNull().default([]),
+  startedAt: timestamp('started_at').notNull(),
+  completedAt: timestamp('completed_at'),
+  expiresAt: timestamp('expires_at'),
+  initiatedById: integer('initiated_by_id').references(() => users.id, { onDelete: 'set null' }),
+  initiatedByName: text('initiated_by_name').notNull(),
+  errorMessage: text('error_message'),
+  verificationStatus: text('verification_status').notNull().default('PENDING'), // PENDING | VERIFIED | FAILED
+  verifiedAt: timestamp('verified_at'),
+  verifiedById: integer('verified_by_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  index('backup_records_type_idx').on(table.backupType),
+  index('backup_records_status_idx').on(table.status),
+  index('backup_records_created_idx').on(table.createdAt),
+]);
+
+export const backupSchedules = pgTable('backup_schedules', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  backupType: text('backup_type').notNull(), // FULL | INCREMENTAL | DIFFERENTIAL | LOGICAL | CONFIG_ONLY
+  cronExpression: text('cron_expression').notNull(), // e.g., "0 2 * * *" for daily at 2 AM
+  storageLocation: text('storage_location').notNull(),
+  retentionDays: integer('retention_days').notNull().default(30),
+  tablesIncluded: jsonb('tables_included').$type<string[]>().notNull().default([]),
+  isActive: boolean('is_active').notNull().default(true),
+  lastRunAt: timestamp('last_run_at'),
+  nextRunAt: timestamp('next_run_at'),
+  lastRunStatus: text('last_run_status'), // COMPLETED | FAILED
+  createdById: integer('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+  createdByName: text('created_by_name').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const restoreRecords = pgTable('restore_records', {
+  id: text('id').primaryKey(),
+  backupRecordId: text('backup_record_id').references(() => backupRecords.id, { onDelete: 'restrict' }).notNull(),
+  status: text('status').notNull(), // PENDING | RUNNING | COMPLETED | FAILED | VALIDATED
+  restoreType: text('restore_type').notNull(), // FULL | PARTIAL | POINT_IN_TIME | TABLE_LEVEL
+  targetTables: jsonb('target_tables').$type<string[]>().notNull().default([]),
+  pointInTime: timestamp('point_in_time'),
+  startedAt: timestamp('started_at').notNull(),
+  completedAt: timestamp('completed_at'),
+  initiatedById: integer('initiated_by_id').references(() => users.id, { onDelete: 'set null' }),
+  initiatedByName: text('initiated_by_name').notNull(),
+  validatedById: integer('validated_by_id').references(() => users.id, { onDelete: 'set null' }),
+  validatedByName: text('validated_by_name'),
+  validatedAt: timestamp('validated_at'),
+  errorMessage: text('error_message'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  index('restore_records_backup_idx').on(table.backupRecordId),
+  index('restore_records_status_idx').on(table.status),
+]);
+
+export const disasterRecoveryPlans = pgTable('disaster_recovery_plans', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  rpoMinutes: integer('rpo_minutes').notNull().default(60), // Recovery Point Objective
+  rtoMinutes: integer('rto_minutes').notNull().default(240), // Recovery Time Objective
+  triggerConditions: jsonb('trigger_conditions').$type<string[]>().notNull().default([]),
+  recoverySteps: jsonb('recovery_steps').$type<Array<{ step: number; action: string; responsibleRole: string; estimatedMinutes: number }>>().notNull().default([]),
+  contacts: jsonb('contacts').$type<Array<{ role: string; name: string; phone: string; email: string }>>().notNull().default([]),
+  lastTestedAt: timestamp('last_tested_at'),
+  lastTestedById: integer('last_tested_by_id').references(() => users.id, { onDelete: 'set null' }),
+  lastTestedByName: text('last_tested_by_name'),
+  testResult: text('test_result'), // PASSED | FAILED | PARTIAL
+  testNotes: text('test_notes'),
+  isActive: boolean('is_active').notNull().default(true),
+  createdById: integer('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+  createdByName: text('created_by_name').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const compliancePolicies = pgTable('compliance_policies', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(), // e.g., ODPC-2019, PCI-DSS, ISO-27001, TVETA
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  framework: text('framework').notNull(), // ODPC | PCI_DSS | ISO_27001 | TVETA | INTERNAL
+  version: text('version').notNull().default('1.0'),
+  status: text('status').notNull().default('DRAFT'), // DRAFT | ACTIVE | SUPERSEDED | ARCHIVED
+  effectiveDate: timestamp('effective_date'),
+  reviewDate: timestamp('review_date'),
+  requirements: jsonb('requirements').$type<Array<{ id: string; title: string; description: string; controlType: string; mandatory: boolean }>>().notNull().default([]),
+  ownerRole: text('owner_role').notNull(), // SECURITY_OFFICER | DPO | COMPLIANCE_OFFICER | PRINCIPAL
+  ownerId: integer('owner_id').references(() => users.id, { onDelete: 'set null' }),
+  createdById: integer('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+  createdByName: text('created_by_name').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const complianceAssessments = pgTable('compliance_assessments', {
+  id: text('id').primaryKey(),
+  policyId: text('policy_id').references(() => compliancePolicies.id, { onDelete: 'restrict' }).notNull(),
+  status: text('status').notNull().default('PLANNED'), // PLANNED | IN_PROGRESS | COMPLETED | FAILED
+  score: integer('score'), // 0-100
+  findings: jsonb('findings').$type<Array<{ requirementId: string; status: 'COMPLIANT' | 'NON_COMPLIANT' | 'PARTIAL' | 'NOT_APPLICABLE'; evidence: string; remediation?: string }>>().notNull().default([]),
+  assessedById: integer('assessed_by_id').references(() => users.id, { onDelete: 'set null' }),
+  assessedByName: text('assessed_by_name').notNull(),
+  assessedAt: timestamp('assessed_at').notNull(),
+  nextAssessmentDue: timestamp('next_assessment_due'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const securityConfigurations = pgTable('security_configurations', {
+  id: text('id').primaryKey(),
+  configKey: text('config_key').notNull().unique(), // FAILED_LOGIN_THRESHOLD | SESSION_TIMEOUT | PASSWORD_MIN_LENGTH | MFA_ENFORCED_ROLES | BACKUP_RETENTION_DAYS | ENCRYPTION_ALGORITHM | API_RATE_LIMIT | DEVICE_TRUST_DURATION_DAYS
+  configValue: text('config_value').notNull(),
+  dataType: text('data_type').notNull().default('STRING'), // STRING | NUMBER | BOOLEAN | JSON | ARRAY
+  description: text('description').notNull(),
+  category: text('category').notNull(), // AUTHENTICATION | SESSION | PASSWORD | MFA | BACKUP | ENCRYPTION | API | DEVICE | AUDIT
+  isEditable: boolean('is_editable').notNull().default(true),
+  requiresRestart: boolean('requires_restart').notNull().default(false),
+  updatedById: integer('updated_by_id').references(() => users.id, { onDelete: 'set null' }),
+  updatedByName: text('updated_by_name'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
 
