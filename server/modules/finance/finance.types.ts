@@ -192,6 +192,8 @@ export interface FinanceRefundRequestRecord {
   disbursedById?: string;
   disbursedByName?: string;
   disbursedAt?: string;
+  payoutReference?: string;
+  payoutMethod?: 'MANUAL' | 'MPESA_B2C';
   createdAt: string;
   updatedAt: string;
 }

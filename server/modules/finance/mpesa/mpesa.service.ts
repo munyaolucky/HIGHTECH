@@ -125,4 +125,100 @@ export const mpesaService = {
       mode: 'LIVE_DARAJA',
     };
   },
+
+  async registerC2bUrls(): Promise<{ responseCode: string; responseDescription: string }> {
+    const cfg = getDarajaConfig();
+    if (!isDarajaConfigured()) {
+      throw new Error('Daraja credentials are not configured; C2B URLs cannot be registered.');
+    }
+    const confirmationUrl = (process.env.MPESA_C2B_CONFIRMATION_URL ?? '').trim();
+    const validationUrl = (process.env.MPESA_C2B_VALIDATION_URL ?? '').trim();
+    if (!confirmationUrl || !validationUrl) {
+      throw new Error('MPESA_C2B_CONFIRMATION_URL and MPESA_C2B_VALIDATION_URL must be configured.');
+    }
+    const token = await this.getAccessToken();
+    const response = await fetch(`${cfg.baseUrl}/mpesa/c2b/v1/registerurl`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        ShortCode: cfg.shortCode,
+        ResponseType: 'Completed',
+        ConfirmationURL: confirmationUrl,
+        ValidationURL: validationUrl,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      ResponseCode?: string;
+      ResponseDescription?: string;
+      errorMessage?: string;
+    };
+    if (!response.ok || !data.ResponseCode) {
+      throw new Error(data.errorMessage || data.ResponseDescription || 'Daraja C2B URL registration failed.');
+    }
+    return {
+      responseCode: data.ResponseCode,
+      responseDescription: data.ResponseDescription || 'Success',
+    };
+  },
+
+  async initiateB2cPayout(input: {
+    phoneNumber: string;
+    amount: number;
+    remarks?: string;
+  }): Promise<{ conversationId: string; originatorConversationId?: string; responseDescription: string }> {
+    const cfg = getDarajaConfig();
+    const initiatorName = (process.env.MPESA_B2C_INITIATOR_NAME ?? '').trim();
+    const securityCredential = (process.env.MPESA_B2C_SECURITY_CREDENTIAL ?? '').trim();
+    if (!isDarajaConfigured() || !initiatorName || !securityCredential) {
+      throw new Error('Daraja B2C payout is not configured (set MPESA_B2C_INITIATOR_NAME and MPESA_B2C_SECURITY_CREDENTIAL).');
+    }
+    const callbackBase = (process.env.MPESA_CALLBACK_URL ?? '').trim().replace(/\/+$/, '');
+    const token = await this.getAccessToken();
+    const response = await fetch(`${cfg.baseUrl}/mpesa/b2c/v1/paymentrequest`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        InitiatorName: initiatorName,
+        SecurityCredential: securityCredential,
+        CommandID: 'BusinessPayment',
+        Amount: Math.round(input.amount),
+        PartyA: cfg.shortCode,
+        PartyB: input.phoneNumber,
+        Remarks: (input.remarks || 'HI-TECH College refund').slice(0, 100),
+        QueueTimeOutURL: `${callbackBase}/b2c/timeout`,
+        ResultURL: `${callbackBase}/b2c/result`,
+        Occasion: 'FeeRefund',
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      ConversationID?: string;
+      OriginatorConversationID?: string;
+      ResponseDescription?: string;
+      errorMessage?: string;
+    };
+    if (!response.ok || !data.ConversationID) {
+      throw new Error(data.errorMessage || data.ResponseDescription || 'Daraja B2C payout request failed.');
+    }
+    return {
+      conversationId: data.ConversationID,
+      originatorConversationId: data.OriginatorConversationID,
+      responseDescription: data.ResponseDescription || 'Accepted',
+    };
+  },
 };
+
+export function isB2cPayoutConfigured(): boolean {
+  return Boolean(
+    isDarajaConfigured() &&
+      process.env.MPESA_B2C_INITIATOR_NAME?.trim() &&
+      process.env.MPESA_B2C_SECURITY_CREDENTIAL?.trim()
+  );
+}

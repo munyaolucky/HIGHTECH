@@ -27,6 +27,7 @@ import type {
 import { mpesaService } from './mpesa/mpesa.service.ts';
 import {
   extractCallbackMetadata,
+  isDarajaConfigured,
   normalizeKenyanPhoneNumber,
 } from './mpesa/mpesa.utils.ts';
 import {
@@ -921,6 +922,94 @@ export const financeService = {
     };
   },
 
+  processMpesaC2bValidation(body: unknown) {
+    const parsed = parseDarajaC2bPayload(body);
+    if (!parsed.transId || !parsed.billRefNumber || !(parsed.amount > 0)) {
+      return { accepted: false, reason: 'Malformed C2B validation payload.' };
+    }
+    const account = findFeeAccountByReference(parsed.billRefNumber);
+    if (!account) {
+      return { accepted: false, reason: 'Account reference not recognised.' };
+    }
+    return { accepted: true, reason: 'Accepted' };
+  },
+
+  processMpesaC2bConfirmation(body: unknown) {
+    const parsed = parseDarajaC2bPayload(body);
+    const db = getDb();
+    const actor = { id: 'system-mpesa-c2b', name: 'Safaricom Daraja C2B', role: 'SYSTEM' };
+    if (!parsed.transId || !(parsed.amount > 0)) {
+      appendFinanceAudit(db, actor, 'MPESA_C2B_REJECTED', 'C2B confirmation missing transaction id or amount.', parsed.billRefNumber);
+      saveDb(db);
+      return { processed: false, status: 'INVALID_PAYLOAD' };
+    }
+    const duplicate = db.mpesaTransactions.find(
+      (item) => item.mpesaReceiptNumber?.toUpperCase() === parsed.transId.toUpperCase()
+    );
+    if (duplicate) {
+      return { processed: true, alreadyProcessed: true, status: 'CONFIRMED' };
+    }
+    const account = findFeeAccountByReference(parsed.billRefNumber);
+    if (!account) {
+      appendFinanceAudit(db, actor, 'MPESA_C2B_UNMATCHED', `C2B ${parsed.transId} KES ${parsed.amount} could not be matched to a student account (ref ${parsed.billRefNumber}).`, parsed.billRefNumber);
+      saveDb(db);
+      return { processed: false, status: 'ACCOUNT_NOT_FOUND' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const payment: FinancePaymentRecord = {
+      id: createId('PAY'),
+      studentId: account.studentId,
+      studentRegNo: account.studentRegNo,
+      studentName: account.studentName,
+      method: 'MPESA',
+      channelLabel: 'M-Pesa PayBill (C2B)',
+      referenceNumber: parsed.transId,
+      phoneNumber: parsed.phoneNumber ? normalizeKenyanPhoneNumber(parsed.phoneNumber) ?? parsed.phoneNumber : undefined,
+      amount: Math.round(parsed.amount),
+      status: 'PENDING',
+      description: 'Fee payment via M-Pesa PayBill (C2B)',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    db.financePayments.unshift(payment);
+
+    const mpesaTx: MpesaTransactionRecord = {
+      id: createId('MPX'),
+      paymentId: payment.id,
+      studentId: account.studentId,
+      studentRegNo: account.studentRegNo,
+      phoneNumber: payment.phoneNumber ?? '',
+      amount: payment.amount,
+      accountReference: parsed.billRefNumber,
+      transactionDesc: 'C2B PayBill fee payment',
+      merchantRequestId: parsed.transId,
+      checkoutRequestId: `C2B-${parsed.transId}`,
+      mpesaReceiptNumber: parsed.transId,
+      transactionDate: parsed.transTime ?? nowIso,
+      resultCode: 0,
+      resultDesc: 'C2B payment completed',
+      status: 'CONFIRMED',
+      mode: isDarajaConfigured() ? 'LIVE_DARAJA' : 'SANDBOX_SIMULATOR',
+      callbackReceivedAt: nowIso,
+      rawCallback: body,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    db.mpesaTransactions.unshift(mpesaTx);
+
+    const receipt = confirmPaymentAndIssueReceipt(db, payment, parsed.transId, actor);
+    appendFinanceAudit(
+      db,
+      actor,
+      'MPESA_C2B_PAYMENT_CONFIRMED',
+      `Confirmed KES ${payment.amount.toLocaleString()} via C2B PayBill (receipt ${parsed.transId}).`,
+      payment.studentRegNo
+    );
+    saveDb(db);
+    return { processed: true, alreadyProcessed: false, status: 'CONFIRMED', payment, receipt };
+  },
+
   completeSandboxStkPayment(
     identity: FinanceStudentIdentity,
     paymentId: string,
@@ -1608,6 +1697,8 @@ export const financeService = {
     refundId: string;
     decision: 'APPROVE' | 'REJECT' | 'DISBURSE';
     notes?: string;
+    payoutReference?: string;
+    payoutMethod?: 'MANUAL' | 'MPESA_B2C';
     actor: { id: string; name: string; role: string };
   }) {
     if (input.actor.role === 'CASHIER') {
@@ -1661,7 +1752,15 @@ export const financeService = {
           'Dual-control policy: the officer who approved a refund cannot also disburse it.'
         );
       }
+      if (!input.payoutReference?.trim()) {
+        throw new FinanceHttpError(
+          400,
+          'A payout reference (M-Pesa/bank transaction code, or Daraja B2C conversation ID) is required to disburse a refund.'
+        );
+      }
       refund.status = 'DISBURSED';
+      refund.payoutReference = input.payoutReference.trim();
+      refund.payoutMethod = input.payoutMethod ?? 'MANUAL';
       refund.reviewerNotes = input.notes?.trim() || refund.reviewerNotes;
       refund.disbursedById = input.actor.id;
       refund.disbursedByName = input.actor.name;
