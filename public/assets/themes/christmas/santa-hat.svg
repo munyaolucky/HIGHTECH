@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" role="img" aria-label="Santa hat">
-  <path d="M18 72 C28 34 52 16 84 14 C74 26 76 34 84 44 C92 54 96 62 104 72 Z" fill="#C1272D"/>
-  <rect x="12" y="66" width="96" height="16" rx="8" fill="#FFFFFF"/>
-  <circle cx="88" cy="16" r="10" fill="#FFFFFF"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" role="img" aria-label="Decorative Santa hat"><path d="M18 70 C30 34 51 10 89 8 C76 25 75 47 93 70 Z" fill="#C92835"/><path d="M17 70 C35 59 69 58 99 70 L96 86 C69 75 39 76 14 86 Z" fill="#FFFFFF"/><circle cx="91" cy="12" r="11" fill="#FFFFFF"/><path d="M17 72 Q55 60 98 72" stroke="#E9E9E9" stroke-width="3" fill="none"/></svg>

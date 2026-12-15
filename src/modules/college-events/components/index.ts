@@ -7,3 +7,4 @@ export { Snowfall } from "./Snowfall.tsx";
 export { ChristmasLights } from "./ChristmasLights.tsx";
 export { Fireworks } from "./Fireworks.tsx";
 export { GraduationConfetti } from "./GraduationConfetti.tsx";
+export { CelebrationAccessibilitySettings } from "../branding/CelebrationAccessibilitySettings.tsx";

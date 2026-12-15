@@ -12,6 +12,7 @@ export interface BrandingContextValue {
   effectsEnabled: boolean;
   setEffectsEnabled: (enabled: boolean) => void;
   reducedMotion: boolean;
+  setReducedMotion: (enabled: boolean) => void;
   resetTheme: () => void;
 }
 
@@ -21,7 +22,7 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
   const [response, setResponse] = useState<ActiveBrandingResponse | null>(null);
   const [themeOverride, setThemeOverride] = useState<string | null>(() => getStoredString(BRANDING_STORAGE_KEYS.themeOverride));
   const [effectsEnabled, setEffectsEnabledState] = useState<boolean>(() => getStoredBoolean(BRANDING_STORAGE_KEYS.festiveEffects) ?? true);
-  const [reducedMotion] = useState<boolean>(() => getStoredBoolean(BRANDING_STORAGE_KEYS.reducedMotion) ?? prefersReducedMotion());
+  const [reducedMotion, setReducedMotionState] = useState<boolean>(() => getStoredBoolean(BRANDING_STORAGE_KEYS.reducedMotion) ?? prefersReducedMotion());
   const fetched = useRef(false);
 
   useEffect(() => {
@@ -49,7 +50,11 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
   const setEffectsEnabled = useCallback((enabled: boolean) => {
     setEffectsEnabledState(enabled);
     setStoredBoolean(BRANDING_STORAGE_KEYS.festiveEffects, enabled);
-    setStoredBoolean(BRANDING_STORAGE_KEYS.reducedMotion, !enabled ? true : null);
+  }, []);
+
+  const setReducedMotion = useCallback((enabled: boolean) => {
+    setReducedMotionState(enabled);
+    setStoredBoolean(BRANDING_STORAGE_KEYS.reducedMotion, enabled);
   }, []);
 
   const resetTheme = useCallback(() => {
@@ -64,8 +69,9 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
     effectsEnabled,
     setEffectsEnabled,
     reducedMotion,
+    setReducedMotion,
     resetTheme,
-  }), [resolved, effectsEnabled, setEffectsEnabled, reducedMotion, resetTheme]);
+  }), [resolved, effectsEnabled, setEffectsEnabled, reducedMotion, setReducedMotion, resetTheme]);
 
   return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
 }

@@ -18,6 +18,8 @@ import {
 import { COLLEGE_INFO } from "../../data/college";
 import { AuthContext } from "../../auth/AuthProvider";
 import { getUserDashboardPath } from "../../auth/auth-utils";
+import { BrandingContext } from "../../modules/college-events/branding/BrandingProvider";
+import { SANTA_HAT_SRC } from "../../modules/college-events/branding/branding.constants";
 
 export interface WebsiteHeaderNavTarget {
   page: string;
@@ -276,6 +278,8 @@ export default function WebsiteHeader({
   onSwitchToERP,
 }: WebsiteHeaderProps) {
   const authCtx = useContext(AuthContext);
+  const brandingCtx = useContext(BrandingContext);
+  const showSantaHat = brandingCtx?.theme.id === "christmas-2026";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
 
@@ -420,9 +424,14 @@ export default function WebsiteHeader({
           onClick={(e) => navigateTarget({ page: "home" }, e)}
           className="flex items-center gap-3 shrink-0 group select-none"
         >
-          <div className="w-10 h-11 rounded-lg bg-gradient-to-br from-[#254878] to-[#10294f] flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
-            <GraduationCap className="w-6 h-6" strokeWidth={2} />
-          </div>
+          <span className="festive-logo relative">
+            <span className="w-10 h-11 rounded-lg bg-gradient-to-br from-[#254878] to-[#10294f] flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
+              <GraduationCap className="w-6 h-6" strokeWidth={2} />
+            </span>
+            {showSantaHat && (
+              <img src={SANTA_HAT_SRC} alt="" aria-hidden="true" className="festive-logo__hat" />
+            )}
+          </span>
           <div className="min-w-[162px]">
             <div className="text-[17px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
               HI-TECH <span className="text-[#e31c32]">COLLEGE</span>

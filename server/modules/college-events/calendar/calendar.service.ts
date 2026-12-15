@@ -7,8 +7,13 @@ import { COLLEGE_TIMEZONE } from "../events.constants.ts";
 export class AnnualCalendarService {
   constructor(private readonly options: AnnualCalendarOptions = {}) {}
 
-  getCalendar(year: number): { year: number; timezone: string; total: number; countsByCategory: Record<string, number>; events: GeneratedAnnualEvent[] } {
-    const events = generateAnnualCalendar(year, this.options);
+  getCalendar(year: number, query: { category?: string; search?: string } = {}): { year: number; timezone: string; total: number; countsByCategory: Record<string, number>; events: GeneratedAnnualEvent[] } {
+    let events = generateAnnualCalendar(year, this.options);
+    if (query.category) events = events.filter((e) => e.category === query.category);
+    if (query.search?.trim()) {
+      const term = query.search.trim().toLowerCase();
+      events = events.filter((e) => `${e.title} ${e.description ?? ""} ${e.slug}`.toLowerCase().includes(term));
+    }
     const countsByCategory: Record<string, number> = {};
     for (const e of events) countsByCategory[e.category] = (countsByCategory[e.category] ?? 0) + 1;
     return { year, timezone: COLLEGE_TIMEZONE, total: events.length, countsByCategory, events };

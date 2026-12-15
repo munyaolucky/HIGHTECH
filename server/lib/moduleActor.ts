@@ -86,7 +86,7 @@ export function resolveModuleActor(req: Request): ModuleActor {
       'learning.virtual_class.create', 'learning.physical_class.view',
       'learning.physical_class.create',       'learning.attendance.record',
       'learning.assignment.create',
-      'events.view',
+      'events.view', 'events.manage_preferences',
     ]) permissions.add(p);
   }
   if (role === 'LECTURER') {
@@ -97,6 +97,7 @@ export function resolveModuleActor(req: Request): ModuleActor {
       'learning.virtual_class.view', 'learning.virtual_class.create',
       'learning.physical_class.view', 'learning.physical_class.create',
       'learning.attendance.record', 'learning.assignment.create',
+      'events.view', 'events.manage_preferences',
     ]) permissions.add(p);
   }
   if (role === 'STUDENT' || role === 'PARENT') {

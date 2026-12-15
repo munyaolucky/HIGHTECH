@@ -11,6 +11,9 @@ import { isVerifiedRule } from "./calendar.validation.ts";
  * single presented calendar never double-lists them.
  */
 export function generateAnnualCalendar(year: number, options: AnnualCalendarOptions = {}): GeneratedAnnualEvent[] {
+  if (!Number.isInteger(year) || year < 2000 || year > 2200) {
+    throw new Error("Calendar year must be between 2000 and 2200.");
+  }
   const manualDates = options.manualDates ?? {};
   const defs = ALL_ANNUAL_DEFINITIONS.filter((d) => !options.categories?.length || options.categories.includes(d.category));
   const events: GeneratedAnnualEvent[] = [];

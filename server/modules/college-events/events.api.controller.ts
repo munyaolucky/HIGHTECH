@@ -14,10 +14,64 @@ export function wrap(fn: Handler) {
 export const listEvents = wrap((_req, res) => { res.json({ success: true, data: service.listAllEvents() }); });
 export const listPublished = wrap((_req, res) => { res.json({ success: true, data: service.listPublishedEvents() }); });
 export const getActive = wrap((_req, res) => { res.json({ success: true, data: service.getActive() }); });
-export const getCalendar = wrap((_req, res) => { res.json({ success: true, data: service.getCalendarEvents() }); });
-export const getAnnualCalendar = wrap((_req, res) => {
-  const year = Number((_req.query.year as string) || new Date().getFullYear());
-  res.json({ success: true, data: annualCalendarService.getCalendar(Number.isInteger(year) ? year : new Date().getFullYear()) });
+
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** GET /calendar?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD — published events overlapping the range. No params: active events (back-compat). */
+export const getCalendar = wrap((req, res) => {
+  const startDate = typeof req.query.startDate === "string" ? req.query.startDate : "";
+  const endDate = typeof req.query.endDate === "string" ? req.query.endDate : "";
+  if (!startDate && !endDate) {
+    res.json({ success: true, data: service.getCalendarEvents() });
+    return;
+  }
+  if (!DATE_KEY.test(startDate) || !DATE_KEY.test(endDate) || startDate > endDate) {
+    res.status(400).json({
+      success: false,
+      code: "INVALID_CALENDAR_RANGE",
+      error: "Provide valid startDate and endDate values in YYYY-MM-DD format, with startDate on or before endDate.",
+    });
+    return;
+  }
+  const events = service.listPublishedEvents().filter(
+    (e) => e.startDate <= endDate && e.endDate >= startDate,
+  );
+  res.json({ success: true, data: { startDate, endDate, events } });
+});
+
+/** Spec §4.14 categories mapped onto the internal annual-catalogue categories. */
+const ANNUAL_CATEGORY_MAP: Record<string, string> = {
+  KENYA_PUBLIC: "NATIONAL",
+  KENYA_CULTURAL: "NATIONAL",
+  NATIONAL: "NATIONAL",
+  INTERNATIONAL: "INTERNATIONAL",
+  RELIGIOUS: "RELIGIOUS",
+  ACADEMIC: "ACADEMIC",
+  COLLEGE: "COLLEGE",
+  SPORTS: "COLLEGE",
+};
+
+export const getAnnualCalendar = wrap((req, res) => {
+  const rawYear = req.query.year === undefined ? new Date().getFullYear() : Number(req.query.year);
+  if (!Number.isInteger(rawYear) || rawYear < 2000 || rawYear > 2200) {
+    res.status(400).json({ success: false, code: "INVALID_CALENDAR_YEAR", error: "Supply a valid calendar year (2000-2200)." });
+    return;
+  }
+  const search = typeof req.query.search === "string" ? req.query.search : undefined;
+  if (search && search.length > 100) {
+    res.status(400).json({ success: false, code: "SEARCH_TOO_LONG", error: "Search must not exceed 100 characters." });
+    return;
+  }
+  let category: string | undefined;
+  if (typeof req.query.category === "string" && req.query.category) {
+    category = ANNUAL_CATEGORY_MAP[req.query.category.toUpperCase()];
+    if (!category) {
+      res.status(400).json({ success: false, code: "INVALID_CALENDAR_CATEGORY", error: "The requested category is invalid." });
+      return;
+    }
+  }
+  const data = annualCalendarService.getCalendar(rawYear, { category, search });
+  res.json({ success: true, data });
 });
 export const getWelcome = wrap((req, res) => { res.json({ success: true, data: service.getWelcomeMessages(getEventActor(req)) }); });
 export const getDailyMotivation = wrap((_req, res) => { res.json({ success: true, data: service.getDailyMotivation() }); });
