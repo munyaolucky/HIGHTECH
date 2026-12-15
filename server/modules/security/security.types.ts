@@ -58,7 +58,7 @@ export interface SecurityIncidentInput {
   description: string;
   severity: SecuritySeverity;
   eventIds?: string[];
-  reportedById: number;
+  reportedById: number | null;
   reportedByName: string;
   assignedToId?: number | null;
   assignedToName?: string;
@@ -73,7 +73,7 @@ export interface SecurityIncidentRecord {
   eventIds: string[];
   assignedToId: number | null;
   assignedToName: string | null;
-  reportedById: number;
+  reportedById: number | null;
   reportedByName: string;
   containmentActions: string[];
   resolutionSummary: string | null;
@@ -110,7 +110,7 @@ export interface BackupRecordInput {
   fileSizeBytes?: number;
   checksumSha256?: string;
   tablesIncluded?: string[];
-  initiatedById: number;
+  initiatedById: number | null;
   initiatedByName: string;
   retentionDays?: number;
 }
@@ -127,7 +127,7 @@ export interface BackupRecord {
   startedAt: Date;
   completedAt: Date | null;
   expiresAt: Date | null;
-  initiatedById: number;
+  initiatedById: number | null;
   initiatedByName: string;
   errorMessage: string | null;
   verificationStatus: VerificationStatus;
@@ -144,7 +144,7 @@ export interface BackupScheduleInput {
   storageLocation: StorageLocation;
   retentionDays?: number;
   tablesIncluded?: string[];
-  createdById: number;
+  createdById: number | null;
   createdByName: string;
 }
 
@@ -160,7 +160,7 @@ export interface BackupSchedule {
   lastRunAt: Date | null;
   nextRunAt: Date | null;
   lastRunStatus: 'COMPLETED' | 'FAILED' | null;
-  createdById: number;
+  createdById: number | null;
   createdByName: string;
   createdAt: Date;
   updatedAt: Date;
@@ -174,7 +174,7 @@ export interface RestoreRecordInput {
   restoreType: RestoreType;
   targetTables?: string[];
   pointInTime?: Date;
-  initiatedById: number;
+  initiatedById: number | null;
   initiatedByName: string;
 }
 
@@ -187,7 +187,7 @@ export interface RestoreRecord {
   pointInTime: Date | null;
   startedAt: Date;
   completedAt: Date | null;
-  initiatedById: number;
+  initiatedById: number | null;
   initiatedByName: string;
   validatedById: number | null;
   validatedByName: string | null;
@@ -205,7 +205,7 @@ export interface DisasterRecoveryPlanInput {
   triggerConditions?: string[];
   recoverySteps?: Array<{ step: number; action: string; responsibleRole: string; estimatedMinutes: number }>;
   contacts?: Array<{ role: string; name: string; phone: string; email: string }>;
-  createdById: number;
+  createdById: number | null;
   createdByName: string;
 }
 
@@ -224,7 +224,7 @@ export interface DisasterRecoveryPlan {
   testResult: 'PASSED' | 'FAILED' | 'PARTIAL' | null;
   testNotes: string | null;
   isActive: boolean;
-  createdById: number;
+  createdById: number | null;
   createdByName: string;
   createdAt: Date;
   updatedAt: Date;
@@ -244,7 +244,7 @@ export interface CompliancePolicyInput {
   requirements?: Array<{ id: string; title: string; description: string; controlType: string; mandatory: boolean }>;
   ownerRole: string;
   ownerId?: number | null;
-  createdById: number;
+  createdById: number | null;
   createdByName: string;
 }
 
@@ -261,7 +261,7 @@ export interface CompliancePolicy {
   requirements: Array<{ id: string; title: string; description: string; controlType: string; mandatory: boolean }>;
   ownerRole: string;
   ownerId: number | null;
-  createdById: number;
+  createdById: number | null;
   createdByName: string;
   createdAt: Date;
   updatedAt: Date;
@@ -271,7 +271,7 @@ export type AssessmentStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED
 
 export interface ComplianceAssessmentInput {
   policyId: string;
-  assessedById: number;
+  assessedById: number | null;
   assessedByName: string;
   assessedAt: Date;
   findings?: Array<{ requirementId: string; status: 'COMPLIANT' | 'NON_COMPLIANT' | 'PARTIAL' | 'NOT_APPLICABLE'; evidence: string; remediation?: string }>;
@@ -284,7 +284,7 @@ export interface ComplianceAssessment {
   status: AssessmentStatus;
   score: number | null;
   findings: Array<{ requirementId: string; status: 'COMPLIANT' | 'NON_COMPLIANT' | 'PARTIAL' | 'NOT_APPLICABLE'; evidence: string; remediation?: string }>;
-  assessedById: number;
+  assessedById: number | null;
   assessedByName: string;
   assessedAt: Date;
   nextAssessmentDue: Date | null;

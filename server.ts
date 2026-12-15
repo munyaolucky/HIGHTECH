@@ -94,6 +94,7 @@ import workflowRoutes from './server/modules/workflows/workflow.routes.ts';
 import { startWorkflowScheduler } from './server/modules/workflows/workflow.scheduler.ts';
 import { checkProductionConfig, publicErrorMessage, resolveTrustProxy, securityHeaders } from './server/lib/productionGuards.ts';
 import { saveDb, getDb } from './server/data/store.ts';
+import { securityRoutes } from './server/modules/security/security.routes.ts';
 
 async function startServer() {
   const app = express();
@@ -253,6 +254,7 @@ async function startServer() {
   app.use('/api/inventory', inventoryRoutes);
   app.use('/api/assets', assetsRoutes);
   app.use('/api/backup', backupRoutes);
+  app.use('/api/security', securityRoutes);
   app.use('/api/workflows', workflowRoutes);
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes

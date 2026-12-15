@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { Request } from 'express';
-import { db, isPostgresConfigured } from '../../src/db/index.ts';
+import { db, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
   backupRecords,
   backupSchedules,
@@ -14,8 +14,8 @@ import {
   securityIncidentTimeline,
   securityIncidents,
   users,
-} from '../../src/db/schema.ts';
-import { ensurePostgresSeeded } from '../lib/pg-sync.ts';
+} from '../../../src/db/schema.ts';
+import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import type {
   SecurityEventInput,
   SecurityEventRecord,
