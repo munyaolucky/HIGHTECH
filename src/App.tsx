@@ -1131,6 +1131,7 @@ export default function App() {
               navigateToWebsite={navigateToWebsite}
             />
           </PortalShellProvider>
+          </BrandingProvider>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>
