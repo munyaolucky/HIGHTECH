@@ -884,6 +884,133 @@ export interface StaffInternalMessageRecord {
   createdAt: string;
 }
 
+// ---- Unified calendar / academic calendar / timetable / attendance (JSON-store records) ----
+export interface StoredCalendarEventRecord {
+  id: string;
+  title: string;
+  description: string | null;
+  eventType: string;
+  status: string;
+  visibility: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  timezone: string;
+  venue: string | null;
+  onlineMeetingUrl: string | null;
+  departmentId: string | null;
+  courseId: string | null;
+  createdBy: number;
+  createdByKey: string;
+  source: string;
+  sourceRecordId: string | null;
+  reminderMinutes: number[];
+  requiresRegistration: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AcademicCalendarStateRecord {
+  years: Array<Record<string, unknown>>;
+  periods: Array<Record<string, unknown>>;
+  weeks: Array<Record<string, unknown>>;
+  holidays: Array<Record<string, unknown>>;
+}
+
+export interface TimetableStateRecord {
+  rooms: Array<Record<string, unknown>>;
+  classGroups: Array<Record<string, unknown>>;
+  sessions: Array<Record<string, unknown>>;
+  sessionLecturers: Array<Record<string, unknown>>;
+  sessionChanges: Array<Record<string, unknown>>;
+}
+
+export interface AttendanceModuleStateRecord {
+  registers: Array<Record<string, unknown>>;
+  records: Array<Record<string, unknown>>;
+  leaveRequests: Array<Record<string, unknown>>;
+  onlineActivity: Array<Record<string, unknown>>;
+  qrTokens: Array<Record<string, unknown>>;
+}
+
+export interface LearningModuleStateRecord {
+  courses: Array<Record<string, unknown>>;
+  lessons: Array<Record<string, unknown>>;
+  materials: Array<Record<string, unknown>>;
+  virtualClasses: Array<Record<string, unknown>>;
+  physicalClasses: Array<Record<string, unknown>>;
+  assignments: Array<Record<string, unknown>>;
+  submissions: Array<Record<string, unknown>>;
+  attendance: Array<Record<string, unknown>>;
+  lessonCompletions: Array<Record<string, unknown>>;
+  seededFromProgrammes: boolean;
+}
+
+export interface CareerModuleStateRecord {
+  pathways: Array<Record<string, unknown>>;
+  mentorships: Array<Record<string, unknown>>;
+  portfolios: Array<Record<string, unknown>>;
+  jobs: Array<Record<string, unknown>>;
+  applications: Array<Record<string, unknown>>;
+  alumni: Array<Record<string, unknown>>;
+}
+
+export interface CompetencyModuleStateRecord {
+  frameworks: Array<Record<string, unknown>>;
+  assessments: Array<Record<string, unknown>>;
+  evidence: Array<Record<string, unknown>>;
+  logbooks: Array<Record<string, unknown>>;
+  placements: Array<Record<string, unknown>>;
+}
+
+export interface DigitalLibraryStateRecord {
+  resources: Array<Record<string, unknown>>;
+  copies: Array<Record<string, unknown>>;
+  loans: Array<Record<string, unknown>>;
+  research: Array<Record<string, unknown>>;
+}
+
+export interface AiLearningStateRecord {
+  tutorSessions: Array<Record<string, unknown>>;
+  tutorMessages: Array<Record<string, unknown>>;
+  pathways: Array<Record<string, unknown>>;
+  pathwaySteps: Array<Record<string, unknown>>;
+  practiceSets: Array<Record<string, unknown>>;
+  interventions: Array<Record<string, unknown>>;
+}
+
+export interface LecturerStudioStateRecord {
+  drafts: Array<Record<string, unknown>>;
+}
+
+export interface AssessmentModuleStateRecord {
+  definitions: Array<Record<string, unknown>>;
+  questions: Array<Record<string, unknown>>;
+  attempts: Array<Record<string, unknown>>;
+  answers: Array<Record<string, unknown>>;
+}
+
+export interface AcademicCatalogueStateRecord {
+  faculties: Array<Record<string, unknown>>;
+  applications: Array<Record<string, unknown>>;
+  decisions: Array<Record<string, unknown>>;
+  seededFromStore: boolean;
+}
+
+export interface BackupRunRecord {
+  id: string;
+  kind: 'POSTGRES' | 'JSON_STORE';
+  fileName: string;
+  filePath: string;
+  sizeBytes: number;
+  checksumSha256: string;
+  status: 'COMPLETED' | 'FAILED';
+  verificationStatus: 'UNVERIFIED' | 'VERIFIED' | 'FAILED';
+  triggeredBy: string;
+  triggeredAt: string;
+  notes?: string;
+}
+
 export interface PortalDatabase {
   sequences: {
     documentIssuedSeq: number;
@@ -1010,6 +1137,22 @@ export interface PortalDatabase {
   navigationAuditLogs?: NavigationAuditRecord[];
   userUiPreferences?: Record<string, UserUiPreferences>;
   platformSystemConfig?: PlatformSystemConfig;
+  // Unified calendar, academic calendar, timetable, attendance, e-learning,
+  // careers, competency, digital library, AI learning, lecturer studio,
+  // assessment engine and academic catalogue module states (lazily created).
+  unifiedCalendarEvents?: StoredCalendarEventRecord[];
+  academicCalendarState?: AcademicCalendarStateRecord;
+  timetableState?: TimetableStateRecord;
+  attendanceModuleState?: AttendanceModuleStateRecord;
+  learningModuleState?: LearningModuleStateRecord;
+  careerModuleState?: CareerModuleStateRecord;
+  competencyModuleState?: CompetencyModuleStateRecord;
+  digitalLibraryState?: DigitalLibraryStateRecord;
+  aiLearningState?: AiLearningStateRecord;
+  lecturerStudioState?: LecturerStudioStateRecord;
+  assessmentModuleState?: AssessmentModuleStateRecord;
+  academicCatalogueState?: AcademicCatalogueStateRecord;
+  backupRuns?: BackupRunRecord[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');

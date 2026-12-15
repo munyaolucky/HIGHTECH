@@ -36,6 +36,19 @@ function assertPositiveInteger(value: number, field: string): void {
   }
 }
 
+function assertVideoUrl(videoUrl?: string): void {
+  if (!videoUrl) return;
+  let url: URL;
+  try {
+    url = new URL(videoUrl);
+  } catch {
+    throw new LearningServiceError("Lesson video URL is invalid.", 400);
+  }
+  if (url.protocol !== "https:") {
+    throw new LearningServiceError("Lesson video URL must use HTTPS.", 400);
+  }
+}
+
 export class LearningService {
   constructor(private readonly repository: LearningRepository) {}
 
@@ -74,7 +87,8 @@ export class LearningService {
 
   async listLessons(actor: LearningActor, courseId: string) {
     await this.assertCourseAccess(actor, courseId);
-    return this.repository.listLessons(courseId);
+    const lessons = await this.repository.listLessons(courseId);
+    return actor.role === "STUDENT" ? lessons.filter((l) => l.status === "PUBLISHED") : lessons;
   }
 
   async createLesson(actor: LearningActor, input: CreateLessonInput) {
@@ -82,6 +96,7 @@ export class LearningService {
     requireValue(input.title, "Lesson title");
     assertPositiveInteger(input.orderNumber, "Lesson order");
     if (input.durationMinutes !== undefined) assertPositiveInteger(input.durationMinutes, "Lesson duration");
+    assertVideoUrl(input.videoUrl);
     return this.repository.createLesson(input);
   }
 
@@ -149,7 +164,128 @@ export class LearningService {
     if (!enrolled) throw new LearningServiceError("You are not enrolled in this course.", 403);
     const existing = await this.repository.getStudentAttendance(actor.id, sessionId);
     if (existing) throw new LearningServiceError("Attendance has already been recorded.", 409);
-    return { eligible: true, sessionId, courseId, studentId: actor.id, message: "Student is eligible for attendance check-in." };
+    const start = await this.repository.getSessionStart(sessionId);
+    const status = start && new Date() > new Date(start.getTime() + 30 * 60_000) ? "LATE" as const : "PRESENT" as const;
+    const record = await this.repository.recordAttendance({
+      sessionId,
+      studentId: actor.id,
+      status,
+      remarks: "Student self check-in",
+      recordedBy: actor.id,
+    });
+    return { eligible: true, sessionId, courseId, studentId: actor.id, attendance: record, message: "Attendance recorded." };
+  }
+
+  async listVirtualClasses(actor: LearningActor, courseId?: string) {
+    if (courseId) await this.assertCourseAccess(actor, courseId);
+    return this.repository.listVirtualClasses(courseId);
+  }
+
+  async getVirtualClass(actor: LearningActor, sessionId: string) {
+    const courseId = await this.repository.getSessionCourseId(sessionId);
+    if (!courseId) throw new LearningServiceError("Virtual class not found.", 404);
+    await this.assertCourseAccess(actor, courseId);
+    const sessions = await this.repository.listVirtualClasses(courseId);
+    const session = sessions.find((s) => s.id === sessionId);
+    if (!session) throw new LearningServiceError("Virtual class not found.", 404);
+    return session;
+  }
+
+  async joinVirtualClass(actor: LearningActor, sessionId: string) {
+    const session = await this.getVirtualClass(actor, sessionId);
+    if (!session.meetingUrl) throw new LearningServiceError("The lecturer has not published a meeting link for this class yet.", 409);
+    return { meetingUrl: session.meetingUrl, sessionId: session.id };
+  }
+
+  async listPhysicalClasses(actor: LearningActor, courseId?: string) {
+    if (courseId) await this.assertCourseAccess(actor, courseId);
+    return this.repository.listPhysicalClasses(courseId);
+  }
+
+  async getPhysicalClass(actor: LearningActor, sessionId: string) {
+    const courseId = await this.repository.getSessionCourseId(sessionId);
+    if (!courseId) throw new LearningServiceError("Physical class not found.", 404);
+    await this.assertCourseAccess(actor, courseId);
+    const sessions = await this.repository.listPhysicalClasses(courseId);
+    const session = sessions.find((s) => s.id === sessionId);
+    if (!session) throw new LearningServiceError("Physical class not found.", 404);
+    return session;
+  }
+
+  async listAssignments(actor: LearningActor, courseId: string) {
+    await this.assertCourseAccess(actor, courseId);
+    return this.repository.listAssignments(courseId);
+  }
+
+  async getAssignment(actor: LearningActor, assignmentId: string) {
+    const assignment = await this.repository.getAssignment(assignmentId);
+    if (!assignment) throw new LearningServiceError("Assignment not found.", 404);
+    await this.assertCourseAccess(actor, assignment.courseId);
+    return assignment;
+  }
+
+  async submitAssignment(actor: LearningActor, assignmentId: string, input: { text?: string; fileName?: string; contentBase64?: string }) {
+    if (actor.role !== "STUDENT") throw new LearningServiceError("Only students can submit assignments.", 403);
+    const assignment = await this.repository.getAssignment(assignmentId);
+    if (!assignment) throw new LearningServiceError("Assignment not found.", 404);
+    await this.assertCourseAccess(actor, assignment.courseId);
+    const now = new Date();
+    if (now < new Date(assignment.availableFrom)) throw new LearningServiceError("This assignment is not available yet.", 409);
+    if (now > new Date(assignment.dueDate) && !assignment.allowLateSubmission) {
+      throw new LearningServiceError("The submission deadline has passed.", 409);
+    }
+    if (!input.text?.trim() && !input.contentBase64) {
+      throw new LearningServiceError("Provide submission text or a file.", 400);
+    }
+    if (input.contentBase64) {
+      const decodedLength = Math.floor(input.contentBase64.length * 0.75);
+      if (decodedLength > 5 * 1024 * 1024) throw new LearningServiceError("Submitted file exceeds the 5 MB limit.", 400);
+    }
+    return this.repository.createSubmission({ assignmentId, studentId: actor.id, ...input });
+  }
+
+  async listCourseAttendance(actor: LearningActor, courseId: string) {
+    await this.assertCourseAccess(actor, courseId);
+    const studentId = actor.role === "STUDENT" ? actor.id : undefined;
+    return this.repository.listAttendance(courseId, studentId);
+  }
+
+  async getCourseProgress(actor: LearningActor, courseId: string, studentId?: string) {
+    await this.assertCourseAccess(actor, courseId);
+    const targetStudentId = actor.role === "STUDENT" ? actor.id : studentId;
+    if (!targetStudentId) throw new LearningServiceError("studentId is required.", 400);
+    return this.repository.getProgress(courseId, targetStudentId);
+  }
+
+  async getMaterial(actor: LearningActor, materialId: string) {
+    const material = await this.repository.getMaterial(materialId);
+    if (!material) throw new LearningServiceError("Material not found.", 404);
+    const lesson = await this.repository.getLesson(material.lessonId);
+    if (!lesson) throw new LearningServiceError("Material not found.", 404);
+    await this.assertCourseAccess(actor, lesson.courseId);
+    return material;
+  }
+
+  async createMaterial(actor: LearningActor, lessonId: string, input: { title: string; description?: string; fileName?: string; mimeType?: string; downloadUrl?: string; materialType: string }) {
+    const lesson = await this.repository.getLesson(lessonId);
+    if (!lesson) throw new LearningServiceError("Lesson not found.", 404);
+    await this.assertCanManageCourse(actor, lesson.courseId);
+    requireValue(input.title, "Material title");
+    if (input.downloadUrl) {
+      let url: URL;
+      try { url = new URL(input.downloadUrl); } catch { throw new LearningServiceError("Material download URL is invalid.", 400); }
+      if (url.protocol !== "https:") throw new LearningServiceError("Material download URL must use HTTPS.", 400);
+    }
+    return this.repository.createMaterial({ lessonId, ...input });
+  }
+
+  async completeLesson(actor: LearningActor, lessonId: string) {
+    if (actor.role !== "STUDENT") throw new LearningServiceError("Only students can mark lessons complete.", 403);
+    const lesson = await this.repository.getLesson(lessonId);
+    if (!lesson) throw new LearningServiceError("Lesson not found.", 404);
+    await this.assertCourseAccess(actor, lesson.courseId);
+    if (lesson.status !== "PUBLISHED") throw new LearningServiceError("This lesson is not published yet.", 409);
+    return this.repository.completeLesson({ lessonId, studentId: actor.id });
   }
 
   async createAssignment(actor: LearningActor, input: {

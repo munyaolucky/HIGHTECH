@@ -93,4 +93,59 @@ export class AcademicCalendarService {
     await this.audit.record({ actorId: actor.userId, action: 'ACADEMIC_WEEKS_GENERATED', recordId: periodId, details: { count: created.length } });
     return created;
   }
+
+  async getOverview(actor: AcademicCalendarActor) {
+    requireAcademicCalendarPermission(actor, 'VIEW');
+    const years = await this.repository.listYears();
+    const currentYear =
+      years.find((year) => year.status === 'ACTIVE') ??
+      [...years].sort((a, b) => b.startDate.localeCompare(a.startDate))[0] ??
+      null;
+    if (!currentYear) {
+      return { currentYear: null, currentPeriod: null, upcomingPeriods: [], holidays: [], nextHoliday: null, teachingWeeksInCurrentPeriod: 0 };
+    }
+    const periods = await this.repository.listPeriods(currentYear.id);
+    const today = new Date().toISOString().slice(0, 10);
+    const currentPeriod =
+      periods.find((p) => p.startDate <= today && p.endDate >= today && p.status !== 'CANCELLED') ??
+      periods.find((p) => p.status === 'ACTIVE') ??
+      null;
+    const upcomingPeriods = periods
+      .filter((p) => p.startDate > today && p.status !== 'CANCELLED')
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const holidays = await this.repository.listHolidays(currentYear.id);
+    const nextHoliday =
+      holidays
+        .filter((h) => h.startsOn >= today)
+        .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0] ?? null;
+    let teachingWeeksInCurrentPeriod = 0;
+    if (currentPeriod) {
+      const weeks = await this.repository.listWeeks(currentPeriod.id);
+      teachingWeeksInCurrentPeriod = weeks.filter((w) => w.isTeachingWeek).length;
+    }
+    return { currentYear, currentPeriod, upcomingPeriods, holidays, nextHoliday, teachingWeeksInCurrentPeriod };
+  }
+
+  async createHoliday(actor: AcademicCalendarActor, body: Record<string, unknown>) {
+    requireAcademicCalendarPermission(actor, 'MANAGE_HOLIDAYS');
+    const academicYearId = typeof body.academicYearId === 'string' ? body.academicYearId.trim() : '';
+    const startsOn = typeof body.startsOn === 'string' ? body.startsOn : typeof body.date === 'string' ? body.date : '';
+    const endsOn = typeof body.endsOn === 'string' ? body.endsOn : startsOn;
+    const title = typeof body.title === 'string' ? body.title.trim() : typeof body.name === 'string' ? body.name.trim() : '';
+    if (!academicYearId || !/^\d{4}-\d{2}-\d{2}$/.test(startsOn) || !/^\d{4}-\d{2}-\d{2}$/.test(endsOn) || endsOn < startsOn || !title) {
+      throw new Error('Holiday requires academicYearId, title, startsOn and endsOn (YYYY-MM-DD).');
+    }
+    const year = await this.repository.getYear(academicYearId);
+    if (!year) throw new AcademicCalendarNotFoundError('Academic year not found.');
+    const holiday = await this.repository.createHoliday({
+      academicYearId,
+      title,
+      description: typeof body.description === 'string' ? body.description : null,
+      startsOn,
+      endsOn,
+      holidayType: typeof body.holidayType === 'string' ? body.holidayType : typeof body.appliesTo === 'string' ? body.appliesTo : 'PUBLIC_HOLIDAY',
+    });
+    await this.audit.record({ actorId: actor.userId, action: 'ACADEMIC_HOLIDAY_CREATED', recordId: holiday.id, details: { startsOn } });
+    return holiday;
+  }
 }

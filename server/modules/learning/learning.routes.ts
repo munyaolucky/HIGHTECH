@@ -146,6 +146,7 @@ export function createLearningRouter(dependencies: LearningRouteDependencies) {
         description: stringField(body, "description", { maxLength: 5000 }),
         contentType: enumField(body, "contentType", ["TEXT", "VIDEO", "AUDIO", "PDF", "DOCUMENT", "PRESENTATION", "EXTERNAL_LINK", "SCORM"] as const),
         content: stringField(body, "content", { maxLength: 50000 }),
+        videoUrl: stringField(body, "videoUrl", { maxLength: 2048 }),
         durationMinutes: numberField(body, "durationMinutes", { minimum: 1, maximum: 1440 }),
         orderNumber: numberField(body, "orderNumber", { required: true, minimum: 1, maximum: 10000 })!,
       };
@@ -162,9 +163,11 @@ export function createLearningRouter(dependencies: LearningRouteDependencies) {
       const title = stringField(body, "title", { maxLength: 180 });
       const description = stringField(body, "description", { maxLength: 5000 });
       const content = stringField(body, "content", { maxLength: 50000 });
+      const videoUrl = stringField(body, "videoUrl", { maxLength: 2048 });
       if (title !== undefined) input.title = title;
       if (description !== undefined) input.description = description;
       if (content !== undefined) input.content = content;
+      if (videoUrl !== undefined) input.videoUrl = videoUrl;
       return success(res, await service.updateLesson(actorFrom(req), req.params.lessonId, input));
     })
   );
@@ -184,7 +187,7 @@ export function createLearningRouter(dependencies: LearningRouteDependencies) {
   router.get(
     "/virtual-classes",
     requirePermission(permission.virtualView),
-    asyncHandler(async (_req, res) => success(res, { message: "Connect the authenticated course-filtered virtual class repository here.", items: [] }))
+    asyncHandler(async (req, res) => success(res, await service.listVirtualClasses(actorFrom(req))))
   );
 
   router.post(
@@ -206,7 +209,7 @@ export function createLearningRouter(dependencies: LearningRouteDependencies) {
   router.get(
     "/physical-classes",
     requirePermission(permission.physicalView),
-    asyncHandler(async (_req, res) => success(res, { message: "Connect the authenticated timetable repository here.", items: [] }))
+    asyncHandler(async (req, res) => success(res, await service.listPhysicalClasses(actorFrom(req))))
   );
 
   router.post(
@@ -243,6 +246,111 @@ export function createLearningRouter(dependencies: LearningRouteDependencies) {
   router.post(
     "/sessions/:sessionId/check-in",
     asyncHandler(async (req, res) => success(res, await service.checkInStudent(actorFrom(req), req.params.sessionId)))
+  );
+
+  router.get(
+    "/virtual-classes/:sessionId",
+    requirePermission(permission.virtualView),
+    asyncHandler(async (req, res) => success(res, await service.getVirtualClass(actorFrom(req), req.params.sessionId)))
+  );
+
+  router.post(
+    "/virtual-classes/:sessionId/join",
+    requirePermission(permission.virtualView),
+    asyncHandler(async (req, res) => success(res, await service.joinVirtualClass(actorFrom(req), req.params.sessionId)))
+  );
+
+  router.get(
+    "/physical-classes/:sessionId",
+    requirePermission(permission.physicalView),
+    asyncHandler(async (req, res) => success(res, await service.getPhysicalClass(actorFrom(req), req.params.sessionId)))
+  );
+
+  router.get(
+    "/courses/:courseId/progress",
+    requirePermission(permission.courseView),
+    asyncHandler(async (req, res) => success(res, await service.getCourseProgress(actorFrom(req), req.params.courseId, typeof req.query.studentId === "string" ? req.query.studentId : undefined)))
+  );
+
+  router.get(
+    "/courses/:courseId/attendance",
+    requirePermission(permission.courseView),
+    asyncHandler(async (req, res) => success(res, await service.listCourseAttendance(actorFrom(req), req.params.courseId)))
+  );
+
+  router.get(
+    "/courses/:courseId/assignments",
+    requirePermission(permission.courseView),
+    asyncHandler(async (req, res) => success(res, await service.listAssignments(actorFrom(req), req.params.courseId)))
+  );
+
+  router.post(
+    "/assignments",
+    requirePermission(permission.assignmentCreate),
+    asyncHandler(async (req, res) => {
+      const body = objectBody(req.body);
+      return success(res, await service.createAssignment(actorFrom(req), {
+        courseId: stringField(body, "courseId", { required: true, maxLength: 128 })!,
+        title: stringField(body, "title", { required: true, maxLength: 180 })!,
+        instructions: stringField(body, "instructions", { required: true, maxLength: 20000 })!,
+        totalMarks: numberField(body, "totalMarks", { required: true, minimum: 1, maximum: 1000 })!,
+        availableFrom: dateField(body, "availableFrom"),
+        dueDate: dateField(body, "dueDate"),
+        allowLateSubmission: booleanField(body, "allowLateSubmission") ?? false,
+      }), 201);
+    })
+  );
+
+  router.get(
+    "/assignments/:assignmentId",
+    requirePermission(permission.courseView),
+    asyncHandler(async (req, res) => success(res, await service.getAssignment(actorFrom(req), req.params.assignmentId)))
+  );
+
+  router.post(
+    "/assignments/:assignmentId/submissions",
+    asyncHandler(async (req, res) => {
+      const body = objectBody(req.body);
+      return success(res, await service.submitAssignment(actorFrom(req), req.params.assignmentId, {
+        text: stringField(body, "text", { maxLength: 50000 }),
+        fileName: stringField(body, "fileName", { maxLength: 255 }),
+        contentBase64: stringField(body, "contentBase64", { maxLength: 8_000_000 }),
+      }), 201);
+    })
+  );
+
+  router.get(
+    "/materials/:materialId/download",
+    requirePermission(permission.materialView),
+    asyncHandler(async (req, res) => {
+      const material = await service.getMaterial(actorFrom(req), req.params.materialId);
+      return success(res, {
+        downloadUrl: material.downloadUrl ?? "",
+        fileName: material.fileName ?? material.title,
+        mimeType: material.mimeType ?? null,
+      });
+    })
+  );
+
+  router.post(
+    "/lessons/:lessonId/materials",
+    requirePermission(permission.lessonCreate),
+    asyncHandler(async (req, res) => {
+      const body = objectBody(req.body);
+      return success(res, await service.createMaterial(actorFrom(req), req.params.lessonId, {
+        title: stringField(body, "title", { required: true, maxLength: 180 })!,
+        description: stringField(body, "description", { maxLength: 5000 }),
+        fileName: stringField(body, "fileName", { maxLength: 255 }),
+        mimeType: stringField(body, "mimeType", { maxLength: 120 }),
+        downloadUrl: stringField(body, "downloadUrl", { maxLength: 2048 }),
+        materialType: enumField(body, "materialType", ["TEXT", "VIDEO", "AUDIO", "PDF", "DOCUMENT", "PRESENTATION", "EXTERNAL_LINK", "SCORM"] as const),
+      }), 201);
+    })
+  );
+
+  router.post(
+    "/lessons/:lessonId/complete",
+    asyncHandler(async (req, res) => success(res, await service.completeLesson(actorFrom(req), req.params.lessonId)))
   );
 
   router.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {

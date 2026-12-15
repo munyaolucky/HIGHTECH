@@ -13,6 +13,7 @@ export interface AcademicCalendarRepository {
   createWeeks(periodId: string, weeks: Array<Omit<AcademicWeek, 'id' | 'periodId'>>): Promise<AcademicWeek[]>;
   listWeeks(periodId: string): Promise<AcademicWeek[]>;
   listHolidays(yearId: string): Promise<AcademicHoliday[]>;
+  createHoliday(input: Omit<AcademicHoliday, 'id'>): Promise<AcademicHoliday>;
   periodOverlaps(yearId: string, startsOn: string, endsOn: string, excludeId?: string): Promise<boolean>;
   hasDependentRecords(periodId: string): Promise<boolean>;
 }

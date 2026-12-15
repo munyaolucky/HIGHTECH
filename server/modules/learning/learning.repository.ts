@@ -45,6 +45,7 @@ export interface CreateLessonInput {
   description?: string;
   contentType: string;
   content?: string;
+  videoUrl?: string;
   durationMinutes?: number;
   orderNumber: number;
 }
@@ -100,6 +101,38 @@ export interface LearningRepository {
   getStudentAttendance(studentId: string, sessionId: string): Promise<LearningAttendance | null>;
   recordAttendance(input: RecordAttendanceInput): Promise<LearningAttendance>;
   listAttendance(courseId: string, studentId?: string): Promise<LearningAttendance[]>;
+  listAssignments(courseId: string): Promise<LearningAssignment[]>;
+  getAssignment(assignmentId: string): Promise<LearningAssignment | null>;
+  createSubmission(input: {
+    assignmentId: string;
+    studentId: string;
+    text?: string;
+    fileName?: string;
+    contentBase64?: string;
+  }): Promise<{ id: string; assignmentId: string; studentId: string; submittedAt: string; late: boolean }>;
+  listSubmissions(assignmentId: string, studentId?: string): Promise<Array<Record<string, unknown>>>;
+  getMaterial(materialId: string): Promise<LearningMaterial | null>;
+  createMaterial(input: {
+    lessonId: string;
+    title: string;
+    description?: string;
+    fileName?: string;
+    mimeType?: string;
+    downloadUrl?: string;
+    materialType: string;
+  }): Promise<LearningMaterial>;
+  completeLesson(input: { lessonId: string; studentId: string }): Promise<{ completed: boolean; alreadyCompleted: boolean }>;
+  getProgress(courseId: string, studentId: string): Promise<{
+    courseId: string;
+    studentId: string;
+    completedLessons: number;
+    totalLessons: number;
+    completedAssignments: number;
+    totalAssignments: number;
+    attendancePercentage: number;
+    completionPercentage: number;
+    lastActivityAt?: string;
+  }>;
   createAssignment(input: {
     courseId: string;
     title: string;

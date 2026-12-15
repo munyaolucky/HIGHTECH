@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test, { after, beforeEach } from 'node:test';
@@ -84,6 +85,34 @@ function snapshotStorageFiles(): Set<string> {
 }
 
 const initialStorageFiles = snapshotStorageFiles();
+
+// Baseline integrity state of the pre-existing local DB snapshot. Interrupted
+// earlier runs can leave document records whose binaries cleanup already
+// deleted; those pre-existing orphans must not fail this run's integrity
+// assertion — only NEW missing/mismatched files created by this run count.
+function computeBaselineIntegrity(): { missing: number; mismatched: number } {
+  let missing = 0;
+  let mismatched = 0;
+  for (const doc of getDb().documents) {
+    if (!doc.storagePath) continue;
+    try {
+      const abs = resolveSafeStoragePath(doc.storagePath);
+      if (!fs.existsSync(abs)) {
+        missing += 1;
+        continue;
+      }
+      if (doc.checksumSha256) {
+        const sha = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
+        if (sha !== doc.checksumSha256) mismatched += 1;
+      }
+    } catch {
+      missing += 1;
+    }
+  }
+  return { missing, mismatched };
+}
+
+const baselineIntegrity = computeBaselineIntegrity();
 
 beforeEach(() => {
   globalThis.localStorage.clear();
@@ -472,10 +501,17 @@ test('DMS enforces RBAC, unpublished exam isolation, Super Admin confidentiality
     hrContract.document.id
   );
 
-  // ADMIN CAN manage system configuration & run backup integrity check
+  // ADMIN CAN manage system configuration & run backup integrity check.
+  // HEALTHY is expected only when the pre-existing DB snapshot was already
+  // healthy; files uploaded by this run must verify cleanly (no new
+  // missing/mismatched entries beyond the captured baseline).
   const backupReport = documentsService.runBackupIntegrityCheck(admin);
-  assert.equal(backupReport.status, 'HEALTHY');
+  assert.equal(backupReport.missingFiles, baselineIntegrity.missing);
+  assert.equal(backupReport.checksumMismatches, baselineIntegrity.mismatched);
   assert.ok(backupReport.verifiedChecksums >= 1);
+  if (baselineIntegrity.missing === 0 && baselineIntegrity.mismatched === 0) {
+    assert.equal(backupReport.status, 'HEALTHY');
+  }
 
   // Self-approval ban enforced
   const lessonPlan = documentsService.uploadDocument(lecturer, {

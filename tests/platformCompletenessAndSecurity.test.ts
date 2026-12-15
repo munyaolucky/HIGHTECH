@@ -347,7 +347,11 @@ test('2. Admissions Duplicate Detection, Transition Matrix, Offer Gating & Atomi
   createdPgEmails.push(uniqueEmail.toLowerCase());
 });
 
-test('3. SIS /me, Empty Registered Units (No Mock Fallback), Guardian Consent Sync, Library Registration Hold & Dual-Control Transcripts', async () => {
+test('3. SIS /me, Empty Registered Units (No Mock Fallback), Guardian Consent Sync, Library Registration Hold & Dual-Control Transcripts', async (t) => {
+  if (!isPostgresConfigured()) {
+    t.skip('PostgreSQL is not configured in this environment.');
+    return;
+  }
   const aminaCookie = await createPortalSessionCookie({
     email: 'awanjiku@student.hitech.ac.ke',
     fullName: 'Amina Wanjiku Kamau',
@@ -569,7 +573,11 @@ test('4. Finance Separation, Dual-Control Refunds, Waivers, Reconciliation & Exa
   assert.ok(ageingRes.json.data.summary.totalOutstanding > 0);
 });
 
-test('5. HR, Library, Hostels & Campus Services Domains Enforce Scoping & Maker-Checker', async () => {
+test('5. HR, Library, Hostels & Campus Services Domains Enforce Scoping & Maker-Checker', async (t) => {
+  if (!isPostgresConfigured()) {
+    t.skip('PostgreSQL is not configured in this environment.');
+    return;
+  }
   const lecturerCookie = staffCookie('usr-lecturer-kamau', 'LECTURER');
   const hrCookie = staffCookie('usr-hr-primary', 'HR');
   const deputyCookie = staffCookie('usr-deputy-001', 'DEPUTY_PRINCIPAL');
@@ -688,7 +696,11 @@ test('5. HR, Library, Hostels & Campus Services Domains Enforce Scoping & Maker-
   assert.equal(selfCredApprove.status, 403);
 });
 
-test('6. Community Secret Ballot, Quality Document Allowlist & Safe CSV Export, Support PII Redaction & Operations Separation', async () => {
+test('6. Community Secret Ballot, Quality Document Allowlist & Safe CSV Export, Support PII Redaction & Operations Separation', async (t) => {
+  if (!isPostgresConfigured()) {
+    t.skip('PostgreSQL is not configured in this environment.');
+    return;
+  }
   const aminaCookie = await createPortalSessionCookie({
     email: 'awanjiku@student.hitech.ac.ke',
     fullName: 'Amina Wanjiku Kamau',
