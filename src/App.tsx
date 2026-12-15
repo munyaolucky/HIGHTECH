@@ -42,6 +42,13 @@ import PublicWebsite from "./website/PublicWebsite";
 import UserPortalShell from "./components/UserPortalShell";
 import { ScrollProgressBar, ScrollToTopButton } from "./components/ScrollView";
 import { AuthProvider } from "./auth/AuthProvider";
+import { BrandingProvider } from "./modules/college-events/branding/BrandingProvider";
+import { EventThemeController } from "./modules/college-events/components/EventThemeController";
+import "./modules/college-events/styles/branding.css";
+import "./modules/college-events/styles/christmas.css";
+import "./modules/college-events/styles/new-year.css";
+import "./modules/college-events/styles/graduation.css";
+import "./modules/college-events/styles/event-effects.css";
 import { useAuth } from "./auth/useAuth";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { PortalRedirect } from "./auth/PortalRedirect";
@@ -828,6 +835,8 @@ export default function App() {
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
+          <BrandingProvider>
+          <EventThemeController />
           <PortalShellProvider
             currentRole={route.role}
             onRoleChange={(role) => {
