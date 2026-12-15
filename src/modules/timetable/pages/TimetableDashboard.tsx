@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import '../timetable-dashboard.css';
 
 type Session = { id: string; title: string; sessionDate: string; startTime: string; endTime: string; mode: 'PHYSICAL' | 'ONLINE' | 'HYBRID'; status: string; roomName?: string | null; lecturerNames: string[]; groupName: string; };
 
@@ -33,7 +34,7 @@ export default function TimetableDashboard() {
         const response = await fetch(`/api/timetable/sessions?${params}`, { credentials: 'include', signal: controller.signal });
         if (!response.ok) throw new Error('Could not load timetable.');
         const result = await response.json();
-        setSessions(result.sessions ?? []);
+        setSessions(result.data?.sessions ?? result.sessions ?? []);
       } catch (err) {
         if (err instanceof Error && err.name !== 'AbortError') setError(err.message);
       } finally {
@@ -44,18 +45,48 @@ export default function TimetableDashboard() {
     return () => controller.abort();
   }, [from, to]);
 
+  const [rooms, setRooms] = useState<Array<{ id: string; name: string; capacity?: number }>>([]);
+  const [conflictCount, setConflictCount] = useState<number | null>(null);
+  const [toolsError, setToolsError] = useState('');
+
+  async function loadRooms() {
+    setToolsError('');
+    try {
+      const r = await fetch('/api/timetable/rooms', { credentials: 'include' });
+      const result = await r.json();
+      if (!r.ok) throw new Error(result.error || 'Could not load rooms.');
+      setRooms(result.data?.rooms ?? result.rooms ?? []);
+    } catch (err) { setToolsError(err instanceof Error ? err.message : 'Could not load rooms.'); }
+  }
+
+  async function loadConflicts() {
+    setToolsError('');
+    try {
+      const params = new URLSearchParams({ from, to });
+      const r = await fetch(`/api/timetable/conflicts?${params}`, { credentials: 'include' });
+      const result = await r.json();
+      if (!r.ok) throw new Error(result.error || 'Could not check conflicts.');
+      const conflicts = result.data?.conflicts ?? result.conflicts ?? [];
+      setConflictCount(Array.isArray(conflicts) ? conflicts.length : 0);
+    } catch (err) { setToolsError(err instanceof Error ? err.message : 'Could not check conflicts.'); }
+  }
+
   return (
     <main className="timetable-dashboard">
       <header className="timetable-header">
         <div><h1>College Timetable</h1><p>Manage teaching sessions and class schedules.</p></div>
-        <a href="/portal/timetable/new">Schedule session</a>
       </header>
       <section className="timetable-filters">
         <label>From<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
         <label>To<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
-        <a href="/portal/timetable/rooms">Manage rooms</a>
-        <a href="/portal/timetable/conflicts">View conflicts</a>
+        <button type="button" onClick={() => void loadRooms()}>View rooms</button>
+        <button type="button" onClick={() => void loadConflicts()}>Check conflicts</button>
       </section>
+      {toolsError && <p role="alert">{toolsError}</p>}
+      {rooms.length > 0 && (
+        <section className="timetable-rooms"><h2>Rooms</h2><ul>{rooms.map((room) => <li key={room.id}>{room.name}{room.capacity ? ` · capacity ${room.capacity}` : ''}</li>)}</ul></section>
+      )}
+      {conflictCount !== null && <p role="status">{conflictCount === 0 ? 'No timetable conflicts in this period.' : `${conflictCount} conflict(s) detected in this period.`}</p>}
       {loading && <p>Loading timetable...</p>}
       {error && <p role="alert">{error}</p>}
       {!loading && !error && (
@@ -69,7 +100,7 @@ export default function TimetableDashboard() {
                 <p>{session.lecturerNames.join(', ')}</p>
                 <p>{session.mode === 'ONLINE' ? 'Online' : session.mode === 'HYBRID' ? `Hybrid · ${session.roomName ?? 'Room pending'}` : session.roomName ?? 'Room pending'}</p>
               </div>
-              <div className="session-actions"><span>{session.status}</span><a href={`/portal/timetable/sessions/${session.id}`}>View</a></div>
+              <div className="session-actions"><span>{session.status}</span></div>
             </article>
           ))}
         </section>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { calendarApi } from '../services/calendarApi';
 import type { CollegeCalendarEvent, CalendarView } from '../types/calendar.types';
 import { CalendarMonthView } from '../components/CalendarMonthView';
+import '../college-calendar.css';
 
 function monthStart(date: Date): Date { return new Date(date.getFullYear(), date.getMonth(), 1); }
 function nextMonth(date: Date): Date { return new Date(date.getFullYear(), date.getMonth() + 1, 1); }

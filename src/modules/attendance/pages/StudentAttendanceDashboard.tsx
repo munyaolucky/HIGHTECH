@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import '../student-attendance.css';
 
 type AttendanceSummary = { totalSessions: number; present: number; late: number; absent: number; excused: number; percentage: number | null; warning: 'NONE' | 'WARNING' | 'CRITICAL'; };
-type AttendanceSession = { id: string; title: string; date: string; startTime: string; status: string; lecturerName: string; };
+type AttendanceSession = { sessionId: string; sessionDate: string; title: string; startTime: string | null; endTime?: string | null; status: string; lecturerName: string | null; recordedAt?: string | null; };
 
 export default function StudentAttendanceDashboard() {
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
@@ -21,8 +22,8 @@ export default function StudentAttendanceDashboard() {
         if (!summaryResponse.ok || !sessionsResponse.ok) throw new Error('Unable to retrieve attendance.');
         const summaryData = await summaryResponse.json();
         const sessionsData = await sessionsResponse.json();
-        setSummary(summaryData);
-        setSessions(sessionsData.sessions ?? []);
+        setSummary(summaryData.data ?? summaryData);
+        setSessions(sessionsData.data?.sessions ?? sessionsData.sessions ?? []);
       } catch (err) {
         if (err instanceof Error && err.name !== 'AbortError') setError(err.message);
       } finally {
@@ -53,11 +54,48 @@ export default function StudentAttendanceDashboard() {
         {sessions.length === 0 ? <p>No attendance records available.</p> : (
           <table>
             <thead><tr><th>Lesson</th><th>Date</th><th>Time</th><th>Lecturer</th><th>Status</th></tr></thead>
-            <tbody>{sessions.map((session) => (<tr key={session.id}><td>{session.title}</td><td>{session.date}</td><td>{session.startTime}</td><td>{session.lecturerName}</td><td>{session.status}</td></tr>))}</tbody>
+            <tbody>{sessions.map((session) => (<tr key={`${session.sessionId}-${session.sessionDate}-${session.recordedAt ?? ''}`}><td>{session.title}</td><td>{session.sessionDate}</td><td>{session.startTime ?? '—'}</td><td>{session.lecturerName ?? '—'}</td><td>{session.status}</td></tr>))}</tbody>
           </table>
         )}
       </section>
-      <footer><a href="/portal/attendance/leave">Request leave</a> · <a href="/portal/attendance/corrections">Request attendance correction</a></footer>
+      <LeaveRequestForm onNotify={() => undefined} />
     </main>
+  );
+}
+
+function LeaveRequestForm({ onNotify }: { onNotify: () => void }) {
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [reason, setReason] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setMessage(''); setError('');
+    try {
+      const response = await fetch('/api/attendance/leave', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startDate, endDate, reason }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not submit leave request.');
+      setMessage('Leave request submitted for review.');
+      setReason(''); onNotify();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not submit leave request.'); }
+  }
+
+  return (
+    <section className="attendance-leave">
+      <h2>Request leave</h2>
+      <form onSubmit={submit}>
+        <label>Start date<input type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
+        <label>End date<input type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
+        <label>Reason<textarea required value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <button type="submit">Submit leave request</button>
+      </form>
+      {message && <p role="status">{message}</p>}
+      {error && <p role="alert">{error}</p>}
+    </section>
   );
 }

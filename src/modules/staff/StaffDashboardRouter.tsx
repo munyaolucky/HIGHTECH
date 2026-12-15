@@ -89,6 +89,9 @@ import AdminAttendancePolicyView from './teaching/AdminAttendancePolicyView';
 import AdminCertificationWorkspace, { type AdminCertTab } from '../certification/AdminCertificationWorkspace';
 import InvigilatorPortalWorkspace from '../examination/InvigilatorPortalWorkspace';
 import QrManagementWorkspace from '../qr/QrManagementWorkspace';
+import CollegeCalendarPage from '../calendar/pages/CollegeCalendarPage';
+import TimetableDashboard from '../timetable/pages/TimetableDashboard';
+import AcademicCalendarDashboard from '../academic-calendar/pages/AcademicCalendarDashboard';
 import AcademicAnalyticsWorkspace from '../analytics/AcademicAnalyticsWorkspace';
 import AcademicInterventionWorkspace from '../interventions/AcademicInterventionWorkspace';
 import {
@@ -503,12 +506,13 @@ export default function StaffDashboardRouter({
     return <WorkflowAutomationPage user={user} onBack={() => onNavigate('/staff/dashboard')} />;
   }
   if (activePath === '/staff/calendar') {
-    return (
-      <StaffCalendarView
-        onNavigate={onNavigate}
-        onBack={() => onNavigate('/staff/dashboard')}
-      />
-    );
+    return <CollegeCalendarPage />;
+  }
+  if (activePath === '/staff/timetable') {
+    return <TimetableDashboard />;
+  }
+  if (activePath === '/staff/academic-calendar') {
+    return <AcademicCalendarDashboard />;
   }
   if (activePath === '/staff/approvals') {
     return (

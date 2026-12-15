@@ -40,7 +40,7 @@ import {
   setPortalSessionCookie,
   setSessionCookie,
 } from '../../middleware/auth.ts';
-import { isCleanNoDemoRuntime, readBootstrapAdmin, stripDemoOperationalData } from '../../lib/productionDataPolicy.ts';
+import { logLoginEvent, logPasswordEvent, logSessionEvent, logSensitiveDataEvent, logSecurityConfigurationEvent } from '../security/security.events.ts';
 import { ROLE_DOCUMENT_PERMISSIONS } from '../documents/documents.permissions.ts';
 import { ROLE_TO_STAFF_PERMISSIONS, type StaffRoleCode } from '../staff/staff.permissions.ts';
 
@@ -793,6 +793,14 @@ export const authService = {
         failureReason: 'INVALID_CREDENTIALS',
         ipAddress,
         deviceLabel,
+      });
+      await logLoginEvent({
+        outcome: 'FAILED',
+        authMethod: 'PASSWORD',
+        ipAddress,
+        userAgent,
+        deviceLabel,
+        failureReason: 'INVALID_CREDENTIALS',
       });
       throw new AuthHttpError(401, 'Invalid email/registration number or password.');
     }

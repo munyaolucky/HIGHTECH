@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import '../academic-calendar.css';
 
 interface Year { id: string; name: string; startDate: string; endDate: string; status: string; isCurrent: boolean; }
 interface Period { id: string; name: string; periodType: string; startDate: string; endDate: string; status: string; }
