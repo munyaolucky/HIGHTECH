@@ -90,6 +90,7 @@ const WEBSITE_PAGES = new Set([
   "resources",
   "portal-guide",
   "contact",
+  "careers",
   "verify",
   "privacy-policy",
   "cookie-policy",

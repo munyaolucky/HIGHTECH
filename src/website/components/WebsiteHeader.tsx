@@ -254,6 +254,13 @@ const NAVIGATION_ITEMS: NavItem[] = [
     ],
   },
   {
+    id: "careers",
+    label: "Careers",
+    href: "/careers",
+    matchPages: ["careers"],
+    target: { page: "careers" },
+  },
+  {
     id: "contact",
     label: "Contact Us",
     href: "/contact",

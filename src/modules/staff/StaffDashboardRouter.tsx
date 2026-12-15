@@ -122,7 +122,6 @@ import {
   PlatformGovernancePanel,
   StaffActivityView,
   StaffApprovalsView,
-  StaffCalendarView,
   StaffHelpCentreView,
   StaffReportsView,
 } from './StaffPortalModules';

@@ -815,6 +815,16 @@ export const authService = {
         ipAddress,
         deviceLabel,
       });
+      await logLoginEvent({
+        userId: userRow.id,
+        email: userRow.email,
+        outcome: 'BLOCKED',
+        authMethod: 'PASSWORD',
+        ipAddress,
+        userAgent,
+        deviceLabel,
+        failureReason: `ACCOUNT_${userRow.accountStatus}`,
+      });
       throw new AuthHttpError(
         403,
         userRow.accountStatus === 'INVITED' || userRow.accountStatus === 'PENDING_ACTIVATION'
@@ -832,6 +842,16 @@ export const authService = {
         failureReason: 'WRONG_PASSWORD',
         ipAddress,
         deviceLabel,
+      });
+      await logLoginEvent({
+        userId: userRow.id,
+        email: userRow.email,
+        outcome: 'FAILED',
+        authMethod: 'PASSWORD',
+        ipAddress,
+        userAgent,
+        deviceLabel,
+        failureReason: 'WRONG_PASSWORD',
       });
       throw new AuthHttpError(401, 'Invalid email/registration number or password.');
     }
@@ -902,6 +922,17 @@ export const authService = {
           deviceLabel,
         });
 
+        await logLoginEvent({
+          userId: userRow.id,
+          email: userRow.email,
+          outcome: 'MFA_CHALLENGE',
+          authMethod: 'PASSWORD',
+          ipAddress,
+          userAgent,
+          deviceLabel,
+          failureReason: 'MFA_REQUIRED',
+        });
+
         return {
           mfaRequired: true,
           challengeToken,
@@ -917,6 +948,16 @@ export const authService = {
       authMethod: 'PASSWORD',
       outcome: 'SUCCESS',
       ipAddress,
+      deviceLabel,
+    });
+
+    await logLoginEvent({
+      userId: userRow.id,
+      email: userRow.email,
+      outcome: 'SUCCESS',
+      authMethod: 'PASSWORD',
+      ipAddress,
+      userAgent,
       deviceLabel,
     });
 
@@ -997,9 +1038,19 @@ export const authService = {
     await db.insert(loginEvents).values({
       userId: userRow.id,
       identifier: email,
-      authMethod,
+      authMethod: 'GOOGLE',
       outcome: 'SUCCESS',
       ipAddress,
+      deviceLabel,
+    });
+
+    await logLoginEvent({
+      userId: userRow.id,
+      email,
+      outcome: 'SUCCESS',
+      authMethod: 'GOOGLE',
+      ipAddress,
+      userAgent,
       deviceLabel,
     });
 
@@ -1209,6 +1260,16 @@ export const authService = {
         detail: 'Rejected password change because current/temporary password did not match.',
         req,
       });
+      await logPasswordEvent({
+        userId: userRow.id,
+        actorUid: userRow.uid,
+        email: userRow.email,
+        eventType: 'PASSWORD_CHANGE_FAILED',
+        description: 'Rejected password change because current/temporary password did not match.',
+        severity: 'HIGH',
+        ipAddress: req?.ip ?? '127.0.0.1',
+        userAgent: req ? String(req.headers['user-agent'] || '') : '',
+      });
       throw new AuthHttpError(401, 'Current or temporary password is incorrect.');
     }
 
@@ -1287,6 +1348,19 @@ export const authService = {
         ? 'Completed mandatory first-login temporary password replacement and invalidated prior sessions.'
         : 'Updated portal password and invalidated prior sessions.',
       req,
+    });
+
+    await logPasswordEvent({
+      userId: userRow.id,
+      actorUid: userRow.uid,
+      email: userRow.email,
+      eventType: wasFirstLoginChange ? 'FIRST_LOGIN_PASSWORD_CHANGED' : 'PASSWORD_CHANGED',
+      description: wasFirstLoginChange
+        ? 'Completed mandatory first-login temporary password replacement and invalidated prior sessions.'
+        : 'Updated portal password and invalidated prior sessions.',
+      severity: 'INFO',
+      ipAddress: req?.ip ?? '127.0.0.1',
+      userAgent: req ? String(req.headers['user-agent'] || '') : '',
     });
 
     await createSecurityNotification(

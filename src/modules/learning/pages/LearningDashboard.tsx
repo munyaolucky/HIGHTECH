@@ -16,6 +16,7 @@ import {
 import { learningApi } from "../services/learningApi";
 import type {
   LearningCourse,
+  LearningLesson,
   LearningProgress,
   VirtualClassSession,
   PhysicalClassSession,
@@ -68,6 +69,7 @@ export default function LearningDashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [videoLessons, setVideoLessons] = useState<Array<LearningLesson & { courseName: string }>>([]);
 
   useEffect(() => {
     let active = true;
@@ -95,6 +97,19 @@ export default function LearningDashboard() {
           physicalClasses,
           progress: [],
         });
+
+        const lessonResults = await Promise.allSettled(
+          courses.map((course) => learningApi.courses.lessons(course.id)),
+        );
+        if (!active) return;
+        const videos: Array<LearningLesson & { courseName: string }> = [];
+        lessonResults.forEach((result, index) => {
+          if (result.status !== "fulfilled") return;
+          for (const lesson of result.value) {
+            if (lesson.videoUrl) videos.push({ ...lesson, courseName: courses[index].courseName });
+          }
+        });
+        setVideoLessons(videos);
       } catch (err) {
         if (!active) return;
 
@@ -368,6 +383,25 @@ export default function LearningDashboard() {
                       </span>
                     </div>
                     <ProgressBar value={progress.completionPercentage} />
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-lg font-bold text-slate-900">Video lessons</h2>
+            {videoLessons.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
+                No video lessons have been published for your courses yet.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {videoLessons.map((lesson) => (
+                  <article key={lesson.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                    <p className="text-xs font-bold text-blue-700">{lesson.courseName}</p>
+                    <h3 className="mt-1 font-bold text-slate-900">{lesson.title}</h3>
+                    <video controls preload="metadata" className="mt-3 w-full rounded-lg" src={lesson.videoUrl} />
                   </article>
                 ))}
               </div>

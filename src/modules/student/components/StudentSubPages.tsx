@@ -88,6 +88,8 @@ import StudentExamDashboard from '../pages/exams/StudentExamDashboard';
 import CloudSqlAcademicRegistrationCard from './CloudSqlAcademicRegistrationCard';
 import MobileStudentCompanion, { type MobileCompanionTab } from './MobileStudentCompanion';
 import StudentAcademicExtras from './StudentAcademicExtras';
+import LearningDashboard from '../../learning/pages/LearningDashboard';
+import StudentAttendanceDashboard from '../../attendance/pages/StudentAttendanceDashboard';
 import StudentDmsWorkspace from './StudentDmsWorkspace';
 import StudentEventsPanel from './StudentEventsPanel';
 
@@ -828,12 +830,16 @@ export default function StudentSubPages({
     activeSection === 'campus-life'
   ) {
     return (
-      <StudentAcademicExtras
-        activeSection={activeSection}
-        headerBlock={SectionShellHeader()}
-        onNotify={onNotify}
-        onRefresh={onRefresh}
-      />
+      <>
+        <StudentAcademicExtras
+          activeSection={activeSection}
+          headerBlock={SectionShellHeader()}
+          onNotify={onNotify}
+          onRefresh={onRefresh}
+        />
+        {activeSection === 'elearning' && <LearningDashboard />}
+        {activeSection === 'attendance' && <StudentAttendanceDashboard />}
+      </>
     );
   }
 

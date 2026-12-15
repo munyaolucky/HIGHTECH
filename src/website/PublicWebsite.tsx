@@ -12,6 +12,7 @@ import CampusLife from "./pages/CampusLife";
 import News from "./pages/News";
 import Resources from "./pages/Resources";
 import Contact from "./pages/Contact";
+import Careers from "./pages/Careers";
 import PublicGovernancePages from "./pages/PublicGovernancePages";
 import CollegeChatbot from "./components/CollegeChatbot";
 import CookieConsentBanner from "./components/CookieConsentBanner";
@@ -325,6 +326,8 @@ export default function PublicWebsite({
         )}
 
         {currentPage === "contact" && <Contact />}
+
+        {currentPage === "careers" && <Careers />}
 
         {currentPage === "portal-guide" && (
           <Admissions
