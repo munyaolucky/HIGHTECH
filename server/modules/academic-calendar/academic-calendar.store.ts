@@ -29,7 +29,7 @@ export class StoreAcademicCalendarRepository implements AcademicCalendarReposito
       isCurrent: false,
       createdBy,
     };
-    state().years.unshift(year);
+    state().years.unshift(year as unknown as Record<string, unknown>);
     persist();
     return year;
   }
@@ -60,7 +60,7 @@ export class StoreAcademicCalendarRepository implements AcademicCalendarReposito
     const year = await this.updateYearStatus(id, 'ACTIVE');
     const st = state();
     for (const p of st.periods) {
-      if (p.academicYearId === id && p.status === 'PLANNED') p.status = 'ACTIVE';
+      if (p.academicYearId === id && p.status === 'SCHEDULED') p.status = 'ACTIVE';
     }
     persist();
     return year;
@@ -80,10 +80,10 @@ export class StoreAcademicCalendarRepository implements AcademicCalendarReposito
       teachingEndsAt: input.teachingEndsAt,
       examinationStartsAt: input.examinationStartsAt,
       examinationEndsAt: input.examinationEndsAt,
-      status: 'PLANNED',
+      status: 'SCHEDULED',
       sequence: input.sequence,
     };
-    state().periods.unshift(period);
+    state().periods.unshift(period as unknown as Record<string, unknown>);
     persist();
     return period;
   }

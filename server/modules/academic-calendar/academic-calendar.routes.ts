@@ -12,8 +12,9 @@ const repository = new StoreAcademicCalendarRepository();
 const service = new AcademicCalendarService(repository, {
   async record(input) {
     const db = getDb();
-    db.auditLogs.unshift({
+    db.registrationAuditLogs.unshift({
       id: `aud-${randomUUID()}`,
+      registrationId: null,
       actorId: String(input.actorId),
       actorName: 'Academic Calendar',
       actorRole: 'SYSTEM',

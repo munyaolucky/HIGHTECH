@@ -149,7 +149,7 @@ publicCareerRouter.get('/', (_req: Request, res: Response) => {
       targetRoles: p.targetRoles,
       requiredCompetencies: p.requiredCompetencies,
     }));
-  const stakeholder = getDb().stakeholderState as { employerPlacements?: Array<Record<string, unknown>> } | undefined;
+  const stakeholder = (getDb() as unknown as { stakeholderState?: { employerPlacements?: Array<Record<string, unknown>> } }).stakeholderState;
   const placements = (stakeholder?.employerPlacements ?? [])
     .filter((p) => p.status === 'ACTIVE')
     .map((p) => ({

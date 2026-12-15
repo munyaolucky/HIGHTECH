@@ -79,7 +79,7 @@ router.post('/evaluate', (req: Request, res: Response) => {
   }
   const outcome = evaluateCompetency(results as CriterionResult[]);
   res.json({ success: true, data: { outcome } });
-}));
+});
 
 router.post('/evidence', wrap(async (req, res) => {
   const actor = resolveModuleActor(req);

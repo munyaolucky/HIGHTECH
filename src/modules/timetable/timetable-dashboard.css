@@ -1,0 +1,113 @@
+.timetable-dashboard {
+  padding: 1.5rem;
+  max-width: 1100px;
+  margin: 0 auto;
+  color: #102d50;
+}
+.timetable-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.timetable-header h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.6rem;
+}
+.timetable-header p {
+  margin: 0;
+  color: #5b7186;
+}
+.timetable-header > a,
+.timetable-filters a,
+.session-actions a {
+  color: #1769aa;
+  font-weight: 700;
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+.timetable-header > a:hover,
+.timetable-filters a:hover,
+.session-actions a:hover {
+  text-decoration: underline;
+}
+.timetable-filters {
+  display: flex;
+  gap: 1rem;
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 1.25rem 0;
+}
+.timetable-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #47597a;
+}
+.timetable-filters input {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.9rem;
+  background: #fff;
+}
+.timetable-session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.session-card {
+  display: flex;
+  gap: 1.1rem;
+  align-items: center;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.9rem 1.1rem;
+  box-shadow: 0 1px 3px rgb(11 44 74 / 6%);
+  flex-wrap: wrap;
+}
+.session-time {
+  display: flex;
+  flex-direction: column;
+  min-width: 86px;
+}
+.session-time strong {
+  font-size: 1.05rem;
+}
+.session-time span {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+.session-details {
+  flex: 1;
+  min-width: 220px;
+}
+.session-details h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+}
+.session-details p {
+  margin: 0.1rem 0;
+  font-size: 0.86rem;
+  color: #47597a;
+}
+.session-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+.session-actions span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: #e8f1f9;
+  color: #1769aa;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+}

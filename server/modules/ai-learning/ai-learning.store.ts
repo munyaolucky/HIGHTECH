@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { getDb, saveDb, type AiLearningStateRecord } from '../../data/store.ts';
 import type { TutorSessionRepository, TutorMessageRepository, TutorKnowledgeService } from './tutor/tutor.service.ts';
-import type { PathwayRepository, PathwayProgressRepository } from './pathways/pathway.generator.ts';
+import type { PathwayRepository } from './pathways/pathway.generator.ts';
+import type { PathwayProgressRepository } from './pathways/pathway.progress.ts';
 import type { StudentAcademicRepository } from './tutor/tutor.context.ts';
 import type { InterventionRepository } from './analytics/intervention.service.ts';
 import { resolveLearningStudent } from '../learning/learning.store.ts';

@@ -13,6 +13,9 @@ import {
 } from '../../../src/db/schema.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requireAuth, requirePortalAuth } from '../../middleware/auth.ts';
+import { getDb } from '../../data/store.ts';
+import { isEmailConfigured, sendEmail } from '../../lib/mailer.ts';
+import { isSmsConfigured, sendSms } from '../../lib/sms.ts';
 
 const router = Router();
 
@@ -325,6 +328,20 @@ router.get('/admin/campaigns', requireAuth, async (req, res) => {
   }
 });
 
+router.get('/admin/channels/status', requireAuth, async (req, res) => {
+  if (!req.staffUser || !BROADCAST_ROLES.has(req.staffUser.role)) {
+    res.status(403).json({ success: false, error: 'Access denied.' });
+    return;
+  }
+  res.json({
+    success: true,
+    data: {
+      email: { configured: isEmailConfigured(), host: process.env.SMTP_HOST?.trim() || null },
+      sms: { configured: isSmsConfigured(), provider: (process.env.SMS_PROVIDER || '').trim().toLowerCase() || null },
+    },
+  });
+});
+
 router.post('/admin/broadcast', requireAuth, async (req, res) => {
   try {
     await ensurePostgresSeeded();
@@ -389,13 +406,50 @@ router.post('/admin/broadcast', requireAuth, async (req, res) => {
         senderName: `${req.staffUser.fullName} (${req.staffUser.roleTitle})`,
         metadata: { campaignId },
       });
+      const deliveryIds = new Map<string, string>();
       for (const ch of channels) {
+        const deliveryId = `ndel-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+        deliveryIds.set(ch, deliveryId);
         await db.insert(notificationDeliveries).values({
-          id: `ndel-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+          id: deliveryId,
           notificationId: notifId,
           channel: ch,
           status: 'DELIVERED',
         });
+      }
+
+      // Actual external delivery for EMAIL / SMS channels (best-effort;
+      // failures update only that delivery row and never fail the broadcast).
+      if (deliveryIds.has('EMAIL')) {
+        const emailDeliveryId = deliveryIds.get('EMAIL')!;
+        if (!isEmailConfigured()) {
+          await db.update(notificationDeliveries).set({ status: 'SKIPPED' }).where(eq(notificationDeliveries.id, emailDeliveryId));
+        } else {
+          const sent = await sendEmail({
+            to: recipient.email,
+            subject: `[HI-TECH College] ${title}`,
+            text: `${message}\n\nSent by ${req.staffUser.fullName} via the HI-TECH College portal.`,
+          });
+          await db.update(notificationDeliveries)
+            .set({ status: sent.sent ? 'SENT' : sent.skipped ? 'SKIPPED' : 'FAILED' })
+            .where(eq(notificationDeliveries.id, emailDeliveryId));
+        }
+      }
+      if (deliveryIds.has('SMS')) {
+        const smsDeliveryId = deliveryIds.get('SMS')!;
+        const store = getDb();
+        const phone =
+          store.registrations.find((r) => r.email.toLowerCase() === recipient.email.toLowerCase())?.phone ||
+          store.staffAccounts.find((s) => s.email.toLowerCase() === recipient.email.toLowerCase())?.phone ||
+          null;
+        if (!phone || !isSmsConfigured()) {
+          await db.update(notificationDeliveries).set({ status: 'SKIPPED' }).where(eq(notificationDeliveries.id, smsDeliveryId));
+        } else {
+          const sent = await sendSms({ to: phone, message: `[HI-TECH] ${title}: ${message}`.slice(0, 480) });
+          await db.update(notificationDeliveries)
+            .set({ status: sent.sent ? 'SENT' : sent.skipped ? 'SKIPPED' : 'FAILED' })
+            .where(eq(notificationDeliveries.id, smsDeliveryId));
+        }
       }
     }
 

@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { getDb, saveDb, type StoredCalendarEventRecord } from '../../data/store.ts';
-import type { CalendarEvent, CalendarVisibility } from './calendar.types.ts';
-import type { CalendarRepository, CalendarListFilter, LinkedCalendarSource, LinkedSourceReader } from './calendar.repository.ts';
-import type { CalendarActor } from './calendar.permissions.ts';
+import type { CalendarEvent, CalendarEventCreateInput, CalendarEventUpdateInput, CalendarQuery, CalendarActor, CalendarEventStatus } from './calendar.types.ts';
+import { CalendarNotFoundError, type CalendarRepository } from './calendar.repository.ts';
 import { createCalendarRouter } from './calendar.routes.ts';
 import { CalendarService } from './calendar.service.ts';
+import { TimetableCalendarAdapter, ExaminationCalendarAdapter, type TimetableCalendarReader, type ExaminationCalendarReader } from './calendar.adapters.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
 import { resolveModuleActor } from '../../lib/moduleActor.ts';
 import type { Request } from 'express';
@@ -15,8 +15,8 @@ function toDomain(record: StoredCalendarEventRecord): CalendarEvent {
     title: record.title,
     description: record.description,
     eventType: record.eventType as CalendarEvent['eventType'],
-    status: record.status as CalendarEvent['status'],
-    visibility: record.visibility as CalendarVisibility,
+    status: record.status as CalendarEventStatus,
+    visibility: record.visibility as CalendarEvent['visibility'],
     startsAt: new Date(record.startsAt),
     endsAt: new Date(record.endsAt),
     allDay: record.allDay,
@@ -35,12 +35,8 @@ function toDomain(record: StoredCalendarEventRecord): CalendarEvent {
   };
 }
 
-function overlaps(record: StoredCalendarEventRecord, from: Date | null, to: Date | null): boolean {
-  const start = new Date(record.startsAt).getTime();
-  const end = new Date(record.endsAt).getTime();
-  if (from && end <= from.getTime()) return false;
-  if (to && start >= to.getTime()) return false;
-  return true;
+function overlaps(record: StoredCalendarEventRecord, from: Date, to: Date): boolean {
+  return new Date(record.endsAt) > from && new Date(record.startsAt) < to;
 }
 
 export class StoreCalendarRepository implements CalendarRepository {
@@ -54,49 +50,29 @@ export class StoreCalendarRepository implements CalendarRepository {
     saveDb(getDb());
   }
 
-  async list(filter: CalendarListFilter): Promise<CalendarEvent[]> {
-    let rows = this.events().filter((r) => overlaps(r, filter.from, filter.to));
-    if (filter.statuses?.length) rows = rows.filter((r) => filter.statuses!.includes(r.status as CalendarEvent['status']));
-    if (filter.types?.length) rows = rows.filter((r) => filter.types!.includes(r.eventType as CalendarEvent['eventType']));
-    if (filter.visibility) rows = rows.filter((r) => r.visibility === filter.visibility);
-    if (filter.departmentId) rows = rows.filter((r) => r.departmentId === filter.departmentId);
-    if (filter.courseId) rows = rows.filter((r) => r.courseId === filter.courseId);
-    if (filter.search) {
-      const needle = filter.search.toLowerCase();
-      rows = rows.filter((r) => r.title.toLowerCase().includes(needle) || (r.description ?? '').toLowerCase().includes(needle));
-    }
-    rows.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-    return rows.slice(0, filter.limit).map(toDomain);
-  }
-
-  async findById(id: string): Promise<CalendarEvent | null> {
-    const record = this.events().find((r) => r.id === id);
-    return record ? toDomain(record) : null;
-  }
-
-  async create(input: Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>): Promise<CalendarEvent> {
+  async create(input: CalendarEventCreateInput & { createdBy: number }): Promise<CalendarEvent> {
     const now = new Date().toISOString();
     const record: StoredCalendarEventRecord = {
       id: `cal-${randomUUID()}`,
       title: input.title,
-      description: input.description,
+      description: input.description ?? null,
       eventType: input.eventType,
-      status: input.status,
+      status: input.visibility === 'PRIVATE' ? 'DRAFT' : 'PUBLISHED',
       visibility: input.visibility,
-      startsAt: input.startsAt.toISOString(),
-      endsAt: input.endsAt.toISOString(),
-      allDay: input.allDay,
-      timezone: input.timezone,
-      venue: input.venue,
-      onlineMeetingUrl: input.onlineMeetingUrl,
-      departmentId: input.departmentId,
-      courseId: input.courseId,
+      startsAt: new Date(input.startsAt).toISOString(),
+      endsAt: new Date(input.endsAt).toISOString(),
+      allDay: Boolean(input.allDay),
+      timezone: 'Africa/Nairobi',
+      venue: input.venue ?? null,
+      onlineMeetingUrl: input.onlineMeetingUrl ?? null,
+      departmentId: input.departmentId ?? null,
+      courseId: input.courseId ?? null,
       createdBy: input.createdBy,
       createdByKey: String(input.createdBy),
-      source: input.source,
-      sourceRecordId: input.sourceRecordId,
-      reminderMinutes: input.reminderMinutes,
-      requiresRegistration: input.requiresRegistration,
+      source: 'CALENDAR',
+      sourceRecordId: null,
+      reminderMinutes: input.reminderMinutes ?? [],
+      requiresRegistration: Boolean(input.requiresRegistration),
       createdAt: now,
       updatedAt: now,
     };
@@ -105,16 +81,21 @@ export class StoreCalendarRepository implements CalendarRepository {
     return toDomain(record);
   }
 
-  async update(id: string, input: Partial<CalendarEvent>): Promise<CalendarEvent | null> {
+  async findById(id: string): Promise<CalendarEvent | null> {
     const record = this.events().find((r) => r.id === id);
-    if (!record) return null;
+    return record ? toDomain(record) : null;
+  }
+
+  async update(id: string, input: CalendarEventUpdateInput): Promise<CalendarEvent> {
+    const record = this.events().find((r) => r.id === id);
+    if (!record) throw new CalendarNotFoundError();
     if (input.title !== undefined) record.title = input.title;
     if (input.description !== undefined) record.description = input.description;
     if (input.eventType !== undefined) record.eventType = input.eventType;
-    if (input.status !== undefined) record.status = input.status;
     if (input.visibility !== undefined) record.visibility = input.visibility;
-    if (input.startsAt) record.startsAt = input.startsAt.toISOString();
-    if (input.endsAt) record.endsAt = input.endsAt.toISOString();
+    if (input.status !== undefined) record.status = input.status;
+    if (input.startsAt) record.startsAt = new Date(input.startsAt).toISOString();
+    if (input.endsAt) record.endsAt = new Date(input.endsAt).toISOString();
     if (input.allDay !== undefined) record.allDay = input.allDay;
     if (input.venue !== undefined) record.venue = input.venue;
     if (input.onlineMeetingUrl !== undefined) record.onlineMeetingUrl = input.onlineMeetingUrl;
@@ -127,13 +108,39 @@ export class StoreCalendarRepository implements CalendarRepository {
     return toDomain(record);
   }
 
-  async delete(id: string): Promise<boolean> {
+  async list(query: CalendarQuery): Promise<CalendarEvent[]> {
+    let rows = this.events().filter((r) => overlaps(r, query.from, query.to));
+    if (query.statuses?.length) rows = rows.filter((r) => query.statuses!.includes(r.status as CalendarEventStatus));
+    if (query.eventTypes?.length) rows = rows.filter((r) => query.eventTypes!.includes(r.eventType as CalendarEvent['eventType']));
+    if (query.departmentId) rows = rows.filter((r) => r.departmentId === query.departmentId);
+    if (query.courseId) rows = rows.filter((r) => r.courseId === query.courseId);
+    rows.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    return rows.map(toDomain);
+  }
+
+  async findOverlapping(startsAt: Date, endsAt: Date, departmentId?: string | null): Promise<CalendarEvent[]> {
+    return this.events()
+      .filter((r) => r.status !== 'CANCELLED' && overlaps(r, startsAt, endsAt))
+      .filter((r) => departmentId === undefined || departmentId === null || r.departmentId === departmentId || r.departmentId === null)
+      .map(toDomain);
+  }
+
+  async cancel(id: string): Promise<CalendarEvent> {
+    const record = this.events().find((r) => r.id === id);
+    if (!record) throw new CalendarNotFoundError();
+    record.status = 'CANCELLED';
+    record.updatedAt = new Date().toISOString();
+    this.persist();
+    return toDomain(record);
+  }
+
+  async deleteDraft(id: string): Promise<void> {
     const rows = this.events();
     const index = rows.findIndex((r) => r.id === id);
-    if (index === -1) return false;
+    if (index === -1) throw new CalendarNotFoundError();
+    if (rows[index].status !== 'DRAFT') throw new Error('Only draft calendar events can be deleted.');
     rows.splice(index, 1);
     this.persist();
-    return true;
   }
 }
 
@@ -142,58 +149,49 @@ function dateTime(date: string, time: string): Date {
   return Number.isNaN(parsed.getTime()) ? new Date(date) : parsed;
 }
 
-export const timetableCalendarReader: LinkedSourceReader = {
-  async read(from: Date, to: Date): Promise<LinkedCalendarSource[]> {
+const timetableReader: TimetableCalendarReader = {
+  async listPublishedSessions(input) {
     const db = getDb();
     const state = db.timetableState;
     if (!state?.sessions?.length) return [];
     const roomNames = new Map((state.rooms ?? []).map((r) => [String(r.id), String(r.name ?? '')]));
-    const groupNames = new Map((state.classGroups ?? []).map((g) => [String(g.id), String(g.name ?? '')]));
-    const out: LinkedCalendarSource[] = [];
+    const out: Array<{ id: string; title: string; startsAt: Date; endsAt: Date; venue: string | null; courseId: string | null }> = [];
     for (const s of state.sessions) {
       if (s.status === 'CANCELLED') continue;
       const startsAt = dateTime(String(s.sessionDate), String(s.startTime));
       const endsAt = dateTime(String(s.sessionDate), String(s.endTime));
-      if (endsAt <= from || startsAt >= to) continue;
+      if (endsAt <= input.from || startsAt >= input.to) continue;
       out.push({
-        source: 'TIMETABLE',
-        sourceRecordId: String(s.id),
+        id: String(s.id),
         title: String(s.title ?? 'Teaching session'),
-        description: null,
         startsAt,
         endsAt,
         venue: s.roomId ? roomNames.get(String(s.roomId)) ?? null : null,
-        departmentId: null,
-        courseId: String(s.courseOfferingId ?? '') || null,
-        metadata: { classGroup: groupNames.get(String(s.classGroupId)) ?? null },
+        courseId: String(s.classGroupId ?? '') || null,
       });
     }
     return out;
   },
 };
 
-export const examinationCalendarReader: LinkedSourceReader = {
-  async read(from: Date, to: Date): Promise<LinkedCalendarSource[]> {
+const examinationReader: ExaminationCalendarReader = {
+  async listEligibleExaminations(input) {
     const db = getDb();
     const runs = db.examTimetableState?.runs ?? [];
-    const out: LinkedCalendarSource[] = [];
+    const out: Array<{ id: string; title: string; startsAt: Date; endsAt: Date; venue: string | null; deliveryMode: 'ONLINE' | 'PHYSICAL' }> = [];
     for (const run of runs) {
       if (run.status !== 'PUBLISHED') continue;
       for (const session of run.sessions ?? []) {
         const startsAt = dateTime(session.examDate, session.startTime);
         const endsAt = dateTime(session.examDate, session.endTime);
-        if (endsAt <= from || startsAt >= to) continue;
+        if (endsAt <= input.from || startsAt >= input.to) continue;
         out.push({
-          source: 'EXAMINATION',
-          sourceRecordId: session.id,
+          id: session.id,
           title: `${session.unitCode} — ${session.unitTitle} examination`,
-          description: session.examBody,
           startsAt,
           endsAt,
           venue: session.venueName ?? null,
-          departmentId: null,
-          courseId: session.unitCode,
-          metadata: { examBody: session.examBody, runId: run.id },
+          deliveryMode: 'PHYSICAL',
         });
       }
     }
@@ -218,26 +216,26 @@ export function createConfiguredCalendarRouter() {
     {
       async record(input) {
         const db = getDb();
-        db.auditLogs.unshift({
+        db.registrationAuditLogs.unshift({
           id: `aud-${randomUUID()}`,
+          registrationId: null,
           actorId: String(input.actorId),
           actorName: 'Calendar',
           actorRole: 'SYSTEM',
           action: input.action,
           category: 'SYSTEM',
-          detail: `${input.entityType} ${input.entityId}: ${JSON.stringify(input.metadata)}`,
+          detail: `${input.resourceId}: ${JSON.stringify(input.metadata ?? {})}`,
           isConfidential: false,
           createdAt: new Date().toISOString(),
         });
         saveDb(db);
       },
     },
-    resolveCalendarActor,
-    [timetableCalendarReader, examinationCalendarReader]
+    [new TimetableCalendarAdapter(timetableReader), new ExaminationCalendarAdapter(examinationReader)]
   );
   return createCalendarRouter({
     service,
-    authenticate: requirePortalAuth,
-    resolveActor: resolveCalendarActor,
+    requirePortalAuth,
+    resolveActor: async (req: Request) => resolveCalendarActor(req),
   });
 }

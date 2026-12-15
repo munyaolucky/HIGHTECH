@@ -1,0 +1,115 @@
+.attendance-dashboard {
+  padding: 1.25rem 0.25rem;
+  color: #102d50;
+  max-width: 1000px;
+}
+.attendance-dashboard header h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.45rem;
+}
+.attendance-dashboard header p {
+  margin: 0 0 1.1rem;
+  color: #5b7186;
+  font-size: 0.92rem;
+}
+.attendance-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.1rem;
+}
+.attendance-summary article {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  text-align: center;
+  box-shadow: 0 1px 3px rgb(11 44 74 / 6%);
+}
+.attendance-summary h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #0b2c4a;
+}
+.attendance-summary p {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 600;
+}
+.attendance-dashboard table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 0.88rem;
+}
+.attendance-dashboard th,
+.attendance-dashboard td {
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid #eef2f7;
+}
+.attendance-dashboard th {
+  background: #f1f5f9;
+  color: #1769aa;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.attendance-dashboard aside {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+.attendance-leave-form {
+  margin-top: 1.4rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+}
+.attendance-leave-form h2 {
+  margin: 0 0 0.7rem;
+  font-size: 1.02rem;
+}
+.attendance-leave-form .row {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.attendance-leave-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #47597a;
+}
+.attendance-leave-form input,
+.attendance-leave-form textarea {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.9rem;
+}
+.attendance-leave-form button {
+  background: #1769aa;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.55rem 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.attendance-leave-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

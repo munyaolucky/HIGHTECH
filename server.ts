@@ -95,6 +95,22 @@ import { startWorkflowScheduler } from './server/modules/workflows/workflow.sche
 import { checkProductionConfig, publicErrorMessage, resolveTrustProxy, securityHeaders } from './server/lib/productionGuards.ts';
 import { saveDb, getDb } from './server/data/store.ts';
 import { securityRoutes } from './server/modules/security/security.routes.ts';
+import { createConfiguredCalendarRouter } from './server/modules/calendar/calendar.store.ts';
+import academicCalendarRoutes from './server/modules/academic-calendar/academic-calendar.routes.ts';
+import timetableRoutes from './server/modules/timetable/timetable.routes.ts';
+import schedulingRoutes from './server/modules/scheduling/scheduling.routes.ts';
+import attendanceRoutes from './server/modules/attendance/attendance.routes.ts';
+import { createConfiguredLearningRouter } from './server/modules/learning/learning.setup.ts';
+import { createConfiguredAcademicCatalogueRouter } from './server/modules/academic-catalogue/academic-catalogue.setup.ts';
+import careerRoutes, { publicCareerRouter } from './server/modules/career/career.routes.ts';
+import competencyRoutes from './server/modules/competency/competency.routes.ts';
+import digitalLibraryRoutes from './server/modules/digital-library/digital-library.routes.ts';
+import assessmentRoutes from './server/modules/assessment/assessment.routes.ts';
+import aiLearningRoutes from './server/modules/ai-learning/ai-learning.routes.ts';
+import lecturerStudioRoutes from './server/modules/lecturer-studio/lecturer-studio.routes.ts';
+import aiMarkingRoutes from './server/modules/exams/aiMarking.routes.ts';
+import aiRoutes from './server/modules/ai/ai.routes.ts';
+import receptionRoutes from './server/modules/reception/reception.routes.ts';
 
 async function startServer() {
   const app = express();
@@ -187,6 +203,7 @@ async function startServer() {
   // Backend API Modules
   app.use('/api/public/events', publicEventsRoutes);
   app.use('/api/public/chatbot', publicChatbotRoutes);
+  app.use('/api/public/careers', publicCareerRouter);
   app.use('/api/public', publicWebsiteRoutes);
   app.use('/api/website', websiteCmsRoutes);
   app.use('/api/events', staffEventsRoutes);
@@ -235,6 +252,7 @@ async function startServer() {
   app.use('/api/qualifications', qualificationsRoutes);
   app.use('/api/student-qualifications', studentQualificationsRoutes);
   app.use('/api/learning', learningRoutes);
+  app.use('/api/learning', createConfiguredLearningRouter());
   app.use('/api/certification', certificationFrameworkRoutes);
   app.use('/api/skills', skillsRoutes);
   app.use('/api/exam-engine', examEngineExtensionsRoutes);
@@ -256,6 +274,21 @@ async function startServer() {
   app.use('/api/backup', backupRoutes);
   app.use('/api/security', securityRoutes);
   app.use('/api/workflows', workflowRoutes);
+  app.use('/api/calendar', createConfiguredCalendarRouter());
+  app.use('/api/academic-calendar', academicCalendarRoutes);
+  app.use('/api/timetable', timetableRoutes);
+  app.use('/api/scheduling', schedulingRoutes);
+  app.use('/api/attendance', attendanceRoutes);
+  app.use('/api/academic-catalogue', createConfiguredAcademicCatalogueRouter());
+  app.use('/api/careers', careerRoutes);
+  app.use('/api/competency', competencyRoutes);
+  app.use('/api/digital-library', digitalLibraryRoutes);
+  app.use('/api/assessments', assessmentRoutes);
+  app.use('/api/ai-learning', aiLearningRoutes);
+  app.use('/api/lecturer-studio', lecturerStudioRoutes);
+  app.use('/api/exams/ai-marking', aiMarkingRoutes);
+  app.use('/api/ai', aiRoutes);
+  app.use('/api/reception', receptionRoutes);
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes
   app.use('/api', (_req, res) => {

@@ -102,9 +102,13 @@ export class AcademicCalendarService {
       [...years].sort((a, b) => b.startDate.localeCompare(a.startDate))[0] ??
       null;
     if (!currentYear) {
-      return { currentYear: null, currentPeriod: null, upcomingPeriods: [], holidays: [], nextHoliday: null, teachingWeeksInCurrentPeriod: 0 };
+      return { currentYear: null, upcomingYear: null, periods: [], currentPeriod: null, upcomingPeriods: [], holidays: [], nextHoliday: null, teachingWeeksInCurrentPeriod: 0 };
     }
     const periods = await this.repository.listPeriods(currentYear.id);
+    const upcomingYear =
+      years
+        .filter((y) => y.startDate > currentYear.startDate)
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null;
     const today = new Date().toISOString().slice(0, 10);
     const currentPeriod =
       periods.find((p) => p.startDate <= today && p.endDate >= today && p.status !== 'CANCELLED') ??
@@ -123,7 +127,7 @@ export class AcademicCalendarService {
       const weeks = await this.repository.listWeeks(currentPeriod.id);
       teachingWeeksInCurrentPeriod = weeks.filter((w) => w.isTeachingWeek).length;
     }
-    return { currentYear, currentPeriod, upcomingPeriods, holidays, nextHoliday, teachingWeeksInCurrentPeriod };
+    return { currentYear, upcomingYear, periods, currentPeriod, upcomingPeriods, holidays, nextHoliday, teachingWeeksInCurrentPeriod };
   }
 
   async createHoliday(actor: AcademicCalendarActor, body: Record<string, unknown>) {

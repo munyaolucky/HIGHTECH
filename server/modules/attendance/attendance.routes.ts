@@ -41,6 +41,7 @@ interface MySessionRow {
   startTime: string | null;
   endTime: string | null;
   status: AttendanceStatus;
+  lecturerName: string | null;
   recordedAt: string | null;
 }
 
@@ -48,7 +49,7 @@ function collectMySessions(studentId: string, regNo: string): MySessionRow[] {
   const db = getDb();
   const rows: MySessionRow[] = [];
   const sessionsById = new Map((db.timetableState?.sessions ?? []).map((s) => [String(s.id), s]));
-  for (const record of ensureAttendanceState().records as AttendanceRecord[]) {
+  for (const record of ensureAttendanceState().records as unknown as AttendanceRecord[]) {
     if (record.studentId !== studentId) continue;
     const session = sessionsById.get(record.sessionId);
     rows.push({
@@ -58,6 +59,7 @@ function collectMySessions(studentId: string, regNo: string): MySessionRow[] {
       startTime: session ? String(session.startTime) : null,
       endTime: session ? String(session.endTime) : null,
       status: record.status,
+      lecturerName: null,
       recordedAt: record.checkInAt ?? record.updatedAt,
     });
   }
@@ -71,6 +73,7 @@ function collectMySessions(studentId: string, regNo: string): MySessionRow[] {
       startTime: session.startTime ?? null,
       endTime: session.endTime ?? null,
       status: record.status as AttendanceStatus,
+      lecturerName: session.lecturerName ?? null,
       recordedAt: record.markedAt ?? null,
     });
   }
@@ -122,10 +125,11 @@ router.get('/me/summary', wrap(async (req, res) => {
       leftEarly: counts.leftEarly,
       pending: counts.pending,
       attendancePercentage: result.attendancePercentage ?? 0,
+      percentage: result.eligibleSessions ? result.attendancePercentage : null,
       warningThreshold: 80,
       criticalThreshold: 60,
       alert: result.alert,
-      warning: result.alert !== 'NONE',
+      warning: result.alert,
     },
   });
 }));
@@ -185,7 +189,7 @@ router.get('/registers/:registerId/records', wrap(async (req, res) => {
     res.status(404).json({ success: false, error: 'Register not found.' });
     return;
   }
-  const records = (state.records as unknown as AttendanceRecord[]).filter((r) => r.registerId === req.params.registerId);
+  const records = (state.records as unknown as Array<AttendanceRecord & { registerId?: string }>).filter((r) => r.registerId === req.params.registerId);
   const students = enrolledStudentsForClassGroup(
     String(getDb().timetableState?.sessions.find((s) => s.id === register.sessionId)?.classGroupId ?? '')
   );
@@ -285,8 +289,9 @@ router.post('/leave/:requestId/review', wrap(async (req, res) => {
 
 function audit(actor: ModuleActor, action: string, recordId: string): void {
   const db = getDb();
-  db.auditLogs.unshift({
+  db.registrationAuditLogs.unshift({
     id: `aud-${randomUUID()}`,
+    registrationId: null,
     actorId: actor.id,
     actorName: actor.name,
     actorRole: actor.role,

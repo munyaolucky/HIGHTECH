@@ -93,10 +93,11 @@ export class StoreLearningRepository implements LearningRepository {
   async listCourses(filter: CourseFilter): Promise<LearningCourse[]> {
     const db = getDb();
     let rows = (this.state().courses as Array<Record<string, unknown>>).map(asCourse);
-    if (filter.campusId) {
-      const campus = db.campuses.find((c) => c.id === filter.campusId || c.name.toLowerCase() === filter.campusId.toLowerCase());
-      const campusId = campus?.id;
-      rows = rows.filter((c) => c.campusId === filter.campusId || (campusId && c.campusId === campusId));
+    const campusFilter = filter.campusId;
+    if (campusFilter) {
+      const campus = db.campuses.find((c) => c.id === campusFilter || c.name.toLowerCase() === campusFilter.toLowerCase());
+      const resolvedCampusId = campus?.id;
+      rows = rows.filter((c) => c.campusId === campusFilter || (resolvedCampusId && c.campusId === resolvedCampusId));
     }
     if (filter.departmentId) rows = rows.filter((c) => c.departmentId === filter.departmentId);
     if (filter.lecturerId) rows = rows.filter((c) => c.lecturerId === filter.lecturerId);

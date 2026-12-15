@@ -23,7 +23,7 @@ import {
 import { normalizeServerUser } from '../../auth/auth-api';
 import { getUserDashboardPath } from '../../auth/auth-utils';
 import { useAuth } from '../../auth/useAuth';
-import { auth, googleAuthProvider } from '../../lib/firebase';
+import { auth, googleAuthProvider, microsoftAuthProvider } from '../../lib/firebase';
 
 const CAMPUS_BG_URL = new URL(
   '../../assets/images/hitech_innovation_campus_1794981896251.jpg',
@@ -264,11 +264,11 @@ export default function PortalLoginPage({
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleFederatedSignIn = async (provider: typeof googleAuthProvider | typeof microsoftAuthProvider) => {
     setError('');
     setLoading(true);
     try {
-      const cred = await signInWithPopup(auth, googleAuthProvider);
+      const cred = await signInWithPopup(auth, provider);
       const idToken = await cred.user.getIdToken();
       const res = await fetch('/api/auth/firebase', {
         method: 'POST',
@@ -281,7 +281,7 @@ export default function PortalLoginPage({
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
-        setError(json?.error || 'Google Sign-In verification failed.');
+        setError(json?.error || 'Federated Sign-In verification failed.');
         return;
       }
       await completeNavigation(json.data as LoginResponseData);
@@ -289,12 +289,15 @@ export default function PortalLoginPage({
       setError(
         err instanceof Error
           ? err.message
-          : 'Google Sign-In was cancelled or could not be completed.'
+          : 'Federated Sign-In was cancelled or could not be completed.'
       );
     } finally {
       setLoading(false);
     }
   };
+
+  const handleGoogleSignIn = () => handleFederatedSignIn(googleAuthProvider);
+  const handleMicrosoftSignIn = () => handleFederatedSignIn(microsoftAuthProvider);
 
   const handleMfaSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -948,6 +951,23 @@ export default function PortalLoginPage({
                     />
                   </svg>
                   <span>Sign in with Google Workspace</span>
+                </button>
+
+
+                {/* Microsoft 365 Sign-In */}
+                <button
+                  type="button"
+                  onClick={handleMicrosoftSignIn}
+                  disabled={loading}
+                  className="mt-2.5 inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-bold text-[#102D50] dark:text-white transition hover:border-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] disabled:opacity-65 whitespace-nowrap shrink-0"
+                >
+                  <svg width="17" height="17" viewBox="0 0 23 23" aria-hidden="true">
+                    <rect x="1" y="1" width="10" height="10" fill="#f35325" />
+                    <rect x="12" y="1" width="10" height="10" fill="#81bc06" />
+                    <rect x="1" y="12" width="10" height="10" fill="#05a6f0" />
+                    <rect x="12" y="12" width="10" height="10" fill="#ffba08" />
+                  </svg>
+                  <span>Sign in with Microsoft 365</span>
                 </button>
 
                 {/* Secondary Action Links */}

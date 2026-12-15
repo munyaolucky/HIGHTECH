@@ -31,6 +31,7 @@ import {
   verifyTimingSafeHex,
 } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
+import { sendEmail } from '../../lib/mailer.ts';
 import {
   TRUSTED_DEVICE_COOKIE_NAME,
   clearSessionCookie,
@@ -342,6 +343,12 @@ async function dispatchEmailVerificationCodeInternal(
     `A 6-digit verification code valid for 10 minutes was dispatched to ${maskEmailAddress(userRow.email)}.`,
     '/portal/verify-email'
   );
+
+  void sendEmail({
+    to: userRow.email,
+    subject: 'Your HI-TECH College verification code',
+    text: `Hello ${userRow.fullName},\n\nYour HI-TECH College email verification code is ${rawCode}. It expires in 10 minutes.\n\nIf you did not request this code, ignore this email — your account remains unchanged.\n\nHI-TECH College Portal`,
+  });
 
   if (emailOtpObserver) {
     emailOtpObserver({
@@ -937,18 +944,23 @@ export const authService = {
     try {
       decoded = await adminAuth.verifyIdToken(idToken);
     } catch {
-      throw new AuthHttpError(401, 'Invalid or expired Google Sign-In credential.');
+      throw new AuthHttpError(401, 'Invalid or expired federated sign-in credential.');
     }
+
+    const signInProvider = (decoded as { firebase?: { sign_in_provider?: string } }).firebase?.sign_in_provider;
+    const isMicrosoft = signInProvider === 'microsoft.com';
+    const providerLabel = isMicrosoft ? 'Microsoft' : 'Google';
+    const authMethod = isMicrosoft ? 'MICROSOFT' : 'GOOGLE';
 
     const email = decoded.email;
     if (!email) {
-      throw new AuthHttpError(400, 'Google account did not supply a verified email address.');
+      throw new AuthHttpError(400, `${providerLabel} account did not supply a verified email address.`);
     }
 
     const ipAddress = req.ip || '127.0.0.1';
     const userAgent = req.headers['user-agent'] || '';
     const deviceLabel = detectDeviceLabel(userAgent);
-    const verifiedFromGoogle = Boolean(decoded.email_verified);
+    const verifiedFromProvider = Boolean(decoded.email_verified);
 
     // Link to existing institutional user if email matches, otherwise create scoped user
     const [existing] = await db
@@ -963,8 +975,8 @@ export const authService = {
         fullName: decoded.name || email.split('@')[0],
         primaryRole: 'STUDENT',
         accountStatus: 'ACTIVE',
-        emailVerifiedAt: verifiedFromGoogle ? new Date() : null,
-        emailVerificationRequired: !verifiedFromGoogle,
+        emailVerifiedAt: verifiedFromProvider ? new Date() : null,
+        emailVerificationRequired: !verifiedFromProvider,
       }));
 
     if (userRow.accountStatus !== 'ACTIVE') {
@@ -977,7 +989,7 @@ export const authService = {
     await db.insert(loginEvents).values({
       userId: userRow.id,
       identifier: email,
-      authMethod: 'GOOGLE',
+      authMethod,
       outcome: 'SUCCESS',
       ipAddress,
       deviceLabel,
@@ -1050,6 +1062,13 @@ export const authService = {
         'A password recovery link valid for 15 minutes was requested for your account. If this was not you, revoke your active sessions immediately.',
         '/staff/security'
       );
+
+      const origin = (process.env.APP_URL || '').trim().replace(/\/+$/, '') || `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+      void sendEmail({
+        to: userRow.email,
+        subject: 'Reset your HI-TECH College password',
+        text: `Hello ${userRow.fullName},\n\nA password reset was requested for your HI-TECH College portal account. Reset your password within 15 minutes using this single-use link:\n\n${origin}/portal/reset-password?token=${rawToken}\n\nIf you did not request this, ignore this email — your password will not change.\n\nHI-TECH College Portal`,
+      });
     }
 
     // Strict anti-enumeration response — never leaks whether account exists or raw token

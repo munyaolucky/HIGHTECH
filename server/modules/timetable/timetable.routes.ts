@@ -231,8 +231,9 @@ router.get('/conflicts', wrap(async (req, res) => {
 
 function audit(actor: ModuleActor, action: string, recordId: string): void {
   const db = getDb();
-  db.auditLogs.unshift({
+  db.registrationAuditLogs.unshift({
     id: `aud-${randomUUID()}`,
+    registrationId: null,
     actorId: actor.id,
     actorName: actor.name,
     actorRole: actor.role,
