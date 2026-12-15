@@ -15,7 +15,7 @@ export function createCollegeEventsRouter(): Router {
   router.get("/published", requireEventPermission("events.view"), controller.listPublished);
   router.get("/welcome", requireEventPermission("events.view"), controller.getWelcome);
   router.get("/motivation/daily", requireEventPermission("events.view"), controller.getDailyMotivation);
-  router.get("/preferences", requireEventPermission("events.manage_preferences"), controller.getPreferences);
+  router.get("/preferences", requireEventPermission("events.view"), controller.getPreferences);
   router.patch("/preferences", requireEventPermission("events.manage_preferences"), controller.patchPreferences);
 
   router.post("/", requireEventPermission("events.create"), controller.createEvent);

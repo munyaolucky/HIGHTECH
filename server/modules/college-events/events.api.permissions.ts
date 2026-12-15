@@ -1,39 +1,95 @@
-import type { Request, Response, NextFunction } from "express";
-import { resolveModuleActor, type ModuleActor } from "../../lib/moduleActor.ts";
-import { eventForbidden } from "./events.api.errors.ts";
+import type {
+  NextFunction,
+  Response,
+} from "express";
 
-export const EVENT_PERMISSIONS = [
-  "events.view", "events.create", "events.update", "events.delete", "events.approve",
-  "events.publish", "events.manage_themes", "events.manage_greetings", "events.manage_motivation",
-  "events.manage_preferences", "events.manage_animations",
-] as const;
-export type EventPermission = (typeof EVENT_PERMISSIONS)[number];
+import type {
+  EventPermission,
+  EventRequest,
+} from "./events.api.types";
 
-const FULL_MANAGEMENT_ROLES = new Set(["ADMIN", "SUPER_ADMIN", "PRINCIPAL", "DEPUTY_PRINCIPAL", "REGISTRAR", "ACADEMIC_DEAN"]);
+import {
+  hasEventPermission,
+} from "./events.auth.adapter";
 
-/**
- * Maps the portal's authenticated identity (req.staffUser / req.portalUser set
- * by requirePortalAuth) to the event module actor. There is no separate event
- * login and no passport-style req.user in this codebase.
- */
-export function resolveEventActor(req: Request): ModuleActor {
-  return resolveModuleActor(req);
-}
-
-export function hasEventPermission(actor: ModuleActor, permission: EventPermission): boolean {
-  if (FULL_MANAGEMENT_ROLES.has(actor.role)) return true;
-  return actor.permissions.includes(permission);
-}
-
-/** Fail-closed guard: unknown/unmapped permissions deny access. */
-export function requireEventPermission(permission: EventPermission) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const actor = resolveEventActor(req);
-    if (!hasEventPermission(actor, permission)) {
-      const err = eventForbidden(permission);
-      res.status(err.status).json({ success: false, code: err.code, error: err.message });
+export function requireEventPermission(
+  permission: EventPermission,
+) {
+  return (
+    req: EventRequest,
+    res: Response,
+    next: NextFunction,
+  ): void => {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: {
+          code: "AUTHENTICATION_REQUIRED",
+          message: "Authentication is required.",
+        },
+      });
       return;
     }
+
+    if (!hasEventPermission(req.user, permission)) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: "EVENT_PERMISSION_DENIED",
+          message: "You do not have permission to perform this action.",
+          details: { permission },
+        },
+      });
+      return;
+    }
+
     next();
   };
 }
+
+export const EVENT_PERMISSION_CATALOG = [
+  {
+    key: "events.view",
+    description: "View college events and calendars.",
+  },
+  {
+    key: "events.create",
+    description: "Create new events.",
+  },
+  {
+    key: "events.update",
+    description: "Edit existing events.",
+  },
+  {
+    key: "events.delete",
+    description: "Cancel events.",
+  },
+  {
+    key: "events.approve",
+    description: "Approved events before publication.",
+  },
+  {
+    key: "events.publish",
+    description: "Publish approved events.",
+  },
+  {
+    key: "events.manage_themes",
+    description: "Manage event branding and visual themes.",
+  },
+  {
+    key: "events.manage_greetings",
+    description: "Manage login greetings.",
+  },
+  {
+    key: "events.manage_motivation",
+    description: "Manage motivational messages.",
+  },
+  {
+    key: "events.manage_preferences",
+    description: "Manage event display preferences.",
+  },
+  {
+    key: "events.manage_animations",
+    description: "Manage celebration animations.",
+  },
+] as const;

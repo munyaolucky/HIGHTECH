@@ -96,6 +96,7 @@ import { checkProductionConfig, publicErrorMessage, resolveTrustProxy, securityH
 import { saveDb, getDb } from './server/data/store.ts';
 import { securityRoutes } from './server/modules/security/security.routes.ts';
 import { createConfiguredCalendarRouter } from './server/modules/calendar/calendar.store.ts';
+import { createCollegeEventsRouter } from './server/modules/college-events/events.api.index.ts';
 import academicCalendarRoutes from './server/modules/academic-calendar/academic-calendar.routes.ts';
 import timetableRoutes from './server/modules/timetable/timetable.routes.ts';
 import schedulingRoutes from './server/modules/scheduling/scheduling.routes.ts';
@@ -289,6 +290,7 @@ async function startServer() {
   app.use('/api/exams/ai-marking', aiMarkingRoutes);
   app.use('/api/ai', aiRoutes);
   app.use('/api/reception', receptionRoutes);
+  app.use('/api/college-events', createCollegeEventsRouter());
 
   // Explicit 404 for unknown API paths so HTML fallback never masks missing routes
   app.use('/api', (_req, res) => {

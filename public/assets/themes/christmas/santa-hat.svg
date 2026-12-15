@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" role="img" aria-label="Santa hat">
+  <path d="M18 72 C28 34 52 16 84 14 C74 26 76 34 84 44 C92 54 96 62 104 72 Z" fill="#C1272D"/>
+  <rect x="12" y="66" width="96" height="16" rx="8" fill="#FFFFFF"/>
+  <circle cx="88" cy="16" r="10" fill="#FFFFFF"/>
+</svg>

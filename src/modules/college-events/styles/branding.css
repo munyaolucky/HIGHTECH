@@ -1,0 +1,33 @@
+:root {
+  --college-primary: #0b2c4a;
+  --college-secondary: #1769aa;
+  --college-accent: #f5b544;
+  --college-background: #ffffff;
+  --college-text: #0f172a;
+}
+.festive-logo { position: relative; display: inline-flex; }
+.festive-logo__img { display: block; }
+.festive-logo__hat {
+  position: absolute; top: -18%; right: -12%; width: 45%; height: auto;
+  transform: rotate(14deg); pointer-events: none;
+}
+.event-branding-banner {
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  padding: 0.5rem 1rem; color: var(--college-text);
+  background: linear-gradient(90deg, var(--college-primary), var(--college-secondary));
+  color: #fff;
+}
+.event-branding-banner__title { font-weight: 700; }
+.event-branding-banner__name { opacity: 0.9; font-size: 0.875rem; }
+.event-branding-banner__toggle {
+  margin-left: auto; border: 1px solid rgba(255,255,255,0.7); background: transparent;
+  color: inherit; border-radius: 999px; padding: 0.2rem 0.75rem; cursor: pointer;
+}
+.event-effect-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+.christmas-lights { display: flex; gap: 10px; justify-content: center; padding: 6px 0 2px; overflow: hidden; }
+.christmas-lights__bulb { width: 10px; height: 14px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; animation: college-bulb 1.2s ease-in-out infinite alternate; box-shadow: 0 0 8px currentColor; }
+@keyframes college-bulb { from { opacity: 0.5; } to { opacity: 1; } }
+.event-decorations { text-align: center; letter-spacing: 0.5em; padding: 4px 0; color: var(--college-accent); }
+@media (prefers-reduced-motion: reduce) {
+  .christmas-lights__bulb { animation: none; }
+}
