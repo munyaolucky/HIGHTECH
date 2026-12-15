@@ -84,8 +84,9 @@ export function resolveModuleActor(req: Request): ModuleActor {
       'learning.course.view', 'learning.lesson.view', 'learning.lesson.create',
       'learning.lesson.publish', 'learning.material.view', 'learning.virtual_class.view',
       'learning.virtual_class.create', 'learning.physical_class.view',
-      'learning.physical_class.create', 'learning.attendance.record',
+      'learning.physical_class.create',       'learning.attendance.record',
       'learning.assignment.create',
+      'events.view',
     ]) permissions.add(p);
   }
   if (role === 'LECTURER') {
