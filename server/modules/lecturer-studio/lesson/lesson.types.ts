@@ -1,0 +1,3 @@
+export interface LessonPlanInput { programmeId: string; unitId: string; topic: string; lessonDuration: number; deliveryMode: 'online' | 'physical' | 'hybrid'; language: 'en' | 'sw' | 'en-sw'; difficulty: 'introductory' | 'intermediate' | 'advanced'; }
+export interface LessonPlanSection { heading: string; explanation: string; lecturerActivity: string; studentActivity: string; resources: string[]; durationMinutes: number; }
+export interface LessonPlan { title: string; introduction: string; learningOutcomes: string[]; prerequisites: string[]; teachingResources: string[]; sections: LessonPlanSection[]; practicalActivities: string[]; formativeQuestions: string[]; homework: string[]; references: string[]; totalDurationMinutes: number; }
