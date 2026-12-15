@@ -1734,6 +1734,11 @@ export const financeService = {
     return plan;
   },
 
+  getRefundRequest(refundId: string) {
+    const db = getDb();
+    return db.financeRefundRequests.find((r) => r.id === refundId) ?? null;
+  },
+
   reviewRefundRequest(input: {
     refundId: string;
     decision: 'APPROVE' | 'REJECT' | 'DISBURSE';

@@ -347,6 +347,7 @@ export interface TaskNotificationLogRecord {
   channels: Array<'IN_APP' | 'EMAIL' | 'SMS' | 'PUSH'>;
   inAppDelivered?: boolean;
   emailStatus?: 'SENT' | 'QUEUED' | 'SKIPPED' | 'FAILED' | null;
+  smsStatus?: 'SENT' | 'QUEUED' | 'SKIPPED' | 'FAILED' | null;
   portalNotificationId?: string | null;
   title: string;
   message: string;

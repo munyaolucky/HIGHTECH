@@ -544,7 +544,7 @@ test('4. Finance Separation, Dual-Control Refunds, Waivers, Reconciliation & Exa
   const otherDisburseOk = await apiReq<any>('/api/finance/refund-requests/RFD-TEST-DUAL/review', {
     method: 'POST',
     cookie: finMgrCookie,
-    body: { decision: 'DISBURSE', notes: 'Disbursed via M-Pesa B2C' },
+    body: { decision: 'DISBURSE', notes: 'Disbursed via M-Pesa B2C', payoutReference: 'B2C-TEST-001' },
   });
   assert.equal(otherDisburseOk.status, 200);
   assert.equal(otherDisburseOk.json.data.refund.status, 'DISBURSED');

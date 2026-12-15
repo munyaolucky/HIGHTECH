@@ -498,7 +498,7 @@ staffFinanceRoutes.post(
 staffFinanceRoutes.post(
   '/refund-requests/:refundId/review',
   requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
-  (req, res) => {
+  async (req, res) => {
     try {
       const actor = req.staffUser!;
       const decision =
@@ -507,13 +507,47 @@ staffFinanceRoutes.post(
           : req.body?.decision === 'DISBURSE'
           ? 'DISBURSE'
           : 'APPROVE';
+      let payoutReference = typeof req.body?.payoutReference === 'string' ? req.body.payoutReference : undefined;
+      let payoutMethod: 'MANUAL' | 'MPESA_B2C' = 'MANUAL';
+      if (decision === 'DISBURSE' && req.body?.useB2c === true) {
+        const refund = financeService.getRefundRequest(String(req.params.refundId));
+        if (!refund) throw new FinanceHttpError(404, 'Refund request not found.');
+        if (refund.payoutChannel !== 'MPESA') {
+          throw new FinanceHttpError(400, 'Daraja B2C payout only applies to M-Pesa payout channels.');
+        }
+        if (!isB2cPayoutConfigured()) {
+          throw new FinanceHttpError(503, 'Daraja B2C payout is not configured on this server. Disburse with a manual payoutReference instead.');
+        }
+        const payout = await mpesaService.initiateB2cPayout({
+          phoneNumber: refund.payoutAccount,
+          amount: refund.amount,
+          remarks: `Refund ${refund.id} to ${refund.studentRegNo}`,
+        });
+        payoutReference = payout.conversationId;
+        payoutMethod = 'MPESA_B2C';
+      }
       const refund = financeService.reviewRefundRequest({
         refundId: String(req.params.refundId),
         decision,
         notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+        payoutReference,
+        payoutMethod,
         actor: { id: actor.id, name: actor.fullName, role: actor.role },
       });
       res.json({ success: true, data: { refund } });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/mpesa/c2b/register-urls',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
+  async (_req, res) => {
+    try {
+      const result = await mpesaService.registerC2bUrls();
+      res.json({ success: true, data: result });
     } catch (err) {
       handleFinanceError(res, err);
     }
