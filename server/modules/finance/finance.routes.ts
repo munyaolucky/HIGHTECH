@@ -1,4 +1,5 @@
 import { isMpesaCallbackAuthorised } from '../../lib/productionGuards.ts';
+import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import {
   requireAuth,
@@ -9,6 +10,7 @@ import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import { financeService, type FinanceStudentIdentity } from './finance.service.ts';
 import { FinanceHttpError } from './mpesa/mpesa.validation.ts';
 import { paymentMethodsService } from './payment-methods/payment-methods.service.ts';
+import { isB2cPayoutConfigured, mpesaService } from './mpesa/mpesa.service.ts';
 
 function handleFinanceError(res: Response, err: unknown): void {
   if (err instanceof FinanceHttpError) {
@@ -296,6 +298,76 @@ mpesaWebhookRoutes.post('/mpesa/callback', (req, res) => {
     });
   }
 });
+
+mpesaWebhookRoutes.post('/mpesa/c2b/validation', (req, res) => {
+  if (!isMpesaCallbackAuthorised(req.query.token)) {
+    res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
+    return;
+  }
+  try {
+    const result = financeService.processMpesaC2bValidation(req.body);
+    res.status(200).json({
+      ResultCode: result.accepted ? 0 : 1,
+      ResultDesc: result.reason,
+    });
+  } catch (error) {
+    console.error('[M-PESA C2B VALIDATION]', error instanceof Error ? error.message : 'Unknown error');
+    res.status(200).json({ ResultCode: 1, ResultDesc: 'Validation failed' });
+  }
+});
+
+mpesaWebhookRoutes.post('/mpesa/c2b/confirmation', (req, res) => {
+  if (!isMpesaCallbackAuthorised(req.query.token)) {
+    res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
+    return;
+  }
+  try {
+    financeService.processMpesaC2bConfirmation(req.body);
+    res.status(200).json({ ResultCode: 0, ResultDesc: 'Completed' });
+  } catch (error) {
+    console.error('[M-PESA C2B CONFIRMATION]', error instanceof Error ? error.message : 'Unknown error');
+    // Always acknowledge Daraja so it does not retry indefinitely; unmatched
+    // payments are recorded in the finance audit log for reconciliation.
+    res.status(200).json({ ResultCode: 0, ResultDesc: 'Callback received' });
+  }
+});
+
+function verifyProviderCallbackSignature(req: Request): boolean {
+  const secret = process.env.CARD_GATEWAY_SECRET?.trim() || process.env.MPESA_CALLBACK_SECRET?.trim();
+  if (!secret) return false;
+  const signature = String(req.headers['x-webhook-signature'] ?? '').trim();
+  if (!signature) return false;
+  const expected = crypto.createHmac('sha256', secret).update(JSON.stringify(req.body ?? {})).digest('hex');
+  const supplied = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expected);
+  return supplied.length === expectedBuf.length && crypto.timingSafeEqual(supplied, expectedBuf);
+}
+
+function handleProviderCallback(req: Request, res: Response) {
+  if (!process.env.CARD_GATEWAY_SECRET?.trim() && !process.env.MPESA_CALLBACK_SECRET?.trim()) {
+    res.status(503).json({ success: false, error: 'Payment callback signing secret is not configured.' });
+    return;
+  }
+  if (!verifyProviderCallbackSignature(req) && !isMpesaCallbackAuthorised(req.query.token)) {
+    res.status(403).json({ success: false, error: 'Invalid callback signature.' });
+    return;
+  }
+  try {
+    const result = paymentMethodsService.processProviderCallback({
+      providerReference: String(req.body?.providerReference ?? req.body?.reference ?? req.body?.checkout_id ?? ''),
+      status: String(req.body?.status ?? ''),
+      providerTransactionId: req.body?.providerTransactionId ? String(req.body.providerTransactionId) : undefined,
+      receiptNumber: req.body?.receipt ? String(req.body.receipt) : req.body?.receiptNumber ? String(req.body.receiptNumber) : undefined,
+    });
+    res.status(200).json({ success: true, data: { status: result.payment.status } });
+  } catch (error) {
+    const status = error instanceof FinanceHttpError ? error.statusCode : 500;
+    res.status(status).json({ success: false, error: error instanceof Error ? error.message : 'Callback processing failed.' });
+  }
+}
+
+mpesaWebhookRoutes.post('/card/callback', handleProviderCallback);
+mpesaWebhookRoutes.post('/airtel/callback', handleProviderCallback);
 
 // ============================================================================
 // STAFF FINANCE OFFICER ROUTES (/api/finance)

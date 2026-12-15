@@ -50,6 +50,47 @@ function createId(prefix: string): string {
   return `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
 
+interface ParsedDarajaC2b {
+  transId: string;
+  amount: number;
+  phoneNumber: string;
+  billRefNumber: string;
+  transTime: string | null;
+  businessShortCode: string;
+}
+
+function parseDarajaC2bPayload(body: unknown): ParsedDarajaC2b {
+  const raw = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const str = (key: string) => (raw[key] === undefined || raw[key] === null ? '' : String(raw[key]).trim());
+  return {
+    transId: str('TransID').toUpperCase(),
+    amount: Number(raw.TransAmount ?? 0),
+    phoneNumber: str('MSISDN'),
+    billRefNumber: str('BillRefNumber'),
+    transTime: str('TransTime') || null,
+    businessShortCode: str('BusinessShortCode'),
+  };
+}
+
+function findFeeAccountByReference(reference: string): FinanceStudentAccountRecord | null {
+  const db = getDb();
+  const normalized = reference.replace(/\s+/g, '').toUpperCase();
+  if (!normalized) return null;
+  const byFinanceAccount = db.financeStudentAccounts.find(
+    (a) => a.studentRegNo.replace(/\s+/g, '').toUpperCase() === normalized
+  );
+  if (byFinanceAccount) return byFinanceAccount;
+  const student = db.studentAccounts.find(
+    (s) => s.admissionNumber.replace(/\s+/g, '').toUpperCase() === normalized
+  );
+  if (!student) return null;
+  return (
+    db.financeStudentAccounts.find(
+      (a) => a.studentId === student.id || a.studentRegNo.toUpperCase() === student.admissionNumber.toUpperCase()
+    ) ?? null
+  );
+}
+
 function appendFinanceAudit(
   db: PortalDatabase,
   actor: { id: string; name: string; role: string },

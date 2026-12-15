@@ -322,6 +322,60 @@ export const paymentMethodsService = {
     };
   },
 
+  /**
+   * Settles a hosted-provider payment (CARD / AIRTEL_MONEY) from its webhook
+   * callback. Idempotent: an already-confirmed payment returns its receipt.
+   */
+  processProviderCallback(input: {
+    providerReference: string;
+    status: 'paid' | 'failed' | string;
+    providerTransactionId?: string;
+    receiptNumber?: string;
+  }): { payment: FinancePaymentRecord; receipt?: FinanceReceiptRecord; alreadyProcessed?: boolean } {
+    const db = getDb();
+    if (!Array.isArray(db.externalPaymentRecords)) db.externalPaymentRecords = [];
+    const external = db.externalPaymentRecords.find(
+      (item) => item.providerReference.toUpperCase() === input.providerReference.toUpperCase()
+    );
+    if (!external) {
+      throw new FinanceHttpError(404, 'External payment not found for callback reference.');
+    }
+    const payment = db.financePayments.find((item) => item.id === external.paymentId);
+    if (!payment) {
+      throw new FinanceHttpError(404, 'Linked fee payment record not found.');
+    }
+    const systemActor: FinanceActor = { id: 'system-provider-callback', name: 'Payment Provider Callback', role: 'SYSTEM' };
+    if (payment.status === 'CONFIRMED') {
+      const receipt = db.financeReceipts.find((r) => r.paymentId === payment.id);
+      return { payment, receipt, alreadyProcessed: true };
+    }
+    const now = new Date().toISOString();
+    const paid = String(input.status).toLowerCase() === 'paid';
+    if (!paid) {
+      payment.status = 'FAILED';
+      payment.failureReason = `Provider callback reported status ${input.status}.`;
+      payment.updatedAt = now;
+      external.providerStatus = 'FAILED';
+      external.verifiedAt = now;
+      external.providerTransactionId = input.providerTransactionId ?? external.providerTransactionId;
+      audit(db, systemActor, `${payment.method}_CALLBACK_FAILED`, `Callback ${input.providerReference}: ${payment.failureReason}`, payment.studentRegNo);
+      saveDb(db);
+      return { payment };
+    }
+    if (payment.status !== 'PENDING') {
+      throw new FinanceHttpError(409, `Payment cannot be settled from ${payment.status}.`);
+    }
+    const receiptRef = input.receiptNumber || input.providerTransactionId || input.providerReference;
+    external.providerStatus = 'VERIFIED';
+    external.verifiedAt = now;
+    external.verifiedBy = systemActor.id;
+    external.providerTransactionId = input.providerTransactionId;
+    const receipt = confirmPaymentAndIssueReceipt(db, payment, receiptRef, systemActor);
+    audit(db, systemActor, `${payment.method}_CALLBACK_CONFIRMED`, `Confirmed ${payment.method} payment ${input.providerReference} -> ${receipt.receiptNumber}.`, payment.studentRegNo);
+    saveDb(db);
+    return { payment, receipt };
+  },
+
   verifyManualPayment(input: {
     paymentId: string;
     decision: 'CONFIRM' | 'REJECT';
