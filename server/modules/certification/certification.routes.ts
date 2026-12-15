@@ -1040,7 +1040,7 @@ examAdminRoutes.post('/workspace/questions/:id/review', requireExamBankAccess, (
     if (
       targetStatus === 'APPROVED' &&
       q.authorId === actor.id &&
-      req.staffUser?.role !== 'super_admin'
+      String(req.portalUser?.primaryRole ?? req.staffUser?.role ?? '').toUpperCase() !== 'SUPER_ADMIN'
     ) {
       res.status(403).json({
         success: false,
@@ -1147,7 +1147,10 @@ examAdminRoutes.post('/workspace/assessments/:id/publish', requireExamBankAccess
       res.status(404).json({ success: false, error: 'Assessment not found.' });
       return;
     }
-    if (asm.authorId === actor.id && req.staffUser?.role !== 'super_admin') {
+    if (
+      asm.authorId === actor.id &&
+      String(req.portalUser?.primaryRole ?? req.staffUser?.role ?? '').toUpperCase() !== 'SUPER_ADMIN'
+    ) {
       res.status(403).json({ success: false, error: 'Independent publisher required: author cannot publish their own assessment.' });
       return;
     }
@@ -1541,7 +1544,10 @@ examAdminRoutes.post('/workspace/supplementary/:id/decide', requireExamBankAcces
       res.status(404).json({ success: false, error: 'Board recommendation not found.' });
       return;
     }
-    if (dec.proposedById === actor.id && req.staffUser?.role !== 'super_admin') {
+    if (
+      dec.proposedById === actor.id &&
+      String(req.portalUser?.primaryRole ?? req.staffUser?.role ?? '').toUpperCase() !== 'SUPER_ADMIN'
+    ) {
       res.status(403).json({ success: false, error: 'Independent Board member required: proposer cannot approve own recommendation.' });
       return;
     }

@@ -1591,7 +1591,7 @@ router.get('/registrar/overview', async (req: Request, res: Response) => {
       changeRequests = crRows;
     }
 
-    let certificates: Array<Record<string, unknown>> = [];
+    let certificates: unknown[] = [];
     try {
       certificates = await registrationIssuancesService.list(staff, 'CERT');
     } catch {

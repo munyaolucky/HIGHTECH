@@ -2511,7 +2511,7 @@ export const teachingService = {
     );
 
     const allocations = (db.certificationState?.lecturerAllocations ?? []).filter((a) =>
-      isElevated ? true : a.lecturerId === actor.id || a.lecturerName === profile.fullName
+      isElevated ? true : a.primaryLecturerId === actor.id || a.primaryLecturerName === profile.fullName
     );
     const timetableSlots = db.teachingTimetableSlots.filter((t) =>
       isElevated ? true : t.lecturerId === actor.id
@@ -2521,18 +2521,18 @@ export const teachingService = {
     for (const al of allocations) {
       assignmentMap.set(al.id, {
         id: al.id,
-        lecturerId: al.lecturerId,
-        courseId: al.programmeId || al.classCohortId || al.moduleCode,
-        courseName: al.programmeTitle || al.className || 'Academic Programme',
+        lecturerId: al.primaryLecturerId,
+        courseId: al.classId || al.moduleId || al.moduleCode,
+        courseName: al.className || 'Academic Programme',
         unitId: al.moduleCode,
         unitName: al.moduleTitle,
         classGroupId: al.className || 'Cohort',
-        academicYear: al.academicYear || '2026',
-        semester: al.semesterName || 'Current Term',
+        academicYear: '2026',
+        semester: 'Current Term',
         campusId: 'cmp-main',
         campusName: profile.campus,
         enrolledStudentsCount: 0,
-        active: al.status === 'ACTIVE',
+        active: true,
       });
     }
     for (const sl of timetableSlots) {
@@ -2608,7 +2608,7 @@ export const teachingService = {
             email: st.email,
             phone: st.phoneNumber || '',
             courseName: st.programmeName || 'Unassigned Programme',
-            studyYear: `Year ${st.yearOfStudy || 1}`,
+            studyYear: `Year ${(st as { yearOfStudy?: number | null }).yearOfStudy || 1}`,
             attendancePercentage: pct,
             catAverage: 0,
             status:

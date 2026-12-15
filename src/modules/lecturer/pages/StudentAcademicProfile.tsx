@@ -129,7 +129,7 @@ export default function StudentAcademicProfile({ studentId, onBack }: StudentAca
                 <div key={a.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
                   <div>
                     <strong className="text-slate-900 block">{a.title}</strong>
-                    <span className="text-slate-500">{a.unitCode} · {a.dueDate}</span>
+                    <span className="text-slate-500">{a.unitCode} · {a.availableUntil || a.createdAt.slice(0, 10)}</span>
                   </div>
                   <div className="text-right">
                     <span className="font-mono font-bold text-blue-900 text-sm">{a.totalMarks} marks</span>
