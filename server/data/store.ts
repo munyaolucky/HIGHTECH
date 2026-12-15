@@ -998,6 +998,16 @@ export interface AcademicCatalogueStateRecord {
   seededFromStore: boolean;
 }
 
+export interface CollegeCelebrationStateRecord {
+  events: Array<Record<string, unknown>>;
+  publications: Array<Record<string, unknown>>;
+  greetings: Array<Record<string, unknown>>;
+  motivations: Array<Record<string, unknown>>;
+  preferences: Record<string, Record<string, unknown>>;
+  auditLogs: Array<Record<string, unknown>>;
+  seededYear: number | null;
+}
+
 export interface BackupRunRecord {
   id: string;
   kind: 'POSTGRES' | 'JSON_STORE';
@@ -1153,6 +1163,7 @@ export interface PortalDatabase {
   lecturerStudioState?: LecturerStudioStateRecord;
   assessmentModuleState?: AssessmentModuleStateRecord;
   academicCatalogueState?: AcademicCatalogueStateRecord;
+  collegeCelebrationState?: CollegeCelebrationStateRecord;
   backupRuns?: BackupRunRecord[];
 }
 

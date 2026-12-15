@@ -67,6 +67,9 @@ export function resolveModuleActor(req: Request): ModuleActor {
       'learning.virtual_class.view', 'learning.virtual_class.create',
       'learning.physical_class.view', 'learning.physical_class.create',
       'learning.attendance.record', 'learning.assignment.create',
+      'events.view', 'events.create', 'events.update', 'events.delete', 'events.approve',
+      'events.publish', 'events.manage_themes', 'events.manage_greetings',
+      'events.manage_motivation', 'events.manage_preferences', 'events.manage_animations',
     ]) permissions.add(p);
   }
   if (role === 'HOD' || role === 'DEPARTMENT_ADMIN') {
@@ -100,6 +103,7 @@ export function resolveModuleActor(req: Request): ModuleActor {
       'attendance.view.own', 'attendance.correction.submit', 'attendance.leave.submit',
       'learning.course.view', 'learning.lesson.view', 'learning.material.view',
       'learning.virtual_class.view', 'learning.physical_class.view',
+      'events.view', 'events.manage_preferences',
     ]) permissions.add(p);
   }
   return {
