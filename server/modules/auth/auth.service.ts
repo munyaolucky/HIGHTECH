@@ -32,6 +32,7 @@ import {
 } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { sendEmail } from '../../lib/mailer.ts';
+import { isCleanNoDemoRuntime, readBootstrapAdmin, stripDemoOperationalData } from '../../lib/productionDataPolicy.ts';
 import {
   TRUSTED_DEVICE_COOKIE_NAME,
   clearSessionCookie,
@@ -795,6 +796,8 @@ export const authService = {
         deviceLabel,
       });
       await logLoginEvent({
+        actorUid: null,
+        email: identifier,
         outcome: 'FAILED',
         authMethod: 'PASSWORD',
         ipAddress,
@@ -1221,6 +1224,27 @@ export const authService = {
         eventType: 'PASSWORD_RECOVERY_COMPLETED',
         detail: 'Password updated via single-use recovery token and all existing sessions revoked.',
         req,
+      });
+
+      await logSessionEvent({
+        userId: userRow.id,
+        actorUid: userRow.uid,
+        email: userRow.email,
+        eventType: 'SESSION_REVOKED',
+        description: 'All active sessions revoked after password recovery.',
+        ipAddress: req.ip || '127.0.0.1',
+        userAgent: String(req.headers['user-agent'] || ''),
+      });
+
+      await logPasswordEvent({
+        userId: userRow.id,
+        actorUid: userRow.uid,
+        email: userRow.email,
+        eventType: 'PASSWORD_CHANGED',
+        description: 'Password updated via single-use recovery token.',
+        severity: 'INFO',
+        ipAddress: req.ip || '127.0.0.1',
+        userAgent: String(req.headers['user-agent'] || ''),
       });
 
       await createSecurityNotification(

@@ -6,11 +6,11 @@ import type {
 import type {
   EventPermission,
   EventRequest,
-} from "./events.api.types";
+} from "./events.api.types.ts";
 
 import {
   hasEventPermission,
-} from "./events.auth.adapter";
+} from "./events.auth.adapter.ts";
 
 export function requireEventPermission(
   permission: EventPermission,
