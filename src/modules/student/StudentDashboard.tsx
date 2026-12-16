@@ -74,6 +74,13 @@ import CollegeConnectPortal from '../communications/CollegeConnectPortal';
 import SecureExamPage from './exams/secure/SecureExamPage';
 import { startServerSecureExamSession } from './exams/secure/secureExamData';
 import type { ExamSession } from './exams/secure/examTypes';
+import {
+  DailyMotivation,
+  EventBanner,
+  EventCountdown,
+  EventNotification,
+  FestiveLogo,
+} from '../college-events';
 
 interface StudentTaskSummaryItem {
   id: string;
@@ -380,6 +387,9 @@ const SEARCH_DIRECTORY: { label: string; keywords: string; section: StudentPorta
   { label: 'Appeals & Remarking Requests', keywords: 'appeal remarking grade correction attendance missed exam fee waiver', section: 'exams-appeals' },
   { label: 'Certificates & Academic Progress', keywords: 'certificates progress credits gpa standing cdacc knec', section: 'exams-progress' },
   { label: 'Certification Hub, Exam Credits & QR Certificates', keywords: 'certification hub icdl modules exam credits wallet ledger qr certificates', section: 'certification-hub' },
+  { label: 'Graduation Hub, Eligibility & Clearance', keywords: 'graduation convocation ceremony countdown rsvp gown clearance eligibility', section: 'graduation' },
+  { label: 'My Digital Certificates & Downloads', keywords: 'digital certificates diploma award pdf qr verify correction', section: 'certificates' },
+  { label: 'My Academic Transcripts (Interim & Final)', keywords: 'academic transcript gpa official statement interim final pdf', section: 'transcripts' },
   { label: 'Fees & Payments Overview', keywords: 'fees overview balance progress instalment', section: 'fees-overview' },
   { label: 'Fee Statement & Ledger Export', keywords: 'fee statement charges credits balance csv', section: 'fees-statement' },
   { label: 'Pay Fees (M-Pesa STK & Bank Deposit)', keywords: 'pay fees mpesa stk push paybill bank deposit', section: 'fees-pay' },
@@ -535,8 +545,17 @@ export default function StudentDashboard({
     if (category === 'SECURITY') {
       return 'settings';
     }
-    if (t.includes('event') || t.includes('ticket') || t.includes('certificate')) {
+    if (t.includes('graduation') || t.includes('convocation') || category === 'GRADUATION') {
+      return 'graduation';
+    }
+    if (t.includes('transcript')) {
+      return 'transcripts';
+    }
+    if (t.includes('event') || t.includes('ticket')) {
       return 'events';
+    }
+    if (t.includes('certificate')) {
+      return 'certificates';
     }
     if (t.includes('exam') || t.includes('cat') || t.includes('practical')) {
       return 'examinations';
@@ -709,9 +728,7 @@ export default function StudentDashboard({
             onClick={() => navigate('dashboard')}
             className="flex items-center gap-2.5 text-left"
           >
-            <div className="w-9 h-9 rounded-lg bg-[#102D50] text-[#F5EBDD] border-b-2 border-[#B83232] flex items-center justify-center shrink-0 font-extrabold text-sm">
-              H
-            </div>
+            <FestiveLogo variant="sidebar" size="sm" />
             <div className="min-w-0">
               <h1 className="text-sm sm:text-base font-bold text-[#102D50] dark:text-white tracking-tight truncate">
                 HI-TECH COLLEGE
@@ -1084,6 +1101,8 @@ export default function StudentDashboard({
               )
             ) : (
               <>
+                <EventBanner surface="student" onOpenCalendar={() => navigate('calendar')} />
+
                 {/* CAMPUS HERO BANNER */}
                 <section className="portal-panel relative min-h-[250px] rounded-2xl overflow-hidden text-white flex items-center bg-[#0a3671]">
                   <img
@@ -1128,6 +1147,8 @@ export default function StudentDashboard({
                     <ShieldCheck size={15} /> Student Portal · {profile.status}
                   </div>
                 </section>
+
+                <DailyMotivation />
 
                 {/* MOBILE-FIRST COMPANION TRACKER RINGS & QUICK HUB (<1024px) */}
                 <section aria-label="Mobile companion summary" className="lg:hidden space-y-3">
@@ -1882,6 +1903,9 @@ export default function StudentDashboard({
                     </section>
                   </div>
                 </div>
+
+                <EventCountdown surface="student" limit={4} />
+                <EventNotification />
               </>
             )}
 

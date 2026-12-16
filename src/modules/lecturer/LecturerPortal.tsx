@@ -33,6 +33,7 @@ import { PortalConfirmDialog } from "../../components/ui/PortalUI";
 import StaffEventFeedPane from "../../components/StaffEventFeedPane";
 import StaffIdentityDrawer from "../../components/StaffIdentityDrawer";
 import { institutionalEventBus } from "../../services/institutionalEventBus";
+import { EventBanner, FestiveLogo } from "../college-events";
 
 import "./lecturer.css";
 
@@ -237,7 +238,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
       {/* SIDEBAR */}
       <aside className={`lecturer-sidebar ${mobileMenuOpen ? "open" : ""}`}>
         <div className="lecturer-brand">
-          <div className="brand-logo">HCA</div>
+          <FestiveLogo variant="sidebar" size="sm" />
           <div className="min-w-0 flex-1">
             <strong>HI-TECH COLLEGE</strong>
             <small>Lecturer &amp; Trainer Portal</small>
@@ -734,6 +735,8 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
             )}
           </div>
         )}
+
+        <EventBanner surface="staff" />
 
         {/* ROUTED CONTENT VIEW */}
         <div className="lecturer-content">

@@ -57,6 +57,25 @@ import {
   type StudentPortalSection,
 } from "./services/studentPortalService";
 import { PortalRole } from "./types";
+import {
+  CelebrationEffects,
+  CollegeEventProvider,
+  EventLoadingScreen,
+  WelcomeWindow,
+  type PortalSurface,
+} from "./modules/college-events";
+import { PublicCredentialVerifyPage } from "./modules/certification/certificates/PublicCredentialVerifyPage";
+
+function CollegeEventGlobalOverlays() {
+  const { isAuthenticated } = useAuth();
+  return (
+    <>
+      <CelebrationEffects />
+      <EventLoadingScreen />
+      {isAuthenticated && <WelcomeWindow />}
+    </>
+  );
+}
 
 const WEBSITE_PAGES = new Set([
   "home",
@@ -137,7 +156,8 @@ interface RouteState {
     | "portal-redirect"
     | "role-dashboard"
     | "security"
-    | "sis-detail";
+    | "sis-detail"
+    | "verify-credential";
   role: PortalRole;
   websitePage: string;
   websiteSlug?: string;
@@ -149,6 +169,43 @@ interface RouteState {
   activationToken?: string;
   resetToken?: string;
   sisStudentId?: string;
+  verifyKind?: "certificate" | "transcript";
+  verifyToken?: string;
+}
+
+function safeDecodeSegment(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  try {
+    return decodeURIComponent(raw).trim() || undefined;
+  } catch {
+    return raw.trim() || undefined;
+  }
+}
+
+function matchVerifyCredentialPath(
+  pathname: string,
+  queryToken?: string | null
+): { kind: "certificate" | "transcript"; token?: string; canonicalUrl: string } | null {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  if (clean === "/verify-certificate" || clean.startsWith("/verify-certificate/")) {
+    const seg = clean.slice("/verify-certificate".length).replace(/^\/+/, "").split("/")[0];
+    const token = safeDecodeSegment(seg) ?? safeDecodeSegment(queryToken);
+    return {
+      kind: "certificate",
+      token,
+      canonicalUrl: token ? `/verify-certificate/${encodeURIComponent(token)}` : "/verify-certificate",
+    };
+  }
+  if (clean === "/verify-transcript" || clean.startsWith("/verify-transcript/")) {
+    const seg = clean.slice("/verify-transcript".length).replace(/^\/+/, "").split("/")[0];
+    const token = safeDecodeSegment(seg) ?? safeDecodeSegment(queryToken);
+    return {
+      kind: "transcript",
+      token,
+      canonicalUrl: token ? `/verify-transcript/${encodeURIComponent(token)}` : "/verify-transcript",
+    };
+  }
+  return null;
 }
 
 function parseLocationToRoute(): RouteState {
@@ -164,6 +221,19 @@ function parseLocationToRoute(): RouteState {
 
   const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
   const params = new URLSearchParams(window.location.search);
+
+  const verifyMatch = matchVerifyCredentialPath(pathname, params.get("token"));
+  if (verifyMatch) {
+    return {
+      mode: "verify-credential",
+      role: "website",
+      websitePage: "home",
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+      verifyKind: verifyMatch.kind,
+      verifyToken: verifyMatch.token,
+    };
+  }
 
   if (pathname === "/activate-account" || pathname === "/activate") {
     return {
@@ -618,6 +688,19 @@ export default function App() {
         navigateToWebsite("home", false);
         return;
       }
+      const verifyTarget = matchVerifyCredentialPath(target);
+      if (verifyTarget) {
+        pushUrl(verifyTarget.canonicalUrl, {
+          mode: "verify-credential",
+          role: "website",
+          websitePage: "home",
+          staffInitialPath: "/staff/dashboard",
+          openLoginModal: false,
+          verifyKind: verifyTarget.kind,
+          verifyToken: verifyTarget.token,
+        });
+        return;
+      }
       if (target === "student-login" || target === "/portal/student/login") {
         pushUrl("/portal/student/login", {
           mode: "student-login",
@@ -823,11 +906,21 @@ export default function App() {
     }
   };
 
+  const activeSurface: PortalSurface =
+    route.mode === "portal"
+      ? route.role === "student"
+        ? route.studentInitialSection === "mobile-companion"
+          ? "mobile"
+          : "student"
+        : "staff"
+      : "website";
+
   return (
     <AppErrorBoundary>
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
+          <CollegeEventProvider surface={activeSurface}>
           <PortalShellProvider
             currentRole={route.role}
             onRoleChange={(role) => {
@@ -840,9 +933,17 @@ export default function App() {
           >
             <div className="min-h-screen bg-[#F4F7FB] dark:bg-[#0b1424] text-[#102D50] dark:text-slate-100 flex flex-col font-sans transition-colors">
             <ScrollProgressBar />
+            <CollegeEventGlobalOverlays />
 
             <div className="flex-1">
-              {route.mode === "activate" ? (
+              {route.mode === "verify-credential" ? (
+                <PublicCredentialVerifyPage
+                  kind={route.verifyKind ?? "certificate"}
+                  initialToken={route.verifyToken ?? ""}
+                  onBack={() => navigateToWebsite("home", false)}
+                  onOpenLegacyVerify={() => navigateToWebsite("verify", false)}
+                />
+              ) : route.mode === "activate" ? (
                 <ActivateAccountPage
                   initialToken={route.activationToken}
                   onNavigateToLogin={() => navigateToPortal("portal-login")}
@@ -1024,6 +1125,19 @@ export default function App() {
                   onSwitchPortal={(role) => navigateToPortal(role)}
                   onOpenActivationPage={(token) => navigateToActivation(token)}
                   onOpenPublicPreview={(publicPath) => {
+                    const verifyPreview = matchVerifyCredentialPath(publicPath);
+                    if (verifyPreview) {
+                      pushUrl(verifyPreview.canonicalUrl, {
+                        mode: "verify-credential",
+                        role: "website",
+                        websitePage: "home",
+                        staffInitialPath: "/staff/dashboard",
+                        openLoginModal: false,
+                        verifyKind: verifyPreview.kind,
+                        verifyToken: verifyPreview.token,
+                      });
+                      return;
+                    }
                     if (publicPath === "/events/calendar") {
                       pushUrl(publicPath, {
                         mode: "website",
@@ -1122,6 +1236,7 @@ export default function App() {
               navigateToWebsite={navigateToWebsite}
             />
           </PortalShellProvider>
+          </CollegeEventProvider>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Clock,
   Command,
-  GraduationCap,
   Home,
   LogOut,
   Menu,
@@ -21,6 +20,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
+import { FestiveLogo } from '../modules/college-events';
 import CommandPaletteModal, { type CommandPaletteItem } from './CommandPaletteModal';
 import ScrollView from './ScrollView';
 import StaffEventFeedPane from './StaffEventFeedPane';
@@ -286,9 +286,7 @@ export default function UserPortalShell({
             onClick={openOverview}
             className="flex items-center gap-3 text-left min-w-0"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#eef4fd] dark:bg-slate-800 text-[#092c60] dark:text-blue-300 flex items-center justify-center shrink-0">
-              <GraduationCap size={22} />
-            </div>
+            <FestiveLogo variant="sidebar" size="sm" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-sm sm:text-base font-extrabold text-[#092c60] dark:text-white tracking-tight truncate">
                 <span className="truncate">{config.portalTitle}</span>

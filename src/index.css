@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@import "./modules/college-events/styles/celebrations.css";
+@import "./modules/college-events/styles/christmas.css";
+@import "./modules/college-events/styles/welcome.css";
+@import "./modules/college-events/graduation/graduation.css";
 
 :root {
   color-scheme: light;

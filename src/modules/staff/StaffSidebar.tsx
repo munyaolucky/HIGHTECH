@@ -83,6 +83,7 @@ import {
   type ResolvedNavGroup,
 } from '../../config/navigationTree';
 import { type StaffRole } from '../../config/staff-navigation';
+import { FestiveLogo } from '../college-events';
 
 const iconMap: Record<string, ElementType> = {
   LayoutDashboard,
@@ -425,9 +426,7 @@ export default function StaffSidebar({
         <div className="flex h-16 items-center justify-between border-b-2 border-[#B83232] px-4 shrink-0">
           {!collapsed ? (
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5EBDD] text-sm font-black text-[#102D50]">
-                H
-              </div>
+              <FestiveLogo variant="sidebar" size="sm" />
               <div className="min-w-0">
                 <div className="text-sm font-extrabold tracking-tight text-white truncate">
                   HI-TECH COLLEGE
@@ -438,8 +437,8 @@ export default function StaffSidebar({
               </div>
             </div>
           ) : (
-            <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5EBDD] text-xs font-black text-[#102D50]">
-              H
+            <div className="mx-auto">
+              <FestiveLogo variant="sidebar" size="sm" />
             </div>
           )}
           <button

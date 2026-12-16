@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { PortalNavGroup, filterNavByPermissions } from '../config/portal-ui-navigation';
+import { FestiveLogo } from '../modules/college-events';
 
 export interface PortalShellProps {
   brandTitle?: string;
@@ -72,9 +73,7 @@ export function PortalShell({
         aria-label="Primary navigation"
       >
         <div className="portal-sidebar__brand">
-          <span className="portal-sidebar__brand-mark" aria-hidden="true">
-            HT
-          </span>
+          <FestiveLogo variant="sidebar" size="sm" />
           {!sidebarCollapsed && (
             <div className="min-w-0 flex-1">
               <div className="portal-sidebar__brand-title truncate">{brandTitle}</div>

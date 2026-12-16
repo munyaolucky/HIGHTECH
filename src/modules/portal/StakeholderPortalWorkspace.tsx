@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { PortalCapabilities } from './CollegeRoleDashboard';
 import LearningCommunicationHub from '../learning-communication/LearningCommunicationHub';
+import { DailyMotivation, EventBanner, EventNotification } from '../college-events';
 
 export type StakeholderPortalRole = 'parent' | 'alumni' | 'employer' | 'contractor' | 'partner';
 
@@ -278,6 +279,10 @@ export default function StakeholderPortalWorkspace({
             </button>
           </div>
         </header>
+
+        <EventBanner surface="website" />
+        <DailyMotivation />
+        <EventNotification />
 
         {banner && (
           <div

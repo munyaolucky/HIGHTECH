@@ -94,6 +94,19 @@ import supportRoutes from './server/modules/support/support.routes.ts';
 import operationsRoutes from './server/modules/operations/operations.routes.ts';
 import workflowRoutes from './server/modules/workflows/workflow.routes.ts';
 import { startWorkflowScheduler } from './server/modules/workflows/workflow.scheduler.ts';
+import {
+  collegeEventsRouter,
+  eventApiErrorHandler,
+  startCollegeEventsScheduler,
+} from './server/modules/college-events/index.ts';
+import {
+  certificatesRouter,
+  publicCertificatesRouter,
+} from './server/modules/certificates/certificate.routes.ts';
+import {
+  publicTranscriptsRouter,
+  transcriptsRouter,
+} from './server/modules/transcripts/transcript.routes.ts';
 import { checkProductionConfig, publicErrorMessage, resolveTrustProxy, securityHeaders } from './server/lib/productionGuards.ts';
 import { saveDb, getDb } from './server/data/store.ts';
 
@@ -188,9 +201,14 @@ async function startServer() {
   // Backend API Modules
   app.use('/api/public/events', publicEventsRoutes);
   app.use('/api/public/chatbot', publicChatbotRoutes);
+  app.use('/api/public/certificates', publicCertificatesRouter);
+  app.use('/api/public/transcripts', publicTranscriptsRouter);
   app.use('/api/public', publicWebsiteRoutes);
   app.use('/api/website', websiteCmsRoutes);
   app.use('/api/events', staffEventsRoutes);
+  app.use('/api/college-events', collegeEventsRouter);
+  app.use('/api/certificates', certificatesRouter);
+  app.use('/api/academics/transcripts', transcriptsRouter);
   app.use('/api/admissions', admissionsRoutes);
   app.use('/api/executive', executiveRoutes);
   app.use('/api/auth', authRoutes);
@@ -264,6 +282,7 @@ async function startServer() {
   });
 
   // Structured API error handler
+  app.use('/api', eventApiErrorHandler);
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     console.error('Unhandled API error:', err);
     if (res.headersSent) return;
@@ -300,6 +319,7 @@ async function startServer() {
 
   taskBackgroundJobsService.startTaskBackgroundJobs();
   startWorkflowScheduler();
+  startCollegeEventsScheduler();
 
   attachExamMessagingWebSocket(server);
   attachCollegeConnectWebSocket(server);

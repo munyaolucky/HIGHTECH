@@ -3570,5 +3570,249 @@ export const learningCommunicationAuditLogs = pgTable(
   (table) => [index('lc_audit_module_idx').on(table.module, table.createdAt)]
 );
 
+// ============================================================================
+// HI-TECH COLLEGE EVENTS, CELEBRATIONS, DYNAMIC BRANDING & WELCOME SYSTEM
+// ============================================================================
+
+export const collegeCelebrations = pgTable(
+  'college_celebrations',
+  {
+    id: text('id').primaryKey(),
+    slug: text('slug').notNull().unique(),
+    title: text('title').notNull(),
+    description: text('description'),
+    category: text('category').notNull(),
+    dateRule: text('date_rule').notNull().default('FIXED'),
+    startDate: text('start_date').notNull(),
+    endDate: text('end_date').notNull(),
+    startTime: text('start_time'),
+    endTime: text('end_time'),
+    timezone: text('timezone').notNull().default('Africa/Nairobi'),
+    annual: boolean('annual').notNull().default(false),
+    priority: integer('priority').notNull().default(50),
+    status: text('status').notNull().default('DRAFT'),
+    visibility: text('visibility').notNull().default('PUBLIC'),
+    showOnWebsite: boolean('show_on_website').notNull().default(true),
+    showOnStudentPortal: boolean('show_on_student_portal').notNull().default(true),
+    showOnStaffPortal: boolean('show_on_staff_portal').notNull().default(true),
+    showOnMobile: boolean('show_on_mobile').notNull().default(true),
+    showWelcome: boolean('show_welcome').notNull().default(true),
+    showLoadingScreen: boolean('show_loading_screen').notNull().default(true),
+    allowCombinedTheme: boolean('allow_combined_theme').notNull().default(false),
+    audiences: jsonb('audiences').$type<string[]>().notNull().default(['ALL']),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    createdByUid: text('created_by_uid'),
+    approvedByUid: text('approved_by_uid'),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('college_celebrations_status_idx').on(table.status),
+    index('college_celebrations_category_idx').on(table.category),
+    index('college_celebrations_dates_idx').on(table.startDate, table.endDate),
+    index('college_celebrations_priority_idx').on(table.priority),
+  ]
+);
+
+export const celebrationThemes = pgTable(
+  'celebration_themes',
+  {
+    id: text('id').primaryKey(),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => collegeCelebrations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    themeType: text('theme_type').notNull(),
+    primaryColor: text('primary_color').notNull(),
+    secondaryColor: text('secondary_color').notNull(),
+    accentColor: text('accent_color').notNull(),
+    backgroundColor: text('background_color'),
+    textColor: text('text_color'),
+    logoOverlay: text('logo_overlay'),
+    logoAnimation: text('logo_animation'),
+    faviconAsset: text('favicon_asset'),
+    bannerAsset: text('banner_asset'),
+    backgroundAsset: text('background_asset'),
+    loadingAnimation: text('loading_animation'),
+    welcomeAnimation: text('welcome_animation'),
+    animationEnabled: boolean('animation_enabled').notNull().default(true),
+    snowEnabled: boolean('snow_enabled').notNull().default(false),
+    musicEnabled: boolean('music_enabled').notNull().default(false),
+    reducedMotionFallback: boolean('reduced_motion_fallback').notNull().default(true),
+    configuration: jsonb('configuration').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('celebration_themes_event_idx').on(table.eventId),
+    index('celebration_themes_type_idx').on(table.themeType),
+  ]
+);
+
+export const celebrationAssets = pgTable(
+  'celebration_assets',
+  {
+    id: text('id').primaryKey(),
+    eventId: text('event_id').references(() => collegeCelebrations.id, {
+      onDelete: 'cascade',
+    }),
+    themeId: text('theme_id').references(() => celebrationThemes.id, {
+      onDelete: 'cascade',
+    }),
+    name: text('name').notNull(),
+    assetType: text('asset_type').notNull(),
+    storageKey: text('storage_key').notNull(),
+    mimeType: text('mime_type').notNull(),
+    fileSize: integer('file_size').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    checksum: text('checksum'),
+    altText: text('alt_text'),
+    isApproved: boolean('is_approved').notNull().default(false),
+    uploadedByUid: text('uploaded_by_uid'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('celebration_assets_event_idx').on(table.eventId),
+    index('celebration_assets_theme_idx').on(table.themeId),
+    uniqueIndex('celebration_assets_storage_key_idx').on(table.storageKey),
+  ]
+);
+
+export const welcomeMessages = pgTable(
+  'welcome_messages',
+  {
+    id: text('id').primaryKey(),
+    eventId: text('event_id').references(() => collegeCelebrations.id, {
+      onDelete: 'cascade',
+    }),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    language: text('language').notNull().default('en'),
+    audienceRoles: jsonb('audience_roles').$type<string[]>().notNull().default(['ALL']),
+    greetingType: text('greeting_type').notNull().default('GENERAL'),
+    priority: integer('priority').notNull().default(50),
+    startDate: text('start_date'),
+    endDate: text('end_date'),
+    isActive: boolean('is_active').notNull().default(true),
+    dismissible: boolean('dismissible').notNull().default(true),
+    displayDurationMs: integer('display_duration_ms').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('welcome_messages_event_idx').on(table.eventId),
+    index('welcome_messages_active_idx').on(table.isActive),
+    index('welcome_messages_type_idx').on(table.greetingType),
+  ]
+);
+
+export const motivationMessages = pgTable(
+  'motivation_messages',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    category: text('category').notNull(),
+    audienceRoles: jsonb('audience_roles').$type<string[]>().notNull().default(['ALL']),
+    language: text('language').notNull().default('en'),
+    attribution: text('attribution'),
+    sourceUrl: text('source_url'),
+    eventId: text('event_id').references(() => collegeCelebrations.id, {
+      onDelete: 'set null',
+    }),
+    activeFrom: text('active_from'),
+    activeUntil: text('active_until'),
+    isActive: boolean('is_active').notNull().default(true),
+    displayWeight: integer('display_weight').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('motivation_messages_category_idx').on(table.category),
+    index('motivation_messages_active_idx').on(table.isActive),
+  ]
+);
+
+export const userCelebrationPreferences = pgTable('user_celebration_preferences', {
+  id: text('id').primaryKey(),
+  userUid: text('user_uid')
+    .notNull()
+    .unique(),
+  showWelcome: boolean('show_welcome').notNull().default(true),
+  showCelebrations: boolean('show_celebrations').notNull().default(true),
+  showAnimations: boolean('show_animations').notNull().default(true),
+  showMotivation: boolean('show_motivation').notNull().default(true),
+  showBirthdayGreetings: boolean('show_birthday_greetings').notNull().default(false),
+  reducedMotion: boolean('reduced_motion').notNull().default(false),
+  soundEnabled: boolean('sound_enabled').notNull().default(false),
+  preferredLanguage: text('preferred_language').notNull().default('en'),
+  lastWelcomeAt: timestamp('last_welcome_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const celebrationPublications = pgTable(
+  'celebration_publications',
+  {
+    id: text('id').primaryKey(),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => collegeCelebrations.id, { onDelete: 'cascade' }),
+    action: text('action').notNull(),
+    previousStatus: text('previous_status'),
+    newStatus: text('new_status'),
+    actorUid: text('actor_uid'),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('celebration_publications_event_idx').on(table.eventId),
+    index('celebration_publications_actor_idx').on(table.actorUid),
+  ]
+);
+
+export const celebrationAuditLogs = pgTable(
+  'celebration_audit_logs',
+  {
+    id: text('id').primaryKey(),
+    actorUid: text('actor_uid'),
+    eventId: text('event_id'),
+    action: text('action').notNull(),
+    resourceType: text('resource_type').notNull(),
+    resourceId: text('resource_id'),
+    beforeState: jsonb('before_state'),
+    afterState: jsonb('after_state'),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    correlationId: text('correlation_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('celebration_audit_actor_idx').on(table.actorUid),
+    index('celebration_audit_event_idx').on(table.eventId),
+    index('celebration_audit_created_idx').on(table.createdAt),
+  ]
+);
+
+export const collegeCelebrationsRelations = relations(collegeCelebrations, ({ many }) => ({
+  themes: many(celebrationThemes),
+  assets: many(celebrationAssets),
+  welcomeMessages: many(welcomeMessages),
+  motivationMessages: many(motivationMessages),
+  publications: many(celebrationPublications),
+}));
+
+export const celebrationThemesRelations = relations(celebrationThemes, ({ one, many }) => ({
+  event: one(collegeCelebrations, {
+    fields: [celebrationThemes.eventId],
+    references: [collegeCelebrations.id],
+  }),
+  assets: many(celebrationAssets),
+}));
+
+export * from './graduationCertificationSchema';
+
+
 
 

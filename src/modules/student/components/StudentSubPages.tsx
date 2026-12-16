@@ -91,6 +91,9 @@ import StudentAcademicExtras from './StudentAcademicExtras';
 import StudentDmsWorkspace from './StudentDmsWorkspace';
 import StudentEventsPanel from './StudentEventsPanel';
 import LearningCommunicationHub from '../../learning-communication/LearningCommunicationHub';
+import { StudentGraduationPortal } from '../../college-events/graduation/StudentGraduationPortal';
+import { StudentCertificatesPortal } from '../../certification/certificates/StudentCertificatesPortal';
+import { StudentTranscriptsPortal } from '../../academics/transcripts/StudentTranscriptsPortal';
 
 interface StudentSubPagesProps {
   activeSection: StudentPortalSection;
@@ -271,6 +274,18 @@ const SECTION_META: Record<
   Exclude<StudentPortalSection, 'dashboard'>,
   { title: string; subtitle: string }
 > = {
+  graduation: {
+    title: 'Graduation Hub',
+    subtitle: 'Ceremony countdown, academic eligibility, graduand registration, and departmental clearance status',
+  },
+  certificates: {
+    title: 'My Digital Certificates',
+    subtitle: 'Issued official HI-TECH College certificates, PDF downloads, and correction requests',
+  },
+  transcripts: {
+    title: 'My Academic Transcripts',
+    subtitle: 'Request interim or final official transcripts, preview semester records, and download issued PDFs',
+  },
   profile: {
     title: 'My Student Profile',
     subtitle: 'Official student identity record, personal contacts, and Next of Kin details',
@@ -886,6 +901,33 @@ export default function StudentSubPages({
           onNotify={onNotify}
           onLaunchSecureExam={onLaunchSecureExam}
         />
+      </div>
+    );
+  }
+
+  if (activeSection === 'graduation') {
+    return (
+      <div className="space-y-5">
+        {SectionShellHeader()}
+        <StudentGraduationPortal />
+      </div>
+    );
+  }
+
+  if (activeSection === 'certificates') {
+    return (
+      <div className="space-y-5">
+        {SectionShellHeader()}
+        <StudentCertificatesPortal />
+      </div>
+    );
+  }
+
+  if (activeSection === 'transcripts') {
+    return (
+      <div className="space-y-5">
+        {SectionShellHeader()}
+        <StudentTranscriptsPortal />
       </div>
     );
   }

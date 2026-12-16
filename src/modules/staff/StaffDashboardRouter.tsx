@@ -84,6 +84,16 @@ import StudentManagementPage from '../sis/StudentManagementPage';
 import PlatformBaselineWorkspace from '../catalogue/PlatformBaselineWorkspace';
 import WebsiteCmsWorkspace from './website-cms/WebsiteCmsWorkspace';
 import StaffEventsWorkspace, { type StaffEventsSection } from './events/StaffEventsWorkspace';
+import {
+  DailyMotivation,
+  EventBanner,
+  EventCountdown,
+  EventManagementPage,
+  EventNotification,
+} from '../college-events';
+import { GraduationAdminDashboard } from '../college-events/graduation/GraduationAdminDashboard';
+import { CertificateManagementDesk } from '../certification/certificates/CertificateManagementDesk';
+import { TranscriptManagementDesk } from '../academics/transcripts/TranscriptManagementDesk';
 import HODAttendanceMonitor from './teaching/HODAttendanceMonitor';
 import PrincipalAttendanceOversight from './teaching/PrincipalAttendanceOversight';
 import AdminAttendancePolicyView from './teaching/AdminAttendancePolicyView';
@@ -643,6 +653,62 @@ export default function StaffDashboardRouter({
         onOpenPublicPreview={onOpenPublicPreview}
       />
     );
+  }
+  if (activePath === '/staff/college-events') {
+    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'events.view')) {
+      return (
+        <StaffAccessDeniedView
+          message="Celebrations, Seasonal Branding & Welcome Management requires events.view authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <EventManagementPage />;
+  }
+  if (activePath === '/staff/graduation') {
+    if (
+      isSuperAdmin ||
+      effectiveRole === 'CASHIER' ||
+      !hasStaffPermission(user.permissions, 'graduation.view')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Graduation Management, Clearance & Countdowns requires graduation desk authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <GraduationAdminDashboard />;
+  }
+  if (activePath === '/staff/certificates') {
+    if (
+      isSuperAdmin ||
+      effectiveRole === 'CASHIER' ||
+      !hasStaffPermission(user.permissions, 'certificate.view')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Digital Certificates Desk requires certificate management authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <CertificateManagementDesk />;
+  }
+  if (activePath === '/staff/transcripts') {
+    if (
+      isSuperAdmin ||
+      effectiveRole === 'CASHIER' ||
+      !hasStaffPermission(user.permissions, 'transcript.view')
+    ) {
+      return (
+        <StaffAccessDeniedView
+          message="Academic Transcripts & Grading Schemes Desk requires transcript management authorization."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <TranscriptManagementDesk />;
   }
   if (activePath === '/staff/sis') {
     if (isSuperAdmin || !hasStaffPermission(user.permissions, 'sis.students.read')) {
@@ -1658,9 +1724,19 @@ export default function StaffDashboardRouter({
         }
       />
 
+      <EventBanner
+        surface="staff"
+        onOpenCalendar={() => onNavigate('/staff/college-events')}
+      />
+
+      <DailyMotivation />
+
       {widgetOrder
         .filter((widgetId) => !hiddenSet.has(widgetId))
         .map((widgetId) => widgetRenderers[widgetId])}
+
+      <EventCountdown surface="staff" limit={4} />
+      <EventNotification />
 
       <div className="space-y-3">
         <StaffPermissionNotice

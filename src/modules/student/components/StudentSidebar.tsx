@@ -122,6 +122,24 @@ export const STUDENT_EXAM_SUBMENU_ITEMS: ExamSubmenuItem[] = [
     path: '/portal/student/exams/progress',
     icon: Award,
   },
+  {
+    label: 'Graduation Hub',
+    page: 'graduation',
+    path: '/portal/student/graduation',
+    icon: GraduationCap,
+  },
+  {
+    label: 'My Certificates',
+    page: 'certificates',
+    path: '/portal/student/certificates',
+    icon: Award,
+  },
+  {
+    label: 'My Transcripts',
+    page: 'transcripts',
+    path: '/portal/student/transcripts',
+    icon: FileText,
+  },
 ];
 
 const EXAM_SECTIONS = new Set<StudentPortalSection>([
@@ -137,6 +155,9 @@ const EXAM_SECTIONS = new Set<StudentPortalSection>([
   'exams-appeals',
   'exams-progress',
   'certification-hub',
+  'graduation',
+  'certificates',
+  'transcripts',
   'results',
   'clearance',
   'appeals',

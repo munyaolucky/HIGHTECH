@@ -1,6 +1,5 @@
 import React, { useContext, useState } from "react";
 import {
-  GraduationCap,
   Phone,
   Mail,
   Menu,
@@ -18,6 +17,7 @@ import {
 import { COLLEGE_INFO } from "../../data/college";
 import { AuthContext } from "../../auth/AuthProvider";
 import { getUserDashboardPath } from "../../auth/auth-utils";
+import { FestiveLogo } from "../../modules/college-events";
 
 export interface WebsiteHeaderNavTarget {
   page: string;
@@ -413,9 +413,7 @@ export default function WebsiteHeader({
           onClick={(e) => navigateTarget({ page: "home" }, e)}
           className="flex items-center gap-3 shrink-0 group select-none"
         >
-          <div className="w-10 h-11 rounded-lg bg-gradient-to-br from-[#254878] to-[#10294f] flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
-            <GraduationCap className="w-6 h-6" strokeWidth={2} />
-          </div>
+          <FestiveLogo variant="website" />
           <div className="min-w-[162px]">
             <div className="text-[17px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
               HI-TECH <span className="text-[#e31c32]">COLLEGE</span>

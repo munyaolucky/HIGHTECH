@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import Hero from "../components/Hero";
+import { FeaturedCountdownSection } from "../../modules/college-events/countdown/FeaturedCountdownSection";
 import CourseCard from "../components/CourseCard";
 import ScrollView from "../../components/ScrollView";
 import { COLLEGE_INFO, FAQS_LIST } from "../../data/college";
@@ -42,6 +43,13 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
       <Hero
         onNavigate={onNavigate}
         onOpenPortalModal={onOpenPortalModal}
+      />
+
+      {/* Featured Live Institutional Countdown */}
+      <FeaturedCountdownSection
+        surface="website"
+        onOpenGraduation={() => onNavigate("graduation")}
+        onOpenCalendar={() => onNavigate("events-calendar")}
       />
 
       {/* Special Banner: "How Can Students Get Portal" Quick Explanation */}

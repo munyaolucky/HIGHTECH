@@ -1,0 +1,258 @@
+import { Router, type NextFunction, type Response } from 'express';
+import { TRANSCRIPT_PERMISSIONS } from '../../../src/modules/college-events/graduation/graduation.permissions.ts';
+import {
+  createEventRateLimiter,
+  createPublicVerifyRateLimiter,
+  requireAnyPermission,
+  requirePermission,
+} from '../college-events/events.api.permissions.ts';
+import type { EventRequest } from '../college-events/events.api.types.ts';
+import { requireEventUser } from '../college-events/events.auth.adapter.ts';
+import {
+  requireParam,
+  resolvePublicBaseUrl,
+} from '../college-events/portalNotificationBridge.ts';
+import { transcriptService } from './transcript.service.ts';
+
+const router = Router();
+const writeLimiter = createEventRateLimiter(40, 60_000);
+
+// Grading schemes management
+router.get(
+  '/grading-schemes',
+  requireEventUser,
+  async (_req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const data = await transcriptService.listGradingSchemes();
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/grading-schemes',
+  requireEventUser,
+  requirePermission(TRANSCRIPT_PERMISSIONS.MANAGE_GRADING),
+  writeLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const data = await transcriptService.createGradingScheme(
+        (req.body ?? {}) as Record<string, unknown>,
+        req.user!
+      );
+      res.status(201).json({ success: true, data, message: 'Grading scheme created.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.patch(
+  '/grading-schemes/:id',
+  requireEventUser,
+  requirePermission(TRANSCRIPT_PERMISSIONS.MANAGE_GRADING),
+  writeLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const data = await transcriptService.updateGradingScheme(
+        requireParam(req, 'id'),
+        (req.body ?? {}) as Record<string, unknown>
+      );
+      res.json({ success: true, data, message: 'Grading scheme updated.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Student self-service
+router.get('/me', requireEventUser, async (req: EventRequest, res: Response, next: NextFunction) => {
+  try {
+    const data = await transcriptService.listMyTranscripts(req.user!);
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post(
+  '/request',
+  requireEventUser,
+  writeLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const data = await transcriptService.requestTranscript(
+        (req.body ?? {}) as Record<string, unknown>,
+        req.user!
+      );
+      res.status(201).json({ success: true, data, message: 'Transcript request created.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Staff queue & detail
+router.get(
+  '/',
+  requireEventUser,
+  requirePermission(TRANSCRIPT_PERMISSIONS.VIEW),
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+      const data = await transcriptService.listAllTranscripts(status);
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get('/:id', requireEventUser, async (req: EventRequest, res: Response, next: NextFunction) => {
+  try {
+    const data = await transcriptService.getTranscriptDetail(requireParam(req, 'id'), req.user!);
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post(
+  '/:id/prepare',
+  requireEventUser,
+  requireAnyPermission([TRANSCRIPT_PERMISSIONS.PREPARE, TRANSCRIPT_PERMISSIONS.APPROVE]),
+  writeLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const data = await transcriptService.prepareTranscript(
+        requireParam(req, 'id'),
+        (req.body ?? {}) as Record<string, unknown>,
+        req.user!
+      );
+      res.json({ success: true, data, message: 'Transcript prepared and queued for approval.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/:id/approve',
+  requireEventUser,
+  requirePermission(TRANSCRIPT_PERMISSIONS.APPROVE),
+  writeLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const body = (req.body ?? {}) as { reason?: string };
+      const data = await transcriptService.approveTranscript(
+        requireParam(req, 'id'),
+        body.reason,
+        req.user!
+      );
+      res.json({ success: true, data, message: 'Transcript approved.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/:id/issue',
+  requireEventUser,
+  requirePermission(TRANSCRIPT_PERMISSIONS.ISSUE),
+  writeLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const data = await transcriptService.issueTranscript(
+        requireParam(req, 'id'),
+        resolvePublicBaseUrl(req),
+        req.user!
+      );
+      res.json({ success: true, data, message: 'Transcript officially issued.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/:id/revoke',
+  requireEventUser,
+  requirePermission(TRANSCRIPT_PERMISSIONS.REVOKE),
+  writeLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const body = (req.body ?? {}) as { reason?: string };
+      const data = await transcriptService.revokeTranscript(
+        requireParam(req, 'id'),
+        body.reason ?? '',
+        req.user!
+      );
+      res.json({ success: true, data, message: 'Transcript revoked.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/:id/correction',
+  requireEventUser,
+  writeLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const body = (req.body ?? {}) as { note?: string; reason?: string };
+      const data = await transcriptService.requestCorrection(
+        requireParam(req, 'id'),
+        body.note ?? body.reason ?? '',
+        req.user!
+      );
+      res.json({ success: true, data, message: 'Correction request recorded.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get(
+  '/:id/download',
+  requireEventUser,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const { buffer, filename } = await transcriptService.readTranscriptPdf(
+        requireParam(req, 'id'),
+        req.user!
+      );
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.send(buffer);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Public rate-limited verification endpoint (NO marks, NO GPA, NO PII)
+const publicRouter = Router();
+const verifyLimiter = createPublicVerifyRateLimiter('public-transcript-verify', 40, 60_000);
+
+publicRouter.get(
+  '/verify/:token',
+  verifyLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const data = await transcriptService.verifyPublicToken(requireParam(req, 'token'));
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+export const transcriptsRouter = router;
+export const publicTranscriptsRouter = publicRouter;

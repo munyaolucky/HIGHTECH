@@ -1,0 +1,278 @@
+/* ==========================================================================
+   HI-TECH COLLEGE EVENTS & CELEBRATIONS SYSTEM
+   Pure CSS compositor animations + dynamic CSS custom properties (--ce-*)
+   Zero inline JSX styles required. WCAG prefers-reduced-motion compliant.
+   ========================================================================== */
+
+:root {
+  --ce-primary: #102d50;
+  --ce-secondary: #1769aa;
+  --ce-accent: #e8b44a;
+  --ce-bg: #f4f7fb;
+  --ce-text: #0f172a;
+}
+
+.dark {
+  --ce-bg: #0b1424;
+  --ce-text: #f1f5f9;
+}
+
+/* Celebration Banner Bar */
+.ce-banner {
+  position: relative;
+  border-bottom: 1px solid color-mix(in srgb, var(--ce-accent) 30%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ce-primary) 95%, #000 5%),
+    color-mix(in srgb, var(--ce-secondary) 92%, #000 8%)
+  );
+  color: #ffffff;
+}
+
+.ce-banner__accent-strip {
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--ce-accent), #ffffff80, var(--ce-accent));
+}
+
+.ce-banner__badge {
+  background-color: color-mix(in srgb, var(--ce-accent) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ce-accent) 55%, transparent);
+  color: #fef3c7;
+}
+
+.ce-banner__chip {
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+
+.ce-accent-text {
+  color: var(--ce-accent);
+}
+
+.ce-primary-surface {
+  background-color: var(--ce-primary);
+  color: #ffffff;
+}
+
+.ce-accent-border {
+  border-color: color-mix(in srgb, var(--ce-accent) 45%, var(--ht-border));
+}
+
+/* Branded Festive Logo Container */
+.ce-logo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ce-logo-badge-ring {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ce-accent) 50%, transparent);
+}
+
+/* Accessible Full-Viewport Decorative Particle Layer */
+.ce-effects-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 48;
+  contain: layout style size;
+}
+
+.ce-effects-control {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 49;
+  pointer-events: auto;
+}
+
+@media (max-width: 768px) {
+  .ce-effects-control {
+    bottom: 72px;
+    left: 12px;
+  }
+}
+
+.ce-particle {
+  position: fixed;
+  top: -8vh;
+  opacity: 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes ce-fall-sway {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  12% {
+    opacity: 0.88;
+  }
+  85% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(28px, 108vh, 0) rotate(220deg);
+  }
+}
+
+@keyframes ce-rise-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 108vh, 0) scale(0.82);
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-24px, -10vh, 0) scale(1.06);
+  }
+}
+
+@keyframes ce-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes ce-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  30% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+.ce-anim--fall {
+  animation-name: ce-fall-sway;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.ce-anim--rise {
+  top: auto;
+  bottom: -8vh;
+  animation-name: ce-rise-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.ce-anim--twinkle {
+  animation-name: ce-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.ce-anim--burst {
+  animation-name: ce-burst;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+/* Pre-computed Horizontal Lanes & Timing Classes (Zero inline style="") */
+.ce-lane-0 { left: 3%; animation-duration: 9s; animation-delay: 0s; }
+.ce-lane-1 { left: 8%; animation-duration: 11.5s; animation-delay: 1.1s; }
+.ce-lane-2 { left: 13%; animation-duration: 8.5s; animation-delay: 2.3s; }
+.ce-lane-3 { left: 18%; animation-duration: 12.2s; animation-delay: 0.5s; }
+.ce-lane-4 { left: 23%; animation-duration: 10s; animation-delay: 3.1s; }
+.ce-lane-5 { left: 28%; animation-duration: 9.4s; animation-delay: 1.7s; }
+.ce-lane-6 { left: 33%; animation-duration: 13s; animation-delay: 0.8s; }
+.ce-lane-7 { left: 38%; animation-duration: 8.8s; animation-delay: 2.9s; }
+.ce-lane-8 { left: 43%; animation-duration: 11s; animation-delay: 0.2s; }
+.ce-lane-9 { left: 48%; animation-duration: 9.8s; animation-delay: 3.6s; }
+.ce-lane-10 { left: 53%; animation-duration: 12.5s; animation-delay: 1.4s; }
+.ce-lane-11 { left: 58%; animation-duration: 8.9s; animation-delay: 2.1s; }
+.ce-lane-12 { left: 63%; animation-duration: 10.6s; animation-delay: 0.9s; }
+.ce-lane-13 { left: 68%; animation-duration: 11.8s; animation-delay: 3.2s; }
+.ce-lane-14 { left: 73%; animation-duration: 9.2s; animation-delay: 1.9s; }
+.ce-lane-15 { left: 78%; animation-duration: 12.8s; animation-delay: 0.4s; }
+.ce-lane-16 { left: 83%; animation-duration: 9.6s; animation-delay: 2.6s; }
+.ce-lane-17 { left: 88%; animation-duration: 10.9s; animation-delay: 1.2s; }
+.ce-lane-18 { left: 93%; animation-duration: 11.3s; animation-delay: 3.8s; }
+.ce-lane-19 { left: 97%; animation-duration: 8.7s; animation-delay: 0.7s; }
+
+/* Twinkle / Burst vertical anchors */
+.ce-spot-0 { left: 10%; top: 14%; animation-duration: 2.8s; animation-delay: 0.1s; }
+.ce-spot-1 { left: 24%; top: 26%; animation-duration: 3.4s; animation-delay: 0.7s; }
+.ce-spot-2 { left: 42%; top: 12%; animation-duration: 2.6s; animation-delay: 1.3s; }
+.ce-spot-3 { left: 60%; top: 22%; animation-duration: 3.2s; animation-delay: 0.4s; }
+.ce-spot-4 { left: 76%; top: 16%; animation-duration: 2.9s; animation-delay: 1.1s; }
+.ce-spot-5 { left: 89%; top: 28%; animation-duration: 3.5s; animation-delay: 0.9s; }
+.ce-spot-6 { left: 16%; top: 62%; animation-duration: 3.1s; animation-delay: 1.6s; }
+.ce-spot-7 { left: 82%; top: 68%; animation-duration: 2.7s; animation-delay: 0.5s; }
+
+/* Confetti & Ribbon Colour Utilities */
+.ce-confetti-chip {
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+}
+.ce-confetti-chip--gold { background-color: #eab308; }
+.ce-confetti-chip--blue { background-color: #38bdf8; }
+.ce-confetti-chip--crimson { background-color: #ef4444; }
+.ce-confetti-chip--emerald { background-color: #22c55e; }
+.ce-confetti-chip--navy { background-color: #1d4ed8; }
+
+.ce-cultural-ribbon {
+  width: 6px;
+  height: 20px;
+  border-radius: 2px;
+}
+.ce-cultural-ribbon--ke {
+  background: linear-gradient(180deg, #0f172a 0 28%, #ffffff 28% 36%, #b91c1c 36% 64%, #ffffff 64% 72%, #15803d 72% 100%);
+}
+
+/* Loading Screen Transition */
+.ce-loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(
+    circle at top center,
+    color-mix(in srgb, var(--ce-secondary) 88%, #09172e),
+    color-mix(in srgb, var(--ce-primary) 94%, #060f1e)
+  );
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ce-particle,
+  .ce-effects-layer {
+    display: none !important;
+  }
+}
+
+html.reduce-motion .ce-particle,
+html.reduce-motion .ce-effects-layer {
+  display: none !important;
+}
