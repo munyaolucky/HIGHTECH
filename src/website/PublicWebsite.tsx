@@ -164,6 +164,7 @@ export default function PublicWebsite({
             onNavigate={(page) => handleNavigate(page)}
             onSelectCourse={handleSelectCourse}
             onOpenPortalModal={() => setIsPortalModalOpen(true)}
+            onSwitchToERP={onSwitchToERP}
           />
         )}
 

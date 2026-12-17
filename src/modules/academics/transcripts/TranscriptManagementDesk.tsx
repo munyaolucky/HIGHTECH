@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Copy,
-  Download,
   FileCheck2,
   FileText,
   Layers,
@@ -11,6 +10,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
+import { AcademicExportActions } from '../../../components/ui/AcademicExportActions';
 import { formatNairobiDateTime } from '../../college-events/countdown/countdown.engine';
 import {
   OFFICIAL_RESULT_STATUSES,
@@ -530,14 +530,31 @@ export function TranscriptManagementDesk() {
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={() => setShowRequestForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#102D50] px-4 py-2 text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus size={14} aria-hidden="true" />
-              <span>{showRequestForm ? 'Close' : 'New Transcript Request'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <AcademicExportActions
+                ariaLabel="Export transcript queue register"
+                onSuccess={(text) => setNotice({ tone: 'ok', text })}
+                onError={(text) => setNotice({ tone: 'err', text })}
+                items={[
+                  {
+                    id: 'export-transcript-register-csv',
+                    label: 'Export Register CSV',
+                    format: 'csv',
+                    variant: 'secondary',
+                    title: 'Download the filtered transcript register as CSV',
+                    onExport: () => transcriptsApi.downloadQueueCsv(statusFilter),
+                  },
+                ]}
+              />
+              <button
+                type="button"
+                onClick={() => setShowRequestForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#102D50] px-4 py-2 text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus size={14} aria-hidden="true" />
+                <span>{showRequestForm ? 'Close' : 'New Transcript Request'}</span>
+              </button>
+            </div>
           </div>
 
           {showRequestForm && (
@@ -1054,13 +1071,30 @@ export function TranscriptManagementDesk() {
                             </button>
                           )}
                           {rec.status === 'ISSUED' && (
-                            <a
-                              href={transcriptsApi.downloadUrl(rec.id)}
-                              className="inline-flex items-center gap-1 rounded bg-[#102D50] px-2.5 py-1 font-semibold text-white whitespace-nowrap"
-                            >
-                              <Download size={11} aria-hidden="true" />
-                              <span>PDF</span>
-                            </a>
+                            <AcademicExportActions
+                              compact
+                              ariaLabel={`Export issued transcript ${rec.transcriptNumber}`}
+                              onSuccess={(text) => setNotice({ tone: 'ok', text })}
+                              onError={(text) => setNotice({ tone: 'err', text })}
+                              items={[
+                                {
+                                  id: `row-pdf-${rec.id}`,
+                                  label: 'PDF',
+                                  format: 'pdf',
+                                  variant: 'primary',
+                                  onExport: () =>
+                                    transcriptsApi.downloadTranscript(rec.id, 'pdf', rec.transcriptNumber),
+                                },
+                                {
+                                  id: `row-csv-${rec.id}`,
+                                  label: 'CSV',
+                                  format: 'csv',
+                                  variant: 'secondary',
+                                  onExport: () =>
+                                    transcriptsApi.downloadTranscript(rec.id, 'csv', rec.transcriptNumber),
+                                },
+                              ]}
+                            />
                           )}
                           <button
                             type="button"
@@ -1108,7 +1142,7 @@ export function TranscriptManagementDesk() {
           {/* Inspector */}
           {selectedDetail && (
             <section className="rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 space-y-4 text-xs">
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--ht-border)] pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ht-border)] pb-3">
                 <div>
                   <h4 className="font-bold text-[var(--ht-text)]">
                     Snapshot &amp; Audit · {selectedDetail.transcript.transcriptNumber}
@@ -1117,13 +1151,49 @@ export function TranscriptManagementDesk() {
                     {selectedDetail.transcript.studentName} · {selectedDetail.transcript.programmeName}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDetail(null)}
-                  className="text-[var(--ht-text-muted)] hover:underline cursor-pointer"
-                >
-                  Close
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  {selectedDetail.transcript.status === 'ISSUED' && (
+                    <AcademicExportActions
+                      compact
+                      ariaLabel={`Export inspected transcript ${selectedDetail.transcript.transcriptNumber}`}
+                      onSuccess={(text) => setNotice({ tone: 'ok', text })}
+                      onError={(text) => setNotice({ tone: 'err', text })}
+                      items={[
+                        {
+                          id: `inspector-pdf-${selectedDetail.transcript.id}`,
+                          label: 'PDF',
+                          format: 'pdf',
+                          variant: 'primary',
+                          onExport: () =>
+                            transcriptsApi.downloadTranscript(
+                              selectedDetail.transcript.id,
+                              'pdf',
+                              selectedDetail.transcript.transcriptNumber
+                            ),
+                        },
+                        {
+                          id: `inspector-csv-${selectedDetail.transcript.id}`,
+                          label: 'CSV',
+                          format: 'csv',
+                          variant: 'secondary',
+                          onExport: () =>
+                            transcriptsApi.downloadTranscript(
+                              selectedDetail.transcript.id,
+                              'csv',
+                              selectedDetail.transcript.transcriptNumber
+                            ),
+                        },
+                      ]}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDetail(null)}
+                    className="text-[var(--ht-text-muted)] hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
 
               {selectedDetail.transcript.documentHash && (

@@ -8,7 +8,7 @@ import type { CertificateType } from '../../../src/modules/certification/certifi
 
 const LOGO_FILE_PATH = path.resolve(
   process.cwd(),
-  'public/assets/aistudio/Copy_of_Hightech_Graduation_Party_Invitation_d85a7e7c.png'
+  'public/assets/aistudio/Copy_of_Hightech_Graduation_Party_Invitation__Edited__e2aeb36c.png'
 );
 let cachedLogoDataUri: string | null | undefined;
 
@@ -112,7 +112,7 @@ export async function generateCertificatePdf(
   const logoDataUri = getCollegeLogoDataUri();
   if (logoDataUri) {
     const logoH = 16.5;
-    const logoW = logoH * (385 / 208);
+    const logoW = logoH * (139 / 95);
     const logoX = pageW / 2 - logoW / 2;
     const logoY = 18.5;
     doc.setFillColor(255, 255, 255);

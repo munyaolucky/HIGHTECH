@@ -27,6 +27,12 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../../config/branding';
 
 /* ============================================================
    1. TYPES
@@ -873,22 +879,34 @@ export default function CollegeRoleDashboard({
   return (
     <div className="w-full max-w-[1440px] mx-auto space-y-6">
       <header className="rounded-2xl bg-gradient-to-r from-[#102D50] via-[#123b72] to-[#1769AA] text-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5 border border-[#1769AA]/30">
-        <div className="min-w-0">
-          <span className="text-[11px] font-extrabold tracking-[0.15em] uppercase text-blue-200 block">
-            HIGHTECH COLLEGE PORTAL
-          </span>
+        <div className="flex items-start sm:items-center gap-4 min-w-0">
+          <div className="rounded-xl bg-white px-2.5 py-1.5 shadow-sm border border-white/30 shrink-0">
+            <img
+              src={COLLEGE_LOGO_SRC}
+              alt={COLLEGE_LOGO_ALT}
+              width={COLLEGE_LOGO_WIDTH}
+              height={COLLEGE_LOGO_HEIGHT}
+              className="h-11 w-auto max-w-[74px] object-contain"
+              decoding="async"
+            />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] font-extrabold tracking-[0.15em] uppercase text-blue-200 block">
+              HIGHTECH COLLEGE PORTAL
+            </span>
 
-          <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            Welcome, {account.fullName}
-          </h1>
+            <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Welcome, {account.fullName}
+            </h1>
 
-          <p className="mt-1.5 text-sm text-blue-100">
-            {roleTitle}
-            {' · '}
-            {account.department}
-            {' · '}
-            {account.campus}
-          </p>
+            <p className="mt-1.5 text-sm text-blue-100">
+              {roleTitle}
+              {' · '}
+              {account.department}
+              {' · '}
+              {account.campus}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">

@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import {
+  Bell,
+  ChevronRight,
+  LogOut,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Sun,
+  X,
+} from 'lucide-react';
 import { PortalNavGroup, filterNavByPermissions } from '../config/portal-ui-navigation';
 import { FestiveLogo } from '../modules/college-events';
 
@@ -44,6 +55,18 @@ export function PortalShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const visibleGroups = filterNavByPermissions(navGroups, permissions);
+
+  const activeBreadcrumb = (() => {
+    for (const group of visibleGroups) {
+      const matched = group.items.find(
+        (item) => activePath === item.path || activePath.startsWith(`${item.path}/`)
+      );
+      if (matched) {
+        return { groupLabel: group.label, itemLabel: matched.label };
+      }
+    }
+    return null;
+  })();
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -152,18 +175,28 @@ export function PortalShell({
             </button>
             <button
               type="button"
-              className="portal-icon-btn hidden lg:inline-flex"
+              className="portal-icon-btn hidden lg:inline-flex shrink-0"
               onClick={() => setSidebarCollapsed((c) => !c)}
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              <Menu size={18} />
+              {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </button>
+
+            {activeBreadcrumb && (
+              <div className="portal-topbar__crumb hidden md:inline-flex min-w-0">
+                <span className="truncate max-w-[140px]">{activeBreadcrumb.groupLabel}</span>
+                <ChevronRight size={13} className="shrink-0 opacity-60" aria-hidden="true" />
+                <span className="portal-topbar__crumb-current truncate max-w-[190px]">
+                  {activeBreadcrumb.itemLabel}
+                </span>
+              </div>
+            )}
 
             <button
               type="button"
               onClick={onSearch}
               disabled={!onSearch}
-              className="portal-topbar__search-trigger hidden sm:inline-flex"
+              className="portal-topbar__search-trigger hidden sm:inline-flex whitespace-nowrap shrink-0"
               aria-label="Quick search"
             >
               <Search size={15} aria-hidden="true" />
@@ -195,7 +228,7 @@ export function PortalShell({
             >
               <Bell size={18} />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-md bg-[#b91c1c] px-1 text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-md bg-[#b82933] px-1 text-[10px] font-bold text-white tabular-nums">
                   {unreadCount}
                 </span>
               )}

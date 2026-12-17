@@ -4,12 +4,27 @@ import {
   type Request,
   type Response,
 } from 'express';
+import { eq } from 'drizzle-orm';
+import { db, isPostgresConfigured } from '../../../src/db/index.ts';
+import { studentProfiles } from '../../../src/db/schema.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
+import {
+  buildAcademicReportData,
+  createExportRateLimiter,
+  generateAcademicReportCsv,
+  generateAcademicReportPdf,
+  parseExportFormat,
+  parseReportKind,
+  sendExportFile,
+  type AcademicReportStudentMeta,
+} from '../academics/academicExport.service.ts';
 import {
   StudentAcademicHttpError,
   studentAcademicService,
   type StudentAcademicIdentity,
 } from './studentAcademic.service.ts';
+
+const exportLimiter = createExportRateLimiter(40, 60_000);
 
 function normalizeIdentifier(value: unknown): string {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
@@ -195,6 +210,63 @@ studentAcademicRoutes.get('/exam-timetable', async (req, res) => {
     const identity = resolveAcademicStudentIdentity(req);
     const data = await studentAcademicService.getExamTimetable(identity);
     res.json({ success: true, data });
+  } catch (err) {
+    handleAcademicError(res, err);
+  }
+});
+
+studentAcademicRoutes.get('/export', exportLimiter, async (req, res) => {
+  try {
+    const identity = resolveAcademicStudentIdentity(req);
+    const format = parseExportFormat(req.query.format, 'pdf');
+    if (!format) {
+      throw new StudentAcademicHttpError(
+        400,
+        'Unsupported export format. Use "pdf" or "csv".'
+      );
+    }
+    const kind = parseReportKind(req.query.type, 'report');
+    if (!kind) {
+      throw new StudentAcademicHttpError(
+        400,
+        'Unsupported export type. Use "report" or "transcript".'
+      );
+    }
+
+    let extraMeta: AcademicReportStudentMeta = {
+      email: req.portalUser?.email ?? null,
+    };
+    if (isPostgresConfigured()) {
+      try {
+        const [profile] = await db
+          .select()
+          .from(studentProfiles)
+          .where(eq(studentProfiles.registrationNumber, identity.studentRegNo))
+          .limit(1);
+        if (profile) {
+          extraMeta = {
+            email: profile.email,
+            programmeName: profile.programmeName,
+            campusName: profile.campusName,
+            departmentName: profile.departmentName,
+            intakeName: profile.intakeName,
+            studentStatus: profile.status,
+            admissionDate: profile.admissionDate ? profile.admissionDate.toISOString() : null,
+          };
+        }
+      } catch {
+        // Proceed with authenticated session identity if optional profile lookup is unavailable
+      }
+    }
+
+    const reportData = await buildAcademicReportData(identity, extraMeta);
+    if (format === 'csv') {
+      const { content, filename } = generateAcademicReportCsv(reportData, kind);
+      sendExportFile(res, { format: 'csv', content, filename });
+      return;
+    }
+    const { buffer, filename } = generateAcademicReportPdf(reportData, kind);
+    sendExportFile(res, { format: 'pdf', buffer, filename });
   } catch (err) {
     handleAcademicError(res, err);
   }

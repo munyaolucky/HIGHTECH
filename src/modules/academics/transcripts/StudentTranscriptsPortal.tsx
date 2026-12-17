@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
-  Download,
   FileText,
   MessageSquareWarning,
   Plus,
 } from 'lucide-react';
+import { AcademicExportActions } from '../../../components/ui/AcademicExportActions';
 import { formatNairobiDateTime } from '../../college-events/countdown/countdown.engine';
+import { studentAcademicApi } from '../../student/academic/studentAcademicApi';
 import type { AcademicTranscript, TranscriptType } from './transcript.types';
 import { transcriptsApi } from './transcripts.api';
 
@@ -122,8 +123,8 @@ export function StudentTranscriptsPortal() {
         <div>
           <h2 className="text-xl font-bold text-[var(--ht-text)]">My Academic Transcripts</h2>
           <p className="text-xs text-[var(--ht-text-muted)]">
-            Request interim or final official transcripts. Official PDF downloads unlock once the
-            Academic Registrar approves and issues your verified snapshot.
+            Request interim or final official transcripts. Official PDF and CSV downloads unlock
+            once the Academic Registrar approves and issues your verified snapshot.
           </p>
         </div>
         <button
@@ -152,6 +153,62 @@ export function StudentTranscriptsPortal() {
           {feedback}
         </div>
       )}
+
+      <section
+        aria-label="Direct academic exports"
+        className="rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+      >
+        <div className="space-y-0.5">
+          <h3 className="text-sm font-bold text-[var(--ht-text)]">Direct Academic Exports</h3>
+          <p className="text-xs text-[var(--ht-text-muted)]">
+            Download live academic reports or unofficial transcript statements compiled from
+            officially released results for personal reference. Official QR-verified transcripts
+            issued by the Academic Registrar appear below.
+          </p>
+        </div>
+        <AcademicExportActions
+          compact
+          ariaLabel="Direct academic report and unofficial transcript downloads"
+          onSuccess={(msg) => {
+            setError(null);
+            setFeedback(msg);
+          }}
+          onError={(msg) => {
+            setFeedback(null);
+            setError(msg);
+          }}
+          items={[
+            {
+              id: 'direct-report-pdf',
+              label: 'Academic Report PDF',
+              format: 'pdf',
+              variant: 'primary',
+              onExport: () => studentAcademicApi.downloadExport('report', 'pdf'),
+            },
+            {
+              id: 'direct-report-csv',
+              label: 'Report CSV',
+              format: 'csv',
+              variant: 'secondary',
+              onExport: () => studentAcademicApi.downloadExport('report', 'csv'),
+            },
+            {
+              id: 'direct-transcript-pdf',
+              label: 'Unofficial Transcript PDF',
+              format: 'pdf',
+              variant: 'secondary',
+              onExport: () => studentAcademicApi.downloadExport('transcript', 'pdf'),
+            },
+            {
+              id: 'direct-transcript-csv',
+              label: 'Transcript CSV',
+              format: 'csv',
+              variant: 'secondary',
+              onExport: () => studentAcademicApi.downloadExport('transcript', 'csv'),
+            },
+          ]}
+        />
+      </section>
 
       {showRequest && (
         <form
@@ -277,13 +334,35 @@ export function StudentTranscriptsPortal() {
 
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--ht-border)] text-xs">
                   {rec.status === 'ISSUED' ? (
-                    <a
-                      href={transcriptsApi.downloadUrl(rec.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#102D50] px-3.5 py-2 font-semibold text-white whitespace-nowrap"
-                    >
-                      <Download size={13} aria-hidden="true" />
-                      <span>Download Official PDF</span>
-                    </a>
+                    <AcademicExportActions
+                      ariaLabel={`Download official transcript ${rec.transcriptNumber}`}
+                      onSuccess={(msg) => {
+                        setError(null);
+                        setFeedback(msg);
+                      }}
+                      onError={(msg) => {
+                        setFeedback(null);
+                        setError(msg);
+                      }}
+                      items={[
+                        {
+                          id: `official-pdf-${rec.id}`,
+                          label: 'Download Official PDF',
+                          format: 'pdf',
+                          variant: 'primary',
+                          onExport: () =>
+                            transcriptsApi.downloadTranscript(rec.id, 'pdf', rec.transcriptNumber),
+                        },
+                        {
+                          id: `official-csv-${rec.id}`,
+                          label: 'Export CSV',
+                          format: 'csv',
+                          variant: 'secondary',
+                          onExport: () =>
+                            transcriptsApi.downloadTranscript(rec.id, 'csv', rec.transcriptNumber),
+                        },
+                      ]}
+                    />
                   ) : (
                     <span className="text-[var(--ht-text-subtle)]">
                       Download unavailable while {rec.status.replace(/_/g, ' ').toLowerCase()}

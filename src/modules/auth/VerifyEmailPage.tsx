@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Clock,
   LogOut,
-  MailCheck,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
@@ -16,6 +15,12 @@ import {
 } from '../../auth/auth-api';
 import { getUserDashboardPath } from '../../auth/auth-utils';
 import { useAuth } from '../../auth/useAuth';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../../config/branding';
 
 export function VerifyEmailPage({
   onNavigate,
@@ -161,8 +166,15 @@ export function VerifyEmailPage({
         >
           <div className="bg-[#102D50] px-6 py-5 text-white border-b-4 border-[#1769AA]">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5EBDD] text-[#102D50] font-black text-lg shrink-0">
-                <MailCheck size={20} aria-hidden="true" />
+              <div className="flex items-center justify-center rounded-xl bg-white px-2 py-1.5 shadow-sm shrink-0">
+                <img
+                  src={COLLEGE_LOGO_SRC}
+                  alt={COLLEGE_LOGO_ALT}
+                  width={COLLEGE_LOGO_WIDTH}
+                  height={COLLEGE_LOGO_HEIGHT}
+                  className="h-9 w-auto max-w-[60px] object-contain"
+                  decoding="async"
+                />
               </div>
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5EBDD]">

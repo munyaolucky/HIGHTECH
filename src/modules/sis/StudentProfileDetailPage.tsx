@@ -17,6 +17,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { AcademicExportActions } from '../../components/ui/AcademicExportActions';
+import { downloadAuthenticatedFile } from '../../lib/download';
 import { StaffButton, StaffStatusTag } from '../staff/components/StaffDashboardUI';
 
 interface StudentProfileDto {
@@ -121,6 +123,7 @@ interface DetailPayload {
     canRequestChanges: boolean;
     canManageGuardians: boolean;
     canViewAudit: boolean;
+    canExportAcademicRecords?: boolean;
   };
 }
 
@@ -356,6 +359,52 @@ export default function StudentProfileDetailPage({
   if (!data) return null;
   const { profile, permissions } = data;
 
+  const exportStudentAcademic = (type: 'report' | 'transcript', format: 'pdf' | 'csv') => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const prefix =
+      type === 'transcript' ? 'HIGHTECH-Unofficial-Transcript' : 'HIGHTECH-Academic-Report';
+    const regSlug = profile.registrationNumber.replace(/[^A-Za-z0-9_-]+/g, '-');
+    return downloadAuthenticatedFile(
+      `/api/sis/students/${encodeURIComponent(profile.id)}/academic-export?type=${type}&format=${format}`,
+      `${prefix}-${regSlug}-${dateStamp}.${format}`
+    );
+  };
+
+  const fullAcademicExportItems = [
+    {
+      id: 'sis-report-pdf',
+      label: 'Report PDF',
+      format: 'pdf' as const,
+      variant: 'primary' as const,
+      title: 'Export student academic report in PDF format',
+      onExport: () => exportStudentAcademic('report', 'pdf'),
+    },
+    {
+      id: 'sis-report-csv',
+      label: 'Report CSV',
+      format: 'csv' as const,
+      variant: 'secondary' as const,
+      title: 'Export student academic report in CSV format',
+      onExport: () => exportStudentAcademic('report', 'csv'),
+    },
+    {
+      id: 'sis-transcript-pdf',
+      label: 'Transcript PDF',
+      format: 'pdf' as const,
+      variant: 'secondary' as const,
+      title: 'Export unofficial transcript statement in PDF format',
+      onExport: () => exportStudentAcademic('transcript', 'pdf'),
+    },
+    {
+      id: 'sis-transcript-csv',
+      label: 'Transcript CSV',
+      format: 'csv' as const,
+      variant: 'secondary' as const,
+      title: 'Export unofficial transcript statement in CSV format',
+      onExport: () => exportStudentAcademic('transcript', 'csv'),
+    },
+  ];
+
   return (
     <div className="space-y-5">
       {/* Top Banner */}
@@ -385,7 +434,7 @@ export default function StudentProfileDetailPage({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800 px-3 py-2 border border-slate-200 dark:border-slate-700">
             <div className="text-slate-500">Year / Semester</div>
             <div className="font-bold text-[#102D50] dark:text-white">
@@ -398,6 +447,38 @@ export default function StudentProfileDetailPage({
               {profile.gpa ?? '3.50'}
             </div>
           </div>
+          {permissions.canExportAcademicRecords && (
+            <AcademicExportActions
+              compact
+              ariaLabel="Quick export academic report"
+              onSuccess={(msg) => {
+                setError(null);
+                setNotice(msg);
+              }}
+              onError={(msg) => {
+                setNotice(null);
+                setError(msg);
+              }}
+              items={[
+                {
+                  id: 'banner-report-pdf',
+                  label: 'Report PDF',
+                  format: 'pdf',
+                  variant: 'primary',
+                  title: 'Download student academic report PDF',
+                  onExport: () => exportStudentAcademic('report', 'pdf'),
+                },
+                {
+                  id: 'banner-transcript-pdf',
+                  label: 'Transcript PDF',
+                  format: 'pdf',
+                  variant: 'secondary',
+                  title: 'Download unofficial transcript statement PDF',
+                  onExport: () => exportStudentAcademic('transcript', 'pdf'),
+                },
+              ]}
+            />
+          )}
         </div>
       </div>
 
@@ -584,12 +665,29 @@ export default function StudentProfileDetailPage({
 
         {(activeTab === 'academic_records' || activeTab === 'academic_registration') && (
           <div className="space-y-4">
-            <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-              <BookOpen size={18} className="text-[#1769AA]" />
-              {activeTab === 'academic_records'
-                ? 'Academic Progression & Programme Standing'
-                : `Current Registered Units (${profile.semesterLabel ?? 'Trimester 1'})`}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+                <BookOpen size={18} className="text-[#1769AA]" />
+                {activeTab === 'academic_records'
+                  ? 'Academic Progression & Programme Standing'
+                  : `Current Registered Units (${profile.semesterLabel ?? 'Trimester 1'})`}
+              </h2>
+              {permissions.canExportAcademicRecords && (
+                <AcademicExportActions
+                  compact
+                  ariaLabel="Export student academic records"
+                  onSuccess={(msg) => {
+                    setError(null);
+                    setNotice(msg);
+                  }}
+                  onError={(msg) => {
+                    setNotice(null);
+                    setError(msg);
+                  }}
+                  items={fullAcademicExportItems}
+                />
+              )}
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -640,9 +738,26 @@ export default function StudentProfileDetailPage({
 
         {activeTab === 'exam_results' && (
           <div className="space-y-4">
-            <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-              <Award size={18} className="text-[#1769AA]" /> Examination &amp; Assessment Results
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+                <Award size={18} className="text-[#1769AA]" /> Examination &amp; Assessment Results
+              </h2>
+              {permissions.canExportAcademicRecords && (
+                <AcademicExportActions
+                  compact
+                  ariaLabel="Export student examination results"
+                  onSuccess={(msg) => {
+                    setError(null);
+                    setNotice(msg);
+                  }}
+                  onError={(msg) => {
+                    setNotice(null);
+                    setError(msg);
+                  }}
+                  items={fullAcademicExportItems}
+                />
+              )}
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>

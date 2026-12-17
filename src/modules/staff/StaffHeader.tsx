@@ -32,6 +32,12 @@ import {
   type NavNode,
 } from '../../config/navigationTree';
 import { hasStaffPermission, type StaffRole } from '../../config/staff-navigation';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../../config/branding';
 
 interface HeaderNotificationItem {
   id: string;
@@ -280,28 +286,45 @@ export default function StaffHeader({
         </div>
       )}
 
-      <header aria-label="Staff primary top navigation" className="flex h-16 items-center justify-between gap-3 border-b border-[var(--ht-border)] bg-[var(--ht-surface)]/95 px-4 backdrop-blur md:px-6">
+      <header aria-label="Staff primary top navigation" className="flex h-15 items-center justify-between gap-3 border-b border-[var(--ht-border)] bg-[var(--ht-topbar-bg)] px-4 backdrop-blur-md md:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onMenuClick}
             aria-label="Open navigation"
-            className="rounded-lg p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden"
+            className="rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors lg:hidden shrink-0"
           >
             <Menu size={20} />
           </button>
 
           <button
             type="button"
+            onClick={() => onNavigate('/staff/dashboard')}
+            aria-label="HIGHTECH COLLEGE Staff Portal"
+            className="inline-flex items-center justify-center rounded-lg bg-white border border-[var(--ht-border)] px-1.5 py-0.5 shrink-0 lg:hidden"
+          >
+            <img
+              src={COLLEGE_LOGO_SRC}
+              alt={COLLEGE_LOGO_ALT}
+              width={COLLEGE_LOGO_WIDTH}
+              height={COLLEGE_LOGO_HEIGHT}
+              className="h-7 w-auto max-w-[46px] object-contain"
+              decoding="async"
+              referrerPolicy="no-referrer"
+            />
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleCollapse}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="hidden lg:inline-flex rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="hidden lg:inline-flex rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors shrink-0"
           >
             {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
 
           <div className="hidden min-w-0 sm:block">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#102D50] dark:text-white truncate">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ht-text)] truncate">
               <button
                 type="button"
                 onClick={() => onNavigate('/staff/dashboard')}
@@ -311,24 +334,24 @@ export default function StaffHeader({
               </button>
               {currentNode && (
                 <>
-                  <ChevronRight size={13} className="text-slate-400 shrink-0" />
-                  <span className="truncate text-[#1769AA] dark:text-blue-300 font-semibold">
+                  <ChevronRight size={13} className="text-[var(--ht-text-subtle)] shrink-0" aria-hidden="true" />
+                  <span className="truncate text-[var(--ht-accent-text)] font-semibold">
                     {currentNode.label}
                   </span>
                 </>
               )}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-              <MapPin size={11} className="shrink-0" />
+            <div className="flex items-center gap-1 text-[11px] text-[var(--ht-text-muted)]">
+              <MapPin size={11} className="shrink-0" aria-hidden="true" />
               {allowedCampuses.length > 1 ? (
                 <select
                   aria-label="Active campus scope"
                   value={activeCampus}
                   onChange={(e) => onCampusChange(e.target.value)}
-                  className="bg-transparent text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer rounded"
+                  className="bg-transparent text-[11px] font-medium text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] cursor-pointer rounded"
                 >
                   {allowedCampuses.map((campus) => (
-                    <option key={campus} value={campus} className="bg-white dark:bg-slate-900">
+                    <option key={campus} value={campus} className="bg-[var(--ht-surface)] text-[var(--ht-text)]">
                       {campus}
                     </option>
                   ))}
@@ -343,8 +366,8 @@ export default function StaffHeader({
         <div className="relative hidden w-full max-w-sm md:flex items-center gap-2">
           <label className="relative block flex-1">
             <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300"
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ht-text-subtle)] pointer-events-none"
             />
             <input
               type="text"
@@ -358,14 +381,14 @@ export default function StaffHeader({
               }}
               placeholder={language === 'sw' ? 'Tafuta moduli au kazi...' : 'Search anything...'}
               aria-label="Search staff portal"
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-1.5 pl-9 pr-14 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-[#1769AA] focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-[#1769AA]/20"
+              className="w-full h-9 rounded-lg border border-[var(--ht-border)] bg-[var(--ht-surface-muted)] pl-9 pr-14 text-xs sm:text-[13px] text-[var(--ht-text)] placeholder:text-[var(--ht-text-subtle)] outline-none focus:border-[var(--ht-accent)] focus:bg-[var(--ht-surface)] focus:ring-2 focus:ring-[var(--ht-accent)]/20 transition-colors"
             />
             {searchQuery ? (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ht-text-subtle)] hover:text-[var(--ht-text)]"
               >
                 <X size={14} />
               </button>
@@ -376,7 +399,7 @@ export default function StaffHeader({
                   onClick={onOpenCommandPalette}
                   aria-label="Open command palette"
                   title="Open quick command palette (Ctrl+K / Cmd+K)"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-200 hover:text-[#1769AA]"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 rounded-md border border-[var(--ht-border)] bg-[var(--ht-surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ht-text-muted)] hover:text-[var(--ht-accent-text)] whitespace-nowrap"
                 >
                   <Command size={10} />K
                 </button>
@@ -385,9 +408,9 @@ export default function StaffHeader({
           </label>
 
           {searchQuery.trim().length > 0 && (
-            <div className="absolute left-0 right-0 top-11 z-40 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-2 shadow-[var(--ht-shadow-md)]">
+            <div className="absolute left-0 right-0 top-11 z-40 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-1.5 shadow-[var(--ht-shadow-md)]">
               {searchResults.length === 0 ? (
-                <div className="px-3 py-4 text-center text-xs text-slate-600 dark:text-slate-300">
+                <div className="px-3 py-4 text-center text-xs text-[var(--ht-text-muted)]">
                   No permitted modules or tasks match &ldquo;{searchQuery}&rdquo;.
                 </div>
               ) : (
@@ -399,12 +422,12 @@ export default function StaffHeader({
                       onNavigate(hit.path);
                       setSearchQuery('');
                     }}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-[var(--ht-surface-muted)] transition-colors"
                   >
-                    <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                    <span className="font-semibold text-[var(--ht-text)] truncate">
                       {hit.label}
                     </span>
-                    <span className="text-[11px] text-slate-600 dark:text-slate-300 shrink-0">
+                    <span className="text-[11px] text-[var(--ht-text-muted)] shrink-0">
                       {hit.meta}
                     </span>
                   </button>
@@ -420,7 +443,7 @@ export default function StaffHeader({
             onClick={() => setMobileSearchOpen((o) => !o)}
             aria-label="Toggle staff search"
             aria-expanded={mobileSearchOpen}
-            className="md:hidden rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="md:hidden rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors shrink-0"
           >
             {mobileSearchOpen ? <X size={18} /> : <Search size={18} />}
           </button>
@@ -436,7 +459,7 @@ export default function StaffHeader({
               }}
               aria-label="Quick create menu"
               aria-expanded={quickCreateOpen}
-              className="inline-flex items-center gap-1 rounded-xl bg-[#1769AA] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#12568E] whitespace-nowrap"
+              className="inline-flex h-8.5 items-center gap-1 rounded-lg bg-[var(--ht-accent)] px-3 text-xs font-semibold text-[var(--ht-accent-foreground)] hover:bg-[var(--ht-accent-hover)] transition-colors whitespace-nowrap shrink-0"
             >
               <Plus size={14} />
               <span className="hidden xl:inline">Quick Create</span>
@@ -444,7 +467,7 @@ export default function StaffHeader({
 
             {quickCreateOpen && (
               <div className="absolute right-0 top-11 z-40 w-56 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-1.5 shadow-[var(--ht-shadow-md)]">
-                <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="px-2.5 py-1 text-[11px] font-semibold text-[var(--ht-text-subtle)]">
                   Authorized Actions
                 </div>
                 {quickCreateActions.map((act) => (
@@ -470,9 +493,9 @@ export default function StaffHeader({
             onClick={() => onNavigate('/staff/approvals')}
             aria-label="Pending approvals queue"
             title="Pending Approvals Queue"
-            className="relative hidden xl:inline-flex rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="relative hidden xl:inline-flex rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
           >
-            <CheckCircle size={18} />
+            <CheckCircle size={17} />
             {pendingApprovalsCount > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-md bg-amber-600 px-1 text-[10px] font-bold text-white tabular-nums">
                 {pendingApprovalsCount}
@@ -485,9 +508,9 @@ export default function StaffHeader({
             onClick={() => onNavigate('/staff/calendar')}
             aria-label="Institutional calendar"
             title="Institutional Calendar"
-            className="hidden lg:inline-flex rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="hidden lg:inline-flex rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
           >
-            <CalendarDays size={18} />
+            <CalendarDays size={17} />
           </button>
 
           <button
@@ -495,9 +518,9 @@ export default function StaffHeader({
             onClick={() => onNavigate('/staff/messages')}
             aria-label="Internal messages"
             title="Internal Messages"
-            className="hidden xl:inline-flex rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="hidden xl:inline-flex rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
           >
-            <MessageSquare size={18} />
+            <MessageSquare size={17} />
           </button>
 
           {onLanguageChange && (
@@ -506,7 +529,7 @@ export default function StaffHeader({
               onClick={() => onLanguageChange(language === 'en' ? 'sw' : 'en')}
               aria-label="Switch interface language"
               title="Toggle English / Kiswahili labels"
-              className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[var(--ht-border)] px-2 py-1.5 text-[11px] font-semibold text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors whitespace-nowrap"
             >
               <Languages size={13} />
               <span>{language.toUpperCase()}</span>
@@ -517,9 +540,9 @@ export default function StaffHeader({
             type="button"
             onClick={toggleTheme}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            className="rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
           >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
           </button>
 
           <button
@@ -527,9 +550,9 @@ export default function StaffHeader({
             onClick={() => onNavigate('/staff/help')}
             aria-label="Help centre and guides"
             title="Help Centre"
-            className="hidden sm:inline-flex rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="hidden sm:inline-flex rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
           >
-            <HelpCircle size={18} />
+            <HelpCircle size={17} />
           </button>
 
           <div className="relative">
@@ -543,20 +566,20 @@ export default function StaffHeader({
               aria-label="Notifications"
               aria-expanded={notifOpen}
               aria-haspopup="menu"
-              className="relative rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="relative rounded-lg p-2 text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
             >
-              <Bell size={18} />
+              <Bell size={17} />
               {totalNotifCount > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-md bg-red-600 px-1 text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-md bg-[#b82933] px-1 text-[10px] font-bold text-white tabular-nums">
                   {totalNotifCount}
                 </span>
               )}
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-12 z-40 w-80 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-3 shadow-[var(--ht-shadow-md)]">
+              <div className="absolute right-0 top-11 z-40 w-80 rounded-xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-3 shadow-[var(--ht-shadow-md)]">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#102D50] dark:text-white">
+                  <span className="text-xs font-bold text-[var(--ht-text)]">
                     Institutional Notices
                   </span>
                   {unreadNotifs.length > 0 && (
@@ -652,20 +675,20 @@ export default function StaffHeader({
               }}
               aria-expanded={profileOpen}
               aria-haspopup="menu"
-              className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="flex items-center gap-2 ml-0.5 rounded-lg p-1.5 hover:bg-[var(--ht-surface-subtle)] transition-colors"
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#102D50] text-xs font-bold text-[#E8B44A]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0c2340] dark:bg-[var(--ht-accent)] text-xs font-semibold text-white shrink-0">
                 {staffName.trim().charAt(0).toUpperCase() || 'S'}
               </div>
-              <div className="hidden text-left sm:block">
-                <div className="max-w-36 truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+              <div className="hidden text-left sm:block leading-tight">
+                <div className="max-w-36 truncate text-xs font-semibold text-[var(--ht-text)]">
                   {staffName}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-36">
+                <div className="text-[11px] text-[var(--ht-text-muted)] truncate max-w-36">
                   {displayRole}
                 </div>
               </div>
-              <ChevronDown size={14} className="hidden text-slate-500 sm:block" />
+              <ChevronDown size={14} className="hidden text-[var(--ht-text-subtle)] sm:block" />
             </button>
 
             {profileOpen && (
@@ -737,11 +760,11 @@ export default function StaffHeader({
         </div>
 
         {mobileSearchOpen && (
-          <div className="fixed inset-x-0 top-16 z-30 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-2 md:hidden shadow-lg">
+          <div className="fixed inset-x-0 top-15 z-30 border-b border-[var(--ht-border)] bg-[var(--ht-surface)] px-4 py-3 space-y-2 md:hidden shadow-[var(--ht-shadow-md)]">
             <div className="relative">
               <Search
                 size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ht-text-subtle)]"
               />
               <input
                 type="text"
@@ -757,7 +780,7 @@ export default function StaffHeader({
                 }}
                 placeholder="Search modules or tasks..."
                 aria-label="Search staff portal"
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-2 pl-9 pr-8 text-xs text-slate-900 dark:text-slate-100"
+                className="w-full rounded-lg border border-[var(--ht-border)] bg-[var(--ht-surface-muted)] py-2 pl-9 pr-8 text-xs text-[var(--ht-text)] placeholder:text-[var(--ht-text-subtle)] outline-none focus:border-[var(--ht-accent)]"
               />
               {searchQuery && (
                 <button

@@ -3,8 +3,8 @@ import {
   ArrowRight,
   Clock,
   Command,
+  Compass,
   Search,
-  Sparkles,
   Star,
   X,
 } from 'lucide-react';
@@ -76,7 +76,7 @@ export default function CommandPaletteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 px-4 pt-16 sm:pt-24 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 px-4 pt-16 sm:pt-24 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -85,7 +85,7 @@ export default function CommandPaletteModal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] text-[var(--ht-text)] shadow-2xl"
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.preventDefault();
@@ -105,8 +105,8 @@ export default function CommandPaletteModal({
           }
         }}
       >
-        <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5">
-          <Search size={18} className="shrink-0 text-[#1769AA] dark:text-blue-400" />
+        <div className="flex items-center gap-3 border-b border-[var(--ht-border)] px-4 py-3.5">
+          <Search size={18} className="shrink-0 text-[var(--ht-accent-text)]" />
           <input
             ref={inputRef}
             type="text"
@@ -117,14 +117,14 @@ export default function CommandPaletteModal({
             }}
             placeholder={placeholder}
             aria-label={placeholder}
-            className="w-full bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none"
+            className="w-full bg-transparent text-sm text-[var(--ht-text)] placeholder:text-[var(--ht-text-subtle)] outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear search query"
-              className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-lg p-1 text-[var(--ht-text-subtle)] hover:bg-[var(--ht-surface-subtle)] hover:text-[var(--ht-text)] shrink-0"
             >
               <X size={15} />
             </button>
@@ -133,20 +133,21 @@ export default function CommandPaletteModal({
             type="button"
             onClick={onClose}
             aria-label="Close command palette"
-            className="rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            className="rounded-lg border border-[var(--ht-border)] px-2 py-1 font-mono text-[11px] font-semibold text-[var(--ht-text-muted)] hover:bg-[var(--ht-surface-subtle)] hover:text-[var(--ht-text)] whitespace-nowrap shrink-0"
           >
             Esc
           </button>
         </div>
 
-        <div className="max-h-96 overflow-y-auto p-2.5 space-y-1">
+        <div className="max-h-96 overflow-y-auto p-2 space-y-0.5">
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="py-10 text-center text-xs text-[var(--ht-text-muted)]">
               No authorized workspace modules or actions match &ldquo;{query}&rdquo;.
             </div>
           ) : (
             filtered.map((item, idx) => {
               const isSelected = idx === selectedIndex;
+              const categoryLabel = item.category.replaceAll('_', ' ');
               return (
                 <button
                   key={item.id}
@@ -158,45 +159,45 @@ export default function CommandPaletteModal({
                   }}
                   className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors ${
                     isSelected
-                      ? 'bg-[#1769AA] text-white'
-                      : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-[#0c2340] dark:bg-[var(--ht-accent)] text-white'
+                      : 'text-[var(--ht-text)] hover:bg-[var(--ht-surface-muted)]'
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       {item.isFavorite ? (
                         <Star
-                          size={13}
-                          className={`shrink-0 ${isSelected ? 'text-amber-300' : 'text-amber-500'}`}
+                          size={14}
+                          className={`shrink-0 ${isSelected ? 'text-[#e5ba63]' : 'text-[#d9a441]'}`}
                         />
                       ) : item.isRecent ? (
                         <Clock
-                          size={13}
-                          className={`shrink-0 ${isSelected ? 'text-blue-200' : 'text-slate-400'}`}
+                          size={14}
+                          className={`shrink-0 ${isSelected ? 'text-slate-200' : 'text-[var(--ht-text-subtle)]'}`}
                         />
                       ) : (
-                        <Sparkles
-                          size={13}
-                          className={`shrink-0 ${isSelected ? 'text-blue-200' : 'text-[#1769AA] dark:text-blue-400'}`}
+                        <Compass
+                          size={14}
+                          className={`shrink-0 ${isSelected ? 'text-slate-200' : 'text-[var(--ht-accent-text)]'}`}
                         />
                       )}
                       <span className="truncate text-xs sm:text-sm font-semibold">
                         {item.label}
                       </span>
                       <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap shrink-0 ${
+                        className={`text-[11px] font-medium whitespace-nowrap shrink-0 truncate lowercase first-letter:uppercase ${
                           isSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                            ? 'text-slate-200'
+                            : 'text-[var(--ht-text-subtle)]'
                         }`}
                       >
-                        {item.category}
+                        · {categoryLabel}
                       </span>
                     </div>
                     {item.description && (
                       <p
-                        className={`mt-0.5 truncate pl-5 text-[11px] ${
-                          isSelected ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
+                        className={`mt-0.5 truncate pl-6 text-[11px] ${
+                          isSelected ? 'text-slate-200' : 'text-[var(--ht-text-muted)]'
                         }`}
                       >
                         {item.description}
@@ -208,8 +209,8 @@ export default function CommandPaletteModal({
                       <span
                         className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
                           isSelected
-                            ? 'bg-white text-[#1769AA]'
-                            : 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[var(--ht-danger-soft)] text-[var(--ht-danger)]'
                         }`}
                       >
                         {item.badgeCount}
@@ -217,7 +218,7 @@ export default function CommandPaletteModal({
                     )}
                     <ArrowRight
                       size={14}
-                      className={isSelected ? 'text-white' : 'text-slate-400'}
+                      className={isSelected ? 'text-white' : 'text-[var(--ht-text-subtle)]'}
                     />
                   </div>
                 </button>
@@ -226,19 +227,19 @@ export default function CommandPaletteModal({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 px-4 py-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ht-border)] bg-[var(--ht-surface-muted)] px-4 py-2 text-[11px] text-[var(--ht-text-muted)]">
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <Command size={12} /> <kbd className="font-mono">K</kbd> Quick Open
             </span>
-            <span>
+            <span className="whitespace-nowrap">
               <kbd className="font-mono">↑</kbd> <kbd className="font-mono">↓</kbd> Navigate
             </span>
-            <span>
+            <span className="whitespace-nowrap">
               <kbd className="font-mono">Enter</kbd> Open
             </span>
           </div>
-          <span className="font-mono tabular-nums">{filtered.length} matching actions</span>
+          <span className="font-mono tabular-nums whitespace-nowrap">{filtered.length} matching actions</span>
         </div>
       </div>
     </div>

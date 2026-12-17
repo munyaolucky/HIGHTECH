@@ -12,10 +12,17 @@ import {
   requireParam,
   resolvePublicBaseUrl,
 } from '../college-events/portalNotificationBridge.ts';
+import {
+  createExportRateLimiter,
+  parseExportFormat,
+  sendExportFile,
+} from '../academics/academicExport.service.ts';
+import { EventApiError } from '../college-events/events.api.errors.ts';
 import { transcriptService } from './transcript.service.ts';
 
 const router = Router();
 const writeLimiter = createEventRateLimiter(40, 60_000);
+const exportLimiter = createExportRateLimiter(40, 60_000);
 
 // Grading schemes management
 router.get(
@@ -104,6 +111,30 @@ router.get(
       const status = typeof req.query.status === 'string' ? req.query.status : undefined;
       const data = await transcriptService.listAllTranscripts(status);
       res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get(
+  '/export',
+  requireEventUser,
+  requirePermission(TRANSCRIPT_PERMISSIONS.VIEW),
+  exportLimiter,
+  async (req: EventRequest, res: Response, next: NextFunction) => {
+    try {
+      const format = parseExportFormat(req.query.format, 'csv');
+      if (format !== 'csv') {
+        throw new EventApiError(
+          400,
+          'INVALID_EXPORT_FORMAT',
+          'Transcript register export supports CSV format only (?format=csv).'
+        );
+      }
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+      const { content, filename } = await transcriptService.exportTranscriptQueueCsv(status);
+      sendExportFile(res, { format: 'csv', content, filename });
     } catch (err) {
       next(err);
     }
@@ -216,25 +247,35 @@ router.post(
   }
 );
 
-router.get(
-  '/:id/download',
-  requireEventUser,
-  async (req: EventRequest, res: Response, next: NextFunction) => {
-    try {
-      const { buffer, filename } = await transcriptService.readTranscriptPdf(
-        requireParam(req, 'id'),
-        req.user!
+async function handleTranscriptExport(
+  req: EventRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const format = parseExportFormat(req.query.format, 'pdf');
+    if (!format) {
+      throw new EventApiError(
+        400,
+        'INVALID_EXPORT_FORMAT',
+        'Unsupported export format. Use "pdf" or "csv".'
       );
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Cache-Control', 'private, no-store');
-      res.send(buffer);
-    } catch (err) {
-      next(err);
     }
+    const id = requireParam(req, 'id');
+    if (format === 'csv') {
+      const { content, filename } = await transcriptService.exportTranscriptCsv(id, req.user!);
+      sendExportFile(res, { format: 'csv', content, filename });
+      return;
+    }
+    const { buffer, filename } = await transcriptService.readTranscriptPdf(id, req.user!);
+    sendExportFile(res, { format: 'pdf', buffer, filename });
+  } catch (err) {
+    next(err);
   }
-);
+}
+
+router.get('/:id/download', requireEventUser, exportLimiter, handleTranscriptExport);
+router.get('/:id/export', requireEventUser, exportLimiter, handleTranscriptExport);
 
 // Public rate-limited verification endpoint (NO marks, NO GPA, NO PII)
 const publicRouter = Router();

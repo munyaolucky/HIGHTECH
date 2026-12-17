@@ -23,6 +23,15 @@ import { syncGuardianConsentToStakeholderState } from '../portal/stakeholder.rou
 import { registrationIssuancesService } from '../registration/registration-issuances.service.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import {
+  buildAcademicReportData,
+  createExportRateLimiter,
+  generateAcademicReportCsv,
+  generateAcademicReportPdf,
+  parseExportFormat,
+  parseReportKind,
+  sendExportFile,
+} from '../academics/academicExport.service.ts';
+import {
   commitBulkStudentsToPostgres,
   validateBulkStudentsForPostgres,
 } from './sis.bulkImport.ts';
@@ -79,6 +88,21 @@ const SIS_VIEW_ROLES = new Set([
   'EXAMINATIONS_OFFICER',
   'QUALITY_ASSURANCE',
 ]);
+
+const SIS_ACADEMIC_EXPORT_ROLES = new Set([
+  'ADMIN',
+  'SUPER_ADMIN',
+  'PRINCIPAL',
+  'DEPUTY_PRINCIPAL',
+  'ACADEMIC_DEAN',
+  'REGISTRAR',
+  'EXAMINATIONS_OFFICER',
+  'HOD',
+  'LECTURER',
+  'QUALITY_ASSURANCE',
+]);
+
+const academicExportLimiter = createExportRateLimiter(40, 60_000);
 
 const SIS_CREATE_ROLES = new Set(['ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR', 'ADMISSIONS_OFFICER']);
 const SIS_APPROVE_ROLES = new Set(['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'ACADEMIC_DEAN', 'REGISTRAR', 'HOD']);
@@ -182,6 +206,7 @@ function getTabPermissions(role: string, isOwnProfile: boolean) {
       isOwnProfile || ['REGISTRAR', 'ADMISSIONS_OFFICER', 'STUDENT_AFFAIRS', 'HOD'].includes(role),
     canManageGuardians: isOwnProfile || ['REGISTRAR', 'ADMISSIONS_OFFICER', 'STUDENT_AFFAIRS'].includes(role),
     canViewAudit: ['REGISTRAR', 'PRINCIPAL', 'ADMIN', 'QUALITY_ASSURANCE'].includes(role),
+    canExportAcademicRecords: isOwnProfile || SIS_ACADEMIC_EXPORT_ROLES.has(role),
   };
 }
 
@@ -679,6 +704,156 @@ router.get('/students/:id', async (req, res) => {
     res.status(500).json({
       success: false,
       error: err instanceof Error ? err.message : 'Unable to load student master profile.',
+    });
+  }
+});
+
+router.get('/students/:id/academic-export', academicExportLimiter, async (req: Request, res: Response) => {
+  try {
+    const rawId = String(req.params.id ?? '').trim();
+    if (!rawId || rawId.length > 120) {
+      res.status(400).json({ success: false, error: 'Invalid student profile identifier.' });
+      return;
+    }
+
+    const format = parseExportFormat(req.query.format, 'pdf');
+    if (!format) {
+      res.status(400).json({ success: false, error: 'Unsupported export format. Use "pdf" or "csv".' });
+      return;
+    }
+
+    const kind = parseReportKind(req.query.type, 'report');
+    if (!kind) {
+      res.status(400).json({ success: false, error: 'Unsupported export type. Use "report" or "transcript".' });
+      return;
+    }
+
+    const staff = req.staffUser;
+    const portal = req.portalUser;
+    if (!staff && !portal) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+
+    const hasStaffExportRole = Boolean(staff && SIS_ACADEMIC_EXPORT_ROLES.has(staff.role));
+    const isPortalStudent = portal?.primaryRole?.toUpperCase() === 'STUDENT';
+    if (!hasStaffExportRole && !isPortalStudent) {
+      res.status(403).json({
+        success: false,
+        error: 'Your role is not authorized to export student academic records.',
+      });
+      return;
+    }
+
+    if (!isPostgresConfigured()) {
+      res.status(503).json({
+        success: false,
+        error: 'Student records database is currently unavailable.',
+      });
+      return;
+    }
+
+    await ensurePostgresSeeded();
+
+    const [profile] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.id, rawId))
+      .limit(1);
+
+    if (!profile) {
+      res.status(404).json({ success: false, error: 'Student profile not found.' });
+      return;
+    }
+
+    const isOwn = Boolean(
+      (portal?.pgUserId && profile.userId === portal.pgUserId) ||
+        (portal?.email && profile.email.toLowerCase() === portal.email.toLowerCase()) ||
+        (portal?.registrationNumber &&
+          profile.registrationNumber.toUpperCase() === portal.registrationNumber.toUpperCase())
+    );
+
+    if (!isOwn && !hasStaffExportRole) {
+      res.status(403).json({
+        success: false,
+        error: 'Access denied: you are not authorized to export this student academic record.',
+      });
+      return;
+    }
+
+    if (
+      !isOwn &&
+      staff &&
+      (staff.role === 'HOD' || staff.role === 'LECTURER') &&
+      staff.departmentId &&
+      profile.departmentId &&
+      staff.departmentId !== profile.departmentId
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Access denied: you may only export academic records for students in your department.',
+      });
+      return;
+    }
+
+    const [portalAccount] = await db
+      .select({ uid: users.uid })
+      .from(users)
+      .where(eq(users.id, profile.userId))
+      .limit(1);
+
+    const reportData = await buildAcademicReportData(
+      {
+        studentId: portalAccount?.uid ?? profile.id,
+        pgUserId: profile.userId,
+        studentRegNo: profile.registrationNumber,
+        studentName: profile.fullName,
+        departmentId: profile.departmentId ?? null,
+      },
+      {
+        email: profile.email,
+        programmeName: profile.programmeName,
+        campusName: profile.campusName,
+        departmentName: profile.departmentName,
+        intakeName: profile.intakeName,
+        studentStatus: profile.status,
+        admissionDate: profile.admissionDate ? profile.admissionDate.toISOString() : null,
+      }
+    );
+
+    if (staff) {
+      const store = getDb();
+      appendStaffAuditLog(store, {
+        actorId: staff.id,
+        actorName: staff.fullName,
+        actorRole: staff.role,
+        action:
+          kind === 'transcript'
+            ? format === 'csv'
+              ? 'SIS_STUDENT_TRANSCRIPT_EXPORTED_CSV'
+              : 'SIS_STUDENT_TRANSCRIPT_EXPORTED_PDF'
+            : format === 'csv'
+            ? 'SIS_STUDENT_REPORT_EXPORTED_CSV'
+            : 'SIS_STUDENT_REPORT_EXPORTED_PDF',
+        description: `Exported ${kind} (${format.toUpperCase()}) for ${profile.registrationNumber}.`,
+        campusId: profile.campusId,
+        departmentId: profile.departmentId,
+      });
+      saveDb(store);
+    }
+
+    if (format === 'csv') {
+      const { content, filename } = generateAcademicReportCsv(reportData, kind);
+      sendExportFile(res, { format: 'csv', content, filename });
+      return;
+    }
+
+    const { buffer, filename } = generateAcademicReportPdf(reportData, kind);
+    sendExportFile(res, { format: 'pdf', buffer, filename });
+  } catch {
+    res.status(500).json({
+      success: false,
+      error: 'Unable to export student academic record.',
     });
   }
 });

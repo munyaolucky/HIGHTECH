@@ -158,6 +158,11 @@
   border-radius: 999px;
 }
 
+.grad-hero .grad-progress {
+  --grad-track: rgba(255, 255, 255, 0.18);
+  --grad-fill: var(--grad-gold);
+}
+
 .grad-progress--complete::-webkit-progress-value {
   background-color: var(--grad-fill-complete);
 }

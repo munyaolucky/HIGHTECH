@@ -1,4 +1,9 @@
-import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../config/branding';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../../config/branding';
 
 export function SessionLoading({
   message = 'Verifying your HIGHTECH COLLEGE portal session...',
@@ -17,9 +22,9 @@ export function SessionLoading({
           <img
             src={COLLEGE_LOGO_SRC}
             alt={COLLEGE_LOGO_ALT}
-            width={385}
-            height={208}
-            className="h-12 w-auto max-w-[120px] object-contain"
+            width={COLLEGE_LOGO_WIDTH}
+            height={COLLEGE_LOGO_HEIGHT}
+            className="h-12 w-auto max-w-[84px] object-contain"
             decoding="async"
           />
         </div>

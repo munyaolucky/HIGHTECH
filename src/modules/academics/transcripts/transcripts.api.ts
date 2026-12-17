@@ -1,3 +1,4 @@
+import { downloadAuthenticatedFile } from '../../../lib/download';
 import type {
   AcademicTranscript,
   GradingScheme,
@@ -103,8 +104,33 @@ export const transcriptsApi = {
     );
   },
 
-  downloadUrl(id: string): string {
-    return `/api/academics/transcripts/${encodeURIComponent(id)}/download`;
+  downloadUrl(id: string, format: 'pdf' | 'csv' = 'pdf'): string {
+    const base = `/api/academics/transcripts/${encodeURIComponent(id)}/download`;
+    return format === 'csv' ? `${base}?format=csv` : base;
+  },
+
+  queueExportUrl(status?: string): string {
+    const qs = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+    return `/api/academics/transcripts/export${qs}`;
+  },
+
+  downloadTranscript(
+    id: string,
+    format: 'pdf' | 'csv' = 'pdf',
+    transcriptNumber?: string
+  ): Promise<string> {
+    const stem = transcriptNumber
+      ? `HIGHTECH-Transcript-${transcriptNumber}`
+      : `HIGHTECH-Transcript-${id.slice(0, 8)}`;
+    return downloadAuthenticatedFile(this.downloadUrl(id, format), `${stem}.${format}`);
+  },
+
+  downloadQueueCsv(status?: string): Promise<string> {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    return downloadAuthenticatedFile(
+      this.queueExportUrl(status),
+      `HIGHTECH-Transcript-Register-${dateStamp}.csv`
+    );
   },
 
   async verifyPublic(token: string): Promise<PublicTranscriptVerificationResult> {

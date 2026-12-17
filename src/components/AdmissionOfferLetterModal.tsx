@@ -10,7 +10,12 @@ import {
   FileCheck2,
   GraduationCap,
 } from 'lucide-react';
-import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../config/branding';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../config/branding';
 import { AdmissionApplication } from '../types';
 
 interface AdmissionOfferLetterModalProps {
@@ -125,9 +130,9 @@ HIGHTECH COLLEGE
             <img
               src={COLLEGE_LOGO_SRC}
               alt={COLLEGE_LOGO_ALT}
-              width={385}
-              height={208}
-              className="h-14 w-auto max-w-[140px] object-contain mx-auto mb-2"
+              width={COLLEGE_LOGO_WIDTH}
+              height={COLLEGE_LOGO_HEIGHT}
+              className="h-14 w-auto max-w-[96px] object-contain mx-auto mb-2"
               decoding="async"
             />
             <h1 className="text-xl font-black tracking-tight text-[#092c60] font-sans">

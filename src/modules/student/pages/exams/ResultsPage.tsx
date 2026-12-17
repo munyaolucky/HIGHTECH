@@ -1,8 +1,9 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react';
-import { Download, MessageSquare, RefreshCw, ShieldCheck } from 'lucide-react';
+import { MessageSquare, RefreshCw, ShieldCheck } from 'lucide-react';
 import { AuthContext } from '../../../../auth/AuthProvider';
+import { AcademicExportActions } from '../../../../components/ui/AcademicExportActions';
 import { PortalCard, PortalEmptyState, PortalPageHeader } from '../../../../components/ui/PortalUI';
-import { downloadStudentDocument } from '../../../../lib/download';
+import { studentAcademicApi } from '../../academic/studentAcademicApi';
 import CumulativeGpaChart, { type CumulativeGpaPoint } from '../../components/CumulativeGpaChart';
 import { ExamWorkspaceProps, examWorkspaceFetch } from './examWorkspaceUtils';
 
@@ -49,7 +50,6 @@ export default function ResultsPage({
 }: ExamWorkspaceProps) {
   const auth = useContext(AuthContext);
   const user = auth?.user ?? null;
-  const regNo = user?.registrationNumber || 'STUDENT';
 
   const [loading, setLoading] = useState(false);
   const [requestingTrx, setRequestingTrx] = useState(false);
@@ -58,7 +58,6 @@ export default function ResultsPage({
   const [units, setUnits] = useState<LiveUnitRow[]>([]);
   const [gpa, setGpa] = useState<number | null>(null);
   const [gpaTrend, setGpaTrend] = useState<CumulativeGpaPoint[]>([]);
-  const [programmeName, setProgrammeName] = useState<string | null>(null);
   const [transcripts, setTranscripts] = useState<LiveTranscriptRequest[]>([]);
 
   const loadResults = useCallback(async () => {
@@ -66,12 +65,9 @@ export default function ResultsPage({
     try {
       const [resData, unitData, progData, trxData] = await Promise.all([
         examWorkspaceFetch<{ results?: LiveResultRow[] }>('/api/student/academic/results'),
-        examWorkspaceFetch<{ programmeName?: string | null; units?: LiveUnitRow[] }>(
-          '/api/student/academic/units'
-        ),
+        examWorkspaceFetch<{ units?: LiveUnitRow[] }>('/api/student/academic/units'),
         examWorkspaceFetch<{
           gpa?: number | null;
-          programmeName?: string | null;
           semesterGpaTrend?: CumulativeGpaPoint[];
         }>('/api/student/academic/progress'),
         examWorkspaceFetch<{ items?: LiveTranscriptRequest[] }>('/api/sis/transcripts/requests'),
@@ -79,7 +75,6 @@ export default function ResultsPage({
 
       setResults(resData?.results ?? []);
       setUnits(unitData?.units ?? []);
-      setProgrammeName(progData?.programmeName ?? unitData?.programmeName ?? null);
       setGpa(typeof progData?.gpa === 'number' ? progData.gpa : null);
       setGpaTrend(progData?.semesterGpaTrend ?? []);
       setTranscripts(trxData?.items ?? []);
@@ -119,23 +114,6 @@ export default function ResultsPage({
     }
   };
 
-  const handleDownloadTranscript = () => {
-    const gpaText = typeof gpa === 'number' ? gpa.toFixed(2) : 'Pending';
-    downloadStudentDocument(
-      `Transcript_${regNo.replace(/\//g, '_')}.txt`,
-      `HIGHTECH COLLEGE OFFICIAL ACADEMIC TRANSCRIPT SUMMARY\nStudent: ${user?.fullName ?? 'Student'}\nReg No: ${regNo}\nProgramme: ${programmeName ?? 'Enrolled Programme'}\nVerification Code: ${latestTrx?.verificationCode ?? 'REGISTRY-LIVE'}\nGPA: ${gpaText}\n\n` +
-        (results.length > 0
-          ? results
-              .map(
-                (r) =>
-                  `${r.moduleCode}\t${r.examTitle}\tScore: ${r.totalScore}/${r.totalMarks} (${r.percentage}%)\tGrade: ${r.grade}`
-              )
-              .join('\n')
-          : 'No officially released examination results recorded yet.')
-    );
-    onNotify('ok', 'Academic transcript summary downloaded.');
-  };
-
   return (
     <div className="space-y-6">
       <PortalPageHeader
@@ -159,13 +137,29 @@ export default function ResultsPage({
         >
           <MessageSquare size={14} /> Request Remarking
         </button>
-        <button
-          type="button"
-          onClick={handleDownloadTranscript}
-          className="px-3.5 py-2 rounded-lg bg-[#102D50] hover:bg-[#0b203a] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-        >
-          <Download size={14} /> Download Official Transcript
-        </button>
+        <AcademicExportActions
+          ariaLabel="Export unofficial transcript statement"
+          onSuccess={(msg) => onNotify('ok', msg)}
+          onError={(msg) => onNotify('err', msg)}
+          items={[
+            {
+              id: 'transcript-pdf',
+              label: 'Transcript PDF',
+              format: 'pdf',
+              variant: 'primary',
+              title: 'Download an unofficial transcript statement PDF compiled from released results',
+              onExport: () => studentAcademicApi.downloadExport('transcript', 'pdf'),
+            },
+            {
+              id: 'transcript-csv',
+              label: 'Transcript CSV',
+              format: 'csv',
+              variant: 'secondary',
+              title: 'Download an unofficial transcript statement CSV compiled from released results',
+              onExport: () => studentAcademicApi.downloadExport('transcript', 'csv'),
+            },
+          ]}
+        />
       </PortalPageHeader>
 
       <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
@@ -229,6 +223,32 @@ export default function ResultsPage({
         <PortalCard
           title="Officially Released Examination Results"
           description="Approved marks released by the Examinations Office & Academic Registrar."
+          action={
+            <AcademicExportActions
+              compact
+              ariaLabel="Export academic report"
+              onSuccess={(msg) => onNotify('ok', msg)}
+              onError={(msg) => onNotify('err', msg)}
+              items={[
+                {
+                  id: 'report-pdf',
+                  label: 'Report PDF',
+                  format: 'pdf',
+                  variant: 'secondary',
+                  title: 'Download full academic report in PDF format',
+                  onExport: () => studentAcademicApi.downloadExport('report', 'pdf'),
+                },
+                {
+                  id: 'report-csv',
+                  label: 'Report CSV',
+                  format: 'csv',
+                  variant: 'secondary',
+                  title: 'Download full academic report in CSV format',
+                  onExport: () => studentAcademicApi.downloadExport('report', 'csv'),
+                },
+              ]}
+            />
+          }
         >
           {results.length === 0 ? (
             <PortalEmptyState

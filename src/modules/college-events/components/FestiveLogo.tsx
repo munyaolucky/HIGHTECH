@@ -1,6 +1,11 @@
 import React from 'react';
 import { Award, Flame, Heart, Leaf, MoonStar } from 'lucide-react';
-import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../../config/branding';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../../../config/branding';
 import { useActiveCelebration } from '../hooks/useActiveCelebration';
 
 interface FestiveLogoProps {
@@ -46,7 +51,7 @@ export function FestiveLogo({
       ? 'h-16 sm:h-20 rounded-xl px-2.5 py-1.5'
       : variant === 'sidebar' && size === 'sm'
       ? compact
-        ? 'h-9 w-[52px] rounded-lg px-1 py-0.5'
+        ? 'h-9 w-12 rounded-lg px-1 py-0.5'
         : 'h-10 rounded-lg px-1.5 py-0.5'
       : variant === 'sidebar'
       ? 'h-12 rounded-xl px-2 py-1'
@@ -54,14 +59,14 @@ export function FestiveLogo({
 
   const imgSizeClass =
     size === 'lg'
-      ? 'h-full w-auto max-w-[168px] object-contain'
+      ? 'h-full w-auto max-w-[120px] object-contain'
       : variant === 'sidebar' && size === 'sm'
       ? compact
         ? 'h-full w-full object-contain'
-        : 'h-full w-auto max-w-[70px] object-contain'
+        : 'h-full w-auto max-w-[58px] object-contain'
       : variant === 'sidebar'
-      ? 'h-full w-auto max-w-[88px] object-contain'
-      : 'h-full w-auto max-w-[88px] sm:max-w-[96px] object-contain';
+      ? 'h-full w-auto max-w-[70px] object-contain'
+      : 'h-full w-auto max-w-[68px] sm:max-w-[74px] object-contain';
 
   const surfaceClass =
     variant === 'sidebar'
@@ -77,8 +82,8 @@ export function FestiveLogo({
       <img
         src={COLLEGE_LOGO_SRC}
         alt={COLLEGE_LOGO_ALT}
-        width={385}
-        height={208}
+        width={COLLEGE_LOGO_WIDTH}
+        height={COLLEGE_LOGO_HEIGHT}
         className={imgSizeClass}
         decoding="async"
       />

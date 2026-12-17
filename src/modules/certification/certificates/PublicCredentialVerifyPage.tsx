@@ -10,7 +10,12 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../../config/branding';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../../../config/branding';
 import { formatNairobiDateTime } from '../../college-events/countdown/countdown.engine';
 import {
   CERTIFICATE_TYPE_LABELS,
@@ -174,9 +179,9 @@ export function PublicCredentialVerifyPage({
             <img
               src={COLLEGE_LOGO_SRC}
               alt={COLLEGE_LOGO_ALT}
-              width={385}
-              height={208}
-              className="h-12 w-auto max-w-[110px] object-contain"
+              width={COLLEGE_LOGO_WIDTH}
+              height={COLLEGE_LOGO_HEIGHT}
+              className="h-12 w-auto max-w-[82px] object-contain"
               decoding="async"
             />
           </div>

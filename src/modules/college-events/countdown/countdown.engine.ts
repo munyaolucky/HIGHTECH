@@ -188,3 +188,111 @@ export function isQuietCelebrationPath(pathname: string): boolean {
     lower.includes('/learning')
   );
 }
+
+/**
+ * Allows only relative in-app paths or http(s) URLs for countdown action links.
+ */
+export function isSafeCountdownUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  return /^https?:\/\//i.test(trimmed);
+}
+
+/**
+ * Computes an integer 0-100 progress value inside a rolling horizon window (default 90 days)
+ * for display in a semantic <progress> element without inline styles.
+ */
+export function computeCountdownHorizonProgress(
+  targetDate: string | Date,
+  now: Date = new Date(),
+  windowDays = 90
+): number {
+  const targetMs = parseCountdownTimestamp(targetDate);
+  const nowMs = now.getTime();
+  if (!Number.isFinite(targetMs) || !Number.isFinite(nowMs) || windowDays <= 0) {
+    return 0;
+  }
+  const diffMs = targetMs - nowMs;
+  if (diffMs <= 0) return 100;
+  const windowMs = windowDays * 86_400_000;
+  const ratio = 1 - Math.min(1, diffMs / windowMs);
+  return Math.max(2, Math.min(99, Math.round(ratio * 100)));
+}
+
+function escapeIcsText(raw: string): string {
+  return raw
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
+function formatIcsUtcStamp(ms: number): string {
+  const iso = new Date(ms).toISOString();
+  return iso.replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+/**
+ * Builds a valid RFC 5545 iCalendar (.ics) payload with a 24-hour reminder alarm
+ * for any upcoming HIGHTECH COLLEGE countdown item.
+ */
+export function buildCountdownIcs(
+  countdown: Pick<
+    CollegeCountdown,
+    'id' | 'title' | 'description' | 'targetDate' | 'endDate' | 'location' | 'timezone'
+  >,
+  eventUrl?: string,
+  now: Date = new Date()
+): string {
+  const startMs = parseCountdownTimestamp(countdown.targetDate);
+  const safeStartMs = Number.isFinite(startMs) ? startMs : now.getTime();
+  const parsedEndMs = countdown.endDate ? parseCountdownTimestamp(countdown.endDate) : NaN;
+  const safeEndMs =
+    Number.isFinite(parsedEndMs) && parsedEndMs > safeStartMs
+      ? parsedEndMs
+      : safeStartMs + 2 * 60 * 60 * 1000;
+
+  const uidSafe = String(countdown.id || 'event').replace(/[^a-zA-Z0-9._-]/g, '-');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//HIGHTECH COLLEGE//Academic Calendar//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uidSafe}@hightechcollege.ac.ke`,
+    `DTSTAMP:${formatIcsUtcStamp(now.getTime())}`,
+    `DTSTART:${formatIcsUtcStamp(safeStartMs)}`,
+    `DTEND:${formatIcsUtcStamp(safeEndMs)}`,
+    `SUMMARY:${escapeIcsText(`${countdown.title} — HIGHTECH COLLEGE`)}`,
+  ];
+
+  const descParts = [countdown.description?.trim() || 'Official HIGHTECH COLLEGE scheduled date.'];
+  if (eventUrl && /^https?:\/\//i.test(eventUrl)) {
+    descParts.push(`Details: ${eventUrl}`);
+  }
+  lines.push(`DESCRIPTION:${escapeIcsText(descParts.join('\n\n'))}`);
+
+  if (countdown.location?.trim()) {
+    lines.push(`LOCATION:${escapeIcsText(countdown.location.trim())}`);
+  }
+  if (eventUrl && /^https?:\/\//i.test(eventUrl)) {
+    lines.push(`URL:${eventUrl}`);
+  }
+
+  lines.push(
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escapeIcsText(`Reminder: ${countdown.title} starts in 24 hours.`)}`,
+    'TRIGGER:-P1D',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    ''
+  );
+
+  return lines.join('\r\n');
+}
+

@@ -11,7 +11,12 @@ import {
   Ticket,
   XCircle,
 } from 'lucide-react';
-import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../config/branding';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../../config/branding';
 import {
   publicEventsApi,
   type TicketOrCertVerificationResult,
@@ -93,9 +98,9 @@ export default function PublicTicketVerifyPage({
               <img
                 src={COLLEGE_LOGO_SRC}
                 alt={COLLEGE_LOGO_ALT}
-                width={385}
-                height={208}
-                className="h-11 w-auto max-w-[100px] object-contain"
+                width={COLLEGE_LOGO_WIDTH}
+                height={COLLEGE_LOGO_HEIGHT}
+                className="h-11 w-auto max-w-[74px] object-contain"
                 decoding="async"
               />
             </div>

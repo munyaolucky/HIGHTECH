@@ -182,7 +182,7 @@ test('StudentSidebar renders collapsible Exams & Assessments submenu with all 14
   );
 
   assertNoAntiPatterns(html, 'StudentSidebar');
-  assert.match(html, /Copy_of_Hightech_Graduation_Party_Invitation_d85a7e7c\.png/);
+  assert.match(html, /Copy_of_Hightech_Graduation_Party_Invitation__Edited__e2aeb36c\.png/);
   assert.match(html, /HIGHTECH COLLEGE/);
   assert.match(html, /Student Portal/);
   assert.match(html, /Exams &amp; Assessments/);

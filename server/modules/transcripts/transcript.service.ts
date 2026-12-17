@@ -57,6 +57,10 @@ import {
   isValidUuid,
   resolveConfinedStoragePath,
 } from '../college-events/portalNotificationBridge.ts';
+import {
+  generateOfficialTranscriptCsv,
+  generateTranscriptQueueCsv,
+} from '../academics/academicExport.service.ts';
 import { generateTranscriptPdf } from './transcript.pdf.ts';
 
 const TRANSCRIPT_STORAGE_DIR = path.resolve(
@@ -1152,6 +1156,75 @@ export const transcriptService = {
 
     const safeName = row.transcriptNumber.replace(/[^A-Za-z0-9_-]/g, '-');
     return { buffer, filename: `HIGHTECH-Transcript-${safeName}.pdf` };
+  },
+
+  async exportTranscriptCsv(
+    id: string,
+    actor: EventAuthenticatedUser
+  ): Promise<{ content: string; filename: string }> {
+    const validId = assertValidUuid(id, 'transcript ID');
+    const [row] = await db
+      .select()
+      .from(academicTranscripts)
+      .where(eq(academicTranscripts.id, validId))
+      .limit(1);
+    if (!row) throw new EventApiError(404, 'TRANSCRIPT_NOT_FOUND', 'Transcript not found.');
+
+    const isOwner = row.studentId === actor.uid;
+    const isStaff = hasEventPermission(actor, TRANSCRIPT_PERMISSIONS.DOWNLOAD);
+    if (!isOwner && !isStaff) {
+      throw new EventApiError(
+        403,
+        'PERMISSION_DENIED',
+        'You are not authorised to download this transcript.'
+      );
+    }
+    if (row.status !== 'ISSUED') {
+      throw new EventApiError(
+        403,
+        'TRANSCRIPT_NOT_ISSUED',
+        'Transcripts can only be exported once officially issued.'
+      );
+    }
+
+    const [semRows, unitRows] = await Promise.all([
+      db
+        .select()
+        .from(transcriptSemesterRecords)
+        .where(eq(transcriptSemesterRecords.transcriptId, validId))
+        .orderBy(asc(transcriptSemesterRecords.academicYear), asc(transcriptSemesterRecords.semester)),
+      db
+        .select()
+        .from(transcriptUnitSnapshots)
+        .where(eq(transcriptUnitSnapshots.transcriptId, validId))
+        .orderBy(
+          asc(transcriptUnitSnapshots.academicYear),
+          asc(transcriptUnitSnapshots.semester),
+          asc(transcriptUnitSnapshots.unitCode)
+        ),
+    ]);
+
+    const semesters = semRows.map(mapSemester);
+    const units = unitRows.map(mapUnit);
+    const exported = generateOfficialTranscriptCsv(mapTranscript(row, semesters, units), semesters, units);
+
+    await db.insert(transcriptAuditLogs).values({
+      transcriptId: validId,
+      action: 'TRANSCRIPT_EXPORTED_CSV',
+      previousStatus: row.status,
+      newStatus: row.status,
+      actorUid: actor.uid,
+      metadata: { format: 'csv', unitCount: units.length },
+    });
+
+    return exported;
+  },
+
+  async exportTranscriptQueueCsv(
+    statusFilter?: string
+  ): Promise<{ content: string; filename: string }> {
+    const list = await this.listAllTranscripts(statusFilter);
+    return generateTranscriptQueueCsv(list);
   },
 
   async verifyPublicToken(rawToken: string): Promise<PublicTranscriptVerificationResult> {

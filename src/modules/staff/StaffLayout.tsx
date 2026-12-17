@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, CalendarDays, CheckCircle, ClipboardList, Home, Menu } from 'lucide-react';
+import { CalendarDays, CheckCircle, ClipboardList, Home, Menu } from 'lucide-react';
 import { AuthContext } from '../../auth/AuthProvider';
 import CommandPaletteModal, { type CommandPaletteItem } from '../../components/CommandPaletteModal';
 import { PortalConfirmDialog } from '../../components/ui/PortalUI';
@@ -442,16 +442,16 @@ export default function StaffLayout({
       {/* MOBILE STAFF BOTTOM NAVIGATION BAR */}
       <nav
         aria-label="Mobile staff quick navigation"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-30 h-16 bg-[var(--ht-surface)]/95 backdrop-blur-md border-t border-[var(--ht-border)] px-2 grid grid-cols-5 items-center gap-1"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 h-14 bg-[var(--ht-topbar-bg)] backdrop-blur-md border-t border-[var(--ht-border)] px-2 grid grid-cols-5 items-center gap-1"
       >
         <button
           type="button"
           aria-current={activePath === '/staff/dashboard' ? 'page' : undefined}
           onClick={() => handleNavigate('/staff/dashboard')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
             activePath === '/staff/dashboard'
-              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
-              : 'text-slate-600 dark:text-slate-300'
+              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
+              : 'text-[var(--ht-text-muted)]'
           }`}
         >
           <Home size={18} aria-hidden="true" />
@@ -461,10 +461,10 @@ export default function StaffLayout({
           type="button"
           aria-current={activePath === '/staff/tasks' ? 'page' : undefined}
           onClick={() => handleNavigate('/staff/tasks')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
             activePath === '/staff/tasks'
-              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
-              : 'text-slate-600 dark:text-slate-300'
+              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
+              : 'text-[var(--ht-text-muted)]'
           }`}
         >
           <ClipboardList size={18} aria-hidden="true" />
@@ -474,10 +474,10 @@ export default function StaffLayout({
           type="button"
           aria-current={activePath === '/staff/approvals' ? 'page' : undefined}
           onClick={() => handleNavigate('/staff/approvals')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
             activePath === '/staff/approvals'
-              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
-              : 'text-slate-600 dark:text-slate-300'
+              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
+              : 'text-[var(--ht-text-muted)]'
           }`}
         >
           <CheckCircle size={18} aria-hidden="true" />
@@ -487,10 +487,10 @@ export default function StaffLayout({
           type="button"
           aria-current={activePath === '/staff/calendar' ? 'page' : undefined}
           onClick={() => handleNavigate('/staff/calendar')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
             activePath === '/staff/calendar'
-              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
-              : 'text-slate-600 dark:text-slate-300'
+              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
+              : 'text-[var(--ht-text-muted)]'
           }`}
         >
           <CalendarDays size={18} aria-hidden="true" />
@@ -500,10 +500,10 @@ export default function StaffLayout({
           type="button"
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen(true)}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
             mobileOpen
-              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
-              : 'text-slate-600 dark:text-slate-300'
+              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
+              : 'text-[var(--ht-text-muted)]'
           }`}
         >
           <Menu size={18} aria-hidden="true" />

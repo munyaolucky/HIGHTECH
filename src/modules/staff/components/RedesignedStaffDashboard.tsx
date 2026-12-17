@@ -124,7 +124,7 @@ export function RedesignedStaffDashboard({
       key: 'reference',
       header: 'Reference',
       render: (row) => (
-        <span className="font-mono text-xs font-semibold text-[var(--ht-accent)]">
+        <span className="font-mono text-xs font-semibold text-[var(--ht-accent-text)]">
           {row.reference}
         </span>
       ),
@@ -267,7 +267,7 @@ export function RedesignedStaffDashboard({
                     <div className="text-xs text-[var(--ht-text-muted)] mt-0.5 truncate">
                       {item.location}
                     </div>
-                    <div className="text-[11px] font-mono text-[var(--ht-accent)] mt-1 tabular-nums">
+                    <div className="text-[11px] font-mono text-[var(--ht-accent-text)] mt-1 tabular-nums">
                       {item.timeWindow}
                     </div>
                   </div>

@@ -13,6 +13,12 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
+import {
+  COLLEGE_LOGO_ALT,
+  COLLEGE_LOGO_HEIGHT,
+  COLLEGE_LOGO_SRC,
+  COLLEGE_LOGO_WIDTH,
+} from '../../../../config/branding';
 import { useExamSecurity, type UseExamSecurityOptions } from '../../hooks/useExamSecurity';
 import type {
   ExamChatMessage,
@@ -181,8 +187,15 @@ export default function SecureExamLayout({
       {/* Locked-down Secure Exam Header — Portal Sidebar & Global Navigation Hidden */}
       <header className="w-full min-h-[72px] px-4 sm:px-8 py-3 bg-[#102D50] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1c406d]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-white text-[#102D50] font-extrabold text-sm grid place-items-center shrink-0">
-            HT
+          <div className="rounded-lg bg-white px-1.5 py-1 flex items-center justify-center shrink-0">
+            <img
+              src={COLLEGE_LOGO_SRC}
+              alt={COLLEGE_LOGO_ALT}
+              width={COLLEGE_LOGO_WIDTH}
+              height={COLLEGE_LOGO_HEIGHT}
+              className="h-8 w-auto max-w-[54px] object-contain"
+              decoding="async"
+            />
           </div>
           <div>
             <strong className="block text-sm font-bold tracking-tight">HIGHTECH COLLEGE</strong>

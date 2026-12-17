@@ -12,7 +12,7 @@ import { computeDocumentSha256 } from '../../../src/modules/certification/certif
 
 const LOGO_FILE_PATH = path.resolve(
   process.cwd(),
-  'public/assets/aistudio/Copy_of_Hightech_Graduation_Party_Invitation_d85a7e7c.png'
+  'public/assets/aistudio/Copy_of_Hightech_Graduation_Party_Invitation__Edited__e2aeb36c.png'
 );
 let cachedLogoDataUri: string | null | undefined;
 
@@ -84,11 +84,11 @@ export async function generateTranscriptPdf(
     const logoDataUri = getCollegeLogoDataUri();
     let textX = marginX;
     if (logoDataUri) {
-      const boxW = 31;
+      const boxW = 26;
       const boxH = 18.5;
       const boxY = 4.5;
-      const logoH = 15.5;
-      const logoW = logoH * (385 / 208);
+      const logoH = 15;
+      const logoW = logoH * (139 / 95);
       doc.setFillColor(255, 255, 255);
       doc.roundedRect(marginX, boxY, boxW, boxH, 1.8, 1.8, 'F');
       doc.addImage(

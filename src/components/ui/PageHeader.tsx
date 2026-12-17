@@ -31,7 +31,7 @@ export function PageHeader({
                     <ChevronRight size={13} aria-hidden="true" className="text-[var(--ht-text-subtle)]" />
                   )}
                   {bc.href ? (
-                    <a href={bc.href} className="hover:underline text-[var(--ht-accent)]">
+                    <a href={bc.href} className="hover:underline text-[var(--ht-accent-text)]">
                       {bc.label}
                     </a>
                   ) : (
