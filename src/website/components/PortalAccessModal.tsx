@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AuthContext } from "../../auth/AuthProvider";
 import { getUserDashboardPath } from "../../auth/auth-utils";
+import { COLLEGE_BRAND_NAME, COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from "../../config/branding";
 
 interface PortalAccessModalProps {
   isOpen: boolean;
@@ -134,8 +135,20 @@ export default function PortalAccessModal({
         {/* Brand panel */}
         <aside className="hidden md:flex md:col-span-2 flex-col justify-between bg-[#0f274a] text-white p-7">
           <div className="space-y-5">
-            <div className="w-11 h-11 rounded-xl bg-red-600 flex items-center justify-center shadow-md">
-              <GraduationCap className="w-6 h-6" />
+            <div className="flex items-center gap-3">
+              <div className="rounded-xl bg-white px-2.5 py-1.5 shadow-md shrink-0">
+                <img
+                  src={COLLEGE_LOGO_SRC}
+                  alt={COLLEGE_LOGO_ALT}
+                  width={385}
+                  height={208}
+                  className="h-10 w-auto max-w-[88px] object-contain"
+                  decoding="async"
+                />
+              </div>
+              <span className="text-sm font-black tracking-tight text-white">
+                {COLLEGE_BRAND_NAME}
+              </span>
             </div>
             <div>
               <h2 className="text-xl font-extrabold leading-tight">One sign-in for the whole college</h2>

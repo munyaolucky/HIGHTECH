@@ -293,7 +293,7 @@ export default function EventCreationWizard({
                 required
                 value={formState.title}
                 onChange={(e) => setFormState((s) => ({ ...s, title: e.target.value }))}
-                placeholder="e.g. HI-TECH Annual Robotics & Applied AI Expo"
+                placeholder="e.g. HIGHTECH Annual Robotics & Applied AI Expo"
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm text-[#102D50] dark:text-white"
               />
             </div>
@@ -809,7 +809,7 @@ export default function EventCreationWizard({
                       name: '',
                       roleTitle: '',
                       speakerRole: 'Guest Speaker',
-                      organization: 'HI-TECH College',
+                      organization: 'HIGHTECH COLLEGE',
                       confirmationStatus: 'CONFIRMED',
                       bio: '',
                     },
@@ -1195,7 +1195,7 @@ export default function EventCreationWizard({
                     setFormState((s) => ({ ...s, certificateEnabled: e.target.checked }))
                   }
                 />
-                <span>Issue Verifiable HI-TECH Certificates</span>
+                <span>Issue Verifiable HIGHTECH Certificates</span>
               </label>
               {formState.certificateEnabled && (
                 <div className="space-y-2">

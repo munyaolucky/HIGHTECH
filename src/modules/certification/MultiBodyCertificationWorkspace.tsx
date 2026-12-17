@@ -231,7 +231,7 @@ export default function MultiBodyCertificationWorkspace({
               Awarding Bodies, Qualifications, Evidence Review &amp; Learning Pathways
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Configure internal and external awarding frameworks (HI-TECH, ICDL, KASNEB, TVET CDACC, NITA),
+              Configure internal and external awarding frameworks (HIGHTECH, ICDL, KASNEB, TVET CDACC, NITA),
               manage typed qualification requirements, audit candidate evidence, and author interactive pathways.
             </p>
           </div>
@@ -507,7 +507,7 @@ export default function MultiBodyCertificationWorkspace({
                 checked={newBody.isInternal}
                 onChange={(e) => setNewBody({ ...newBody, isInternal: e.target.checked })}
               />
-              <span>Internal HI-TECH College issuing framework</span>
+              <span>Internal HIGHTECH COLLEGE issuing framework</span>
             </label>
             <button
               type="submit"

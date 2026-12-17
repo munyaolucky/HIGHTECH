@@ -109,7 +109,7 @@ export function PortalPageHeader({
           aria-label="Workspace breadcrumb"
           className="flex items-center gap-1.5 text-xs font-medium text-[var(--ht-text-muted)] mb-1.5"
         >
-          <span>HI-TECH College</span>
+          <span>HIGHTECH COLLEGE</span>
           <ChevronRight size={13} aria-hidden="true" className="text-[var(--ht-text-subtle)]" />
           <span className="text-[var(--ht-accent)] font-semibold">
             {formatBreadcrumbText(breadcrumbSection)}

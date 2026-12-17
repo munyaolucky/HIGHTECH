@@ -506,7 +506,7 @@ export default function WebsiteCmsWorkspace({
     <div className="space-y-6">
       <StaffPageHeader
         title="Website Content & Directory CMS"
-        description="Manage HI-TECH College public Our Staff profiles, Academic Departments, HOD attributions, and publishing approvals."
+        description="Manage HIGHTECH COLLEGE public Our Staff profiles, Academic Departments, HOD attributions, and publishing approvals."
         breadcrumb="Website CMS"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -1030,7 +1030,7 @@ export default function WebsiteCmsWorkspace({
               Pending Website Publishing Approvals
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Review submitted staff profiles and department updates before they appear on the public HI-TECH College website.
+              Review submitted staff profiles and department updates before they appear on the public HIGHTECH COLLEGE website.
             </p>
           </div>
 

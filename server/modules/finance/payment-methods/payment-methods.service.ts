@@ -271,7 +271,7 @@ export const paymentMethodsService = {
             amount,
             email,
             reference: account.studentRegNo,
-            description: `HI-TECH College Tuition Fee (${account.studentRegNo})`,
+            description: `HIGHTECH COLLEGE Tuition Fee (${account.studentRegNo})`,
             callbackUrl,
             returnUrl: `${originUrl.replace(/\/+$/, '')}/portal/student/fees/history`,
           });

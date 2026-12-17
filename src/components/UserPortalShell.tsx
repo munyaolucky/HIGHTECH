@@ -1005,7 +1005,7 @@ export default function UserPortalShell({
               </button>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Return from {displayName}&apos;s workspace ({displayRegistrationNumber}) back to the HI-TECH College Public Website? All changes remain saved.
+              Return from {displayName}&apos;s workspace ({displayRegistrationNumber}) back to the HIGHTECH COLLEGE Public Website? All changes remain saved.
             </p>
             <div className="flex justify-end gap-2">
               <button

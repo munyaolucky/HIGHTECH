@@ -203,7 +203,7 @@ test('Admin lifecycle create -> approve -> publish -> pause -> resume -> cancel 
   const tomorrowKey = getDateKeyInTimezone(new Date(Date.now() + 86_400_000), 'Africa/Nairobi');
 
   const payload = {
-    title: 'HI-TECH National TVET Hackathon',
+    title: 'HIGHTECH National TVET Hackathon',
     slug: uniqueSlug,
     description: 'Automated test celebration entry',
     category: 'COLLEGE',

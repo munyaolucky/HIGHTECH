@@ -898,7 +898,7 @@ export function ProgrammeSpeakersPanel({
                     name: '',
                     roleTitle: '',
                     speakerRole: 'Guest Speaker' as const,
-                    organization: 'HI-TECH College',
+                    organization: 'HIGHTECH COLLEGE',
                     confirmationStatus: 'INVITED' as const,
                     bio: '',
                   },
@@ -1030,7 +1030,7 @@ const MESSAGE_TEMPLATES = [
   {
     key: 'REMINDER',
     label: 'Event Schedule Reminder',
-    subject: 'Reminder: Upcoming HI-TECH College Event — Bring Your QR Pass',
+    subject: 'Reminder: Upcoming HIGHTECH COLLEGE Event — Bring Your QR Pass',
     body: 'Dear Participant, this is a friendly reminder to arrive 20 minutes before opening keynote with your digital QR ticket pass ready at the registration desk.',
   },
   {
@@ -1054,7 +1054,7 @@ const MESSAGE_TEMPLATES = [
   {
     key: 'CERTIFICATE_ISSUED',
     label: 'Certificate Issued Notification',
-    subject: 'Your Official HI-TECH College Digital Certificate is Ready',
+    subject: 'Your Official HIGHTECH COLLEGE Digital Certificate is Ready',
     body: 'Congratulations! Your verifiable event certificate has been issued and is now available for download inside your registration portal.',
   },
 ];

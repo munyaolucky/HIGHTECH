@@ -340,7 +340,7 @@ export function EventManagementPage() {
                     Active Campus Experience {previewInput ? `(Simulating ${previewInput})` : '(Live Nairobi Time)'}
                   </div>
                   <h2 className="text-base font-extrabold text-[var(--ht-text)]">
-                    {ctx?.primaryEvent?.title ?? 'Standard HI-TECH Academic Branding'}
+                    {ctx?.primaryEvent?.title ?? 'Standard HIGHTECH Academic Branding'}
                   </h2>
                   <p className="text-xs text-[var(--ht-text-muted)]">
                     {ctx?.primaryEvent?.metadata?.tagline ||
@@ -406,7 +406,7 @@ export function EventManagementPage() {
                     type="text"
                     required
                     minLength={3}
-                    placeholder="HI-TECH Innovation Week"
+                    placeholder="HIGHTECH Innovation Week"
                     value={draftForm.title}
                     onChange={(e) =>
                       setDraftForm((p) => ({

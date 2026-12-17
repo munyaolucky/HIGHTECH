@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Integrated Digital Academic & Certification Platform
+ * HIGHTECH COLLEGE Integrated Digital Academic & Certification Platform
  * Multi-Role Enterprise ERP & Central Registration Number Generator Suite
  */
 

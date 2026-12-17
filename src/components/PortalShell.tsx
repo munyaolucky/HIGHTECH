@@ -23,7 +23,7 @@ export interface PortalShellProps {
 }
 
 export function PortalShell({
-  brandTitle = 'HI-TECH COLLEGE',
+  brandTitle = 'HIGHTECH COLLEGE',
   brandSubtitle = 'Academic Portal',
   navGroups,
   activePath,
@@ -73,7 +73,7 @@ export function PortalShell({
         aria-label="Primary navigation"
       >
         <div className="portal-sidebar__brand">
-          <FestiveLogo variant="sidebar" size="sm" />
+          <FestiveLogo variant="sidebar" size="sm" compact={sidebarCollapsed} />
           {!sidebarCollapsed && (
             <div className="min-w-0 flex-1">
               <div className="portal-sidebar__brand-title truncate">{brandTitle}</div>

@@ -419,7 +419,7 @@ export function GraduationAdminDashboard() {
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--ht-border)] pb-4">
         <div className="space-y-1">
           <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#1769AA] dark:text-sky-300">
-            HI-TECH College Registry · Academic Congregation
+            HIGHTECH COLLEGE Registry · Academic Congregation
           </p>
           <h2 className="text-2xl font-black tracking-tight text-[var(--ht-text)]">
             Graduation &amp; Live Countdown Administration

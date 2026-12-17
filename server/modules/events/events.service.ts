@@ -343,7 +343,7 @@ function promoteNextWaitlisted(
     recipientName: promoted.fullName,
     recipientTarget: promoted.phone,
     subject: 'Waitlist Promotion SMS',
-    message: `HI-TECH Events: Your registration ${promoted.registrationNumber} for ${event.title} is now ${promoted.status}.`,
+    message: `HIGHTECH Events: Your registration ${promoted.registrationNumber} for ${event.title} is now ${promoted.status}.`,
   });
 
   return promoted;
@@ -579,14 +579,14 @@ export const eventsService = {
       if (!/^HCA\/STU\/\d{4}\/\d+/.test(studentOrStaffNumber)) {
         throw new EventsHttpError(
           403,
-          'This event is restricted to enrolled HI-TECH College students. Please provide a valid HCA/STU registration number.'
+          'This event is restricted to enrolled HIGHTECH COLLEGE students. Please provide a valid HCA/STU registration number.'
         );
       }
     } else if (event.audienceRestriction === 'STAFF_ONLY') {
       if (!/^HCA\/(STAFF|ADMIN)\/\d{4}\/\d+/.test(studentOrStaffNumber)) {
         throw new EventsHttpError(
           403,
-          'This event is restricted to HI-TECH College staff members. Please provide a valid staff number (e.g. HCA/STAFF/2026/001).'
+          'This event is restricted to HIGHTECH COLLEGE staff members. Please provide a valid staff number (e.g. HCA/STAFF/2026/001).'
         );
       }
     } else if (event.audienceRestriction === 'INVITED_ONLY') {
@@ -779,7 +779,7 @@ export const eventsService = {
       recipientName: fullName,
       recipientTarget: phone,
       subject: 'Event Registration SMS Receipt',
-      message: `HI-TECH College: Reg ${registrationNumber} (${status.toUpperCase()}) for ${event.title} on ${event.eventDate}.`,
+      message: `HIGHTECH COLLEGE: Reg ${registrationNumber} (${status.toUpperCase()}) for ${event.title} on ${event.eventDate}.`,
     });
 
     saveDb(db);
@@ -914,7 +914,7 @@ export const eventsService = {
         issuedAt: cert.issuedAt,
         issuedByName: cert.issuedByName,
         revokedReason: cert.revokedReason,
-        eventTitle: event?.title ?? 'HI-TECH College Event',
+        eventTitle: event?.title ?? 'HIGHTECH COLLEGE Event',
         eventDate: event?.eventDate ?? '',
         eventVenue: event?.venue ?? '',
       };
@@ -929,7 +929,7 @@ export const eventsService = {
     if (!reg) {
       throw new EventsHttpError(
         404,
-        'No matching HI-TECH College event ticket or certificate was found for that code.'
+        'No matching HIGHTECH COLLEGE event ticket or certificate was found for that code.'
       );
     }
     const event = db.collegeEvents.find((e) => e.id === reg.eventId);
@@ -945,7 +945,7 @@ export const eventsService = {
       attendanceMode: reg.attendanceMode,
       checkedIn: reg.checkedIn,
       checkedInAt: reg.checkedInAt,
-      eventTitle: event?.title ?? 'HI-TECH College Event',
+      eventTitle: event?.title ?? 'HIGHTECH COLLEGE Event',
       eventDate: event?.eventDate ?? '',
       eventTime: event ? `${event.startTime} – ${event.endTime}` : '',
       eventVenue: event?.venue ?? '',
@@ -1044,7 +1044,7 @@ export const eventsService = {
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//HI-TECH College//Integrated Events Platform//EN',
+      'PRODID:-//HIGHTECH COLLEGE//Integrated Events Platform//EN',
       'CALSCALE:GREGORIAN',
       'BEGIN:VEVENT',
       `UID:${event.id}@hitech.ac.ke`,
@@ -1093,7 +1093,7 @@ export const eventsService = {
               registeredAt: r.registeredAt,
               eventId: r.eventId,
               eventSlug: ev?.slug ?? '',
-              eventTitle: ev?.title ?? 'HI-TECH Event',
+              eventTitle: ev?.title ?? 'HIGHTECH Event',
               eventDate: ev?.eventDate ?? '',
               startTime: ev?.startTime ?? '',
               endTime: ev?.endTime ?? '',
@@ -1526,7 +1526,7 @@ export const eventsService = {
             name: String(sp.name).trim(),
             roleTitle: String(sp.roleTitle).trim(),
             speakerRole: (sp.speakerRole ?? 'Guest Speaker') as EventSpeakerRecord['speakerRole'],
-            organization: String(sp.organization ?? 'HI-TECH College').trim(),
+            organization: String(sp.organization ?? 'HIGHTECH COLLEGE').trim(),
             bio: String(sp.bio ?? '').trim(),
             photoUrl: String(sp.photoUrl ?? '').trim(),
             confirmationStatus: (sp.confirmationStatus ?? 'CONFIRMED') as EventSpeakerRecord['confirmationStatus'],
@@ -1677,7 +1677,7 @@ export const eventsService = {
             name: String(sp.name).trim(),
             roleTitle: String(sp.roleTitle).trim(),
             speakerRole: (sp.speakerRole ?? 'Guest Speaker') as EventSpeakerRecord['speakerRole'],
-            organization: String(sp.organization ?? 'HI-TECH College').trim(),
+            organization: String(sp.organization ?? 'HIGHTECH COLLEGE').trim(),
             bio: String(sp.bio ?? '').trim(),
             photoUrl: String(sp.photoUrl ?? '').trim(),
             confirmationStatus: (sp.confirmationStatus ?? 'CONFIRMED') as EventSpeakerRecord['confirmationStatus'],
@@ -1834,7 +1834,7 @@ export const eventsService = {
           name: String(sp.name).trim(),
           roleTitle: String(sp.roleTitle).trim(),
           speakerRole: (sp.speakerRole ?? 'Guest Speaker') as EventSpeakerRecord['speakerRole'],
-          organization: String(sp.organization ?? 'HI-TECH College').trim(),
+          organization: String(sp.organization ?? 'HIGHTECH COLLEGE').trim(),
           bio: String(sp.bio ?? '').trim(),
           photoUrl: String(sp.photoUrl ?? '').trim(),
           confirmationStatus: (sp.confirmationStatus ?? 'CONFIRMED') as EventSpeakerRecord['confirmationStatus'],
@@ -2030,7 +2030,7 @@ export const eventsService = {
       email,
       phone,
       participantCategory: String(payload.participantCategory ?? 'Guest / VIP').trim(),
-      organizationOrInstitution: String(payload.organizationOrInstitution ?? 'HI-TECH College').trim(),
+      organizationOrInstitution: String(payload.organizationOrInstitution ?? 'HIGHTECH COLLEGE').trim(),
       studentOrStaffNumber: String(payload.studentOrStaffNumber ?? '').trim().toUpperCase(),
       attendanceMode: payload.attendanceMode === 'ONLINE' ? 'ONLINE' : 'PHYSICAL',
       ticketType: String(payload.ticketType ?? 'Complimentary').trim(),
@@ -2131,7 +2131,7 @@ export const eventsService = {
         email,
         phone: String(row.phone ?? '+254700000000').trim(),
         participantCategory: String(row.participantCategory ?? 'Student').trim(),
-        organizationOrInstitution: 'HI-TECH College',
+        organizationOrInstitution: 'HIGHTECH COLLEGE',
         studentOrStaffNumber: String(row.studentOrStaffNumber ?? '').trim().toUpperCase(),
         attendanceMode: event.mode === 'ONLINE' ? 'ONLINE' : 'PHYSICAL',
         ticketType: String(row.ticketType ?? 'General Admission').trim(),

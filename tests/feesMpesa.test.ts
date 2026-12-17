@@ -335,7 +335,7 @@ test('Fees & Payments routes, StudentSidebar submenu, ToastProvider/AutoSaveToas
 
   const staffFinanceHtml = renderToStaticMarkup(React.createElement(FinancePortal, {}));
   assertNoAntiPatterns(staffFinanceHtml, 'FinancePortal');
-  assert.match(staffFinanceHtml, /HI-TECH College Finance/);
+  assert.match(staffFinanceHtml, /HIGHTECH COLLEGE Finance/);
 
   const toastWrapHtml = renderToStaticMarkup(
     React.createElement(

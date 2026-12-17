@@ -157,7 +157,7 @@ export default function SignatureWorkspace({ user }: { user: StaffUserAccount })
   } | null>(null);
 
   // Certificate form
-  const [newCertSubject, setNewCertSubject] = useState('HI-TECH College Signatory Authority');
+  const [newCertSubject, setNewCertSubject] = useState('HIGHTECH COLLEGE Signatory Authority');
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -614,7 +614,7 @@ export default function SignatureWorkspace({ user }: { user: StaffUserAccount })
             <QrCode size={18} className="text-[#1769AA]" /> Verify Cryptographic Signature Code
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Verify any HI-TECH College digital signature code (e.g.{' '}
+            Verify any HIGHTECH COLLEGE digital signature code (e.g.{' '}
             <span className="font-mono">HCA-SIG-9A41C7E2</span>) to validate document SHA-256
             integrity and signer chain.
           </p>

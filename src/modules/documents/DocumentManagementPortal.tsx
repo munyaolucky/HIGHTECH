@@ -858,7 +858,7 @@ export default function DocumentManagementPortal({
       {tab === 'verify' && (
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 max-w-2xl">
           <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-            <QrCode size={18} className="text-[#1769AA]" /> Verify Official HI-TECH College Document
+            <QrCode size={18} className="text-[#1769AA]" /> Verify Official HIGHTECH COLLEGE Document
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Enter an issued reference (e.g. <span className="font-mono">HCA/DOC/2026/000001</span>) or verification code to confirm authenticity. Confidential document bodies are never exposed.

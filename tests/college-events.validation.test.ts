@@ -14,7 +14,7 @@ import {
 
 test('validateCreateEvent accepts complete valid event payloads and rejects malformed dates or slugs', () => {
   const ok = validateCreateEvent({
-    title: 'HI-TECH Cultural Heritage Day',
+    title: 'HIGHTECH Cultural Heritage Day',
     slug: 'hitech-cultural-heritage-day',
     description: 'Celebrating Kenyan culture and innovation.',
     category: 'CULTURAL',
@@ -118,7 +118,7 @@ test('validateUpsertTheme enforces valid hex colours and blocks unsafe URLs', ()
 test('validateUpsertWelcome, validateUpsertMotivation, and validateCreateAsset validate inputs', () => {
   const welcomeOk = validateUpsertWelcome({
     title: 'Karibu Semester Two',
-    message: 'Welcome back to HI-TECH College! Let us build practical skills together.',
+    message: 'Welcome back to HIGHTECH COLLEGE! Let us build practical skills together.',
     language: 'en',
     audienceRoles: ['STUDENT'],
     priority: 70,

@@ -21,7 +21,7 @@ import type {
 } from './teaching.types.ts';
 
 const SAMPLE_PDF_B64 = Buffer.from(
-  '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n% HI-TECH College Sample Academic Document\n%%EOF',
+  '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n% HIGHTECH COLLEGE Sample Academic Document\n%%EOF',
   'utf8'
 ).toString('base64');
 
@@ -1460,7 +1460,7 @@ export function createTeachingModuleSeed(): {
       triggerRule: 'THRESHOLD_3_UNIT_ABSENCES',
       reason: 'Student reached 3 absences in CSC 301 and 2 consecutive absences.',
       escalatedById: 'system',
-      escalatedByName: 'HI-TECH Attendance Policy Engine',
+      escalatedByName: 'HIGHTECH Attendance Policy Engine',
       resolved: false,
       resolvedByName: null,
       resolvedAt: null,
@@ -1541,7 +1541,7 @@ export function createTeachingModuleSeed(): {
 
   const attendancePolicy: AttendancePolicyConfig = {
     id: 'pol-default-2026',
-    policyName: 'HI-TECH College Attendance, Teaching & Absence Escalation Policy',
+    policyName: 'HIGHTECH COLLEGE Attendance, Teaching & Absence Escalation Policy',
     minimumExamAttendancePct: 75,
     lateThresholdMinutes: 15,
     consecutiveAbsenceTrainerAlert: 2,

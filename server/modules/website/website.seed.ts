@@ -47,7 +47,7 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
         duration: '2 Years (6 Trimesters)',
         entryRequirements: 'KCSE Mean Grade C- (Minus) with C- in English and Mathematics',
         studyModes: ['Full-time', 'Part-time', 'Online'],
-        examiningBody: 'HI-TECH / CDACC',
+        examiningBody: 'HIGHTECH / CDACC',
       },
     ],
     facilities: [
@@ -102,9 +102,9 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
     updatedByName: 'N. Muthoni',
     createdAt: '2026-01-10T08:00:00.000Z',
     updatedAt: '2026-02-10T10:00:00.000Z',
-    seoTitle: 'Department of ICT & Computer Science | HI-TECH College Kenya',
+    seoTitle: 'Department of ICT & Computer Science | HIGHTECH COLLEGE Kenya',
     seoDescription:
-      'Explore accredited DICT Level 6, Certificate in ICT, and Cybersecurity programmes at HI-TECH College.',
+      'Explore accredited DICT Level 6, Certificate in ICT, and Cybersecurity programmes at HIGHTECH COLLEGE.',
   },
   {
     id: 'wdept-business',
@@ -183,7 +183,7 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
     updatedByName: 'N. Muthoni',
     createdAt: '2026-01-10T08:00:00.000Z',
     updatedAt: '2026-02-08T10:00:00.000Z',
-    seoTitle: 'Department of Business & Management | HI-TECH College',
+    seoTitle: 'Department of Business & Management | HIGHTECH COLLEGE',
     seoDescription: 'Accredited KNEC & CDACC Diploma courses in Business, HR, and Supply Chain Management.',
   },
   {
@@ -237,7 +237,7 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
     announcements: [],
     faqs: [
       {
-        question: 'Does HI-TECH College assist with KASNEB exam booking?',
+        question: 'Does HIGHTECH COLLEGE assist with KASNEB exam booking?',
         answer: 'Yes, our Examinations & KASNEB Desk guides candidates through student registration and exemptions.',
       },
     ],
@@ -396,7 +396,7 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
     shortDescription:
       'Applied machine learning, statistical data analytics, Python engineering, and responsible AI governance.',
     overview:
-      'Positioned at HI-TECH’s Westlands Technology Park Campus, this flagship department delivers specialised training in data engineering, computer vision, natural language processing, and applied machine learning systems.',
+      'Positioned at HIGHTECH’s Westlands Technology Park Campus, this flagship department delivers specialised training in data engineering, computer vision, natural language processing, and applied machine learning systems.',
     bannerImageUrl: '/src/assets/images/hitech_computing_lab_1794981896260.jpg',
     hodStaffProfileId: null,
     contactEmail: 'ai@hitech.ac.ke',
@@ -410,7 +410,7 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
         duration: '2 Years (6 Trimesters)',
         entryRequirements: 'KCSE Mean Grade C (Plain) with C in Mathematics or Physics',
         studyModes: ['Full-time', 'Part-time', 'Online'],
-        examiningBody: 'HI-TECH Academic Board',
+        examiningBody: 'HIGHTECH Academic Board',
       },
       {
         code: 'DSB-01',
@@ -419,7 +419,7 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
         duration: '12 Weeks',
         entryRequirements: 'Open to graduates, analysts, and STEM diploma holders',
         studyModes: ['Evening', 'Weekend', 'Online'],
-        examiningBody: 'HI-TECH Certification',
+        examiningBody: 'HIGHTECH Certification',
       },
     ],
     facilities: [
@@ -474,7 +474,7 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
         duration: '8 Weeks',
         entryRequirements: 'KCSE Certificate or working professionals',
         studyModes: ['Evening', 'Online'],
-        examiningBody: 'HI-TECH Academic Board',
+        examiningBody: 'HIGHTECH Academic Board',
       },
       {
         code: 'LNG-DEFR',
@@ -538,7 +538,7 @@ export const SEED_WEBSITE_DEPARTMENTS: WebsiteDepartmentRecord[] = [
         duration: '6 Weeks',
         entryRequirements: 'Open admission for school leavers and staff',
         studyModes: ['Full-time', 'Evening', 'Weekend'],
-        examiningBody: 'ICDL / HI-TECH',
+        examiningBody: 'ICDL / HIGHTECH',
       },
       {
         code: 'CCNA-PRO',
@@ -630,7 +630,7 @@ export const SEED_WEBSITE_STAFF: WebsiteStaffProfileRecord[] = [
     secondaryDepartmentIds: ['wdept-ict'],
     photoUrl: '/src/assets/images/staff_principal_portrait_1795068915341.jpg',
     biography:
-      'Dr. Bernard K. Maina leads HI-TECH College’s strategic academic expansion across Nairobi, Westlands, and Mombasa. With over 22 years in higher education governance and national TVET curriculum reform, he champions employer-aligned digital skills, TVETA quality assurance, and accessible career pathways for Kenyan youth.',
+      'Dr. Bernard K. Maina leads HIGHTECH COLLEGE’s strategic academic expansion across Nairobi, Westlands, and Mombasa. With over 22 years in higher education governance and national TVET curriculum reform, he champions employer-aligned digital skills, TVETA quality assurance, and accessible career pathways for Kenyan youth.',
     academicQualifications: [
       'PhD in Information Systems Governance, University of Nairobi',
       'MSc in Software Engineering, Strathmore University',
@@ -643,7 +643,7 @@ export const SEED_WEBSITE_STAFF: WebsiteStaffProfileRecord[] = [
     specializations: ['Higher Education Governance', 'TVET Curriculum Strategy', 'Enterprise IT Policy'],
     subjectsTaught: ['Executive Seminar in Technology Leadership'],
     publicEmail: 'principal@hitech.ac.ke',
-    officeLocation: 'Chancery Suite, 4th Floor, HI-TECH Academic Towers, Nairobi',
+    officeLocation: 'Chancery Suite, 4th Floor, HIGHTECH Academic Towers, Nairobi',
     officeHours: 'Tuesdays & Thursdays, 10:00 AM – 12:30 PM (by appointment)',
     linkedinUrl: 'https://linkedin.com/in/bernard-maina-hitech',
     featured: true,
@@ -716,7 +716,7 @@ export const SEED_WEBSITE_STAFF: WebsiteStaffProfileRecord[] = [
     secondaryDepartmentIds: ['wdept-ict'],
     photoUrl: '/src/assets/images/staff_lecturer_engineering_1795068915515.jpg',
     biography:
-      'Oversees teaching excellence, examination moderation, applied AI research hubs, and trimester workload scheduling across all HI-TECH College campuses.',
+      'Oversees teaching excellence, examination moderation, applied AI research hubs, and trimester workload scheduling across all HIGHTECH COLLEGE campuses.',
     academicQualifications: ['PhD Applied Mathematics, Maseno University', 'MSc Statistics'],
     professionalCertifications: ['Senior Fellow, Higher Education Teaching'],
     specializations: ['Statistical Modeling', 'Curriculum Quality', 'Academic Senate Chair'],
@@ -913,7 +913,7 @@ export const SEED_WEBSITE_STAFF: WebsiteStaffProfileRecord[] = [
     secondaryDepartmentIds: ['wdept-business'],
     photoUrl: '/src/assets/images/staff_principal_portrait_1795068915341.jpg',
     biography:
-      'Registered Certified Public Accountant guiding HI-TECH College financial stewardship and lecturing in Financial Reporting and Corporate Taxation for KASNEB candidates.',
+      'Registered Certified Public Accountant guiding HIGHTECH COLLEGE financial stewardship and lecturing in Financial Reporting and Corporate Taxation for KASNEB candidates.',
     academicQualifications: ['MSc Finance, University of Nairobi', 'BCom Accounting'],
     professionalCertifications: ['CPA (K) — ICPAK Member'],
     specializations: ['IFRS Financial Reporting', 'Kenya Tax Law', 'Tuition & Bursary Systems'],
@@ -987,7 +987,7 @@ export const SEED_WEBSITE_STAFF: WebsiteStaffProfileRecord[] = [
     secondaryDepartmentIds: [],
     photoUrl: '/src/assets/images/staff_hod_computing_1795068915093.jpg',
     biography:
-      'Curates print collections, academic journal subscriptions, Open Educational Resources (OER), and APA research citation workshops for HI-TECH learners.',
+      'Curates print collections, academic journal subscriptions, Open Educational Resources (OER), and APA research citation workshops for HIGHTECH learners.',
     academicQualifications: ['Master of Library & Information Science, Kenyatta University'],
     professionalCertifications: ['Kenya Library Association Registered Member'],
     specializations: ['Digital Repositories', 'Academic Referencing', 'Information Literacy'],

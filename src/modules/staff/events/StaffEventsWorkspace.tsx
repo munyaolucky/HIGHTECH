@@ -426,7 +426,7 @@ export default function StaffEventsWorkspace({
         name: user.fullName,
         roleTitle: user.roleTitle,
         speakerRole: 'Host',
-        organization: 'HI-TECH College',
+        organization: 'HIGHTECH COLLEGE',
         confirmationStatus: 'CONFIRMED',
         bio: '',
       },
@@ -856,7 +856,7 @@ export default function StaffEventsWorkspace({
   return (
     <div className="space-y-6">
       <StaffPageHeader
-        title="HI-TECH College Events Operations & CMS"
+        title="HIGHTECH COLLEGE Events Operations & CMS"
         description="Unified campus & public event lifecycle: 10-step wizard, venue conflict prevention, registrations, bursar fees, invitations, QR check-in/out, certificates, and NPS analytics."
         breadcrumb="Institutional Operations / Events Management System"
         actions={

@@ -45,7 +45,7 @@ export function buildEligibilityNotification(
     title: titleMap[status],
     message: bodyMap[status],
     actionUrl: '/portal/student/graduation',
-    senderName: 'HI-TECH Academic Registry',
+    senderName: 'HIGHTECH Academic Registry',
   };
 }
 
@@ -60,7 +60,7 @@ export function buildRegistrationNotification(
       title: 'Graduation Registration Received',
       message: `Your graduation registration for ${eventTitle} was submitted. Departmental clearances (Academic, Finance, Library, Administration) are now queued for review.`,
       actionUrl: '/portal/student/graduation',
-      senderName: 'HI-TECH Academic Registry',
+      senderName: 'HIGHTECH Academic Registry',
     };
   }
   if (status === 'APPROVED') {
@@ -70,7 +70,7 @@ export function buildRegistrationNotification(
       title: 'Graduation Registration Approved',
       message: `Your registration for ${eventTitle} has been approved by the Registrar. Check your seat and ceremony schedule in the Graduation Portal.`,
       actionUrl: '/portal/student/graduation',
-      senderName: 'HI-TECH Academic Registry',
+      senderName: 'HIGHTECH Academic Registry',
     };
   }
   return {
@@ -79,7 +79,7 @@ export function buildRegistrationNotification(
     title: `Graduation Registration ${status === 'REJECTED' ? 'Requires Attention' : 'Updated'}`,
     message: `Your registration status for ${eventTitle} is now ${status.replace('_', ' ')}. Open the Graduation Portal for remarks.`,
     actionUrl: '/portal/student/graduation',
-    senderName: 'HI-TECH Academic Registry',
+    senderName: 'HIGHTECH Academic Registry',
   };
 }
 
@@ -95,6 +95,6 @@ export function buildClearanceNotification(
     title: `${deptLabel} Clearance: ${status.replace('_', ' ')}`,
     message: `${deptLabel} updated your graduation clearance for ${eventTitle} to ${status.replace('_', ' ')}.`,
     actionUrl: '/portal/student/graduation',
-    senderName: `HI-TECH ${deptLabel}`,
+    senderName: `HIGHTECH ${deptLabel}`,
   };
 }

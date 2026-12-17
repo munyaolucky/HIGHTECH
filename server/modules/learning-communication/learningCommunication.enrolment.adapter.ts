@@ -341,7 +341,7 @@ export async function assertValidChatRecipients(
   for (const id of uniqueIds) {
     const target = await resolveDirectoryUserById(id);
     if (!target || target.accountStatus !== 'ACTIVE') {
-      throw new LCForbiddenError(`Recipient ${id} is not an active HI-TECH College account.`);
+      throw new LCForbiddenError(`Recipient ${id} is not an active HIGHTECH COLLEGE account.`);
     }
 
     // Parent communication guardrail: parents can only message staff/support/admin, or linked consented student guardianships

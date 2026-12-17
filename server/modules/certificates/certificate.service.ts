@@ -258,7 +258,7 @@ export const certificateService = {
           qualificationName,
           awardingBodyName: raw.awardingBodyName
             ? String(raw.awardingBodyName).trim().slice(0, 200)
-            : 'HI-TECH College',
+            : 'HIGHTECH COLLEGE',
           awardClassification: raw.awardClassification
             ? String(raw.awardClassification).trim().slice(0, 100)
             : null,
@@ -485,7 +485,7 @@ export const certificateService = {
       title: 'Official Certificate Issued',
       message: `Your certificate (${updated.certificateNumber}) for ${updated.qualificationName} has been officially issued and is ready for download.`,
       actionUrl: '/portal/student/certificates',
-      senderName: 'HI-TECH Academic Registry',
+      senderName: 'HIGHTECH Academic Registry',
       metadata: { certificateId: updated.id, certificateNumber: updated.certificateNumber },
     });
 
@@ -547,7 +547,7 @@ export const certificateService = {
       title: 'Certificate Revoked',
       message: `Certificate ${updated.certificateNumber} has been revoked by the Academic Registrar. Please review your Certificates portal.`,
       actionUrl: '/portal/student/certificates',
-      senderName: 'HI-TECH Academic Registry',
+      senderName: 'HIGHTECH Academic Registry',
     });
 
     return mapCertificate(updated);
@@ -735,7 +735,7 @@ export const certificateService = {
     }
 
     const safeName = row.certificateNumber.replace(/[^A-Za-z0-9_-]/g, '-');
-    return { buffer, filename: `HI-TECH-Certificate-${safeName}.pdf` };
+    return { buffer, filename: `HIGHTECH-Certificate-${safeName}.pdf` };
   },
 
   async verifyPublicToken(rawToken: string): Promise<PublicCertificateVerificationResult> {

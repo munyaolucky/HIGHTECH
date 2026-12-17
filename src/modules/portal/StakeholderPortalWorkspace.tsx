@@ -237,7 +237,7 @@ export default function StakeholderPortalWorkspace({
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-[#1769AA] dark:text-blue-400">
               <HeaderIcon size={15} />
-              <span>HI-TECH College Stakeholder Portal</span>
+              <span>HIGHTECH COLLEGE Stakeholder Portal</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#092c60] dark:text-white">
               {meta.title}

@@ -110,7 +110,7 @@ export default function AcademicProgressPage({
           onClick={() => {
             downloadStudentDocument(
               `Academic_Standing_${regNo.replace(/\//g, '_')}.txt`,
-              `HI-TECH COLLEGE ACADEMIC PROGRESSION STATEMENT\nStudent: ${user?.fullName ?? 'Student'}\nReg No: ${regNo}\nProgramme: ${progress?.programmeName ?? 'Enrolled Programme'}\nGPA: ${gpaText} / 4.00\nCredits Registered: ${totalCredits}\nCompleted Modules: ${completedModules}/${units.length}\nAttendance Rate: ${attendancePct}%\n`
+              `HIGHTECH COLLEGE ACADEMIC PROGRESSION STATEMENT\nStudent: ${user?.fullName ?? 'Student'}\nReg No: ${regNo}\nProgramme: ${progress?.programmeName ?? 'Enrolled Programme'}\nGPA: ${gpaText} / 4.00\nCredits Registered: ${totalCredits}\nCompleted Modules: ${completedModules}/${units.length}\nAttendance Rate: ${attendancePct}%\n`
             );
             onNotify('ok', 'Academic progression statement downloaded.');
           }}
@@ -213,7 +213,7 @@ export default function AcademicProgressPage({
                     onClick={() => {
                       downloadStudentDocument(
                         `${cert.serialNumber.replace(/\//g, '_')}.txt`,
-                        `HI-TECH COLLEGE VERIFIED CERTIFICATE\nCredential: ${cert.certificateTitle}\nRecipient: ${user?.fullName ?? 'Student'} (${regNo})\nIssuing Body: ${cert.examBody}\nSerial: ${cert.serialNumber}\nVerification Code: ${cert.verificationCode ?? cert.serialNumber}\n`
+                        `HIGHTECH COLLEGE VERIFIED CERTIFICATE\nCredential: ${cert.certificateTitle}\nRecipient: ${user?.fullName ?? 'Student'} (${regNo})\nIssuing Body: ${cert.examBody}\nSerial: ${cert.serialNumber}\nVerification Code: ${cert.verificationCode ?? cert.serialNumber}\n`
                       );
                       onNotify('ok', `Downloaded verified certificate: ${cert.certificateTitle}`);
                     }}

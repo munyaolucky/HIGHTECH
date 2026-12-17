@@ -1860,7 +1860,7 @@ export const DEFINITION_OF_DONE_10: string[] = [
   '1. Database models and schema migration verified in Cloud SQL PostgreSQL.',
   '2. API endpoints and server-side input validation implemented.',
   '3. Authentication, role-based permissions, and record-level access control enforced.',
-  '4. Frontend pages and working interactive controls in HI-TECH Design System.',
+  '4. Frontend pages and working interactive controls in HIGHTECH Design System.',
   '5. Structured error handling, empty states, loading states, and server logging.',
   '6. Immutable audit trail recorded for sensitive state transitions.',
   '7. Automated API/unit/RBAC verification tests executed.',

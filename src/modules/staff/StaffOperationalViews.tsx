@@ -342,7 +342,7 @@ export function StaffAdminCampusesView({
     <div className="space-y-6">
       <StaffPageHeader
         title="Campuses & Institutional Departments"
-        description="Accredited HI-TECH College campus branches and active operational units."
+        description="Accredited HIGHTECH COLLEGE campus branches and active operational units."
         breadcrumb="Campuses & Departments"
       />
       <div className="grid gap-4 md:grid-cols-3">

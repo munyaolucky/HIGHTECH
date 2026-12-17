@@ -216,7 +216,7 @@ export default function AssignmentsPage({
                         onClick={() => {
                           downloadStudentDocument(
                             `Submission_Receipt_${asg.unitCode.replace(/\s+/g, '_')}.txt`,
-                            `HI-TECH COLLEGE ASSIGNMENT RECEIPT\nUnit: ${asg.unitCode}\nTitle: ${asg.title}\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\nFile: ${asg.matchingUpload?.fileName}\nRecorded: ${asg.matchingUpload?.createdAt}\n`
+                            `HIGHTECH COLLEGE ASSIGNMENT RECEIPT\nUnit: ${asg.unitCode}\nTitle: ${asg.title}\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\nFile: ${asg.matchingUpload?.fileName}\nRecorded: ${asg.matchingUpload?.createdAt}\n`
                           );
                           onNotify('ok', `Downloaded submission receipt for ${asg.unitCode}.`);
                         }}

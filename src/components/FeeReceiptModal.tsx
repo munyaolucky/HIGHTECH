@@ -32,7 +32,7 @@ export default function FeeReceiptModal({
   const handleDownloadText = () => {
     const text = `
 ============================================================
-              HI-TECH COLLEGE OF ACADEMIA & TECH
+              HIGHTECH COLLEGE OF ACADEMIA & TECH
                OFFICIAL BURSARY PAYMENT RECEIPT
 ============================================================
 Receipt Number   : ${transaction.receiptNumber}
@@ -110,7 +110,7 @@ ISO 9001:2015 & TVETA Certified Institution
                   <Building2 size={18} />
                 </div>
                 <div>
-                  <h1 className="text-lg font-black tracking-tight text-[#092c60]">HI-TECH COLLEGE</h1>
+                  <h1 className="text-lg font-black tracking-tight text-[#092c60]">HIGHTECH COLLEGE</h1>
                   <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
                     Office of the Registrar &amp; Finance Controller
                   </p>

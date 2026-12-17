@@ -826,7 +826,7 @@ export default function QualityReportsPortal() {
                   onChange={(e) => setBranchFilter(e.target.value)}
                   className="border border-slate-300 rounded-lg px-3 py-1.5 bg-white"
                 >
-                  <option value="ALL">All HI-TECH Campuses</option>
+                  <option value="ALL">All HIGHTECH Campuses</option>
                   {COLLEGE_INFO.campuses.map((c) => (
                     <option key={c.name} value={c.name}>
                       {c.name}

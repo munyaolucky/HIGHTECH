@@ -457,7 +457,7 @@ test('SSR rendering of navigation shell, command palette, admin nav editor, and 
       onToggleFavorite: () => {},
     })
   );
-  assert.ok(sidebarHtml.includes('HI-TECH COLLEGE'));
+  assert.ok(sidebarHtml.includes('HIGHTECH COLLEGE'));
   assert.ok(sidebarHtml.includes('Zilizopendelewa'));
   assert.ok(sidebarHtml.includes('Zilizotembelewa Hivi Karibuni'));
   assertCleanMarkup(sidebarHtml, 'StaffSidebar');

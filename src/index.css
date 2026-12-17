@@ -469,7 +469,7 @@
 }
 
 /* =========================================================
-   HI-TECH COLLEGE UNIFIED DESIGN SYSTEM COMPONENTS (.ht-*, .portal-*)
+   HIGHTECH COLLEGE UNIFIED DESIGN SYSTEM COMPONENTS (.ht-*, .portal-*)
    Zero inline styles, crisp dark mode & mobile-first layout
    ========================================================= */
 
@@ -599,6 +599,11 @@ progress.ht-progress--primary::-moz-progress-bar {
   padding: 16px;
   min-height: 64px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.portal-shell--collapsed .portal-sidebar__brand {
+  padding: 14px 10px;
+  justify-content: center;
 }
 
 .portal-sidebar__brand-mark {

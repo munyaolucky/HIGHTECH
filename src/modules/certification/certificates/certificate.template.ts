@@ -17,11 +17,11 @@ export interface CertificateTemplateDefinition {
 export const DEFAULT_CERTIFICATE_TEMPLATES: readonly CertificateTemplateDefinition[] = [
   {
     id: 'tpl-hitech-diploma-a4',
-    name: 'HI-TECH Official Diploma & Higher Diploma (A4 Landscape)',
+    name: 'HIGHTECH Official Diploma & Higher Diploma (A4 Landscape)',
     orientation: 'landscape',
     pageSize: 'a4',
     supportedTypes: ['DIPLOMA', 'HIGHER_DIPLOMA'],
-    headerTitle: 'HI-TECH COLLEGE',
+    headerTitle: 'HIGHTECH COLLEGE',
     subtitle: 'Academic Board & Office of the Registrar',
     primaryHex: '#102D50',
     accentHex: '#E8B44A',
@@ -34,7 +34,7 @@ export const DEFAULT_CERTIFICATE_TEMPLATES: readonly CertificateTemplateDefiniti
   },
   {
     id: 'tpl-hitech-certificate-a4',
-    name: 'HI-TECH Academic & Technical Certificate (A4 Landscape)',
+    name: 'HIGHTECH Academic & Technical Certificate (A4 Landscape)',
     orientation: 'landscape',
     pageSize: 'a4',
     supportedTypes: [
@@ -42,7 +42,7 @@ export const DEFAULT_CERTIFICATE_TEMPLATES: readonly CertificateTemplateDefiniti
       'TECHNICAL_CERTIFICATE',
       'PROFESSIONAL_CERTIFICATE',
     ],
-    headerTitle: 'HI-TECH COLLEGE',
+    headerTitle: 'HIGHTECH COLLEGE',
     subtitle: 'School of Professional & Technical Studies',
     primaryHex: '#102D50',
     accentHex: '#1769AA',
@@ -55,7 +55,7 @@ export const DEFAULT_CERTIFICATE_TEMPLATES: readonly CertificateTemplateDefiniti
   },
   {
     id: 'tpl-hitech-short-award-a4',
-    name: 'HI-TECH Short Course & Achievement Award (A4 Landscape)',
+    name: 'HIGHTECH Short Course & Achievement Award (A4 Landscape)',
     orientation: 'landscape',
     pageSize: 'a4',
     supportedTypes: [
@@ -63,12 +63,12 @@ export const DEFAULT_CERTIFICATE_TEMPLATES: readonly CertificateTemplateDefiniti
       'ACHIEVEMENT_AWARD',
       'PARTICIPATION_CERTIFICATE',
     ],
-    headerTitle: 'HI-TECH COLLEGE',
+    headerTitle: 'HIGHTECH COLLEGE',
     subtitle: 'Centre for Continuing Education & Innovation',
     primaryHex: '#102D50',
     accentHex: '#B83232',
     conferralStatement:
-      'In recognition of verified completion and active participation, HI-TECH College awards this credential in',
+      'In recognition of verified completion and active participation, HIGHTECH COLLEGE awards this credential in',
     signatories: [
       { title: 'Director of Academic Affairs', label: 'Academic Affairs' },
       { title: 'Academic Registrar', label: 'Registrar' },

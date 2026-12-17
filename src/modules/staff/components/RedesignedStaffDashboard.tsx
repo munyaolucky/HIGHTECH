@@ -162,7 +162,7 @@ export function RedesignedStaffDashboard({
         title={`Welcome back, ${userName}`}
         description={`${roleTitle} · ${activeCampus}. Review your permitted operational queues, approvals, and institutional alerts below.`}
         breadcrumbs={[
-          { label: 'HI-TECH College' },
+          { label: 'HIGHTECH COLLEGE' },
           { label: 'Staff Portal' },
           { label: 'Executive Overview' },
         ]}

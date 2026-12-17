@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Academic & Certification Platform
+ * HIGHTECH COLLEGE Academic & Certification Platform
  * Modules 36, 37, 38, 39: Chatbot & AI Intelligence Service
  * Controlled RAG, Knowledge Base, Escalations, Analytics, and AI Governance
  */
@@ -305,7 +305,7 @@ export function evaluateQuery(query: string): MatchResult {
         confidence: 0.99,
         isPersonalDataRefusal: true,
         refusalReason:
-          'In strict compliance with Kenyan Data Protection Act & HI-TECH College Privacy Regulations, this public AI chatbot cannot disclose private financial statements, individual exam marks, or account passwords.\n\n👉 Please authenticate directly on the secure Student Portal using your assigned Registration Number (HCA/STU/...) or submit a confidential support escalation ticket below.',
+          'In strict compliance with Kenyan Data Protection Act & HIGHTECH COLLEGE Privacy Regulations, this public AI chatbot cannot disclose private financial statements, individual exam marks, or account passwords.\n\n👉 Please authenticate directly on the secure Student Portal using your assigned Registration Number (HCA/STU/...) or submit a confidential support escalation ticket below.',
       };
     }
   }
@@ -741,8 +741,8 @@ export function getOrCreateConversation(id?: string, visitorId?: string): Chatbo
         conversationId: convId,
         role: 'ASSISTANT',
         content:
-          '👋 Hello! Welcome to the HI-TECH College Digital Support Centre.\n\nI can assist you with TVETA-accredited course programmes, online admissions, approved M-Pesa fee payments, and Student Portal guidance.\n\nHow may I assist you today?',
-        citations: ['HI-TECH College Official Prospectus 2026'],
+          '👋 Hello! Welcome to the HIGHTECH COLLEGE Digital Support Centre.\n\nI can assist you with TVETA-accredited course programmes, online admissions, approved M-Pesa fee payments, and Student Portal guidance.\n\nHow may I assist you today?',
+        citations: ['HIGHTECH COLLEGE Official Prospectus 2026'],
         confidence: 1.0,
         createdAt: new Date().toISOString(),
       },

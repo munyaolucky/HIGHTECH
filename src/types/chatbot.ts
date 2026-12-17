@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Academic & Certification Platform
+ * HIGHTECH COLLEGE Academic & Certification Platform
  * Modules 36, 37, 38, 39: Chatbot, Knowledge Base, Service Desk & AI Intelligence Types
  */
 

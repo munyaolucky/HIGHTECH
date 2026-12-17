@@ -198,7 +198,7 @@ async function createSecurityNotification(
     title,
     message,
     actionUrl,
-    senderName: 'HI-TECH Security & Identity',
+    senderName: 'HIGHTECH Security & Identity',
   });
   await db.insert(notificationDeliveries).values({
     id: `ndel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
@@ -1055,7 +1055,7 @@ export const authService = {
     // Strict anti-enumeration response — never leaks whether account exists or raw token
     return {
       message:
-        'If an active HI-TECH College portal account matches those details, a single-use 15-minute password recovery link has been dispatched.',
+        'If an active HIGHTECH COLLEGE portal account matches those details, a single-use 15-minute password recovery link has been dispatched.',
     };
   },
 
@@ -1148,7 +1148,7 @@ export const authService = {
       await createSecurityNotification(
         userRow.id,
         'Password successfully reset',
-        'Your HI-TECH College portal password was reset and all previous active sessions were signed out.',
+        'Your HIGHTECH COLLEGE portal password was reset and all previous active sessions were signed out.',
         '/staff/security'
       );
     }
@@ -1265,7 +1265,7 @@ export const authService = {
     await createSecurityNotification(
       userRow.id,
       'Account password changed',
-      'Your HI-TECH College portal password was updated and previous active sessions were invalidated.',
+      'Your HIGHTECH COLLEGE portal password was updated and previous active sessions were invalidated.',
       '/staff/security'
     );
 
@@ -1467,7 +1467,7 @@ export const authService = {
     await createSecurityNotification(
       userRow.id,
       'Email address verified',
-      'Your HI-TECH College email address has been verified successfully.',
+      'Your HIGHTECH COLLEGE email address has been verified successfully.',
       resolveDestinationForRole(userRow.primaryRole)
     );
 

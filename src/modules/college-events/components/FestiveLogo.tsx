@@ -1,10 +1,12 @@
 import React from 'react';
-import { Award, Flame, GraduationCap, Heart, Leaf, MoonStar } from 'lucide-react';
+import { Award, Flame, Heart, Leaf, MoonStar } from 'lucide-react';
+import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../../config/branding';
 import { useActiveCelebration } from '../hooks/useActiveCelebration';
 
 interface FestiveLogoProps {
   variant?: 'website' | 'sidebar' | 'loading';
   size?: 'sm' | 'md' | 'lg';
+  compact?: boolean;
   overlayOverride?: string;
 }
 
@@ -33,6 +35,7 @@ function SantaHatSvg({ large = false }: { large?: boolean }) {
 export function FestiveLogo({
   variant = 'website',
   size = 'md',
+  compact = false,
   overlayOverride,
 }: FestiveLogoProps) {
   const { theme, primaryEvent } = useActiveCelebration();
@@ -40,17 +43,30 @@ export function FestiveLogo({
 
   const boxSizeClass =
     size === 'lg'
-      ? 'w-14 h-14 rounded-2xl'
+      ? 'h-16 sm:h-20 rounded-xl px-2.5 py-1.5'
+      : variant === 'sidebar' && size === 'sm'
+      ? compact
+        ? 'h-9 w-[52px] rounded-lg px-1 py-0.5'
+        : 'h-10 rounded-lg px-1.5 py-0.5'
       : variant === 'sidebar'
-      ? 'w-9 h-9 rounded-lg'
-      : 'w-10 h-11 rounded-lg';
+      ? 'h-12 rounded-xl px-2 py-1'
+      : 'h-10 sm:h-11 rounded-lg px-1.5 py-0.5';
 
-  const iconSize = size === 'lg' ? 30 : variant === 'sidebar' ? 20 : 24;
+  const imgSizeClass =
+    size === 'lg'
+      ? 'h-full w-auto max-w-[168px] object-contain'
+      : variant === 'sidebar' && size === 'sm'
+      ? compact
+        ? 'h-full w-full object-contain'
+        : 'h-full w-auto max-w-[70px] object-contain'
+      : variant === 'sidebar'
+      ? 'h-full w-auto max-w-[88px] object-contain'
+      : 'h-full w-auto max-w-[88px] sm:max-w-[96px] object-contain';
 
   const surfaceClass =
     variant === 'sidebar'
-      ? 'bg-[#f5ebdd] text-[#0f2544]'
-      : 'bg-gradient-to-br from-[#254878] to-[#10294f] text-white shadow-sm';
+      ? 'bg-white border border-slate-200/80 dark:border-white/20 shadow-sm'
+      : 'bg-white border border-slate-200/60 dark:border-white/20 shadow-sm';
 
   return (
     <div
@@ -58,7 +74,14 @@ export function FestiveLogo({
         primaryEvent && overlay !== 'NONE' ? 'ce-logo-badge-ring' : ''
       }`}
     >
-      <GraduationCap size={iconSize} strokeWidth={2} aria-hidden="true" />
+      <img
+        src={COLLEGE_LOGO_SRC}
+        alt={COLLEGE_LOGO_ALT}
+        width={385}
+        height={208}
+        className={imgSizeClass}
+        decoding="async"
+      />
 
       {overlay === 'SANTA_HAT' && <SantaHatSvg large={size === 'lg'} />}
 

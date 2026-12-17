@@ -230,7 +230,7 @@ export function decodeUploadContent(
       : contentBase64;
     return { buffer: Buffer.from(stripped.trim(), 'base64'), hasRealBinary: true };
   }
-  const placeholder = `%PDF-1.4\n% HI-TECH College DMS Record Placeholder: ${fallbackMeta.title} (${fallbackMeta.fileName})\n`;
+  const placeholder = `%PDF-1.4\n% HIGHTECH COLLEGE DMS Record Placeholder: ${fallbackMeta.title} (${fallbackMeta.fileName})\n`;
   return { buffer: Buffer.from(placeholder, 'utf8'), hasRealBinary: false };
 }
 

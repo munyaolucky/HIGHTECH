@@ -1151,7 +1151,7 @@ export const transcriptService = {
     }
 
     const safeName = row.transcriptNumber.replace(/[^A-Za-z0-9_-]/g, '-');
-    return { buffer, filename: `HI-TECH-Transcript-${safeName}.pdf` };
+    return { buffer, filename: `HIGHTECH-Transcript-${safeName}.pdf` };
   },
 
   async verifyPublicToken(rawToken: string): Promise<PublicTranscriptVerificationResult> {

@@ -75,7 +75,7 @@ export const ASSISTANT_PERSONAS: Record<SupportAssistantRole, AssistantPersonaMe
     focusAreas: 'Service rates, maker-checker hostel charges, M-Pesa reconciliation & multi-currency rules',
     quickPrompts: [
       'What are the maker-checker separation rules for accommodation charges and refunds?',
-      'How does HI-TECH separate KES and USD totals in executive financial reporting?',
+      'How does HIGHTECH separate KES and USD totals in executive financial reporting?',
     ],
   },
   HR_OFFICER: {
@@ -141,7 +141,7 @@ const INITIAL_STATE: SupportCentreState = {
       effectiveFrom: '2026-01-01',
       effectiveTo: '2027-12-31',
       keywords: ['cdacc', 'knec', 'exam', 'cbc', 'cbt', 'registration', 'moderation', 'results'],
-      citations: ['HI-TECH Academic Examination Handbook §4.2', 'TVETA Assessment SOP 2026'],
+      citations: ['HIGHTECH Academic Examination Handbook §4.2', 'TVETA Assessment SOP 2026'],
       status: 'PUBLISHED',
       authorUserId: 'usr-reg-001',
       authorName: 'H. Oduor (Registrar)',

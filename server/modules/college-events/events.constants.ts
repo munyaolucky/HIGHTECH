@@ -3,7 +3,7 @@ import type { EventTheme } from './events.types.ts';
 export const COLLEGE_TIMEZONE = 'Africa/Nairobi';
 
 export const COLLEGE_IDENTITY = {
-  name: 'HI-TECH College',
+  name: 'HIGHTECH COLLEGE',
   campus: 'Kitengela & Nairobi Campuses',
   country: 'Kenya',
   timezone: COLLEGE_TIMEZONE,
@@ -57,7 +57,7 @@ export const EVENT_CACHE_TTL_SECONDS = 300;
 
 export const SEASONAL_THEME_PRESETS: Record<string, EventTheme> = {
   CHRISTMAS: {
-    name: 'HI-TECH Festive Christmas',
+    name: 'HIGHTECH Festive Christmas',
     themeType: 'CHRISTMAS',
     primaryColor: '#991b1b',
     secondaryColor: '#14532d',
@@ -111,7 +111,7 @@ export const SEASONAL_THEME_PRESETS: Record<string, EventTheme> = {
     reducedMotionFallback: true,
   },
   GRADUATION: {
-    name: 'HI-TECH Convocation Gold & Navy',
+    name: 'HIGHTECH Convocation Gold & Navy',
     themeType: 'GRADUATION',
     primaryColor: '#102d50',
     secondaryColor: '#1e3a8a',

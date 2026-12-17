@@ -116,7 +116,7 @@ export function StudentCertificatesPortal() {
                 </h3>
                 <p className="text-xs text-[var(--ht-text-muted)]">
                   {rec.awardClassification ? `${rec.awardClassification} · ` : ''}
-                  {rec.awardingBodyName || 'HI-TECH College'}
+                  {rec.awardingBodyName || 'HIGHTECH COLLEGE'}
                   {rec.issuedAt ? ` · Issued ${formatNairobiDateTime(rec.issuedAt)}` : ''}
                 </p>
               </div>

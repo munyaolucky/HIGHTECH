@@ -1,7 +1,7 @@
-import { GraduationCap } from 'lucide-react';
+import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../config/branding';
 
 export function SessionLoading({
-  message = 'Verifying your HI-TECH College portal session...',
+  message = 'Verifying your HIGHTECH COLLEGE portal session...',
 }: {
   message?: string;
 }) {
@@ -13,12 +13,19 @@ export function SessionLoading({
       aria-busy="true"
     >
       <div className="w-full max-w-md rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-7 text-center shadow-[var(--ht-shadow-md)] space-y-5">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#102D50] text-[#F5EBDD] font-black text-xl shadow-sm">
-          <GraduationCap size={24} />
+        <div className="mx-auto inline-flex items-center justify-center rounded-xl bg-white border border-slate-200/80 px-3 py-1.5 shadow-sm">
+          <img
+            src={COLLEGE_LOGO_SRC}
+            alt={COLLEGE_LOGO_ALT}
+            width={385}
+            height={208}
+            className="h-12 w-auto max-w-[120px] object-contain"
+            decoding="async"
+          />
         </div>
         <div className="space-y-2">
           <h1 className="text-lg font-extrabold tracking-tight text-[var(--ht-text)]">
-            HI-TECH College Digital Portal
+            HIGHTECH COLLEGE Digital Portal
           </h1>
           <p className="text-xs text-[var(--ht-text-muted)]">{message}</p>
         </div>

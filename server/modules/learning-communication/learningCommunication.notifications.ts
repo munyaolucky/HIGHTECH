@@ -25,7 +25,7 @@ export async function dispatchLCNotifications(payload: LCNotificationPayload): P
   if (uniqueRecipients.length === 0) return 0;
 
   const priority = payload.priority ?? 'NORMAL';
-  const senderName = payload.senderName ?? 'HI-TECH Learning & Communication';
+  const senderName = payload.senderName ?? 'HIGHTECH Learning & Communication';
   const actionUrl = payload.actionUrl ?? '/portal/student/learning-communication';
   const now = new Date();
 

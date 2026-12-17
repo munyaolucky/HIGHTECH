@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Examination & LMS Assessment Engine Domain Types
+ * HIGHTECH COLLEGE Examination & LMS Assessment Engine Domain Types
  * Governs Question Bank Versioning, Random Pools, Timed CBT Snapshots,
  * Anonymous Rubric Marking, Controlled Release, Item Analysis,
  * Seating Rosters, Exam Incidents, and Supplementary Decisions.
@@ -96,7 +96,7 @@ export interface AssessmentDefinition {
   title: string;
   unitCode: string;
   assessmentKind: 'QUIZ' | 'CAT' | 'EXAMINATION' | 'ASSIGNMENT' | 'PRACTICAL' | 'COMPETENCY';
-  examBody: 'HI-TECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB';
+  examBody: 'HIGHTECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB';
   totalMarks: number;
   passMarkPercent: number;
   durationMinutes: number;

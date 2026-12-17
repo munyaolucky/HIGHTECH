@@ -130,7 +130,7 @@ export default function ServerHealthBanner() {
               ·
             </span>
             <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 truncate">
-              {health?.service ?? 'hi-tech-college-portal'}
+              {health?.service ?? 'hightech-college-portal'}
             </span>
           </div>
           <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-0.5">

@@ -197,7 +197,7 @@ export function StudentExamDashboard({
           onClick={() => {
             downloadStudentDocument(
               `Exam_Summary_${regNo.replace(/\//g, '_')}.txt`,
-              `HI-TECH COLLEGE STUDENT ASSESSMENT OVERVIEW\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\nPending: ${pendingAssessments.length}\nUpcoming Exams: ${upcomingExamsCount}\nAverage Score: ${averageScore}%\nReleased Results: ${releasedResultsCount}\n`
+              `HIGHTECH COLLEGE STUDENT ASSESSMENT OVERVIEW\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\nPending: ${pendingAssessments.length}\nUpcoming Exams: ${upcomingExamsCount}\nAverage Score: ${averageScore}%\nReleased Results: ${releasedResultsCount}\n`
             );
             onNotify('ok', 'Assessment summary report downloaded.');
           }}

@@ -37,7 +37,7 @@ export function StaffCard({ staff, onSelectStaff, onSelectDepartment }: StaffCar
         {resolvedPhoto && !imgError ? (
           <img
             src={resolvedPhoto}
-            alt={`Portrait of ${staff.fullName}, ${staff.officialTitle} at HI-TECH College`}
+            alt={`Portrait of ${staff.fullName}, ${staff.officialTitle} at HIGHTECH COLLEGE`}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"

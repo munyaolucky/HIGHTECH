@@ -40,7 +40,7 @@ router.get('/verify/:code', async (req, res) => {
         data: {
           verified: false,
           status: 'NOT_FOUND',
-          message: 'No HI-TECH College digital signature record matches this code.',
+          message: 'No HIGHTECH COLLEGE digital signature record matches this code.',
         },
       });
       return;
@@ -643,8 +643,8 @@ router.post('/certificates', async (req, res) => {
       .values({
         id: `cert-${Date.now()}`,
         serialNumber,
-        subjectName: String(req.body?.subjectName || 'HI-TECH College Institutional Signatory Authority'),
-        issuerName: 'HI-TECH College Institutional Root CA',
+        subjectName: String(req.body?.subjectName || 'HIGHTECH COLLEGE Institutional Signatory Authority'),
+        issuerName: 'HIGHTECH COLLEGE Institutional Root CA',
         fingerprintSha256: fingerprint,
         status: 'ACTIVE',
         expiresAt: new Date(Date.now() + 730 * 24 * 60 * 60 * 1000),

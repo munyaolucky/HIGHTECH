@@ -175,7 +175,7 @@ export default function EventsPage({
             <div className="lg:col-span-7 space-y-5">
               <div className="inline-flex items-center gap-2 rounded-xl bg-white/10 border border-white/20 px-3.5 py-1.5 text-xs font-bold tracking-wide text-[#F5EBDD]">
                 <Calendar className="w-4 h-4 text-[#ffc928]" />
-                <span>HI-TECH College Academic &amp; Public Calendar</span>
+                <span>HIGHTECH COLLEGE Academic &amp; Public Calendar</span>
               </div>
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
                 College Events, Summits &amp; Online Registration
@@ -514,7 +514,7 @@ export default function EventsPage({
         {/* Loading / Error / Grid */}
         {loading ? (
           <div className="rounded-2xl bg-white border border-slate-200 p-12 text-center text-sm text-slate-600">
-            Loading HI-TECH College events calendar...
+            Loading HIGHTECH COLLEGE events calendar...
           </div>
         ) : error ? (
           <div className="rounded-2xl bg-red-50 border border-red-200 p-6 text-center text-sm text-red-800">

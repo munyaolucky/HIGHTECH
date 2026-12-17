@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../../config/branding';
 import { formatNairobiDateTime } from '../../college-events/countdown/countdown.engine';
 import {
   CERTIFICATE_TYPE_LABELS,
@@ -154,7 +155,7 @@ export function PublicCredentialVerifyPage({
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ht-border)] bg-[var(--ht-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--ht-text)] hover:bg-[var(--ht-surface-muted)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back to HI-TECH College</span>
+              <span>Back to HIGHTECH COLLEGE</span>
             </button>
           )}
           {onOpenLegacyVerify && (
@@ -168,17 +169,29 @@ export function PublicCredentialVerifyPage({
           )}
         </div>
 
-        <div className="space-y-1.5 pt-2">
-          <p className="text-xs font-semibold text-[#8a5c08] dark:text-[#f2c361]">
-            HI-TECH College · Office of the Academic Registrar
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ht-text)] text-balance">
-            Official Credential Verification
-          </h1>
-          <p className="text-sm text-[var(--ht-text-muted)] leading-relaxed max-w-2xl">
-            Confirm the authenticity and current registry status of an issued HI-TECH College
-            certificate or academic transcript using its QR verification token.
-          </p>
+        <div className="flex flex-wrap items-center gap-4 pt-2">
+          <div className="rounded-xl bg-white border border-slate-200/80 dark:border-white/20 px-2.5 py-1.5 shadow-sm shrink-0">
+            <img
+              src={COLLEGE_LOGO_SRC}
+              alt={COLLEGE_LOGO_ALT}
+              width={385}
+              height={208}
+              className="h-12 w-auto max-w-[110px] object-contain"
+              decoding="async"
+            />
+          </div>
+          <div className="space-y-1 min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[#8a5c08] dark:text-[#f2c361]">
+              HIGHTECH COLLEGE · Office of the Academic Registrar
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ht-text)] text-balance">
+              Official Credential Verification
+            </h1>
+            <p className="text-sm text-[var(--ht-text-muted)] leading-relaxed max-w-2xl">
+              Confirm the authenticity and current registry status of an issued HIGHTECH COLLEGE
+              certificate or academic transcript using its QR verification token.
+            </p>
+          </div>
         </div>
       </header>
 

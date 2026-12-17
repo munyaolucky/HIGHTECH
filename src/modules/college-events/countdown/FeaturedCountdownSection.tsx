@@ -44,7 +44,7 @@ export function FeaturedCountdownSection({
   return (
     <section
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10"
-      aria-label="Featured upcoming HI-TECH College countdown"
+      aria-label="Featured upcoming HIGHTECH COLLEGE countdown"
     >
       {featured && (
         <div className="grad-hero p-6 sm:p-10">

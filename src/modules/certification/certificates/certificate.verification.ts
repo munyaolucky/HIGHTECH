@@ -58,9 +58,9 @@ export function evaluatePublicCertificateVerification(
     certificateNumber: record.certificateNumber,
     certificateType: record.certificateType,
     qualificationName: record.qualificationName,
-    awardingBodyName: record.awardingBodyName ?? 'HI-TECH College of Accountancy & Technology',
+    awardingBodyName: record.awardingBodyName ?? 'HIGHTECH COLLEGE',
     awardClassification: record.awardClassification ?? null,
-    institutionName: 'HI-TECH College',
+    institutionName: 'HIGHTECH COLLEGE',
     issuedDate,
     holderInitials: computeHolderInitials(record.studentName),
   };
@@ -70,7 +70,7 @@ export function evaluatePublicCertificateVerification(
       valid: true,
       status: 'VALID',
       ...basePayload,
-      message: 'This certificate is authentic and currently valid in the HI-TECH College registry.',
+      message: 'This certificate is authentic and currently valid in the HIGHTECH COLLEGE registry.',
     };
   }
 
@@ -80,7 +80,7 @@ export function evaluatePublicCertificateVerification(
       status: 'REVOKED',
       ...basePayload,
       revokedDate: record.revokedAt ?? null,
-      message: 'This certificate has been revoked by HI-TECH College and is no longer valid.',
+      message: 'This certificate has been revoked by HIGHTECH COLLEGE and is no longer valid.',
     };
   }
 

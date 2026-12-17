@@ -121,7 +121,7 @@ export class GeminiAssessmentProvider implements AIAssessmentProvider {
     const response = await ai.models.generateContent({
       model: this.modelName,
       contents: [
-        `Generate ${params.count} college examination draft question(s) for HI-TECH College Kenya.`,
+        `Generate ${params.count} college examination draft question(s) for HIGHTECH COLLEGE Kenya.`,
         `Awarding Body: ${params.examBody}`,
         `Module: ${params.moduleCode} - ${params.moduleTitle}`,
         `Topic: ${params.topic}`,

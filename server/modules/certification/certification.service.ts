@@ -3342,7 +3342,7 @@ export const certificationService = {
       examBody: cert.examBody,
       issuedByName: cert.issuedByName,
       issuedAt: cert.issuedAt,
-      institution: 'HI-TECH College Kenya',
+      institution: 'HIGHTECH COLLEGE Kenya',
     };
   },
 

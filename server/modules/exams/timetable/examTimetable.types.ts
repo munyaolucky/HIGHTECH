@@ -1,7 +1,7 @@
 export type ExamDeliveryMode = 'WRITTEN_HALL' | 'CBT_LAB';
 
 export type ExamBodyCode =
-  | 'HI-TECH INTERNAL'
+  | 'HIGHTECH INTERNAL'
   | 'TVET CDACC'
   | 'KNEC'
   | 'KASNEB'

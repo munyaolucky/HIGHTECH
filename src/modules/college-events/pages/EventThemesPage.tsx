@@ -49,7 +49,7 @@ const THEME_TYPES = [
 
 const PRESET_SWATCHES = [
   {
-    label: 'HI-TECH Navy & Gold',
+    label: 'HIGHTECH Navy & Gold',
     primaryColor: '#102d50',
     secondaryColor: '#1769aa',
     accentColor: '#e8b44a',
@@ -507,7 +507,7 @@ export function EventThemesPage({ embedded = false }: { embedded?: boolean }) {
               <div className="flex items-center gap-3.5">
                 <FestiveLogo variant="website" size="lg" overlayOverride={form.logoOverlay} />
                 <div>
-                  <div className="text-sm font-black tracking-tight">HI-TECH COLLEGE</div>
+                  <div className="text-sm font-black tracking-tight">HIGHTECH COLLEGE</div>
                   <div className="text-xs text-blue-200">{form.name}</div>
                 </div>
               </div>

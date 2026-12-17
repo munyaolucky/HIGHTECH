@@ -51,7 +51,7 @@ export function evaluatePublicTranscriptVerification(
     transcriptType: record.transcriptType,
     programmeName: record.programmeName,
     qualificationName: record.qualificationName,
-    institutionName: 'HI-TECH College',
+    institutionName: 'HIGHTECH COLLEGE',
     version: record.version,
     issuedDate: record.issuedAt ?? null,
     holderInitials: computeHolderInitials(record.studentName),

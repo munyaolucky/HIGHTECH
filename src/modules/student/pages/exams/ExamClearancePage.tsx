@@ -196,7 +196,7 @@ export default function ExamClearancePage({
   const handleDownloadExamPermit = () => {
     downloadStudentDocument(
       `Exam_Permit_${regNo.replace(/\//g, '_')}.txt`,
-      `HI-TECH COLLEGE OFFICIAL EXAMINATION PERMIT & CLEARANCE\nStudent: ${user?.fullName ?? 'Student'}\nRegistration No: ${regNo}\nProgramme: ${data.programmeName ?? 'Enrolled Programme'}\nAttendance Standing: ${attendancePct}%\nFee Balance: KES ${(data.fees?.outstandingBalance ?? 0).toLocaleString()}\nCleared Departments: ${clearedCount}/${checks.length}\nStatus: ${
+      `HIGHTECH COLLEGE OFFICIAL EXAMINATION PERMIT & CLEARANCE\nStudent: ${user?.fullName ?? 'Student'}\nRegistration No: ${regNo}\nProgramme: ${data.programmeName ?? 'Enrolled Programme'}\nAttendance Standing: ${attendancePct}%\nFee Balance: KES ${(data.fees?.outstandingBalance ?? 0).toLocaleString()}\nCleared Departments: ${clearedCount}/${checks.length}\nStatus: ${
         feeCleared && attendanceCleared && libraryCleared
           ? 'CLEARED FOR ALL FINAL EXAMINATIONS'
           : 'CONDITIONAL — RESOLVE OUTSTANDING CLEARANCE CHECKS'

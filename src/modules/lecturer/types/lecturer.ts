@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Module 18: Lecturer / Trainer Portal Types
+ * HIGHTECH COLLEGE Module 18: Lecturer / Trainer Portal Types
  */
 
 export type LecturerEmploymentStatus = 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED';

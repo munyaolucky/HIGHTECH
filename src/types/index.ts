@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Integrated Digital Academic & Certification Platform
+ * HIGHTECH COLLEGE Integrated Digital Academic & Certification Platform
  * Core Type Definitions
  */
 
@@ -82,7 +82,7 @@ export interface CourseProgramme {
   intake: string[];
   mode: ('Full-time' | 'Part-time' | 'Evening' | 'Online')[];
   minimumRequirements: string;
-  examiningBody: 'TVET CDACC' | 'KNEC' | 'KASNEB' | 'NITA' | 'HI-TECH';
+  examiningBody: 'TVET CDACC' | 'KNEC' | 'KASNEB' | 'NITA' | 'HIGHTECH';
   tuitionPerTerm: number | null; // null = no published fee structure yet
   overview: string;
   careerOpportunities: string[];
@@ -186,7 +186,7 @@ export interface ExamRecord {
   id: string;
   courseCode: string;
   courseTitle: string;
-  examBody: 'KNEC' | 'KASNEB' | 'TVET CDACC' | 'NITA' | 'HI-TECH INTERNAL';
+  examBody: 'KNEC' | 'KASNEB' | 'TVET CDACC' | 'NITA' | 'HIGHTECH INTERNAL';
   examDate: string;
   time: string;
   room: string;

@@ -19,7 +19,7 @@ export const DEFAULT_DOCUMENT_DESIGN: DocumentDesignConfig = {
   accentColor: 'navy',
   alignment: 'left',
   showWatermark: false,
-  watermarkText: 'HI-TECH COLLEGE',
+  watermarkText: 'HIGHTECH COLLEGE',
   showHeader: true,
   showFooter: true,
   showSignatureBlock: true,
@@ -53,7 +53,7 @@ function sanitizeDesign(raw: unknown): DocumentDesignConfig {
     alignment,
     showWatermark: Boolean(d.showWatermark),
     watermarkText:
-      String(d.watermarkText ?? 'HI-TECH COLLEGE').trim().slice(0, 40) || 'HI-TECH COLLEGE',
+      String(d.watermarkText ?? 'HIGHTECH COLLEGE').trim().slice(0, 40) || 'HIGHTECH COLLEGE',
     showHeader: d.showHeader !== false,
     showFooter: d.showFooter !== false,
     showSignatureBlock: d.showSignatureBlock !== false,

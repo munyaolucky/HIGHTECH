@@ -107,7 +107,7 @@ export default function LearningCommunicationHub({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#1769AA] dark:text-blue-400">
-              HI-TECH Digital Learning &amp; Communication Suite
+              HIGHTECH Digital Learning &amp; Communication Suite
             </div>
             <h1 className="text-xl font-extrabold text-[#102D50] dark:text-white mt-0.5">{title}</h1>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">

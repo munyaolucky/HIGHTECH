@@ -39,7 +39,7 @@ export function StaffProfilePage({
       setImgError(false);
       const data = await websiteApi.getPublicStaffBySlug(slug);
       setProfile(data);
-      document.title = data.seoTitle || `${data.fullName} | HI-TECH College`;
+      document.title = data.seoTitle || `${data.fullName} | HIGHTECH COLLEGE`;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load staff profile.');
     } finally {
@@ -105,7 +105,7 @@ export function StaffProfilePage({
             <span>Back to Our Staff Directory</span>
           </button>
           <span className="text-xs font-medium text-slate-500">
-            {profile.category} · HI-TECH College Faculty &amp; Staff
+            {profile.category} · HIGHTECH COLLEGE Faculty &amp; Staff
           </span>
         </div>
       </div>

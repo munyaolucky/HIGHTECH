@@ -1,8 +1,27 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { computeDocumentSha256 } from '../../../src/modules/certification/certificates/certificate.security.ts';
 import { resolveCertificateTemplate } from '../../../src/modules/certification/certificates/certificate.template.ts';
 import type { CertificateType } from '../../../src/modules/certification/certificates/certificate.types.ts';
+
+const LOGO_FILE_PATH = path.resolve(
+  process.cwd(),
+  'public/assets/aistudio/Copy_of_Hightech_Graduation_Party_Invitation_d85a7e7c.png'
+);
+let cachedLogoDataUri: string | null | undefined;
+
+function getCollegeLogoDataUri(): string | null {
+  if (cachedLogoDataUri !== undefined) return cachedLogoDataUri;
+  try {
+    const raw = fs.readFileSync(LOGO_FILE_PATH);
+    cachedLogoDataUri = `data:image/png;base64,${raw.toString('base64')}`;
+  } catch {
+    cachedLogoDataUri = null;
+  }
+  return cachedLogoDataUri;
+}
 
 export interface CertificatePdfInput {
   certificateNumber: string;
@@ -39,7 +58,7 @@ function formatShortDate(value: Date | string | null | undefined): string {
 }
 
 /**
- * Generates an official A4 landscape HI-TECH College certificate PDF with an embedded QR code
+ * Generates an official A4 landscape HIGHTECH COLLEGE certificate PDF with an embedded QR code
  * pointing to the public verification endpoint and returns the PDF bytes + SHA-256 hash.
  */
 export async function generateCertificatePdf(
@@ -89,16 +108,30 @@ export async function generateCertificatePdf(
     });
   }
 
-  // Header crest emblem circle
-  doc.setFillColor(pr, pg, pb);
-  doc.circle(pageW / 2, 32, 9.5, 'F');
-  doc.setDrawColor(ar, ag, ab);
-  doc.setLineWidth(0.7);
-  doc.circle(pageW / 2, 32, 8, 'S');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.text('HTC', pageW / 2, 33.4, { align: 'center' });
+  // Header institutional logo (falls back to emblem circle if asset unavailable)
+  const logoDataUri = getCollegeLogoDataUri();
+  if (logoDataUri) {
+    const logoH = 16.5;
+    const logoW = logoH * (385 / 208);
+    const logoX = pageW / 2 - logoW / 2;
+    const logoY = 18.5;
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(logoX - 2.5, logoY - 1.5, logoW + 5, logoH + 3, 2, 2, 'F');
+    doc.setDrawColor(ar, ag, ab);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(logoX - 2.5, logoY - 1.5, logoW + 5, logoH + 3, 2, 2, 'S');
+    doc.addImage(logoDataUri, 'PNG', logoX, logoY, logoW, logoH);
+  } else {
+    doc.setFillColor(pr, pg, pb);
+    doc.circle(pageW / 2, 32, 9.5, 'F');
+    doc.setDrawColor(ar, ag, ab);
+    doc.setLineWidth(0.7);
+    doc.circle(pageW / 2, 32, 8, 'S');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text('HCA', pageW / 2, 33.4, { align: 'center' });
+  }
 
   // Institution title
   doc.setTextColor(pr, pg, pb);
@@ -170,7 +203,7 @@ export async function generateCertificatePdf(
   doc.setTextColor(71, 85, 105);
   const dateText = input.completionDate
     ? `Completed: ${formatShortDate(input.completionDate)}   |   Issued: ${formatShortDate(input.issueDate)}`
-    : `Given under the seal of HI-TECH College on ${formatShortDate(input.issueDate)}`;
+    : `Given under the seal of HIGHTECH COLLEGE on ${formatShortDate(input.issueDate)}`;
   doc.text(dateText, pageW / 2, Math.min(detailY + 5, 148), { align: 'center' });
 
   // Signature blocks (left and center-right; QR sits far right)
@@ -221,7 +254,7 @@ export async function generateCertificatePdf(
   doc.setFontSize(7.4);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'HI-TECH College Official Credential Registry · Nairobi, Kenya',
+    'HIGHTECH COLLEGE Official Credential Registry · Nairobi, Kenya',
     pageW / 2 - 12,
     189,
     { align: 'center' }

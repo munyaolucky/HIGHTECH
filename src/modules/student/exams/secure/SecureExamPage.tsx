@@ -226,7 +226,7 @@ export default function SecureExamPage({
                 HT
               </div>
               <div>
-                <strong className="block text-sm font-bold text-[#102D50]">HI-TECH COLLEGE</strong>
+                <strong className="block text-sm font-bold text-[#102D50]">HIGHTECH COLLEGE</strong>
                 <span className="block text-xs text-slate-500">Secure Examination Environment</span>
               </div>
             </div>
@@ -321,7 +321,7 @@ export default function SecureExamPage({
               className="mt-0.5 accent-[#1769AA]"
             />
             <span>
-              I confirm my identity as the registered candidate and agree to abide by HI-TECH College
+              I confirm my identity as the registered candidate and agree to abide by HIGHTECH COLLEGE
               examination regulations.
             </span>
           </label>

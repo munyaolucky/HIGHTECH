@@ -213,7 +213,7 @@ export default function EventRegistrationPage({
             <div>
               <h2 className="text-lg font-black text-[#102D50]">Participant Registration Form</h2>
               <p className="text-xs text-slate-600 mt-1">
-                Complete your details below to receive your unique HI-TECH College registration number
+                Complete your details below to receive your unique HIGHTECH COLLEGE registration number
                 and digital QR event pass.
               </p>
             </div>
@@ -313,7 +313,7 @@ export default function EventRegistrationPage({
                   type="text"
                   value={organizationOrInstitution}
                   onChange={(e) => setOrganizationOrInstitution(e.target.value)}
-                  placeholder="e.g. HI-TECH College or Safaricom PLC"
+                  placeholder="e.g. HIGHTECH COLLEGE or Safaricom PLC"
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-[#102D50] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
                 />
               </div>
@@ -458,7 +458,7 @@ export default function EventRegistrationPage({
                   className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#1769AA]"
                 />
                 <span className="text-xs text-slate-700 leading-relaxed">
-                  I confirm that the details submitted above are accurate and consent to HI-TECH
+                  I confirm that the details submitted above are accurate and consent to HIGHTECH
                   College processing this registration for event coordination, badge issuance, and
                   official event updates under institutional data protection standards.
                 </span>

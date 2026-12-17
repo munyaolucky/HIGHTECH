@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Academic & Certification Platform
+ * HIGHTECH COLLEGE Academic & Certification Platform
  * Modules 40, 41 & 42: AI Administration, Knowledge Indexing, Audit & Performance Monitoring Centre
  */
 
@@ -88,7 +88,7 @@ export default function AIGovernancePortal() {
   const [promptHistory, setPromptHistory] = useState<AIPromptVersionHistory[]>([]);
   const [showPromptModal, setShowPromptModal] = useState(false);
   const [newPromptForm, setNewPromptForm] = useState({
-    name: 'HI-TECH Grounded Support Advisor',
+    name: 'HIGHTECH Grounded Support Advisor',
     description: '',
     content: '',
   });
@@ -172,7 +172,7 @@ export default function AIGovernancePortal() {
     createPromptTemplate(newPromptForm);
     setShowPromptModal(false);
     setNewPromptForm({
-      name: 'HI-TECH Grounded Support Advisor',
+      name: 'HIGHTECH Grounded Support Advisor',
       description: '',
       content: '',
     });

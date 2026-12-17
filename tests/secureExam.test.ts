@@ -345,7 +345,7 @@ test('SSR rendering of isolated SecureExamLayout, SecureExamPage stages, OnlineE
       children: React.createElement('div', null, 'Question content'),
     })
   );
-  assert.ok(layoutHtml.includes('HI-TECH COLLEGE'));
+  assert.ok(layoutHtml.includes('HIGHTECH COLLEGE'));
   assert.ok(layoutHtml.includes('SECURE EXAM MODE'));
   assert.ok(layoutHtml.includes('data-secure-exam-shell="locked"'));
   assert.ok(layoutHtml.includes('Re-enter Fullscreen'));

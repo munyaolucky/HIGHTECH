@@ -575,7 +575,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   if (!staffUser) {
     res.status(401).json({
       success: false,
-      error: 'Authentication required. Please sign in to the HI-TECH College Portal.',
+      error: 'Authentication required. Please sign in to the HIGHTECH COLLEGE Portal.',
     });
     return;
   }
@@ -600,7 +600,7 @@ export async function requirePortalAuth(
   if (!portalUser && !staffUser) {
     res.status(401).json({
       success: false,
-      error: 'Authentication required. Please sign in to the HI-TECH College Portal.',
+      error: 'Authentication required. Please sign in to the HIGHTECH COLLEGE Portal.',
     });
     return;
   }

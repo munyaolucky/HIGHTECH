@@ -127,7 +127,7 @@ const INITIAL_ONBOARDING: OnboardingStepItem[] = [
   { stepNumber: 8, title: 'Academic Units Selected (6 Units)', owner: 'Student Self-Service', status: 'COMPLETED' },
   { stepNumber: 9, title: 'Tuition Instalments Verified', owner: 'Finance & Accounts', status: 'COMPLETED' },
   { stepNumber: 10, title: 'Semester 1 Registration Finalized', owner: 'Academic Registry', status: 'COMPLETED' },
-  { stepNumber: 11, title: 'Timetable, Library & LMS Unlocked', owner: 'HI-TECH ERP', status: 'COMPLETED' },
+  { stepNumber: 11, title: 'Timetable, Library & LMS Unlocked', owner: 'HIGHTECH ERP', status: 'COMPLETED' },
 ];
 
 const INITIAL_ASSIGNMENTS: StudentAssignmentTask[] = [
@@ -257,7 +257,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     lecturerName: 'Eng. David Kiprono',
     venue: 'Cyber Lab 1A / Online CBT',
     durationMinutes: 45,
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
     cbtAssessmentId: 'asm-knec-pool',
     instructions: 'Complete all subnetting and packet-filter tasks within 45 minutes. Bring student ID for lab verification.',
   },
@@ -305,7 +305,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     attachmentName: 'CSC302_Partitioning_Amina.pdf',
     attachmentSize: '1.4 MB',
     submittedAt: '2026-11-19T14:22:00Z',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
     instructions: 'Compare shard rebalancing strategies across 3 database nodes with benchmark graphs.',
   },
   {
@@ -324,7 +324,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     lecturerName: 'Dr. Samuel Kiarie',
     venue: 'Main Assembly Hall · Seat B2-14',
     durationMinutes: 180,
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
     instructions: 'Approved non-programmable scientific calculators permitted. Present printed Exam Permit 30 minutes prior.',
   },
   {
@@ -343,7 +343,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     lecturerName: 'Dr. Peter Otieno',
     venue: 'Examination Centre Room A-1 · Seat A1-R01-S01',
     durationMinutes: 180,
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
     cbtAssessmentId: 'asm-csc301-cbt',
     instructions: 'Closed-book theory and live Python/SQL complexity analysis CBT examination.',
   },
@@ -364,7 +364,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     scoreObtained: 26,
     gradeLabel: 'A (87%)',
     lecturerFeedback: 'Clear Master Theorem proofs and accurate worst-case pivot analysis.',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
   },
   {
     id: 'st-asm-midterm-db',
@@ -383,7 +383,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     scoreObtained: 32,
     gradeLabel: 'A- (80%)',
     lecturerFeedback: 'Strong serializability schedule proof; expand slightly on 2PC coordinator recovery.',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
   },
   {
     id: 'st-asm-quiz-ent',
@@ -400,7 +400,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     termLabel: '2026 · Semester 1',
     lecturerName: 'CPA Joyce Achieng',
     durationMinutes: 20,
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
     instructions: '20-minute timed compliance check covering Kenya Copyright Act and startup licensing.',
   },
   {
@@ -417,7 +417,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     status: 'In progress',
     termLabel: '2026 · Semester 1',
     lecturerName: 'Eunice Mutua',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
     instructions: 'Submit production repository URL, OpenAPI documentation, and architectural ADR.',
   },
   {
@@ -435,7 +435,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     termLabel: '2026 · Semester 1',
     lecturerName: 'CPA Joyce Achieng',
     venue: 'Business Complex 3',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
     instructions: 'Rescheduled makeup slot requires brief justification upload or appeal.',
   },
   {
@@ -455,7 +455,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     scoreObtained: 25,
     gradeLabel: 'A- (83%)',
     lecturerFeedback: 'Practical VLAN micro-segmentation topology well justified.',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
   },
   {
     id: 'st-asm-comp-tvet',
@@ -517,7 +517,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     scoreObtained: 21,
     gradeLabel: 'B (70%)',
     lecturerFeedback: 'Solid graph isomorphism proof; double-check Euler circuit base cases.',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
   },
   {
     id: 'st-asm-supp-prev',
@@ -536,7 +536,7 @@ const INITIAL_STUDENT_ASSESSMENTS: StudentAssessmentItem[] = [
     scoreObtained: 68,
     gradeLabel: 'B (68% · Cleared)',
     lecturerFeedback: 'Pass threshold satisfied; academic progression cleared.',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
   },
 ];
 
@@ -580,7 +580,7 @@ const INITIAL_CERTIFICATES: StudentCertificateRecord[] = [
   {
     id: 'cert-1',
     title: 'Foundations of Software Engineering & Algorithms',
-    issuingBody: 'HI-TECH Academic Senate',
+    issuingBody: 'HIGHTECH Academic Senate',
     unitOrProgramme: 'Year 1 & Year 2 Core Track',
     status: 'Issued',
     issuedDate: '2026-02-14',

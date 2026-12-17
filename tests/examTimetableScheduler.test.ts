@@ -69,7 +69,7 @@ test('examTimetableService generates conflict-free timetables, blocks 409 clashe
       unitCode: 'CSC 301',
       unitTitle: 'Data Structures & Algorithms',
       deliveryMode: 'WRITTEN_HALL',
-      examBody: 'HI-TECH INTERNAL',
+      examBody: 'HIGHTECH INTERNAL',
     },
     actor
   );
@@ -81,7 +81,7 @@ test('examTimetableService generates conflict-free timetables, blocks 409 clashe
       unitCode: 'CSC 302',
       unitTitle: 'Database Architecture',
       deliveryMode: 'WRITTEN_HALL',
-      examBody: 'HI-TECH INTERNAL',
+      examBody: 'HIGHTECH INTERNAL',
     },
     actor
   );
@@ -166,7 +166,7 @@ test('SSR render of ExamTimetableScheduler and StakeholderPortalWorkspace is cle
         onLogout: () => {},
       })
     );
-    assert.ok(html.includes('HI-TECH College Stakeholder Portal'));
+    assert.ok(html.includes('HIGHTECH COLLEGE Stakeholder Portal'));
     assert.equal(html.includes('animate-pulse'), false);
     assert.equal(html.includes('rounded-full'), false);
     assert.equal(html.includes('border-l-4'), false);

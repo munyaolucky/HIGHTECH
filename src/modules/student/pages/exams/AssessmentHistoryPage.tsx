@@ -176,7 +176,7 @@ export default function AssessmentHistoryPage({
           onClick={() => {
             downloadStudentDocument(
               `Assessment_History_${regNo.replace(/\//g, '_')}.txt`,
-              `HI-TECH COLLEGE ASSESSMENT ARCHIVE\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\n\n` +
+              `HIGHTECH COLLEGE ASSESSMENT ARCHIVE\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\n\n` +
                 (filtered.length > 0
                   ? filtered
                       .map(

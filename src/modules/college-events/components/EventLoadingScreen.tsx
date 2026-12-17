@@ -23,7 +23,7 @@ export function EventLoadingScreen() {
     <div
       role="status"
       aria-live="polite"
-      aria-label={`HI-TECH College ${ctx.primaryEvent.title}`}
+      aria-label={`HIGHTECH COLLEGE ${ctx.primaryEvent.title}`}
       className="ce-loading-screen"
     >
       <div className="max-w-md w-full text-center space-y-5">
@@ -34,7 +34,7 @@ export function EventLoadingScreen() {
         <div className="space-y-2">
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-200">
             <Sparkles size={12} aria-hidden="true" />
-            <span>HI-TECH College Kenya</span>
+            <span>HIGHTECH COLLEGE Kenya</span>
           </span>
           <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
             {ctx.primaryEvent.title}

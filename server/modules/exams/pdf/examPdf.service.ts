@@ -169,7 +169,7 @@ function drawPageHeader(doc: jsPDF, continuation = false): number {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.text('HI-TECH COLLEGE', PAGE_LEFT, 11);
+  doc.text('HIGHTECH COLLEGE', PAGE_LEFT, 11);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.text('KITENGELA CAMPUS  |  EXAMINATION SERVICES', PAGE_LEFT, 17);
@@ -191,7 +191,7 @@ function drawFooter(doc: jsPDF, documentCode: string): void {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(...COLORS.grey);
-    doc.text(`HI-TECH COLLEGE  |  ${documentCode}`, PAGE_LEFT, height - 8);
+    doc.text(`HIGHTECH COLLEGE  |  ${documentCode}`, PAGE_LEFT, height - 8);
     doc.text(`Page ${page} of ${count}`, width - PAGE_LEFT, height - 8, { align: 'right' });
   }
 }

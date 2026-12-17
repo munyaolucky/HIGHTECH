@@ -233,7 +233,7 @@ export class CollegeEventsApiService {
       weighted[idx] ?? {
         id: 'mot-fallback',
         title: 'Steady Progress',
-        message: 'Consistent effort builds lasting mastery at HI-TECH College.',
+        message: 'Consistent effort builds lasting mastery at HIGHTECH COLLEGE.',
         category: 'ACADEMIC',
         audience: ['ALL'],
         active: true,
@@ -298,7 +298,7 @@ export class CollegeEventsApiService {
       greetingSw,
       displayName,
       role: user.role,
-      messageTitle: selectedWelcome?.title ?? primaryEvent?.title ?? 'Welcome to HI-TECH College',
+      messageTitle: selectedWelcome?.title ?? primaryEvent?.title ?? 'Welcome to HIGHTECH COLLEGE',
       message:
         selectedWelcome?.message ??
         primaryEvent?.metadata?.tagline ??
@@ -309,7 +309,7 @@ export class CollegeEventsApiService {
       theme,
       isBirthday,
       birthdayMessage: isBirthday
-        ? `Happy Birthday, ${displayName}! The entire HI-TECH College community celebrates with you today.`
+        ? `Happy Birthday, ${displayName}! The entire HIGHTECH COLLEGE community celebrates with you today.`
         : undefined,
       localTime: now.toLocaleTimeString('en-KE', {
         timeZone: timezone,

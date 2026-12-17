@@ -72,7 +72,7 @@ export default function StudentEventsPanel({
         email,
         phone,
         participantCategory: 'Student',
-        organizationOrInstitution: 'HI-TECH College',
+        organizationOrInstitution: 'HIGHTECH COLLEGE',
         studentOrStaffNumber: registrationNumber,
         attendanceMode: ev.mode === 'ONLINE' ? 'ONLINE' : 'PHYSICAL',
         ticketType: 'Student Ticket',

@@ -76,7 +76,7 @@ function resolveUserFromRequest(req: EventRequest): EventAuthenticatedUser | und
 }
 
 /**
- * Resolves existing HI-TECH Portal/Staff session onto req.user without blocking unauthenticated public routes.
+ * Resolves existing HIGHTECH Portal/Staff session onto req.user without blocking unauthenticated public routes.
  */
 export async function attachOptionalEventUser(
   req: EventRequest,
@@ -107,7 +107,7 @@ export async function attachOptionalEventUser(
 
 /**
  * SECURITY INTEGRATION POINT:
- * Connects directly to HI-TECH's existing session middleware and fails closed.
+ * Connects directly to HIGHTECH's existing session middleware and fails closed.
  */
 export async function requireEventUser(
   req: EventRequest,

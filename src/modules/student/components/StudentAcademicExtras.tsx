@@ -469,7 +469,7 @@ export default function StudentAcademicExtras({
       }
       downloadStudentDocument(
         mat.fileName || `${mat.id}_resource.txt`,
-        `HI-TECH E-LEARNING RESOURCE\nTitle: ${mat.title}\nUnit: ${mat.courseOrClass || 'General'}\nInstructor: ${mat.ownerName || 'Faculty'}\n\n${mat.bodyContent || mat.description || ''}\n`
+        `HIGHTECH E-LEARNING RESOURCE\nTitle: ${mat.title}\nUnit: ${mat.courseOrClass || 'General'}\nInstructor: ${mat.ownerName || 'Faculty'}\n\n${mat.bodyContent || mat.description || ''}\n`
       );
       onNotify('ok', `Downloaded "${mat.title}".`);
     };
@@ -710,7 +710,7 @@ export default function StudentAcademicExtras({
                 onClick={() => {
                   downloadStudentDocument(
                     `Attachment_Intro_Letter_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
-                    `TO WHOM IT MAY CONCERN\nHI-TECH COLLEGE INDUSTRIAL ATTACHMENT INTRODUCTION LETTER\n\nThis confirms that ${fullName} (${regNo}) pursuing ${programme} is eligible for industrial attachment placement.\nHost Company: ${placement.companyName || 'To Be Confirmed'}\nDates: ${placement.startDate || 'TBD'} to ${placement.endDate || 'TBD'}\n`
+                    `TO WHOM IT MAY CONCERN\nHIGHTECH COLLEGE INDUSTRIAL ATTACHMENT INTRODUCTION LETTER\n\nThis confirms that ${fullName} (${regNo}) pursuing ${programme} is eligible for industrial attachment placement.\nHost Company: ${placement.companyName || 'To Be Confirmed'}\nDates: ${placement.startDate || 'TBD'} to ${placement.endDate || 'TBD'}\n`
                   );
                   onNotify('ok', 'Official Attachment Introduction Letter downloaded.');
                 }}
@@ -1014,7 +1014,7 @@ export default function StudentAcademicExtras({
               onClick={() => {
                 downloadStudentDocument(
                   `Clearance_Certificate_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
-                  `HI-TECH COLLEGE STUDENT CLEARANCE FORM\nStudent: ${fullName} (${regNo})\nCleared Departments: ${clearedCount}/${depts.length}\n\n` +
+                  `HIGHTECH COLLEGE STUDENT CLEARANCE FORM\nStudent: ${fullName} (${regNo})\nCleared Departments: ${clearedCount}/${depts.length}\n\n` +
                     depts.map((d) => `${d.dept}: ${d.cleared ? 'CLEARED' : 'PENDING'} (${d.note})`).join('\n')
                 );
                 onNotify('ok', 'Clearance checklist document downloaded.');

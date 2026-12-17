@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { DEFAULT_TRANSCRIPT_TEMPLATE } from '../../../src/modules/academics/transcripts/transcript.template.ts';
@@ -7,6 +9,23 @@ import type {
   TranscriptUnitSnapshot,
 } from '../../../src/modules/academics/transcripts/transcript.types.ts';
 import { computeDocumentSha256 } from '../../../src/modules/certification/certificates/certificate.security.ts';
+
+const LOGO_FILE_PATH = path.resolve(
+  process.cwd(),
+  'public/assets/aistudio/Copy_of_Hightech_Graduation_Party_Invitation_d85a7e7c.png'
+);
+let cachedLogoDataUri: string | null | undefined;
+
+function getCollegeLogoDataUri(): string | null {
+  if (cachedLogoDataUri !== undefined) return cachedLogoDataUri;
+  try {
+    const raw = fs.readFileSync(LOGO_FILE_PATH);
+    cachedLogoDataUri = `data:image/png;base64,${raw.toString('base64')}`;
+  } catch {
+    cachedLogoDataUri = null;
+  }
+  return cachedLogoDataUri;
+}
 
 export interface TranscriptPdfInput {
   transcriptNumber: string;
@@ -62,17 +81,38 @@ export async function generateTranscriptPdf(
     doc.setFillColor(232, 180, 74);
     doc.rect(0, 28, pageW, 1.4, 'F');
 
+    const logoDataUri = getCollegeLogoDataUri();
+    let textX = marginX;
+    if (logoDataUri) {
+      const boxW = 31;
+      const boxH = 18.5;
+      const boxY = 4.5;
+      const logoH = 15.5;
+      const logoW = logoH * (385 / 208);
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(marginX, boxY, boxW, boxH, 1.8, 1.8, 'F');
+      doc.addImage(
+        logoDataUri,
+        'PNG',
+        marginX + (boxW - logoW) / 2,
+        boxY + (boxH - logoH) / 2,
+        logoW,
+        logoH
+      );
+      textX = marginX + boxW + 4.5;
+    }
+
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(17);
-    doc.text(tpl.institutionName, marginX, 12.5);
+    doc.setFontSize(16);
+    doc.text(tpl.institutionName, textX, 12.5);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.4);
+    doc.setFontSize(8.2);
     doc.setTextColor(219, 234, 254);
-    doc.text(tpl.institutionSubtitle, marginX, 18.2);
-    doc.setFontSize(7.4);
-    doc.text(tpl.addressLine, marginX, 23.2);
+    doc.text(tpl.institutionSubtitle, textX, 18.2);
+    doc.setFontSize(7.3);
+    doc.text(tpl.addressLine, textX, 23.2);
 
     doc.setFont('courier', 'bold');
     doc.setFontSize(8.2);

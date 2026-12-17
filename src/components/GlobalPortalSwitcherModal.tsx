@@ -342,7 +342,7 @@ export default function GlobalPortalSwitcherModal({
                 </span>
               </div>
               <p className="text-xs text-blue-200">
-                HI-TECH College Integrated Academic, Enterprise ERP &amp; AI Platform
+                HIGHTECH COLLEGE Integrated Academic, Enterprise ERP &amp; AI Platform
               </p>
             </div>
           </div>

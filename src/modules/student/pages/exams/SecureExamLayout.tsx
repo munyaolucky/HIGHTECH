@@ -185,7 +185,7 @@ export default function SecureExamLayout({
             HT
           </div>
           <div>
-            <strong className="block text-sm font-bold tracking-tight">HI-TECH COLLEGE</strong>
+            <strong className="block text-sm font-bold tracking-tight">HIGHTECH COLLEGE</strong>
             <span className="block text-xs text-blue-200">
               Secure Examination Environment ·{' '}
               {securityLevel === 'LEVEL_2_LOCKED'
@@ -380,7 +380,7 @@ export default function SecureExamLayout({
       <footer className="w-full px-4 sm:px-8 py-3.5 bg-white border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs text-slate-500">
         <span className="inline-flex items-center gap-1.5">
           <ShieldCheck size={14} className="text-[#1769AA]" aria-hidden="true" />
-          <span>HI-TECH College · Examination Services · Monitored Session</span>
+          <span>HIGHTECH COLLEGE · Examination Services · Monitored Session</span>
         </span>
         <button
           type="button"

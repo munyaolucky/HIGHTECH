@@ -385,7 +385,7 @@ export default function WebsiteHeader({
                   type="button"
                   onClick={onOpenPortalModal}
                   className="inline-flex items-center gap-1.5 bg-[#d92332] hover:bg-[#b81d2a] text-white px-3 py-1 rounded font-semibold text-xs transition shadow-sm"
-                  title="Sign in to your HI-TECH College student or stakeholder portal"
+                  title="Sign in to your HIGHTECH COLLEGE student or stakeholder portal"
                 >
                   <Lock className="w-3 h-3" />
                   <span>Student Portal</span>
@@ -414,9 +414,9 @@ export default function WebsiteHeader({
           className="flex items-center gap-3 shrink-0 group select-none"
         >
           <FestiveLogo variant="website" />
-          <div className="min-w-[162px]">
-            <div className="text-[17px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
-              HI-TECH <span className="text-[#e31c32]">COLLEGE</span>
+          <div className="min-w-0">
+            <div className="text-[16px] sm:text-[17px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
+              HIGHTECH <span className="text-[#e31c32]">COLLEGE</span>
             </div>
           </div>
         </a>

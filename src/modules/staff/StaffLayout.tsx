@@ -435,7 +435,7 @@ export default function StaffLayout({
         </main>
 
         <footer className="no-print border-t border-[var(--ht-border)] bg-[var(--ht-surface)] px-5 py-4 text-center text-xs text-[var(--ht-text-muted)]">
-          © {new Date().getFullYear()} HI-TECH College · Staff Portal
+          © {new Date().getFullYear()} HIGHTECH COLLEGE · Staff Portal
         </footer>
       </div>
 
@@ -520,7 +520,7 @@ export default function StaffLayout({
       <PortalConfirmDialog
         isOpen={logoutConfirmOpen}
         title="Sign out of Staff Portal"
-        message="You will exit your current staff workspace and return to the HI-TECH College public portal."
+        message="You will exit your current staff workspace and return to the HIGHTECH COLLEGE public portal."
         confirmLabel="Sign out"
         cancelLabel="Stay signed in"
         tone="danger"

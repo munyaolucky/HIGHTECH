@@ -213,7 +213,7 @@ function toPublicStaffDetail(
     subjectsTaught: [...staff.subjectsTaught],
     officeHours: staff.officeHours,
     linkedinUrl: staff.linkedinUrl,
-    seoTitle: staff.seoTitle ?? `${staff.fullName} — ${staff.officialTitle} | HI-TECH College`,
+    seoTitle: staff.seoTitle ?? `${staff.fullName} — ${staff.officialTitle} | HIGHTECH COLLEGE`,
     seoDescription: staff.seoDescription ?? staff.biography.slice(0, 155),
   };
 }
@@ -431,7 +431,7 @@ export const websiteService = {
           }
         : null,
       staffMembers,
-      seoTitle: dept.seoTitle ?? `${dept.name} | HI-TECH College`,
+      seoTitle: dept.seoTitle ?? `${dept.name} | HIGHTECH COLLEGE`,
       seoDescription: dept.seoDescription ?? dept.shortDescription,
     };
   },

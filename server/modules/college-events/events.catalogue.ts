@@ -15,7 +15,7 @@ export interface SeedEventBundle {
 }
 
 /**
- * Authentic HI-TECH College & Republic of Kenya annual, movable, and seasonal calendar.
+ * Authentic HIGHTECH COLLEGE & Republic of Kenya annual, movable, and seasonal calendar.
  */
 export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
   {
@@ -23,7 +23,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     title: "New Year's Celebration & Renewal",
     slug: 'new-year-celebration',
     description:
-      'Welcoming the new academic and calendar year across HI-TECH College campuses with optimism and community spirit.',
+      'Welcoming the new academic and calendar year across HIGHTECH COLLEGE campuses with optimism and community spirit.',
     category: 'NATIONAL',
     dateRule: 'FIXED',
     startDate: '2026-01-01',
@@ -89,7 +89,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     },
     metadata: {
       badgeLabel: 'Orientation',
-      tagline: 'Welcome to HI-TECH College — your technical and academic journey begins here.',
+      tagline: 'Welcome to HIGHTECH COLLEGE — your technical and academic journey begins here.',
     },
     createdAt: SEED_TIMESTAMP,
     updatedAt: SEED_TIMESTAMP,
@@ -194,7 +194,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     title: 'Easter Celebration & Easter Monday',
     slug: 'easter-celebration-kenya',
     description:
-      'Celebrating Easter Sunday and Easter Monday across HI-TECH College.',
+      'Celebrating Easter Sunday and Easter Monday across HIGHTECH COLLEGE.',
     category: 'RELIGIOUS',
     dateRule: 'EASTER_RELATIVE',
     startDate: '2026-04-05',
@@ -232,7 +232,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
       easterOffsetDays: 0,
       kenyanPublicHoliday: true,
       badgeLabel: 'Easter',
-      tagline: 'Happy Easter from the HI-TECH College community.',
+      tagline: 'Happy Easter from the HIGHTECH COLLEGE community.',
     },
     createdAt: SEED_TIMESTAMP,
     updatedAt: SEED_TIMESTAMP,
@@ -279,7 +279,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     title: 'Eid al-Adha Observance',
     slug: 'eid-al-adha',
     description:
-      'Eid al-Adha greetings across HI-TECH College. Exact lunar date confirmed annually by College Registrar.',
+      'Eid al-Adha greetings across HIGHTECH COLLEGE. Exact lunar date confirmed annually by College Registrar.',
     category: 'RELIGIOUS',
     dateRule: 'ISLAMIC_MANUAL',
     startDate: '2026-05-27',
@@ -306,7 +306,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
       verificationRequired: true,
       verifiedForYear: 2026,
       badgeLabel: 'Eid al-Adha',
-      tagline: 'Eid al-Adha Mubarak to all HI-TECH families and colleagues.',
+      tagline: 'Eid al-Adha Mubarak to all HIGHTECH families and colleagues.',
     },
     createdAt: SEED_TIMESTAMP,
     updatedAt: SEED_TIMESTAMP,
@@ -386,7 +386,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     title: 'World Environment Day & Green Campus Initiative',
     slug: 'world-environment-day',
     description:
-      'Tree planting, e-waste recycling drives, and sustainable engineering showcases across HI-TECH campuses.',
+      'Tree planting, e-waste recycling drives, and sustainable engineering showcases across HIGHTECH campuses.',
     category: 'AWARENESS',
     dateRule: 'FIXED',
     startDate: '2026-06-05',
@@ -417,7 +417,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
   },
   {
     id: 'ce-tvet-innovation-week',
-    title: 'HI-TECH Innovation, AI & TVET Expo Week',
+    title: 'HIGHTECH Innovation, AI & TVET Expo Week',
     slug: 'tvet-innovation-expo-week',
     description:
       'Annual showcase of student software, robotics, cloud architecture, automotive diagnostics, and entrepreneurship projects.',
@@ -490,10 +490,10 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
   },
   {
     id: 'ce-founders-anniversary',
-    title: "HI-TECH College Founders' & Anniversary Week",
+    title: "HIGHTECH COLLEGE Founders' & Anniversary Week",
     slug: 'hitech-founders-anniversary',
     description:
-      'Annual institutional milestone celebrating HI-TECH College alumni, faculty excellence, and academic heritage.',
+      'Annual institutional milestone celebrating HIGHTECH COLLEGE alumni, faculty excellence, and academic heritage.',
     category: 'COLLEGE',
     dateRule: 'FIXED',
     startDate: '2026-09-14',
@@ -527,7 +527,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     title: "World Teachers' & Lecturers' Appreciation Day",
     slug: 'world-teachers-day',
     description:
-      'Recognising HI-TECH College lecturers, lab instructors, and mentors shaping tomorrow’s professionals.',
+      'Recognising HIGHTECH COLLEGE lecturers, lab instructors, and mentors shaping tomorrow’s professionals.',
     category: 'INTERNATIONAL',
     dateRule: 'FIXED',
     startDate: '2026-10-05',
@@ -553,7 +553,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     },
     metadata: {
       badgeLabel: 'Lecturers Day',
-      tagline: 'Thank you to every lecturer and mentor guiding HI-TECH students.',
+      tagline: 'Thank you to every lecturer and mentor guiding HIGHTECH students.',
     },
     createdAt: SEED_TIMESTAMP,
     updatedAt: SEED_TIMESTAMP,
@@ -630,7 +630,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
   },
   {
     id: 'ce-graduation-convocation',
-    title: 'HI-TECH Annual Graduation & Convocation',
+    title: 'HIGHTECH Annual Graduation & Convocation',
     slug: 'annual-graduation-convocation',
     description:
       'Honouring graduating Diploma, Certificate, and Artisan candidates alongside proud parents and industry partners.',
@@ -657,7 +657,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     },
     metadata: {
       badgeLabel: 'Graduation 2026',
-      tagline: 'Congratulations to the HI-TECH College Graduating Class!',
+      tagline: 'Congratulations to the HIGHTECH COLLEGE Graduating Class!',
     },
     createdAt: SEED_TIMESTAMP,
     updatedAt: SEED_TIMESTAMP,
@@ -734,10 +734,10 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
   },
   {
     id: 'ce-christmas-festive',
-    title: 'HI-TECH Christmas Celebration & Festive Season',
+    title: 'HIGHTECH Christmas Celebration & Festive Season',
     slug: 'christmas-celebration',
     description:
-      'Festive Christmas celebration across HI-TECH College portals featuring gentle falling snow, Santa crest overlay, warm greetings, and holiday schedule notices.',
+      'Festive Christmas celebration across HIGHTECH COLLEGE portals featuring gentle falling snow, Santa crest overlay, warm greetings, and holiday schedule notices.',
     category: 'RELIGIOUS',
     dateRule: 'FIXED',
     startDate: '2026-12-14',
@@ -763,8 +763,8 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     metadata: {
       kenyanPublicHoliday: true,
       badgeLabel: 'Merry Christmas 2026',
-      tagline: 'Season’s Greetings & Joy from HI-TECH College! Wishing our students, parents & staff peace and renewal.',
-      taglineSw: 'Krismasi Njema na heri ya sikukuu kutoka Chuo cha HI-TECH!',
+      tagline: 'Season’s Greetings & Joy from HIGHTECH COLLEGE! Wishing our students, parents & staff peace and renewal.',
+      taglineSw: 'Krismasi Njema na heri ya sikukuu kutoka Chuo cha HIGHTECH!',
     },
     createdAt: SEED_TIMESTAMP,
     updatedAt: SEED_TIMESTAMP,
@@ -798,7 +798,7 @@ export const DEFAULT_KENYAN_AND_COLLEGE_EVENTS: CollegeEvent[] = [
     },
     metadata: {
       badgeLabel: 'Year-End Countdown',
-      tagline: 'Thank you for an inspiring year at HI-TECH College.',
+      tagline: 'Thank you for an inspiring year at HIGHTECH COLLEGE.',
     },
     createdAt: SEED_TIMESTAMP,
     updatedAt: SEED_TIMESTAMP,
@@ -811,7 +811,7 @@ export const DEFAULT_WELCOME_MESSAGES: WelcomeMessageRecordDTO[] = [
     eventId: 'ce-christmas-festive',
     title: 'Merry Christmas & Season’s Greetings',
     message:
-      'Warm festive greetings from HI-TECH College! May this Christmas season bring rest, joy, and renewed focus for the year ahead.',
+      'Warm festive greetings from HIGHTECH COLLEGE! May this Christmas season bring rest, joy, and renewed focus for the year ahead.',
     language: 'en',
     audienceRoles: ['ALL'],
     greetingType: 'EVENT',
@@ -823,7 +823,7 @@ export const DEFAULT_WELCOME_MESSAGES: WelcomeMessageRecordDTO[] = [
   {
     id: 'wm-christmas-sw',
     eventId: 'ce-christmas-festive',
-    title: 'Heri ya Krismasi kutoka Chuo cha HI-TECH',
+    title: 'Heri ya Krismasi kutoka Chuo cha HIGHTECH',
     message:
       'Tunakutakia Krismasi Njema yenye amani, furaha, na baraka tele pamoja na familia yako.',
     language: 'sw',
@@ -853,7 +853,7 @@ export const DEFAULT_WELCOME_MESSAGES: WelcomeMessageRecordDTO[] = [
     eventId: null,
     title: 'Academic & Teaching Workspace Ready',
     message:
-      'Thank you for mentoring HI-TECH learners. Your live classes, lesson plans, and marking queues are ready.',
+      'Thank you for mentoring HIGHTECH learners. Your live classes, lesson plans, and marking queues are ready.',
     language: 'en',
     audienceRoles: ['LECTURER'],
     greetingType: 'GENERAL',
@@ -879,7 +879,7 @@ export const DEFAULT_WELCOME_MESSAGES: WelcomeMessageRecordDTO[] = [
   {
     id: 'wm-staff-general',
     eventId: null,
-    title: 'HI-TECH College Institutional Operations',
+    title: 'HIGHTECH COLLEGE Institutional Operations',
     message:
       'Your operational workspace, approvals queue, and cross-campus services are synchronized for today.',
     language: 'en',
@@ -901,7 +901,7 @@ export const DEFAULT_MOTIVATION_MESSAGES: MotivationMessage[] = [
     audience: ['STUDENT', 'ALL'],
     active: true,
     language: 'en',
-    attribution: 'HI-TECH Faculty of Computing & Engineering',
+    attribution: 'HIGHTECH Faculty of Computing & Engineering',
     displayWeight: 2,
   },
   {
@@ -923,7 +923,7 @@ export const DEFAULT_MOTIVATION_MESSAGES: MotivationMessage[] = [
     audience: ['ALL'],
     active: true,
     language: 'sw',
-    attribution: 'Chuo cha HI-TECH',
+    attribution: 'Chuo cha HIGHTECH',
     displayWeight: 2,
   },
   {
@@ -934,7 +934,7 @@ export const DEFAULT_MOTIVATION_MESSAGES: MotivationMessage[] = [
     audience: ['LECTURER', 'ADMIN'],
     active: true,
     language: 'en',
-    attribution: 'HI-TECH Academic Senate',
+    attribution: 'HIGHTECH Academic Senate',
     displayWeight: 2,
   },
   {
@@ -945,7 +945,7 @@ export const DEFAULT_MOTIVATION_MESSAGES: MotivationMessage[] = [
     audience: ['ADMIN', 'PRINCIPAL', 'REGISTRAR', 'FINANCE_OFFICER', 'HR', 'LIBRARIAN'],
     active: true,
     language: 'en',
-    attribution: 'HI-TECH Leadership Charter',
+    attribution: 'HIGHTECH Leadership Charter',
     displayWeight: 2,
   },
   {
@@ -967,7 +967,7 @@ export const DEFAULT_MOTIVATION_MESSAGES: MotivationMessage[] = [
     audience: ['PARENT', 'ALL'],
     active: true,
     language: 'en',
-    attribution: 'HI-TECH Student Affairs',
+    attribution: 'HIGHTECH Student Affairs',
     displayWeight: 2,
   },
   {
@@ -989,7 +989,7 @@ export const DEFAULT_MOTIVATION_MESSAGES: MotivationMessage[] = [
     audience: ['ALL'],
     active: true,
     language: 'sw',
-    attribution: 'Chuo cha HI-TECH',
+    attribution: 'Chuo cha HIGHTECH',
     displayWeight: 1,
   },
   {
@@ -1000,7 +1000,7 @@ export const DEFAULT_MOTIVATION_MESSAGES: MotivationMessage[] = [
     audience: ['ALL'],
     active: true,
     language: 'en',
-    attribution: 'HI-TECH Mentorship Desk',
+    attribution: 'HIGHTECH Mentorship Desk',
     displayWeight: 2,
   },
 ];

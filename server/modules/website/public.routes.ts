@@ -411,7 +411,7 @@ router.post('/newsletter/subscribe', (req, res) => {
       data: {
         alreadySubscribed: true,
         email: existing.email,
-        message: 'This email address is already subscribed to HI-TECH College updates.',
+        message: 'This email address is already subscribed to HIGHTECH COLLEGE updates.',
       },
     });
     return;

@@ -23,7 +23,7 @@ export function buildTranscriptNotification(
         title: `${kind} Prepared for Approval`,
         message: `Transcript ${transcriptNumber} has been compiled from your approved results and queued for Registrar approval.`,
         actionUrl: '/portal/student/transcripts',
-        senderName: 'HI-TECH Examinations Office',
+        senderName: 'HIGHTECH Examinations Office',
       };
     case 'APPROVED':
       return {
@@ -32,7 +32,7 @@ export function buildTranscriptNotification(
         title: `${kind} Approved`,
         message: `Transcript ${transcriptNumber} has been approved by the Academic Registrar and is awaiting official release.`,
         actionUrl: '/portal/student/transcripts',
-        senderName: 'HI-TECH Academic Registry',
+        senderName: 'HIGHTECH Academic Registry',
       };
     case 'ISSUED':
       return {
@@ -41,7 +41,7 @@ export function buildTranscriptNotification(
         title: `${kind} Ready for Download`,
         message: `Your official ${kind.toLowerCase()} (${transcriptNumber}) has been issued with QR verification. Download it from your Student Portal.`,
         actionUrl: '/portal/student/transcripts',
-        senderName: 'HI-TECH Academic Registry',
+        senderName: 'HIGHTECH Academic Registry',
       };
     case 'REVOKED':
       return {
@@ -50,7 +50,7 @@ export function buildTranscriptNotification(
         title: `${kind} Revoked`,
         message: `Transcript ${transcriptNumber} has been revoked. Contact the Academic Registrar for clarification or a reissued copy.`,
         actionUrl: '/portal/student/transcripts',
-        senderName: 'HI-TECH Academic Registry',
+        senderName: 'HIGHTECH Academic Registry',
       };
     case 'SUPERSEDED':
       return {
@@ -59,7 +59,7 @@ export function buildTranscriptNotification(
         title: `${kind} Superseded by New Version`,
         message: `Transcript ${transcriptNumber} has been superseded by an updated version.`,
         actionUrl: '/portal/student/transcripts',
-        senderName: 'HI-TECH Academic Registry',
+        senderName: 'HIGHTECH Academic Registry',
       };
     default:
       return {
@@ -68,7 +68,7 @@ export function buildTranscriptNotification(
         title: `${kind} Request Logged`,
         message: `Your request for a ${kind.toLowerCase()} (${transcriptNumber}) has been received by the Registry.`,
         actionUrl: '/portal/student/transcripts',
-        senderName: 'HI-TECH Academic Registry',
+        senderName: 'HIGHTECH Academic Registry',
       };
   }
 }

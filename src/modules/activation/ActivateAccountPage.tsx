@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../config/branding';
 
 interface ActivateAccountPageProps {
   initialToken?: string;
@@ -85,7 +86,7 @@ export default function ActivateAccountPage({
     } catch {
       setState({
         status: 'INVALID',
-        message: 'Unable to reach the HI-TECH College verification server. Please retry shortly.',
+        message: 'Unable to reach the HIGHTECH COLLEGE verification server. Please retry shortly.',
       });
     }
   }, []);
@@ -162,12 +163,19 @@ export default function ActivateAccountPage({
             onClick={onNavigateHome}
             className="flex items-center gap-3 text-left group"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-300 text-[#092c60] flex items-center justify-center shadow-sm">
-              <GraduationCap size={22} />
+            <div className="rounded-lg bg-white px-2 py-1 shadow-sm shrink-0">
+              <img
+                src={COLLEGE_LOGO_SRC}
+                alt={COLLEGE_LOGO_ALT}
+                width={385}
+                height={208}
+                className="h-9 w-auto max-w-[82px] object-contain"
+                decoding="async"
+              />
             </div>
             <div>
               <span className="font-extrabold tracking-tight text-base text-white block">
-                HI-TECH COLLEGE
+                HIGHTECH COLLEGE
               </span>
               <span className="text-[11px] text-blue-200 block">
                 Official Portal Account Activation

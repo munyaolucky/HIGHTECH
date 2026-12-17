@@ -1392,7 +1392,7 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         userName: 'Lead Systems Architect',
         userRegNo: 'HCA/ADMIN/2026/000',
         userTitle: 'Enterprise Architecture & Delivery Lead',
-        department: 'HI-TECH Digital Transformation Office',
+        department: 'HIGHTECH Digital Transformation Office',
         campus: 'Executive Boardroom',
         defaultTab: 'modules',
         quickStats: [

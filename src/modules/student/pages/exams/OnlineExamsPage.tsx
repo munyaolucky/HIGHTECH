@@ -141,7 +141,7 @@ export default function OnlineExamsPage({
       <PortalPageHeader
         breadcrumbSection="Exams & Assessments · Online Exams"
         title="Online Exams (CBT Sessions)"
-        description="Launch timed examinations inside HI-TECH College's isolated Secure Examination Environment with fullscreen enforcement, clipboard protection, and server-clock autosave."
+        description="Launch timed examinations inside HIGHTECH COLLEGE's isolated Secure Examination Environment with fullscreen enforcement, clipboard protection, and server-clock autosave."
       >
         <button
           type="button"

@@ -12,7 +12,7 @@ export interface DefaultGradingSchemeSeed {
 
 export const DEFAULT_HITECH_GRADING_SCHEMES: readonly DefaultGradingSchemeSeed[] = [
   {
-    name: 'HI-TECH Standard 4.0 GPA Scale',
+    name: 'HIGHTECH Standard 4.0 GPA Scale',
     code: 'HTC-GPA-4',
     method: 'GPA',
     maximumScore: 100,

@@ -45,7 +45,7 @@ export function DepartmentsPage({
   }, [loadDepartments]);
 
   useEffect(() => {
-    document.title = 'Academic Departments | HI-TECH College of Technology & Applied Sciences';
+    document.title = 'Academic Departments | HIGHTECH COLLEGE';
   }, []);
 
   return (
@@ -59,7 +59,7 @@ export function DepartmentsPage({
             Academic Departments
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-slate-200 sm:text-base">
-            Explore HI-TECH College’s accredited academic departments, training laboratories, programme entry requirements, Heads of Departments, and teaching faculty.
+            Explore HIGHTECH COLLEGE’s accredited academic departments, training laboratories, programme entry requirements, Heads of Departments, and teaching faculty.
           </p>
         </div>
       </section>
@@ -150,7 +150,7 @@ export function DepartmentsPage({
             <Building2 className="mx-auto h-10 w-10 text-slate-400" aria-hidden="true" />
             <h2 className="text-lg font-bold text-[#102D50]">No academic departments matched</h2>
             <p className="mx-auto max-w-md text-sm text-slate-600">
-              Try clearing your search query to view all accredited HI-TECH College departments.
+              Try clearing your search query to view all accredited HIGHTECH COLLEGE departments.
             </p>
           </div>
         ) : (

@@ -165,7 +165,7 @@ export default function PublicGovernancePages({
             <span>OFFICIAL PUBLIC VERIFICATION PORTAL (/verify)</span>
           </div>
           <h1 className="mt-3 text-2xl sm:text-3xl font-black tracking-tight">
-            Verify HI-TECH Certificates, Signatures &amp; Student Status
+            Verify HIGHTECH Certificates, Signatures &amp; Student Status
           </h1>
           <p className="mt-2 text-sm text-blue-100 leading-relaxed">
             Employers, licensing bodies, and guardians can validate issued institutional documents,
@@ -246,7 +246,7 @@ export default function PublicGovernancePages({
               <span>OFFICIAL TUITION &amp; PAYMENT GUIDE</span>
             </div>
             <h1 className="mt-3 text-2xl sm:text-3xl font-black tracking-tight">
-              HI-TECH College Fee Structure
+              HIGHTECH COLLEGE Fee Structure
             </h1>
             <p className="mt-1 text-sm text-blue-100">
               Transparent semester tuition schedule &amp; official M-Pesa / Bank payment channels.
@@ -314,7 +314,7 @@ export default function PublicGovernancePages({
             <span>COOKIE &amp; BROWSER STORAGE POLICY · VERSION {CONSENT_VERSION}</span>
           </div>
           <h1 className="mt-3 text-2xl sm:text-3xl font-black tracking-tight">
-            HI-TECH College Cookie &amp; Tracking Governance Policy
+            HIGHTECH COLLEGE Cookie &amp; Tracking Governance Policy
           </h1>
           <p className="mt-2 text-xs sm:text-sm text-blue-100 leading-relaxed">
             Strict consent-before-execution enforcement for optional functional, analytics, and
@@ -415,7 +415,7 @@ export default function PublicGovernancePages({
         title: 'Public College Website',
         links: [
           { label: 'Home', target: 'home' },
-          { label: 'About HI-TECH College', target: 'about' },
+          { label: 'About HIGHTECH COLLEGE', target: 'about' },
           { label: 'Academic Departments', target: 'departments' },
           { label: 'Our Staff & Faculty Directory', target: 'our-staff' },
           { label: 'Academic Programmes', target: 'academics' },
@@ -454,7 +454,7 @@ export default function PublicGovernancePages({
             <span>INSTITUTIONAL WEBSITE SITEMAP</span>
           </div>
           <h1 className="mt-3 text-2xl sm:text-3xl font-black tracking-tight">
-            HI-TECH College Navigation &amp; Sitemap
+            HIGHTECH COLLEGE Navigation &amp; Sitemap
           </h1>
           <p className="mt-1 text-sm text-blue-100">
             Direct index of public website pages, admissions guides, governance disclosures, and authenticated portals.
@@ -521,7 +521,7 @@ export default function PublicGovernancePages({
               HTTP 404 · Page Not Found
             </p>
             <h1 className="text-2xl sm:text-3xl font-black text-[#102D50] tracking-tight">
-              We could not locate that HI-TECH College page
+              We could not locate that HIGHTECH COLLEGE page
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
               The requested URL may have moved or been typed incorrectly. Use the links below or inspect the full college sitemap to continue.
@@ -610,7 +610,7 @@ export default function PublicGovernancePages({
       sections: [
         {
           heading: '1. Inclusive Academic Access',
-          body: 'HI-TECH College designs its public website, student portal, and staff workspaces for keyboard navigation, high-contrast typography, responsive desktop/tablet/mobile layouts, and screen-reader semantic landmarks.',
+          body: 'HIGHTECH COLLEGE designs its public website, student portal, and staff workspaces for keyboard navigation, high-contrast typography, responsive desktop/tablet/mobile layouts, and screen-reader semantic landmarks.',
         },
         {
           heading: '2. Examination & Learning Accommodations',

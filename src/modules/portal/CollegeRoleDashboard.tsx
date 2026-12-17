@@ -875,7 +875,7 @@ export default function CollegeRoleDashboard({
       <header className="rounded-2xl bg-gradient-to-r from-[#102D50] via-[#123b72] to-[#1769AA] text-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5 border border-[#1769AA]/30">
         <div className="min-w-0">
           <span className="text-[11px] font-extrabold tracking-[0.15em] uppercase text-blue-200 block">
-            HI-TECH COLLEGE PORTAL
+            HIGHTECH COLLEGE PORTAL
           </span>
 
           <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
@@ -1049,7 +1049,7 @@ export default function CollegeRoleDashboard({
       </section>
 
       <footer className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-2 text-xs text-slate-500 dark:text-slate-400">
-        <span>HI-TECH College · Institutional Digital Platform</span>
+        <span>HIGHTECH COLLEGE · Institutional Digital Platform</span>
         <span className="font-mono tabular-nums">
           {lastUpdated
             ? `Updated ${lastUpdated.toLocaleTimeString('en-KE')}`

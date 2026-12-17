@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Mock Data & Initial Seed Repositories
+ * HIGHTECH COLLEGE Mock Data & Initial Seed Repositories
  * Authentic Kenyan TVET & Academic ERP Dataset
  */
 
@@ -247,7 +247,7 @@ export const INITIAL_DIGITAL_RESOURCES: DigitalResource[] = [
   {
     id: 'dig-02',
     title: 'Kenya Data Protection Act (2019) Compliance Handbook for Developers',
-    author: 'HI-TECH College Legal & Informatics Department',
+    author: 'HIGHTECH COLLEGE Legal & Informatics Department',
     type: 'E-BOOK',
     fileFormat: 'PDF',
     fileSize: '2.1 MB',
@@ -275,7 +275,7 @@ export const INITIAL_EXAMS: ExamRecord[] = [
     id: 'exam-01',
     courseCode: 'CSC 301',
     courseTitle: 'Advanced Data Structures & Algorithms',
-    examBody: 'HI-TECH INTERNAL',
+    examBody: 'HIGHTECH INTERNAL',
     examDate: '2026-03-24',
     time: '09:00 AM - 12:00 PM',
     room: 'Examination Centre Room A-1',

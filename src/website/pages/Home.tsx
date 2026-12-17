@@ -61,7 +61,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
                 Student Portal Access Information
               </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance">
-                How Can a Student Access the HI-TECH Portal?
+                How Can a Student Access the HIGHTECH Portal?
               </h2>
               <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-2xl">
                 Every admitted student receives an official <strong>Student Registration Number</strong> (e.g., <code>HCA/STU/2026/001</code>). Simply click <strong>"Student Portal"</strong> on the top right of this website to view units, download official transcripts, pay fees via M-Pesa STK push, and take online CBT assessments.
@@ -206,7 +206,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
         )}
       </section>
 
-      {/* Why Choose HI-TECH College */}
+      {/* Why Choose HIGHTECH COLLEGE */}
       <section className="bg-slate-100 dark:bg-slate-900/60 py-16 border-y border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
@@ -214,7 +214,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
               Institutional Advantages
             </span>
             <h2 className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight text-balance">
-              Why Choose HI-TECH College?
+              Why Choose HIGHTECH COLLEGE?
             </h2>
             <p className="text-slate-600 dark:text-slate-300 text-sm">
               We bridge the gap between classroom theory and enterprise technology readiness through high-standard TVET training.
@@ -367,7 +367,7 @@ export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: 
         <div className="bg-[#0f274a] text-white rounded-2xl p-8 sm:p-12 text-center space-y-6 relative overflow-hidden">
           <div className="max-w-2xl mx-auto space-y-3">
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
-              Ready to Kickstart Your Career at HI-TECH College?
+              Ready to Kickstart Your Career at HIGHTECH COLLEGE?
             </h2>
             <p className="text-slate-300 text-sm">
               Applications for the 2026 Academic Year intakes are currently being processed. Secure your admission place and receive your registration number today.

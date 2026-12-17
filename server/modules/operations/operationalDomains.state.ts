@@ -475,7 +475,7 @@ export function createLibraryModuleSeed(): LibraryModuleState {
       {
         id: 'dig-02',
         title: 'Kenya Data Protection Act (2019) Compliance Handbook for Developers',
-        author: 'HI-TECH College Legal & Informatics Department',
+        author: 'HIGHTECH COLLEGE Legal & Informatics Department',
         type: 'E-BOOK',
         fileFormat: 'PDF',
         fileSize: '2.1 MB',
@@ -915,7 +915,7 @@ export function createCommunityModuleSeed(): CommunityModuleState {
     elections: [
       {
         id: 'elc-2026-src',
-        title: 'HI-TECH Students Representative Council (SRC) General Election 2026',
+        title: 'HIGHTECH Students Representative Council (SRC) General Election 2026',
         branch: 'Nairobi Main Campus',
         description: 'Annual secret-ballot student union leadership election across computing and business schools.',
         nominationStart: '2026-10-15',
@@ -981,7 +981,7 @@ export function createCommunityModuleSeed(): CommunityModuleState {
       {
         id: 'clb-ai',
         code: 'CLB-AI-NRB',
-        name: 'HI-TECH AI, Robotics & Cloud Society',
+        name: 'HIGHTECH AI, Robotics & Cloud Society',
         branch: 'Nairobi Main Campus',
         category: 'Technology & Research',
         description: 'Weekly Python, PyTorch, and Raspberry Pi hardware sprints.',
@@ -1065,7 +1065,7 @@ export function createQualityModuleSeed(): QualityModuleState {
       {
         id: 'doc-1',
         reference: 'DOC-2026-001',
-        title: 'HI-TECH Quality Management Policy Manual v4.2',
+        title: 'HIGHTECH Quality Management Policy Manual v4.2',
         category: 'policies-forms',
         branch: 'Nairobi Main Campus',
         fileName: 'hitech-qms-manual-v4.2.pdf',
@@ -1167,7 +1167,7 @@ export function createQualityModuleSeed(): QualityModuleState {
         reviewId: 'qrev-1',
         standardCode: 'TVETA-S1',
         documentId: 'doc-1',
-        documentTitle: 'HI-TECH Quality Management Policy Manual v4.2',
+        documentTitle: 'HIGHTECH Quality Management Policy Manual v4.2',
         summary: 'Approved institutional QMS manual establishing periodic lab safety audit schedules.',
         submittedByUserId: 'usr-qa-001',
         submittedByName: 'C. Mwenda (QA Officer)',
@@ -1214,7 +1214,7 @@ export function createSupportModuleSeed(): SupportModuleState {
         effectiveFrom: '2026-01-01',
         effectiveTo: '2027-12-31',
         keywords: ['cdacc', 'knec', 'exam', 'cbc', 'cbt', 'registration', 'moderation', 'results'],
-        citations: ['HI-TECH Academic Examination Handbook §4.2', 'TVETA Assessment SOP 2026'],
+        citations: ['HIGHTECH Academic Examination Handbook §4.2', 'TVETA Assessment SOP 2026'],
         status: 'PUBLISHED',
         authorUserId: 'usr-reg-001',
         authorName: 'H. Oduor (Registrar)',

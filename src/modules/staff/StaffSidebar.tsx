@@ -426,10 +426,10 @@ export default function StaffSidebar({
         <div className="flex h-16 items-center justify-between border-b-2 border-[#B83232] px-4 shrink-0">
           {!collapsed ? (
             <div className="flex items-center gap-2.5 min-w-0">
-              <FestiveLogo variant="sidebar" size="sm" />
+              <FestiveLogo variant="sidebar" size="sm" compact />
               <div className="min-w-0">
                 <div className="text-sm font-extrabold tracking-tight text-white truncate">
-                  HI-TECH COLLEGE
+                  HIGHTECH COLLEGE
                 </div>
                 <div className="text-[11px] font-semibold text-[#F5EBDD] truncate">
                   Staff Portal
@@ -438,7 +438,7 @@ export default function StaffSidebar({
             </div>
           ) : (
             <div className="mx-auto">
-              <FestiveLogo variant="sidebar" size="sm" />
+              <FestiveLogo variant="sidebar" size="sm" compact />
             </div>
           )}
           <button
@@ -576,7 +576,7 @@ export default function StaffSidebar({
 
         {!collapsed && (
           <div className="border-t border-white/10 px-4 py-2.5 text-[11px] text-blue-200/80 flex items-center justify-between shrink-0">
-            <span>HI-TECH College ERP</span>
+            <span>HIGHTECH COLLEGE ERP</span>
             <span className="font-mono text-[10px] text-[#E8B44A]">{computedTree.items.length} links</span>
           </div>
         )}

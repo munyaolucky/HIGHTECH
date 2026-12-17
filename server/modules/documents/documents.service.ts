@@ -563,7 +563,7 @@ export const documentsService = {
         accentColor: 'navy',
         alignment: 'left',
         showWatermark: false,
-        watermarkText: 'HI-TECH COLLEGE',
+        watermarkText: 'HIGHTECH COLLEGE',
         showHeader: true,
         showFooter: true,
         showSignatureBlock: true,
@@ -1396,7 +1396,7 @@ export const documentsService = {
     let buffer = storagePath ? readPrivateDocumentFile(storagePath) : null;
     if (!buffer) {
       const textRecord = [
-        'HI-TECH COLLEGE INTEGRATED ACADEMIC PORTAL — OFFICIAL DOCUMENT EXPORT',
+        'HIGHTECH COLLEGE INTEGRATED ACADEMIC PORTAL — OFFICIAL DOCUMENT EXPORT',
         `Reference: ${doc.referenceNumber ?? doc.documentNumber ?? doc.id}`,
         `Title: ${doc.title}`,
         `Category: ${doc.category} (${doc.confidentiality})`,
@@ -1564,7 +1564,7 @@ export const documentsService = {
       return {
         verified: false,
         status: 'NOT_FOUND',
-        message: 'No issued HI-TECH College document matches this reference or verification hash.',
+        message: 'No issued HIGHTECH COLLEGE document matches this reference or verification hash.',
       };
     }
 
@@ -1594,7 +1594,7 @@ export const documentsService = {
       signatures,
       message:
         doc.status === 'ISSUED'
-          ? 'Authentic HI-TECH College official document.'
+          ? 'Authentic HIGHTECH COLLEGE official document.'
           : doc.status === 'REVOKED'
           ? `This document was officially REVOKED: ${doc.revokedReason}`
           : `Document status is ${doc.status}.`,

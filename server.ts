@@ -146,7 +146,7 @@ async function startServer() {
     res.json({
       success: true,
       status: 'ok',
-      service: 'hi-tech-college-portal',
+      service: 'hightech-college-portal',
       uptimeSeconds: Math.floor(process.uptime()),
       startedAt: serverStartedAt,
       timestamp: new Date().toISOString(),
@@ -326,7 +326,7 @@ async function startServer() {
   attachLearningCommunicationWebSocket(server);
 
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`HI-TECH College full-stack portal listening on http://0.0.0.0:${PORT}`);
+    console.log(`HIGHTECH COLLEGE full-stack portal listening on http://0.0.0.0:${PORT}`);
   });
 
   // Graceful shutdown: stop accepting connections and flush the local store before the host kills us.
@@ -344,6 +344,6 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start HI-TECH College server:', err);
+  console.error('Failed to start HIGHTECH COLLEGE server:', err);
   process.exit(1);
 });

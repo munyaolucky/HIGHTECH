@@ -1,5 +1,5 @@
 /**
- * HI-TECH COLLEGE – COMPLETE INTEGRATED DIGITAL COLLEGE MANAGEMENT SYSTEM
+ * HIGHTECH COLLEGE – COMPLETE INTEGRATED DIGITAL COLLEGE MANAGEMENT SYSTEM
  * Master Feature Catalogue & Institutional Architectural Blueprint
  * 47 Functional Modules, 63 CBT Question Types, 32 RBAC Roles, 22 Implementation Phases,
  * and KES 400,000 Project Valuation Breakdown.
@@ -116,7 +116,7 @@ export const MASTER_FEATURE_SECTIONS: FeatureSection[] = [
     description: 'High-conversion, accessible institutional portal featuring course discovery, online applications, student portal guide, news publishing, and resources.',
     operationalScope: 'Public web visitors, prospective applicants, parents, alumni, and employers.',
     keyFeatures: [
-      'Full modern responsive website in HI-TECH Navy (#153B70) and College Red (#D92332)',
+      'Full modern responsive website in HIGHTECH Navy (#153B70) and College Red (#D92332)',
       'Rich Course Catalogue with TVETA qualification levels (Diploma, Certificate, Artisan, Professional)',
       'Working online application wizard generating instant tracking references (HCA/APP/2026/...)',
       'Student Portal Walkthrough & Access Guide explaining login credentials and reg number issuance',
@@ -272,7 +272,7 @@ export const MASTER_FEATURE_SECTIONS: FeatureSection[] = [
     part: 'Part C: Admissions & SIS',
     category: 'Student Information System',
     title: 'Central Student Information System (SIS) & Atomic Reg No Suite',
-    description: 'The core student records engine of HI-TECH College with atomic registration number generation: HCA/STU/2026/001.',
+    description: 'The core student records engine of HIGHTECH COLLEGE with atomic registration number generation: HCA/STU/2026/001.',
     operationalScope: 'Registrar, Academic Deans, Lecturers, and Students.',
     keyFeatures: [
       'Master student profile: Personal info, Guardian contacts, Bio data, Next of Kin',
@@ -761,7 +761,7 @@ export const MASTER_FEATURE_SECTIONS: FeatureSection[] = [
     category: 'Student Portal',
     title: 'Student Portal Self-Service Suite (HCA/STU/...)',
     description: 'Dedicated student portal powering unit registration, timetable viewing, results checking, fee payment, and digital ID access.',
-    operationalScope: 'All enrolled HI-TECH College students across all campuses.',
+    operationalScope: 'All enrolled HIGHTECH COLLEGE students across all campuses.',
     keyFeatures: [
       'Personalized student dashboard with attendance stats, GPA, and unit roster',
       'Timetable and exam schedule viewer with real-time class room directions',

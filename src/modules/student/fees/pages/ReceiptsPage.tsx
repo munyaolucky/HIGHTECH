@@ -33,7 +33,7 @@ export default function ReceiptsPage({ onNotify }: StudentFeesPageProps) {
 
   const handleDownloadReceipt = (receipt: FinanceReceiptRecord) => {
     const content = [
-      'HI-TECH COLLEGE — OFFICIAL FEE PAYMENT RECEIPT',
+      'HIGHTECH COLLEGE — OFFICIAL FEE PAYMENT RECEIPT',
       '======================================================',
       `Receipt Number:    ${receipt.receiptNumber}`,
       `Verification Code: ${receipt.verificationCode}`,
@@ -47,7 +47,7 @@ export default function ReceiptsPage({ onNotify }: StudentFeesPageProps) {
       `Description:       ${receipt.description}`,
       `Issued Timestamp:  ${new Date(receipt.issuedAt).toLocaleString()}`,
       '======================================================',
-      'Verified by HI-TECH College Student Finance Ledger.',
+      'Verified by HIGHTECH COLLEGE Student Finance Ledger.',
     ].join('\n');
     downloadStudentDocument(`${receipt.receiptNumber}.txt`, content);
     onNotify?.('ok', `Official receipt ${receipt.receiptNumber} downloaded.`);
@@ -136,7 +136,7 @@ export default function ReceiptsPage({ onNotify }: StudentFeesPageProps) {
               <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                    HI-TECH COLLEGE · FINANCE OFFICE
+                    HIGHTECH COLLEGE · FINANCE OFFICE
                   </span>
                   <h2 className="text-lg font-bold text-[#092c60] dark:text-white mt-0.5">
                     Official Fee Receipt

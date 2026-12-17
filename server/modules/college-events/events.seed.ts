@@ -13,7 +13,7 @@ let seedPromise: Promise<void> | null = null;
 
 /**
  * Idempotently ensures PostgreSQL tables exist and seeds the authentic
- * HI-TECH College & Kenyan celebration calendar, themes, greetings, and motivations.
+ * HIGHTECH COLLEGE & Kenyan celebration calendar, themes, greetings, and motivations.
  */
 export async function seedCollegeEventsIfEmpty(): Promise<void> {
   if (!isPostgresConfigured()) return;

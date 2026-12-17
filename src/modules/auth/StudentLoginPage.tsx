@@ -22,6 +22,7 @@ import { normalizeServerUser } from '../../auth/auth-api';
 import { getUserDashboardPath } from '../../auth/auth-utils';
 import { AuthContext } from '../../auth/AuthProvider';
 import { auth, googleAuthProvider } from '../../lib/firebase';
+import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../config/branding';
 
 const CAMPUS_BG_URL = new URL(
   '../../assets/images/hitech_innovation_campus_1794981896251.jpg',
@@ -182,7 +183,7 @@ export default function StudentLoginPage({
 
       await completeNavigation(data);
     } catch {
-      setError('Network error while connecting to the HI-TECH College authentication service.');
+      setError('Network error while connecting to the HIGHTECH COLLEGE authentication service.');
     } finally {
       setLoading(false);
     }
@@ -361,68 +362,25 @@ export default function StudentLoginPage({
           aria-label="Student Portal Login"
           className="grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-white/15 bg-white dark:bg-slate-900 shadow-[0_24px_64px_rgba(4,16,38,0.48)] lg:grid-cols-[1.06fr_1fr]"
         >
-          {/* Left Panel: HI-TECH Welcome, Features & Student Visual */}
+          {/* Left Panel: HIGHTECH Welcome, Features & Student Visual */}
           <div className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#f8fbff] via-[#f1f6fd] to-[#e4eef9] dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
             <div className="relative z-10 px-6 pt-7 sm:px-9 sm:pt-8">
               {/* Institutional Crest & Wordmark */}
-              <div className="flex items-center gap-3.5">
-                <svg
-                  width="64"
-                  height="68"
-                  viewBox="0 0 80 86"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
-                  className="shrink-0 drop-shadow-sm"
-                >
-                  <path
-                    d="M16 14C10 22 8 36 12 49C16 61 24 69 32 73"
-                    stroke="#D99B26"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3.5">
+                <div className="rounded-xl bg-white p-2 shadow-sm border border-slate-200/80 dark:border-slate-700 shrink-0">
+                  <img
+                    src={COLLEGE_LOGO_SRC}
+                    alt={COLLEGE_LOGO_ALT}
+                    width={385}
+                    height={208}
+                    className="h-14 w-auto max-w-[120px] object-contain"
+                    decoding="async"
                   />
-                  <path
-                    d="M64 14C70 22 72 36 68 49C64 61 56 69 48 73"
-                    stroke="#D99B26"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M18 10H62V43C62 59 51 70 40 75C29 70 18 59 18 43V10Z"
-                    fill="#FFFFFF"
-                    stroke="#102D50"
-                    strokeWidth="3.2"
-                  />
-                  <path d="M40 16L54 22L40 28L26 22L40 16Z" fill="#102D50" />
-                  <path d="M31 25V31C31 33 35 35 40 35C45 35 49 33 49 31V25" fill="#102D50" />
-                  <path
-                    d="M27 38C31 36 36 37 40 40C44 37 49 36 53 38V53C49 51 44 52 40 54C36 52 31 51 27 53V38Z"
-                    fill="#EBF2FC"
-                    stroke="#102D50"
-                    strokeWidth="2"
-                  />
-                  <path
-                    d="M15 56H65L61 65H19L15 56Z"
-                    fill="#B83232"
-                    stroke="#102D50"
-                    strokeWidth="1.5"
-                  />
-                  <text
-                    x="40"
-                    y="63"
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontSize="8"
-                    fontWeight="800"
-                    fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-                  >
-                    HI-TECH
-                  </text>
-                </svg>
+                </div>
 
                 <div>
-                  <div className="text-[22px] font-black leading-none tracking-tight sm:text-2xl">
-                    <span className="text-[#102D50] dark:text-white">HI-TECH </span>
+                  <div className="text-[20px] font-black leading-none tracking-tight sm:text-2xl">
+                    <span className="text-[#102D50] dark:text-white">HIGHTECH </span>
                     <span className="text-[#B83232]">COLLEGE</span>
                   </div>
                   <p className="mt-1 text-[11px] font-semibold italic text-[#102D50] dark:text-slate-300">
@@ -444,7 +402,7 @@ export default function StudentLoginPage({
                   Welcome to the
                 </p>
                 <h1 className="text-3xl font-black leading-[1.08] tracking-tight text-[#102D50] dark:text-white sm:text-[34px]">
-                  HI-TECH College
+                  HIGHTECH COLLEGE
                   <span className="block text-[#B83232]">Student Portal</span>
                 </h1>
                 <p className="mt-2.5 text-sm font-semibold italic text-[#102D50]/85 dark:text-slate-300">
@@ -493,7 +451,7 @@ export default function StudentLoginPage({
                 <div className="flex w-full items-center gap-3.5 rounded-2xl border border-white/20 bg-white/95 dark:bg-slate-900/95 p-2.5 shadow-lg backdrop-blur">
                   <img
                     src={STUDENT_PROMO_URL}
-                    alt="HI-TECH College students collaborating on campus"
+                    alt="HIGHTECH COLLEGE students collaborating on campus"
                     referrerPolicy="no-referrer"
                     className="h-20 w-28 shrink-0 rounded-xl object-cover object-top"
                   />
@@ -887,7 +845,7 @@ export default function StudentLoginPage({
       <footer className="relative z-10 border-t border-white/15 bg-[#071d3f]/95 text-xs text-blue-100">
         <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="tabular-nums text-blue-100/90">
-            © {currentYear} HI-TECH College of Technology &amp; Applied Sciences. All Rights Reserved.
+            © {currentYear} HIGHTECH COLLEGE. All Rights Reserved.
           </div>
 
           <nav aria-label="Student portal legal links" className="flex flex-wrap items-center gap-3">

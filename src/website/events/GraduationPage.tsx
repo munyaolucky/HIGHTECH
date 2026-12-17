@@ -30,8 +30,14 @@ import {
   formatNairobiDateTime,
   parseCountdownTimestamp,
 } from "../../modules/college-events/countdown/countdown.engine";
-import capsCelebrationImg from "../../assets/images/graduation_caps_celebration_1797409182363.jpg";
-import certificateConferralImg from "../../assets/images/graduation_certificate_conferral_1797409182718.jpg";
+const capsCelebrationImg = new URL(
+  "../../assets/images/graduation_caps_celebration_1797409182363.jpg",
+  import.meta.url
+).href;
+const certificateConferralImg = new URL(
+  "../../assets/images/graduation_certificate_conferral_1797409182718.jpg",
+  import.meta.url
+).href;
 
 export interface GraduationPageProps {
   onBackToEvents: () => void;
@@ -171,7 +177,7 @@ export default function GraduationPage({
   const ceremonyTitle =
     gradEvent?.title ||
     cmsEvent?.title ||
-    "HI-TECH College Graduation Congregation";
+    "HIGHTECH COLLEGE Graduation Congregation";
   const ceremonyDescription =
     gradEvent?.description ||
     cmsEvent?.fullDescription ||
@@ -321,7 +327,7 @@ export default function GraduationPage({
           {heroBanner && (
             <img
               src={heroBanner}
-              alt="HI-TECH College convocation and graduation grounds"
+              alt="HIGHTECH COLLEGE convocation and graduation grounds"
               referrerPolicy="no-referrer"
               className="grad-hero-media"
             />
@@ -587,7 +593,7 @@ export default function GraduationPage({
                 <span>Public Credential Verification</span>
               </p>
               <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                Employers, licensing bodies, and universities can verify official HI-TECH College certificates and academic transcripts without exposing private student records.
+                Employers, licensing bodies, and universities can verify official HIGHTECH COLLEGE certificates and academic transcripts without exposing private student records.
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -628,7 +634,7 @@ export default function GraduationPage({
                 {!capsImgError && (
                   <img
                     src={capsCelebrationImg}
-                    alt="HI-TECH College graduates tossing mortarboard caps in celebration outdoors"
+                    alt="HIGHTECH COLLEGE graduates tossing mortarboard caps in celebration outdoors"
                     referrerPolicy="no-referrer"
                     onError={() => setCapsImgError(true)}
                     className="grad-media-img grad-media-crop-right"

@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Academic & Certification Platform
+ * HIGHTECH COLLEGE Academic & Certification Platform
  * Modules 37, 38 & 39: Chatbot Admin Dashboard, Service Desk & AI Intelligence Portal
  */
 
@@ -140,7 +140,7 @@ export default function ChatbotAdminPortal() {
       question: '',
       answer: '',
       keywords: '',
-      citations: 'HI-TECH College Prospectus 2026',
+      citations: 'HIGHTECH COLLEGE Prospectus 2026',
       status: 'PUBLISHED',
       displayOrder: articles.length + 1,
     });
@@ -215,7 +215,7 @@ export default function ChatbotAdminPortal() {
       question: fallback.query,
       answer: '',
       keywords: fallback.query.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(' ').slice(0, 5).join(', '),
-      citations: 'HI-TECH College Academic Prospectus 2026',
+      citations: 'HIGHTECH COLLEGE Academic Prospectus 2026',
       status: 'PUBLISHED',
       displayOrder: articles.length + 1,
     });
@@ -1271,7 +1271,7 @@ export default function ChatbotAdminPortal() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. HI-TECH College Prospectus 2026, TVETA Guidelines"
+                  placeholder="e.g. HIGHTECH COLLEGE Prospectus 2026, TVETA Guidelines"
                   value={articleForm.citations}
                   onChange={(e) => setArticleForm({ ...articleForm, citations: e.target.value })}
                   className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-[#153B70]"

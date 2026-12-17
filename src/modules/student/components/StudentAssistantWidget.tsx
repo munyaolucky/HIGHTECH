@@ -57,7 +57,7 @@ export default function StudentAssistantWidget({ onNavigate }: StudentAssistantW
     {
       id: 'init-1',
       sender: 'assistant',
-      text: 'Hello! I can check your live fee balance, exam clearance, class attendance, or guide you to any HI-TECH Student Portal workflow.',
+      text: 'Hello! I can check your live fee balance, exam clearance, class attendance, or guide you to any HIGHTECH Student Portal workflow.',
     },
   ]);
 

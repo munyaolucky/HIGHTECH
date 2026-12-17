@@ -137,7 +137,7 @@ export default function PublicEventCalendarPage({
               <span>Back to All Events</span>
             </button>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-              HI-TECH College Interactive Events Calendar
+              HIGHTECH COLLEGE Interactive Events Calendar
             </h1>
             <p className="text-xs sm:text-sm text-slate-200 max-w-2xl">
               Browse scheduled summits, workshops, open days, webinars, and graduations by month or
@@ -239,7 +239,7 @@ export default function PublicEventCalendarPage({
 
         {loading ? (
           <div className="rounded-2xl bg-white border border-slate-200 p-12 text-center text-sm text-slate-600">
-            Loading HI-TECH College monthly schedule...
+            Loading HIGHTECH COLLEGE monthly schedule...
           </div>
         ) : viewMode === 'MONTH' ? (
           <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">

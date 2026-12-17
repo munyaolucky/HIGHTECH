@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarDays, GraduationCap, MapPin, Sparkles } from 'lucide-react';
-import graduationHeroImg from '../../../assets/images/graduation_ceremony_hero_1797409182005.jpg';
+const graduationHeroImg = new URL(
+  '../../../assets/images/graduation_ceremony_hero_1797409182005.jpg',
+  import.meta.url
+).href;
 import { formatNairobiDateTime, isQuietCelebrationPath } from '../countdown/countdown.engine';
 import { LiveCountdown } from '../countdown/LiveCountdown';
 
@@ -74,7 +77,7 @@ export function GraduationCountdown({
       {!imgFailed && (
         <img
           src={graduationHeroImg}
-          alt="HI-TECH College graduates seated before the convocation pavilion"
+          alt="HIGHTECH COLLEGE graduates seated before the convocation pavilion"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="grad-hero-media"
@@ -96,7 +99,7 @@ export function GraduationCountdown({
             </h1>
             <p className="text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed">
               {description ||
-                'Celebrate achievement, excellence, and new beginnings with the HI-TECH College graduating cohort.'}
+                'Celebrate achievement, excellence, and new beginnings with the HIGHTECH COLLEGE graduating cohort.'}
             </p>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-blue-100">

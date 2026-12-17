@@ -11,6 +11,7 @@ import {
   Ticket,
   XCircle,
 } from 'lucide-react';
+import { COLLEGE_LOGO_ALT, COLLEGE_LOGO_SRC } from '../../config/branding';
 import {
   publicEventsApi,
   type TicketOrCertVerificationResult,
@@ -52,7 +53,7 @@ export default function PublicTicketVerifyPage({
       setError(
         err instanceof Error
           ? err.message
-          : 'No matching HI-TECH College event ticket or certificate was found.'
+          : 'No matching HIGHTECH COLLEGE event ticket or certificate was found.'
       );
     } finally {
       setLoading(false);
@@ -87,13 +88,27 @@ export default function PublicTicketVerifyPage({
               </button>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-            Public Event Ticket &amp; Certificate Verification
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-200 max-w-2xl">
-            Verify authenticity of HI-TECH College QR event passes, registration numbers, and issued
-            attendance or completion certificates.
-          </p>
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="rounded-xl bg-white px-2.5 py-1.5 shadow-sm shrink-0">
+              <img
+                src={COLLEGE_LOGO_SRC}
+                alt={COLLEGE_LOGO_ALT}
+                width={385}
+                height={208}
+                className="h-11 w-auto max-w-[100px] object-contain"
+                decoding="async"
+              />
+            </div>
+            <div className="space-y-1 min-w-0 flex-1">
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+                Public Event Ticket &amp; Certificate Verification
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-200 max-w-2xl">
+                Verify authenticity of HIGHTECH COLLEGE QR event passes, registration numbers, and issued
+                attendance or completion certificates.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -168,7 +183,7 @@ export default function PublicTicketVerifyPage({
                 )}
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider opacity-90">
-                    HI-TECH College Official {result.kind} Check
+                    HIGHTECH COLLEGE Official {result.kind} Check
                   </p>
                   <h2 className="text-lg font-black">
                     {result.valid ? 'Authentic & Valid Record' : `Not Active (${result.status})`}

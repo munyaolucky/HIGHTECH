@@ -32,7 +32,7 @@ export default function FeeStructurePage({ onNotify }: StudentFeesPageProps) {
   const handleDownloadSchedule = () => {
     if (!current) return;
     const text = [
-      `HI-TECH COLLEGE — APPROVED FEE STRUCTURE (${current.academicYear})`,
+      `HIGHTECH COLLEGE — APPROVED FEE STRUCTURE (${current.academicYear})`,
       `Programme: ${current.programmeName} (${current.programmeCode})`,
       `Term:      ${current.termLabel}`,
       '------------------------------------------------------',

@@ -231,7 +231,7 @@ export function EventCalendarPage({ embedded = false }: { embedded?: boolean }) 
 
       {loading ? (
         <div className="ht-card p-6 text-xs font-semibold text-[var(--ht-text-muted)]">
-          Loading Kenyan &amp; HI-TECH observance calendar...
+          Loading Kenyan &amp; HIGHTECH observance calendar...
         </div>
       ) : events.length === 0 ? (
         <div className="ht-empty-state">

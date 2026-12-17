@@ -136,7 +136,7 @@ export default function ExaminationPortal() {
     title: 'CSC 301 Graphs & Recurrence CAT 2',
     unitCode: 'CSC 301',
     assessmentKind: 'CAT' as 'QUIZ' | 'CAT' | 'EXAMINATION' | 'ASSIGNMENT' | 'PRACTICAL' | 'COMPETENCY',
-    examBody: 'HI-TECH INTERNAL' as 'HI-TECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB',
+    examBody: 'HIGHTECH INTERNAL' as 'HIGHTECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB',
     durationMinutes: 30,
     passMarkPercent: 50,
     selectedQuestionIds: ['q-csc-01', 'q-csc-05'] as string[],
@@ -345,7 +345,7 @@ export default function ExaminationPortal() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-slate-500">
-              Module 23 · HI-TECH Examination &amp; LMS Assessment Engine
+              Module 23 · HIGHTECH Examination &amp; LMS Assessment Engine
             </p>
             <h1 className="text-2xl font-bold tracking-tight text-[#092c60]">
               Examinations, Question Governance &amp; CBT Operations
@@ -1101,7 +1101,7 @@ export default function ExaminationPortal() {
                     Complete 63 Configurable Assessment Question Formats
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Mapped onto HI-TECH&apos;s validated CandidateView + Auto/Rubric Marking Engine.
+                    Mapped onto HIGHTECH&apos;s validated CandidateView + Auto/Rubric Marking Engine.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">

@@ -189,7 +189,7 @@ export interface StudentAssessmentItem {
   lecturerName: string;
   venue?: string;
   durationMinutes?: number;
-  examBody?: 'HI-TECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB';
+  examBody?: 'HIGHTECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB';
   scoreObtained?: number;
   gradeLabel?: string;
   lecturerFeedback?: string;

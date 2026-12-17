@@ -128,7 +128,7 @@ export async function dispatchPortalNotification(input: PortalNotificationInput)
       title: input.title.slice(0, 200),
       message: input.message.slice(0, 1000),
       actionUrl: input.actionUrl ?? null,
-      senderName: input.senderName ?? 'HI-TECH College System',
+      senderName: input.senderName ?? 'HIGHTECH COLLEGE System',
       metadata: input.metadata ?? {},
     });
     return true;

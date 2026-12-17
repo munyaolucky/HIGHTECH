@@ -365,7 +365,7 @@ test('RBAC role assignments & SSR UI rendering contain zero animate-pulse or inl
     renderToStaticMarkup(
       React.createElement(ProgrammeSpeakersPanel, {
         eventId: 'evt-ai-symposium-2026',
-        eventTitle: 'HI-TECH Innovation & Applied AI Symposium 2026',
+        eventTitle: 'HIGHTECH Innovation & Applied AI Symposium 2026',
         schedules: [],
         speakers: [],
         canEdit: true,
@@ -376,7 +376,7 @@ test('RBAC role assignments & SSR UI rendering contain zero animate-pulse or inl
     renderToStaticMarkup(
       React.createElement(CommunicationsDashboardPanel, {
         eventId: 'evt-ai-symposium-2026',
-        eventTitle: 'HI-TECH Innovation & Applied AI Symposium 2026',
+        eventTitle: 'HIGHTECH Innovation & Applied AI Symposium 2026',
         notifications: [],
         onReload: async () => {},
         onNotify: () => {},

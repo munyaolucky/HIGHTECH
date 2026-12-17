@@ -42,6 +42,7 @@ import {
   STUDENT_SECTION_PATHS,
   StudentPortalSection,
 } from '../../../types/studentPortal';
+import { FestiveLogo } from '../../college-events/components/FestiveLogo';
 
 export interface ExamSubmenuItem {
   label: string;
@@ -413,7 +414,7 @@ export default function StudentSidebar({
       )}
 
       <aside
-        aria-label="HI-TECH College Student Sidebar"
+        aria-label="HIGHTECH COLLEGE Student Sidebar"
         className={`fixed lg:sticky top-[64px] left-0 z-30 bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
           sidebarCollapsed
             ? 'lg:w-[74px] lg:min-h-[calc(100vh-64px)] lg:h-auto h-[calc(100vh-64px)]'
@@ -424,12 +425,10 @@ export default function StudentSidebar({
         <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10">
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 text-white grid place-items-center shrink-0">
-                <GraduationCap size={18} />
-              </div>
+              <FestiveLogo variant="sidebar" size="sm" compact />
               <div className="min-w-0">
                 <strong className="block text-xs font-bold tracking-tight text-white truncate">
-                  HI-TECH COLLEGE
+                  HIGHTECH COLLEGE
                 </strong>
                 <small className="block text-[11px] text-[#b8cde3] truncate">
                   Student Portal

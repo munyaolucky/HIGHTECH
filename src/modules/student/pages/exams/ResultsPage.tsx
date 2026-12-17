@@ -123,7 +123,7 @@ export default function ResultsPage({
     const gpaText = typeof gpa === 'number' ? gpa.toFixed(2) : 'Pending';
     downloadStudentDocument(
       `Transcript_${regNo.replace(/\//g, '_')}.txt`,
-      `HI-TECH COLLEGE OFFICIAL ACADEMIC TRANSCRIPT SUMMARY\nStudent: ${user?.fullName ?? 'Student'}\nReg No: ${regNo}\nProgramme: ${programmeName ?? 'Enrolled Programme'}\nVerification Code: ${latestTrx?.verificationCode ?? 'REGISTRY-LIVE'}\nGPA: ${gpaText}\n\n` +
+      `HIGHTECH COLLEGE OFFICIAL ACADEMIC TRANSCRIPT SUMMARY\nStudent: ${user?.fullName ?? 'Student'}\nReg No: ${regNo}\nProgramme: ${programmeName ?? 'Enrolled Programme'}\nVerification Code: ${latestTrx?.verificationCode ?? 'REGISTRY-LIVE'}\nGPA: ${gpaText}\n\n` +
         (results.length > 0
           ? results
               .map(

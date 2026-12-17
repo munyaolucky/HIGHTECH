@@ -128,7 +128,7 @@ export default function Apply({
             <span>2026 Online Admissions Portal</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Apply for Admission to HI-TECH College
+            Apply for Admission to HIGHTECH COLLEGE
           </h1>
           <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
             Fill in the online application form below. Upon submission, you will receive an official application reference number and an automated admission assessment notification.
@@ -152,7 +152,7 @@ export default function Apply({
                 Congratulations, {fullName}!
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-                Your admission request has been queued in the HI-TECH Admissions &amp; Registrar ERP system.
+                Your admission request has been queued in the HIGHTECH Admissions &amp; Registrar ERP system.
               </p>
             </div>
 
