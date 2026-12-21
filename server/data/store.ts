@@ -3337,6 +3337,10 @@ export function hydrateDbFromSnapshot(snapshot: Partial<PortalDatabase>): Portal
 
 export function getDb(): PortalDatabase {
   if (cachedDb) return cachedDb;
+  if (isTestRunnerEnvironment()) {
+    cachedDb = createSeedDatabase();
+    return cachedDb;
+  }
   ensureDir();
   if (fs.existsSync(DB_PATH)) {
     try {
@@ -3353,8 +3357,11 @@ export function getDb(): PortalDatabase {
 }
 
 export function saveDb(db: PortalDatabase): void {
-  ensureDir();
   cachedDb = db;
+  if (isTestRunnerEnvironment()) {
+    return;
+  }
+  ensureDir();
   const tmpPath = `${DB_PATH}.tmp.${process.pid}`;
   fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
   fs.renameSync(tmpPath, DB_PATH);

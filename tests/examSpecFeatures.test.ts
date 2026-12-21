@@ -10,10 +10,20 @@ const hadExistingDbFile = fs.existsSync(dbFilePath);
 const originalDbFileContents = hadExistingDbFile ? fs.readFileSync(dbFilePath, 'utf8') : null;
 
 const { getDb, saveDb } = await import('../server/data/store.ts');
-const { createSessionToken, SESSION_COOKIE_NAME } = await import('../server/middleware/auth.ts');
+const {
+  PORTAL_SESSION_COOKIE_NAME,
+  createSessionToken,
+  SESSION_COOKIE_NAME,
+} = await import('../server/middleware/auth.ts');
+const { hashTokenSha256 } = await import('../server/lib/crypto.ts');
+const { db, isPostgresConfigured } = await import('../src/db/index.ts');
+const { userSessions, users } = await import('../src/db/schema.ts');
+const { eq } = await import('drizzle-orm');
 const { secureExamService } = await import('../server/modules/exams/secure/secureExam.service.ts');
 const { default: examTimetableRoutes } = await import('../server/modules/exams/timetable/examTimetable.routes.ts');
 const { default: examRemarkRoutes } = await import('../server/modules/exams/remarks/examRemark.routes.ts');
+const createdPgSessionIds: string[] = [];
+const createdPgUserIds: number[] = [];
 
 let server: http.Server;
 let baseUrl = '';
@@ -56,6 +66,14 @@ before(async () => {
 
 after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  if (isPostgresConfigured()) {
+    for (const sid of createdPgSessionIds) {
+      await db.delete(userSessions).where(eq(userSessions.id, sid)).catch(() => {});
+    }
+    for (const uid of createdPgUserIds) {
+      await db.delete(users).where(eq(users.id, uid)).catch(() => {});
+    }
+  }
   if (hadExistingDbFile && originalDbFileContents !== null) {
     fs.writeFileSync(dbFilePath, originalDbFileContents, 'utf8');
   } else if (fs.existsSync(dbFilePath)) {
@@ -286,9 +304,40 @@ test('Exam remark requests flow from student submission to staff amendment of re
   } as never);
   saveDb(store);
 
-  const { createSessionToken: mint, SESSION_COOKIE_NAME: cookieName } = await import('../server/middleware/auth.ts');
-  const studentToken = mint({ userId: studentUid, role: 'STUDENT' as never, iat: Date.now() });
-  const studentCookie = `${cookieName}=${encodeURIComponent(studentToken)}`;
+  let studentCookie = '';
+  if (isPostgresConfigured()) {
+    const email = `remark.student.${Date.now()}@example.co.ke`;
+    const [insertedUser] = await db
+      .insert(users)
+      .values({
+        uid: studentUid,
+        email,
+        fullName: 'Remark Test Student',
+        primaryRole: 'STUDENT',
+        registrationNumber: studentRegNo,
+        accountStatus: 'ACTIVE',
+        mustChangePassword: false,
+        emailVerifiedAt: new Date(),
+        emailVerificationRequired: false,
+        requiresProfileCompletion: false,
+      })
+      .returning();
+    createdPgUserIds.push(insertedUser.id);
+    const sessionId = `sess-remark-${Date.now()}`;
+    const rawToken = `tok-remark-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    await db.insert(userSessions).values({
+      id: sessionId,
+      userId: insertedUser.id,
+      tokenHash: hashTokenSha256(rawToken),
+      deviceLabel: 'Test Runner',
+      expiresAt: new Date(Date.now() + 3600_000),
+    });
+    createdPgSessionIds.push(sessionId);
+    studentCookie = `${PORTAL_SESSION_COOKIE_NAME}=${encodeURIComponent(rawToken)}`;
+  } else {
+    const studentToken = createSessionToken({ userId: studentUid, role: 'STUDENT' as never, iat: Date.now() });
+    studentCookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(studentToken)}`;
+  }
 
   const tooShort = await apiReq('/api/exams/remarks', {
     method: 'POST',

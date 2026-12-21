@@ -274,10 +274,28 @@ async function startServer() {
   });
 
   if (!isProd) {
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+    if (hmrDisabled) {
+      app.use((req, res, next) => {
+        if (req.path === '/@vite/client') {
+          const noopTransport =
+            'export const createHotContext = () => ({ data: {}, accept() {}, acceptExports() {}, dispose() {}, prune() {}, invalidate() {}, on() {}, off() {}, send() {} });\n' +
+            'export const updateStyle = () => {};\n' +
+            'export const removeStyle = () => {};\n' +
+            'export const injectQuery = (url) => url;\n';
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          res.status(200).send(noopTransport);
+          return;
+        }
+        next();
+      });
+    }
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true',
+        hmr: hmrDisabled ? false : true,
+        ws: hmrDisabled ? false : undefined,
       },
       appType: 'spa',
     });
