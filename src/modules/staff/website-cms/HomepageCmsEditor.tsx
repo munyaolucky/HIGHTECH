@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
   CheckCircle2,
   ExternalLink,
   GraduationCap,
@@ -13,10 +16,15 @@ import {
 } from 'lucide-react';
 import { websiteApi } from '../../website/website-api';
 import {
+  publicEventsApi,
+  type PublicEventSummary,
+} from '../../../website/events/eventsApi';
+import {
   ALLOWED_HOMEPAGE_ROUTES,
   createDefaultHomepageCmsConfig,
   getScheduleStatus,
   type HomepageCmsConfig,
+  type HomepageContentStatus,
   type HomepageCtaTarget,
   type HomepageHeroSlide,
   type HomepageImageKey,
@@ -56,6 +64,10 @@ const STATUS_BADGE_CLASSES = {
   SCHEDULED: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800',
   EXPIRED: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
   DISABLED: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  DRAFT: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  PENDING_APPROVAL: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
+  PUBLISHED: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
+  ARCHIVED: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800',
 };
 
 const INPUT_CLS =
@@ -69,6 +81,7 @@ export default function HomepageCmsEditor({
   onError,
 }: HomepageCmsEditorProps) {
   const [config, setConfig] = useState<HomepageCmsConfig>(() => createDefaultHomepageCmsConfig());
+  const [availableEvents, setAvailableEvents] = useState<PublicEventSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -83,8 +96,26 @@ export default function HomepageCmsEditor({
   const loadConfig = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await websiteApi.getCmsHomepage();
-      setConfig(data);
+      const defaults = createDefaultHomepageCmsConfig();
+      const [data, eventsRes] = await Promise.allSettled([
+        websiteApi.getCmsHomepage(),
+        publicEventsApi.list({ dateFilter: 'ALL' }),
+      ]);
+      if (data.status === 'fulfilled') {
+        setConfig({
+          ...defaults,
+          ...data.value,
+          greeting: data.value.greeting ?? defaults.greeting,
+          eventHighlights: data.value.eventHighlights ?? defaults.eventHighlights,
+        });
+      } else {
+        throw data.reason;
+      }
+      if (eventsRes.status === 'fulfilled') {
+        setAvailableEvents(
+          eventsRes.value.filter((ev) => ev.status !== 'CANCELLED')
+        );
+      }
     } catch (err) {
       onError?.(err instanceof Error ? err.message : 'Unable to load homepage CMS configuration.');
     } finally {
@@ -99,10 +130,12 @@ export default function HomepageCmsEditor({
   const handleSave = async () => {
     try {
       setSaving(true);
-      const updated = await websiteApi.saveCmsHomepage({
+      const updated = await websiteApi.updateHomepageCmsSettings({
         hero: config.hero,
         intakeBanner: config.intakeBanner,
         seasonalBanners: config.seasonalBanners,
+        greeting: config.greeting,
+        eventHighlights: config.eventHighlights,
         graduation: config.graduation,
         stats: config.stats,
       });
@@ -156,10 +189,10 @@ export default function HomepageCmsEditor({
     }));
   };
 
-  const addSeasonalBanner = () => {
+  const addSeasonalBanner = async () => {
     const newBanner: HomepageSeasonalBanner = {
       id: `banner-${Date.now()}`,
-      enabled: true,
+      enabled: false,
       title: 'Season Greetings',
       message: 'Wishing our students, faculty, and families a wonderful season.',
       theme: 'christmas',
@@ -167,11 +200,85 @@ export default function HomepageCmsEditor({
       endDate: '',
       ctaLabel: 'Explore Updates',
       ctaTarget: 'news',
+      status: 'DRAFT',
     };
+    if (canEdit) {
+      try {
+        setSaving(true);
+        const saved = await websiteApi.saveHomepageBanner({
+          title: newBanner.title,
+          message: newBanner.message,
+          theme: newBanner.theme,
+          startDate: '',
+          endDate: '',
+          ctaLabel: newBanner.ctaLabel,
+          ctaTarget: newBanner.ctaTarget,
+          enabled: false,
+        });
+        setConfig((prev) => ({
+          ...prev,
+          seasonalBanners: [saved, ...prev.seasonalBanners],
+        }));
+        onNotice?.('Created draft seasonal banner. Submit or publish when ready.');
+        return;
+      } catch (err) {
+        onError?.(err instanceof Error ? err.message : 'Unable to create banner draft.');
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
     setConfig((prev) => ({
       ...prev,
       seasonalBanners: [newBanner, ...prev.seasonalBanners],
     }));
+  };
+
+  const handleBannerTransition = async (
+    banner: HomepageSeasonalBanner,
+    action: 'submit' | 'approve' | 'publish' | 'archive'
+  ) => {
+    try {
+      setSaving(true);
+      const updated = await websiteApi.transitionHomepageBanner(banner.id, action);
+      setConfig((prev) => ({
+        ...prev,
+        seasonalBanners: prev.seasonalBanners.map((b) =>
+          b.id === banner.id ? updated : b
+        ),
+      }));
+      onNotice?.(`Banner "${updated.title}" transitioned to ${updated.status}.`);
+    } catch (err) {
+      onError?.(err instanceof Error ? err.message : 'Unable to transition banner status.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleFeaturedEvent = (eventId: string) => {
+    setConfig((prev) => {
+      const current = prev.eventHighlights.featuredEventIds;
+      const next = current.includes(eventId)
+        ? current.filter((id) => id !== eventId)
+        : [...current, eventId];
+      return {
+        ...prev,
+        eventHighlights: { ...prev.eventHighlights, featuredEventIds: next },
+      };
+    });
+  };
+
+  const moveFeaturedEvent = (index: number, delta: -1 | 1) => {
+    setConfig((prev) => {
+      const list = [...prev.eventHighlights.featuredEventIds];
+      const nextIndex = index + delta;
+      if (nextIndex < 0 || nextIndex >= list.length) return prev;
+      [list[index], list[nextIndex]] = [list[nextIndex], list[index]];
+      return {
+        ...prev,
+        eventHighlights: { ...prev.eventHighlights, featuredEventIds: list },
+      };
+    });
   };
 
   const updateSeasonalBanner = (idx: number, patch: Partial<HomepageSeasonalBanner>) => {
@@ -638,10 +745,60 @@ export default function HomepageCmsEditor({
                   className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-4 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${STATUS_BADGE_CLASSES[status]}`}>
-                      {status}
-                    </span>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${STATUS_BADGE_CLASSES[status]}`}>
+                        {status}
+                      </span>
+                      {(() => {
+                        const wfStatus: HomepageContentStatus = banner.status ?? 'PUBLISHED';
+                        return (
+                          <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${STATUS_BADGE_CLASSES[wfStatus]}`}>
+                            {wfStatus.replace('_', ' ')}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canEdit && (banner.status ?? 'PUBLISHED') === 'DRAFT' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void handleBannerTransition(banner, 'submit')}
+                            className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            Submit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void handleBannerTransition(banner, 'publish')}
+                            className="rounded-lg bg-[#153b70] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0f274a]"
+                          >
+                            Publish
+                          </button>
+                        </>
+                      )}
+                      {canEdit && banner.status === 'PENDING_APPROVAL' && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleBannerTransition(banner, 'approve')}
+                          className="rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
+                        >
+                          Approve &amp; Publish
+                        </button>
+                      )}
+                      {canEdit && (banner.status ?? 'PUBLISHED') !== 'ARCHIVED' && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleBannerTransition(banner, 'archive')}
+                          className="rounded-lg border border-rose-200 dark:border-rose-800 px-2.5 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        >
+                          Archive
+                        </button>
+                      )}
                       <label className="inline-flex items-center gap-1.5 text-xs font-semibold">
                         <input
                           type="checkbox"
@@ -749,6 +906,292 @@ export default function HomepageCmsEditor({
         )}
       </section>
 
+      {/* 3b. Automatic Kenyan Holiday Greeting & Override Switch */}
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#d92332]" />
+              <span>Seasonal &amp; Holiday Greeting Card</span>
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Controls the greeting card shown beneath the hero alongside your scheduled seasonal banners. Override it anytime for special announcements or Kenyan public holidays.
+            </p>
+          </div>
+          <span
+            className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
+              config.greeting.overrideEnabled && config.greeting.overrideTitle.trim()
+                ? STATUS_BADGE_CLASSES.ACTIVE
+                : config.greeting.autoHolidayEnabled
+                ? STATUS_BADGE_CLASSES.SCHEDULED
+                : STATUS_BADGE_CLASSES.DISABLED
+            }`}
+          >
+            {config.greeting.overrideEnabled && config.greeting.overrideTitle.trim()
+              ? 'CUSTOM OVERRIDE'
+              : config.greeting.autoHolidayEnabled
+              ? 'AUTO CALENDAR'
+              : 'HIDDEN'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-6">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              disabled={!canEdit}
+              checked={config.greeting.autoHolidayEnabled}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  greeting: { ...p.greeting, autoHolidayEnabled: e.target.checked },
+                }))
+              }
+              className="h-4 w-4 accent-[#153b70]"
+            />
+            <span>Show automatic Kenyan holiday &amp; festive greetings</span>
+          </label>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              disabled={!canEdit}
+              checked={config.greeting.overrideEnabled}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  greeting: { ...p.greeting, overrideEnabled: e.target.checked },
+                }))
+              }
+              className="h-4 w-4 accent-[#d92332]"
+            />
+            <span>Override automatic greeting with custom message</span>
+          </label>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <div>
+            <label className={LABEL_CLS}>Custom Greeting Title</label>
+            <input
+              type="text"
+              disabled={!canEdit || !config.greeting.overrideEnabled}
+              value={config.greeting.overrideTitle}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  greeting: { ...p.greeting, overrideTitle: e.target.value },
+                }))
+              }
+              placeholder="e.g. Happy Mashujaa Day from HI-TECH College!"
+              className={INPUT_CLS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Custom Greeting Message</label>
+            <input
+              type="text"
+              disabled={!canEdit || !config.greeting.overrideEnabled}
+              value={config.greeting.overrideMessage}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  greeting: { ...p.greeting, overrideMessage: e.target.value },
+                }))
+              }
+              placeholder="Short message displayed to visitors on the homepage"
+              className={INPUT_CLS}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 3c. Upcoming Event Highlights Configurator */}
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-[#102D50] dark:text-white flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-[#153b70] dark:text-blue-400" />
+              <span>Upcoming Event Highlights</span>
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Choose which published events are pinned first on the public homepage and control how many cards appear.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              disabled={!canEdit}
+              checked={config.eventHighlights.enabled}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  eventHighlights: { ...p.eventHighlights, enabled: e.target.checked },
+                }))
+              }
+              className="h-4 w-4 accent-[#153b70]"
+            />
+            <span>Show Section</span>
+          </label>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-3">
+          <div>
+            <label className={LABEL_CLS}>Section Title</label>
+            <input
+              type="text"
+              disabled={!canEdit}
+              value={config.eventHighlights.sectionTitle}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  eventHighlights: { ...p.eventHighlights, sectionTitle: e.target.value },
+                }))
+              }
+              className={INPUT_CLS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Max Events Displayed (1&ndash;6)</label>
+            <input
+              type="number"
+              min={1}
+              max={6}
+              disabled={!canEdit}
+              value={config.eventHighlights.maxEvents}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  eventHighlights: {
+                    ...p.eventHighlights,
+                    maxEvents: Math.max(1, Math.min(6, Number(e.target.value) || 3)),
+                  },
+                }))
+              }
+              className={INPUT_CLS}
+            />
+          </div>
+          <div className="md:col-span-3">
+            <label className={LABEL_CLS}>Section Subtitle</label>
+            <input
+              type="text"
+              disabled={!canEdit}
+              value={config.eventHighlights.sectionSubtitle}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  eventHighlights: { ...p.eventHighlights, sectionSubtitle: e.target.value },
+                }))
+              }
+              className={INPUT_CLS}
+            />
+          </div>
+        </div>
+
+        {config.eventHighlights.featuredEventIds.length > 0 && (
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Pinned Order ({config.eventHighlights.featuredEventIds.length})
+            </div>
+            <div className="space-y-1.5">
+              {config.eventHighlights.featuredEventIds.map((eventId, idx) => {
+                const ev = availableEvents.find((e) => e.id === eventId || e.slug === eventId);
+                return (
+                  <div
+                    key={eventId}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-mono font-bold text-[#153b70] dark:text-blue-300 mr-2">
+                        #{idx + 1}
+                      </span>
+                      <span className="font-bold text-[#102D50] dark:text-white">
+                        {ev ? ev.title : eventId}
+                      </span>
+                      {ev && (
+                        <span className="ml-2 text-slate-500 dark:text-slate-400">
+                          {ev.eventDate}
+                        </span>
+                      )}
+                    </div>
+                    {canEdit && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveFeaturedEvent(idx, -1)}
+                          aria-label="Move event up"
+                          className="rounded-lg p-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-40"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === config.eventHighlights.featuredEventIds.length - 1}
+                          onClick={() => moveFeaturedEvent(idx, 1)}
+                          aria-label="Move event down"
+                          className="rounded-lg p-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-40"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleFeaturedEvent(eventId)}
+                          className="ml-1 rounded-lg px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                        >
+                          Unpin
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Published Events Available to Pin ({availableEvents.length})
+          </div>
+          {availableEvents.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              No published events found yet. Once events are published in Events Management, you can pin them here to feature on the homepage.
+            </p>
+          ) : (
+            <div className="grid gap-2 md:grid-cols-2">
+              {availableEvents.map((ev) => {
+                const pinned = config.eventHighlights.featuredEventIds.includes(ev.id);
+                return (
+                  <label
+                    key={ev.id}
+                    className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs cursor-pointer transition ${
+                      pinned
+                        ? 'border-[#153b70] bg-blue-50/60 dark:border-blue-500 dark:bg-blue-950/30'
+                        : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={pinned}
+                      onChange={() => toggleFeaturedEvent(ev.id)}
+                      className="mt-0.5 h-4 w-4 accent-[#153b70]"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#102D50] dark:text-white line-clamp-1">
+                        {ev.title}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {ev.eventDate} &middot; {ev.category}
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* 4. Graduation Countdown & Stats Settings */}
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
@@ -787,11 +1230,11 @@ export default function HomepageCmsEditor({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Ceremony Date &amp; Time</label>
+              <label className={LABEL_CLS}>Ceremony Date (YYYY-MM-DD)</label>
               <input
-                type="datetime-local"
+                type="date"
                 disabled={!canEdit}
-                value={config.graduation.ceremonyDate}
+                value={config.graduation.ceremonyDate ? config.graduation.ceremonyDate.slice(0, 10) : ''}
                 onChange={(e) => setConfig((p) => ({ ...p, graduation: { ...p.graduation, ceremonyDate: e.target.value } }))}
                 className={INPUT_CLS}
               />

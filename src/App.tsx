@@ -41,6 +41,7 @@ import StakeholderPortalWorkspace, {
 import PublicWebsite from "./website/PublicWebsite";
 import UserPortalShell from "./components/UserPortalShell";
 import { ScrollProgressBar, ScrollToTopButton } from "./components/ScrollView";
+import { OfflineIndicator } from "./components/OfflineIndicator";
 import { AuthProvider } from "./auth/AuthProvider";
 import { useAuth } from "./auth/useAuth";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
@@ -1141,6 +1142,7 @@ export default function App() {
             </div>
 
             <ScrollToTopButton lifted={route.mode === "website"} />
+            <OfflineIndicator />
             </div>
             <GlobalPortalSwitcherWrapper
               navigateToPortal={navigateToPortal}

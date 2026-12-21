@@ -131,6 +131,8 @@ export function usePublicHomepage() {
     hero: defaults.hero,
     activeIntakeBanner: null,
     activeSeasonalBanners: [],
+    greeting: defaults.greeting,
+    eventHighlights: defaults.eventHighlights,
     graduation: null,
     approvedTestimonials: [],
     stats: defaults.stats,

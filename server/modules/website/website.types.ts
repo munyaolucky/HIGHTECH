@@ -141,7 +141,7 @@ export interface DepartmentStaffAssignmentRecord {
 
 export interface WebsiteAuditLogRecord {
   id: string;
-  entityType: 'STAFF_PROFILE' | 'DEPARTMENT' | 'ASSIGNMENT' | 'HOMEPAGE';
+  entityType: 'STAFF_PROFILE' | 'DEPARTMENT' | 'ASSIGNMENT' | 'HOMEPAGE' | 'NEWSLETTER';
   entityId: string;
   entityLabel: string;
   action: string;

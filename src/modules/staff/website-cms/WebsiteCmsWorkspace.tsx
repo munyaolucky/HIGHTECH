@@ -37,8 +37,15 @@ import {
   StaffStatusTag,
 } from '../components/StaffDashboardUI';
 import HomepageCmsEditor from './HomepageCmsEditor';
+import NewsletterSubscribersPanel from './NewsletterSubscribersPanel';
 
-export type WebsiteCmsTab = 'overview' | 'homepage' | 'staff' | 'departments' | 'approvals';
+export type WebsiteCmsTab =
+  | 'overview'
+  | 'homepage'
+  | 'staff'
+  | 'departments'
+  | 'approvals'
+  | 'newsletter';
 
 interface WebsiteCmsWorkspaceProps {
   user: StaffUserAccount;
@@ -53,6 +60,7 @@ const TAB_TO_PATH: Record<WebsiteCmsTab, string> = {
   staff: '/staff/website/staff',
   departments: '/staff/website/departments',
   approvals: '/staff/website/approvals',
+  newsletter: '/staff/website/newsletter',
 };
 
 function splitLines(value: string): string[] {
@@ -95,6 +103,7 @@ export default function WebsiteCmsWorkspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [newsletterCount, setNewsletterCount] = useState<number | null>(null);
 
   // Staff editor modal state
   const [staffModalOpen, setStaffModalOpen] = useState(false);
@@ -580,6 +589,13 @@ export default function WebsiteCmsWorkspace({
             {
               id: 'approvals',
               label: `Approval Queue (${summary?.pendingApprovals.length ?? 0})`,
+            },
+            {
+              id: 'newsletter',
+              label:
+                newsletterCount === null
+                  ? 'Newsletter'
+                  : `Newsletter (${newsletterCount})`,
             },
           ] as const
         ).map((tab) => {
@@ -1095,6 +1111,22 @@ export default function WebsiteCmsWorkspace({
         <HomepageCmsEditor
           canEdit={canApproveContent}
           onOpenPublicPreview={onOpenPublicPreview}
+          onNotice={(msg) => {
+            setNotice(msg);
+            setError(null);
+          }}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+        />
+      )}
+
+      {/* TAB 6: NEWSLETTER SUBSCRIBERS */}
+      {activeTab === 'newsletter' && (
+        <NewsletterSubscribersPanel
+          canManage={canApproveContent}
+          onCountChange={setNewsletterCount}
           onNotice={(msg) => {
             setNotice(msg);
             setError(null);

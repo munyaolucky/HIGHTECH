@@ -22,8 +22,23 @@ registerHooks({
   },
 });
 
+import {
+  buildNewsletterCsv,
+  escapeCsvCell,
+} from '../server/modules/website/newsletterAdmin.service.ts';
+import { getPageSeoMeta } from '../src/website/lib/usePageSeo.ts';
+
 const { default: SeasonalBannerBar } = await import('../src/website/components/SeasonalBannerBar.tsx');
 const { default: GraduationCountdownCard } = await import('../src/website/components/GraduationCountdownCard.tsx');
+const {
+  default: HomepageMoments,
+  getGraduationCountdown,
+  resolveHomepageGreeting,
+  selectHighlightedEvents,
+} = await import('../src/website/components/HomepageMoments.tsx');
+const { default: PublicSearchModal } = await import('../src/website/components/PublicSearchModal.tsx');
+const { OfflineIndicator } = await import('../src/components/OfflineIndicator.tsx');
+const { PWAInstallButton } = await import('../src/components/PWAInstallButton.tsx');
 
 const MOCK_ADMIN: AuthenticatedSessionUser = {
   id: 'admin-cms-test',
@@ -194,4 +209,217 @@ test('SeasonalBannerBar and GraduationCountdownCard render clean SSR markup with
   assert.ok(countdownHtml.includes('Nairobi Main Campus'));
   assert.ok(!countdownHtml.includes('animate-pulse'));
   assert.ok(!/style="/i.test(countdownHtml));
+
+  // Verify impossible date rejection (e.g., Feb 31) and valid local countdown math
+  const now = new Date(2026, 11, 21, 12, 0, 0, 0);
+  assert.equal(getGraduationCountdown('2027-02-31', now), null);
+  const cd = getGraduationCountdown('2027-01-01', now);
+  assert.ok(cd && cd.days >= 10 && cd.hours <= 23 && cd.minutes <= 59 && cd.seconds <= 59);
+
+  // Verify HomepageMoments renders cleanly with graduationDate={null} (no invented countdown)
+  const momentsNoGradHtml = renderToStaticMarkup(
+    React.createElement(HomepageMoments, {
+      graduationDate: null,
+      onViewEvents: () => {},
+      onOpenEvent: () => {},
+    })
+  );
+  assert.ok(momentsNoGradHtml.includes('Upcoming Events'));
+  assert.ok(!momentsNoGradHtml.includes('HI-TECH College Graduation'));
+  assert.ok(!momentsNoGradHtml.includes('animate-pulse'));
+  assert.ok(!/style="/i.test(momentsNoGradHtml));
+
+  // Verify HomepageMoments displays graduation countdown when approved date is supplied
+  const momentsWithGradHtml = renderToStaticMarkup(
+    React.createElement(HomepageMoments, {
+      graduationDate: '2027-12-15',
+      graduationTitle: '14th Graduation Ceremony',
+      onViewEvents: () => {},
+      onOpenEvent: () => {},
+    })
+  );
+  assert.ok(momentsWithGradHtml.includes('14th Graduation Ceremony'));
+  assert.ok(momentsWithGradHtml.includes('Graduation date:'));
+  assert.ok(!momentsWithGradHtml.includes('animate-pulse'));
+  assert.ok(!/style="/i.test(momentsWithGradHtml));
+});
+
+test('greeting CMS override switch cleanly prioritizes override, hides when disabled, or falls back to auto holidays', () => {
+  const jamhuri = new Date(2026, 11, 12, 10, 0, 0);
+  const autoRes = resolveHomepageGreeting(jamhuri, {
+    autoHolidayEnabled: true,
+    overrideEnabled: false,
+    overrideTitle: '',
+    overrideMessage: '',
+  });
+  assert.equal(autoRes?.title, 'Happy Jamhuri Day!');
+
+  const disabledRes = resolveHomepageGreeting(jamhuri, {
+    autoHolidayEnabled: false,
+    overrideEnabled: false,
+    overrideTitle: '',
+    overrideMessage: '',
+  });
+  assert.equal(disabledRes, null);
+
+  const overrideRes = resolveHomepageGreeting(jamhuri, {
+    autoHolidayEnabled: false,
+    overrideEnabled: true,
+    overrideTitle: 'Special Convocation Week',
+    overrideMessage: 'Welcome guests and graduands to Nairobi Main Campus.',
+  });
+  assert.equal(overrideRes?.title, 'Special Convocation Week');
+});
+
+test('newsletter CSV export neutralizes spreadsheet formula injection and escapes quotes', () => {
+  assert.equal(escapeCsvCell('=CMD|"/C calc"!A0'), `"'=CMD|""/C calc""!A0"`);
+  assert.equal(escapeCsvCell('+12345'), `"'+12345"`);
+  assert.equal(escapeCsvCell('@SUM(A1)'), `"'@SUM(A1)"`);
+  assert.equal(escapeCsvCell('student@hitech.ac.ke'), '"student@hitech.ac.ke"');
+
+  const csv = buildNewsletterCsv([
+    {
+      id: 'sub-1',
+      email: 'alice@example.com',
+      source: 'website-footer',
+      status: 'ACTIVE',
+      subscribedAt: '2026-12-21T10:00:00.000Z',
+    },
+  ]);
+  assert.ok(csv.startsWith('"ID","Email","Source","Status","Subscribed At"\r\n'));
+  assert.ok(csv.includes('"alice@example.com"'));
+});
+
+test('getPageSeoMeta returns tailored titles and canonical paths per page', () => {
+  const home = getPageSeoMeta('home');
+  assert.equal(home.canonicalPath, '/');
+  assert.ok(home.title.includes('HI-TECH College'));
+
+  const course = getPageSeoMeta('course-details', 'Diploma in Artificial Intelligence');
+  assert.equal(course.title, 'Diploma in Artificial Intelligence | HI-TECH College');
+  assert.ok(course.description.includes('Diploma in Artificial Intelligence'));
+
+  const dept = getPageSeoMeta('department-details', undefined, 'school-of-computing');
+  assert.equal(dept.canonicalPath, '/departments/school-of-computing');
+  assert.ok(dept.title.includes('School Of Computing'));
+});
+
+test('PublicSearchModal, OfflineIndicator, and PWAInstallButton render cleanly with no anti-patterns', () => {
+  const searchHtml = renderToStaticMarkup(
+    React.createElement(PublicSearchModal, {
+      isOpen: true,
+      onClose: () => {},
+      courses: [],
+      onSelectCourse: () => {},
+      onNavigate: () => {},
+    })
+  );
+  assert.ok(searchHtml.includes('Search programmes, events, departments, staff...'));
+  assert.ok(!searchHtml.includes('animate-pulse'));
+  assert.ok(!searchHtml.includes('border-l-4'));
+  assert.ok(!/style="/i.test(searchHtml));
+
+  const offlineHtml = renderToStaticMarkup(React.createElement(OfflineIndicator));
+  assert.ok(!offlineHtml.includes('animate-pulse'));
+
+  const pwaHtml = renderToStaticMarkup(React.createElement(PWAInstallButton));
+  assert.ok(!pwaHtml.includes('animate-pulse'));
+});
+
+test('homepage banner workflow hides DRAFT/PENDING/ARCHIVED banners and exposes only PUBLISHED banners', () => {
+  const draft = homepageCmsService.saveBanner(MOCK_ADMIN, {
+    title: 'Workflow Test Banner',
+    message: 'Verifying publication gating.',
+    theme: 'national',
+    ctaLabel: 'Learn more',
+    ctaTarget: 'news',
+    startDate: '',
+    endDate: '',
+  });
+  assert.equal(draft.status, 'DRAFT');
+  assert.ok(
+    !homepageCmsService
+      .getPublicPayload()
+      .activeSeasonalBanners.some((b) => b.id === draft.id)
+  );
+
+  const pending = homepageCmsService.transitionBanner(MOCK_ADMIN, draft.id, 'submit');
+  assert.equal(pending.status, 'PENDING_APPROVAL');
+  assert.ok(
+    !homepageCmsService
+      .getPublicPayload()
+      .activeSeasonalBanners.some((b) => b.id === draft.id)
+  );
+
+  const published = homepageCmsService.transitionBanner(MOCK_ADMIN, draft.id, 'approve');
+  assert.equal(published.status, 'PUBLISHED');
+  assert.ok(
+    homepageCmsService
+      .getPublicPayload()
+      .activeSeasonalBanners.some((b) => b.id === draft.id)
+  );
+
+  const archived = homepageCmsService.transitionBanner(MOCK_ADMIN, draft.id, 'archive');
+  assert.equal(archived.status, 'ARCHIVED');
+  assert.ok(
+    !homepageCmsService
+      .getPublicPayload()
+      .activeSeasonalBanners.some((b) => b.id === draft.id)
+  );
+
+  assert.throws(() => {
+    homepageCmsService.transitionBanner(MOCK_ADMIN, draft.id, 'publish');
+  });
+
+  // Clean up test banner from config
+  const current = homepageCmsService.getAdminConfig();
+  homepageCmsService.updateConfig(MOCK_ADMIN, {
+    seasonalBanners: current.seasonalBanners.filter((b) => b.id !== draft.id),
+  });
+});
+
+test('selectHighlightedEvents pins configured events in order and caps at maxEvents', () => {
+  const mkEvent = (id: string, date: string, status: 'PUBLISHED' | 'CANCELLED' = 'PUBLISHED') => ({
+    id,
+    slug: id,
+    title: `Event ${id}`,
+    shortDescription: 'Summary',
+    category: 'Workshop',
+    eventDate: date,
+    startTime: '09:00',
+    endTime: '12:00',
+    venue: 'Main Hall',
+    campus: 'Nairobi',
+    mode: 'PHYSICAL' as const,
+    status,
+    isPaid: false,
+    feeAmount: 0,
+    feeCurrency: 'KES',
+    isRegistrationOpen: true,
+    isPast: false,
+    seatsRemaining: 50,
+    maxAttendees: 100,
+    registeredCount: 50,
+    bannerImageUrl: null,
+  });
+
+  const events = [
+    mkEvent('soon', '2027-01-10'),
+    mkEvent('later', '2027-03-01'),
+    mkEvent('pinned-last', '2027-05-01'),
+    mkEvent('cancelled', '2027-01-05', 'CANCELLED'),
+  ];
+
+  const picked = selectHighlightedEvents(events as never[], {
+    enabled: true,
+    featuredEventIds: ['pinned-last', 'cancelled'],
+    maxEvents: 2,
+    sectionTitle: 'Highlights',
+    sectionSubtitle: 'Subtitle',
+  });
+
+  assert.deepEqual(
+    picked.map((e) => e.id),
+    ['pinned-last', 'soon']
+  );
 });

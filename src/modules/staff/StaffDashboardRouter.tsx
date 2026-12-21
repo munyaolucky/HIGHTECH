@@ -572,9 +572,10 @@ export default function StaffDashboardRouter({
     activePath === '/staff/website/homepage' ||
     activePath === '/staff/website/staff' ||
     activePath === '/staff/website/departments' ||
-    activePath === '/staff/website/approvals'
+    activePath === '/staff/website/approvals' ||
+    activePath === '/staff/website/newsletter'
   ) {
-    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'website.content.view')) {
+    if (!hasStaffPermission(user.permissions, 'website.content.view')) {
       return (
         <StaffAccessDeniedView
           message="Website Staff & Department Content Management requires Admin, Principal, Registrar, HR, HOD, or Communications privileges."
@@ -591,6 +592,8 @@ export default function StaffDashboardRouter({
         ? 'departments'
         : activePath === '/staff/website/approvals'
         ? 'approvals'
+        : activePath === '/staff/website/newsletter'
+        ? 'newsletter'
         : 'overview';
     return (
       <WebsiteCmsWorkspace

@@ -6,6 +6,12 @@ export type HomepageThemeKey =
   | 'easter'
   | 'national';
 
+export type HomepageContentStatus =
+  | 'DRAFT'
+  | 'PENDING_APPROVAL'
+  | 'PUBLISHED'
+  | 'ARCHIVED';
+
 export type HomepageImageKey =
   | 'computing-lab'
   | 'innovation-campus'
@@ -90,6 +96,10 @@ export interface HomepageSeasonalBanner {
   endDate: string; // YYYY-MM-DD or ''
   ctaLabel: string;
   ctaTarget: HomepageCtaTarget;
+  status?: HomepageContentStatus;
+  displayOrder?: number;
+  updatedAt?: string;
+  updatedByName?: string;
 }
 
 export interface HomepageGraduationConfig {
@@ -113,6 +123,21 @@ export interface HomepageTestimonial {
   createdAt: string;
 }
 
+export interface HomepageGreetingConfig {
+  autoHolidayEnabled: boolean;
+  overrideEnabled: boolean;
+  overrideTitle: string;
+  overrideMessage: string;
+}
+
+export interface HomepageEventHighlightsConfig {
+  enabled: boolean;
+  featuredEventIds: string[];
+  maxEvents: number;
+  sectionTitle: string;
+  sectionSubtitle: string;
+}
+
 export interface HomepageStatsConfig {
   showLiveCounts: boolean;
   fallbackStudentsLabel: string;
@@ -132,6 +157,8 @@ export interface HomepageCmsConfig {
   hero: HomepageHeroConfig;
   intakeBanner: HomepageIntakeBanner;
   seasonalBanners: HomepageSeasonalBanner[];
+  greeting: HomepageGreetingConfig;
+  eventHighlights: HomepageEventHighlightsConfig;
   graduation: HomepageGraduationConfig;
   testimonials: HomepageTestimonial[];
   stats: HomepageStatsConfig;
@@ -143,6 +170,8 @@ export interface PublicHomepagePayload {
   hero: HomepageHeroConfig;
   activeIntakeBanner: HomepageIntakeBanner | null;
   activeSeasonalBanners: HomepageSeasonalBanner[];
+  greeting: HomepageGreetingConfig;
+  eventHighlights: HomepageEventHighlightsConfig;
   graduation: HomepageGraduationConfig | null;
   approvedTestimonials: HomepageTestimonial[];
   stats: HomepageStatsConfig;
@@ -202,6 +231,15 @@ export function getScheduleStatus(
   if (start && isValidIsoDateOnly(start) && todayKey < start) return 'SCHEDULED';
   if (end && isValidIsoDateOnly(end) && todayKey > end) return 'EXPIRED';
   return 'ACTIVE';
+}
+
+export function isBannerPubliclyVisible(
+  banner: HomepageSeasonalBanner,
+  now: Date = new Date()
+): boolean {
+  const status: HomepageContentStatus = banner.status ?? 'PUBLISHED';
+  if (status !== 'PUBLISHED') return false;
+  return isWithinSchedule(banner.enabled, banner.startDate, banner.endDate, now);
 }
 
 export function isAllowedHomepageRoute(value: unknown): value is HomepageCtaTarget {
@@ -279,6 +317,20 @@ export function createDefaultHomepageCmsConfig(): HomepageCmsConfig {
       endDate: '',
     },
     seasonalBanners: [],
+    greeting: {
+      autoHolidayEnabled: true,
+      overrideEnabled: false,
+      overrideTitle: '',
+      overrideMessage: '',
+    },
+    eventHighlights: {
+      enabled: true,
+      featuredEventIds: [],
+      maxEvents: 3,
+      sectionTitle: 'Upcoming Events & Activities',
+      sectionSubtitle:
+        'Keep up with academic activities, workshops, student events, celebrations and important college dates.',
+    },
     graduation: {
       enabled: false,
       title: 'Annual Graduation Ceremony',

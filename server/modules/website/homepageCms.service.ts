@@ -3,11 +3,14 @@ import {
   ALLOWED_HOMEPAGE_IMAGE_KEYS,
   createDefaultHomepageCmsConfig,
   isAllowedHomepageRoute,
+  isBannerPubliclyVisible,
   isValidIsoDateOnly,
   isWithinSchedule,
   sanitizeHomepageUrl,
   type HomepageCmsConfig,
+  type HomepageContentStatus,
   type HomepageCtaTarget,
+  type HomepageEventHighlightsConfig,
   type HomepageHeroSlide,
   type HomepageImageKey,
   type HomepageLiveStats,
@@ -43,10 +46,25 @@ function normalizeImageKey(value: unknown): HomepageImageKey {
     : 'innovation-campus';
 }
 
+const ALLOWED_BANNER_STATUSES = new Set<HomepageContentStatus>([
+  'DRAFT',
+  'PENDING_APPROVAL',
+  'PUBLISHED',
+  'ARCHIVED',
+]);
+
 function ensureHomepageCms(): HomepageCmsConfig {
   const db = getDb();
+  const defaults = createDefaultHomepageCmsConfig();
   if (!db.homepageCms || typeof db.homepageCms !== 'object') {
-    db.homepageCms = createDefaultHomepageCmsConfig();
+    db.homepageCms = defaults;
+  } else {
+    if (!db.homepageCms.greeting || typeof db.homepageCms.greeting !== 'object') {
+      db.homepageCms.greeting = defaults.greeting;
+    }
+    if (!db.homepageCms.eventHighlights || typeof db.homepageCms.eventHighlights !== 'object') {
+      db.homepageCms.eventHighlights = defaults.eventHighlights;
+    }
   }
   return db.homepageCms;
 }
@@ -97,9 +115,9 @@ export const homepageCmsService = {
       ? config.intakeBanner
       : null;
 
-    const activeSeasonalBanners = config.seasonalBanners.filter((banner) =>
-      isWithinSchedule(banner.enabled, banner.startDate, banner.endDate, now)
-    );
+    const activeSeasonalBanners = config.seasonalBanners
+      .filter((banner) => isBannerPubliclyVisible(banner, now))
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
 
     const graduation =
       config.graduation.enabled && config.graduation.ceremonyDate.trim()
@@ -117,6 +135,8 @@ export const homepageCmsService = {
       },
       activeIntakeBanner,
       activeSeasonalBanners,
+      greeting: config.greeting,
+      eventHighlights: config.eventHighlights,
       graduation,
       approvedTestimonials,
       stats: config.stats,
@@ -209,6 +229,7 @@ export const homepageCmsService = {
             throw new Error(`Seasonal banner "${b.title || index + 1}" start date cannot be after end date.`);
           }
           const rawTheme = typeof b.theme === 'string' ? (b.theme as HomepageThemeKey) : 'default';
+          const rawStatus = typeof b.status === 'string' ? (b.status as HomepageContentStatus) : 'PUBLISHED';
           return {
             id: clampText(b.id, 64) || `banner-${crypto.randomUUID().slice(0, 8)}`,
             enabled: Boolean(b.enabled),
@@ -219,6 +240,13 @@ export const homepageCmsService = {
             endDate,
             ctaLabel: clampText(b.ctaLabel, 40),
             ctaTarget: normalizeRoute(b.ctaTarget, 'news'),
+            status: ALLOWED_BANNER_STATUSES.has(rawStatus) ? rawStatus : 'PUBLISHED',
+            displayOrder:
+              typeof b.displayOrder === 'number' && Number.isFinite(b.displayOrder)
+                ? Math.max(0, Math.min(1000, Math.round(b.displayOrder)))
+                : index,
+            updatedAt: b.updatedAt || new Date().toISOString(),
+            updatedByName: actor.fullName,
           };
         })
       : current.seasonalBanners;
@@ -251,11 +279,58 @@ export const homepageCmsService = {
         }
       : current.stats;
 
+    const nextGreeting = input.greeting
+      ? {
+          autoHolidayEnabled:
+            typeof input.greeting.autoHolidayEnabled === 'boolean'
+              ? input.greeting.autoHolidayEnabled
+              : current.greeting.autoHolidayEnabled,
+          overrideEnabled: Boolean(input.greeting.overrideEnabled),
+          overrideTitle: clampText(input.greeting.overrideTitle, 100),
+          overrideMessage: clampText(input.greeting.overrideMessage, 280),
+        }
+      : current.greeting;
+
+    const nextEventHighlights: HomepageEventHighlightsConfig = input.eventHighlights
+      ? {
+          enabled:
+            typeof input.eventHighlights.enabled === 'boolean'
+              ? input.eventHighlights.enabled
+              : current.eventHighlights.enabled,
+          featuredEventIds: Array.isArray(input.eventHighlights.featuredEventIds)
+            ? Array.from(
+                new Set(
+                  input.eventHighlights.featuredEventIds
+                    .map((id) => clampText(id, 80))
+                    .filter(Boolean)
+                )
+              ).slice(0, 12)
+            : current.eventHighlights.featuredEventIds,
+          maxEvents:
+            typeof input.eventHighlights.maxEvents === 'number' &&
+            Number.isFinite(input.eventHighlights.maxEvents)
+              ? Math.max(1, Math.min(6, Math.round(input.eventHighlights.maxEvents)))
+              : current.eventHighlights.maxEvents,
+          sectionTitle: clampText(
+            input.eventHighlights.sectionTitle,
+            100,
+            current.eventHighlights.sectionTitle
+          ),
+          sectionSubtitle: clampText(
+            input.eventHighlights.sectionSubtitle,
+            240,
+            current.eventHighlights.sectionSubtitle
+          ),
+        }
+      : current.eventHighlights;
+
     const nowIso = new Date().toISOString();
     const updated: HomepageCmsConfig = {
       hero: nextHero,
       intakeBanner: nextIntake,
       seasonalBanners: nextSeasonalBanners,
+      greeting: nextGreeting,
+      eventHighlights: nextEventHighlights,
       graduation: nextGraduation,
       testimonials: current.testimonials,
       stats: nextStats,
@@ -264,9 +339,123 @@ export const homepageCmsService = {
     };
 
     db.homepageCms = updated;
-    recordAudit(actor, 'UPDATED_HOMEPAGE', 'Updated public homepage hero, banners, graduation countdown, and stats configuration.');
+    recordAudit(
+      actor,
+      'UPDATED_HOMEPAGE',
+      'Updated public homepage hero, banners, greetings, event highlights, graduation countdown, and stats configuration.'
+    );
     saveDb(db);
     return updated;
+  },
+
+  saveBanner(
+    actor: AuthenticatedSessionUser,
+    input: Partial<HomepageSeasonalBanner>
+  ): HomepageSeasonalBanner {
+    const db = getDb();
+    const current = ensureHomepageCms();
+    const title = clampText(input.title, 80);
+    if (!title) {
+      throw new Error('Banner title is required.');
+    }
+    const startDate = clampText(input.startDate, 10);
+    const endDate = clampText(input.endDate, 10);
+    if (!isValidIsoDateOnly(startDate) || !isValidIsoDateOnly(endDate)) {
+      throw new Error('Banner dates must use YYYY-MM-DD format.');
+    }
+    if (startDate && endDate && startDate > endDate) {
+      throw new Error('Banner start date cannot be after end date.');
+    }
+
+    const existingIdx = input.id
+      ? current.seasonalBanners.findIndex((b) => b.id === input.id)
+      : -1;
+    const existing = existingIdx >= 0 ? current.seasonalBanners[existingIdx] : null;
+    const rawTheme = typeof input.theme === 'string' ? (input.theme as HomepageThemeKey) : existing?.theme ?? 'default';
+    const nowIso = new Date().toISOString();
+
+    const banner: HomepageSeasonalBanner = {
+      id: existing?.id ?? `banner-${crypto.randomUUID().slice(0, 8)}`,
+      enabled: input.enabled ?? existing?.enabled ?? true,
+      title,
+      message: clampText(input.message, 260, existing?.message ?? ''),
+      theme: ALLOWED_THEMES.has(rawTheme) ? rawTheme : 'default',
+      startDate,
+      endDate,
+      ctaLabel: clampText(input.ctaLabel, 40, existing?.ctaLabel ?? ''),
+      ctaTarget: normalizeRoute(input.ctaTarget, existing?.ctaTarget ?? 'news'),
+      status: existing?.status ?? 'DRAFT',
+      displayOrder:
+        typeof input.displayOrder === 'number' && Number.isFinite(input.displayOrder)
+          ? Math.max(0, Math.min(1000, Math.round(input.displayOrder)))
+          : existing?.displayOrder ?? current.seasonalBanners.length,
+      updatedAt: nowIso,
+      updatedByName: actor.fullName,
+    };
+
+    if (existingIdx >= 0) {
+      current.seasonalBanners[existingIdx] = banner;
+    } else {
+      current.seasonalBanners.unshift(banner);
+    }
+    current.updatedAt = nowIso;
+    current.updatedByName = actor.fullName;
+    recordAudit(
+      actor,
+      existing ? 'HOMEPAGE_BANNER_UPDATED' : 'HOMEPAGE_BANNER_CREATED',
+      `${existing ? 'Updated' : 'Created'} homepage banner "${banner.title}".`
+    );
+    saveDb(db);
+    return banner;
+  },
+
+  transitionBanner(
+    actor: AuthenticatedSessionUser,
+    bannerId: string,
+    action: 'submit' | 'approve' | 'publish' | 'archive'
+  ): HomepageSeasonalBanner {
+    const db = getDb();
+    const current = ensureHomepageCms();
+    const banner = current.seasonalBanners.find((b) => b.id === bannerId);
+    if (!banner) {
+      throw new Error('Homepage banner not found.');
+    }
+
+    const currentStatus: HomepageContentStatus = banner.status ?? 'PUBLISHED';
+    const transitions: Record<
+      'submit' | 'approve' | 'publish' | 'archive',
+      { from: HomepageContentStatus[]; to: HomepageContentStatus }
+    > = {
+      submit: { from: ['DRAFT'], to: 'PENDING_APPROVAL' },
+      approve: { from: ['PENDING_APPROVAL'], to: 'PUBLISHED' },
+      publish: { from: ['DRAFT', 'PENDING_APPROVAL'], to: 'PUBLISHED' },
+      archive: { from: ['DRAFT', 'PENDING_APPROVAL', 'PUBLISHED'], to: 'ARCHIVED' },
+    };
+
+    const rule = transitions[action];
+    if (!rule.from.includes(currentStatus)) {
+      throw new Error(`Cannot ${action} a banner with status ${currentStatus}.`);
+    }
+
+    const nowIso = new Date().toISOString();
+    banner.status = rule.to;
+    banner.updatedAt = nowIso;
+    banner.updatedByName = actor.fullName;
+    if (rule.to === 'ARCHIVED') {
+      banner.enabled = false;
+    } else if (rule.to === 'PUBLISHED') {
+      banner.enabled = true;
+    }
+
+    current.updatedAt = nowIso;
+    current.updatedByName = actor.fullName;
+    recordAudit(
+      actor,
+      `HOMEPAGE_BANNER_${action.toUpperCase()}`,
+      `Transitioned homepage banner "${banner.title}" from ${currentStatus} to ${rule.to}.`
+    );
+    saveDb(db);
+    return banner;
   },
 
   addTestimonial(

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import Hero from "../components/Hero";
 import CourseCard from "../components/CourseCard";
 import SeasonalBannerBar from "../components/SeasonalBannerBar";
-import GraduationCountdownCard from "../components/GraduationCountdownCard";
+import HomepageMoments from "../components/HomepageMoments";
 import ScrollView from "../../components/ScrollView";
 import { COLLEGE_INFO, FAQS_LIST } from "../../data/college";
 import { usePublicHomepage, usePublicNews, usePublicProgrammes } from "../lib/publicData";
@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 
 interface HomeProps {
-  onNavigate: (page: string) => void;
+  onNavigate: (page: string, slug?: string) => void;
   onSelectCourse: (course: CourseProgramme) => void;
   onOpenPortalModal: () => void;
 }
@@ -347,8 +347,28 @@ export default function Home({
         liveStats={homepage.liveStats}
       />
 
+      {/* 01b. Seasonal Greetings, Graduation Countdown & Live Upcoming Events */}
+      <HomepageMoments
+        greetingConfig={homepage.greeting}
+        eventHighlights={homepage.eventHighlights}
+        graduationDate={
+          homepage.graduation?.ceremonyDate
+            ? homepage.graduation.ceremonyDate.slice(0, 10)
+            : null
+        }
+        graduationTitle={homepage.graduation?.title}
+        graduationVenue={homepage.graduation?.venue}
+        graduationSubtitle={homepage.graduation?.subtitle}
+        graduationCtaLabel={homepage.graduation?.ctaLabel}
+        onOpenGraduation={() =>
+          onNavigate(homepage.graduation?.ctaTarget || "graduation")
+        }
+        onViewEvents={() => onNavigate("events")}
+        onOpenEvent={(slug) => onNavigate("event-details", slug)}
+      />
+
       {/* 02. Institutional Information Strip */}
-      <section className="relative z-20 px-4 sm:px-6 -mt-5">
+      <section className="relative z-20 px-4 sm:px-6 pt-2">
         <div className="max-w-7xl mx-auto">
           <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             {TRUST_HIGHLIGHTS.map((item, index) => {
@@ -539,14 +559,6 @@ export default function Home({
           </div>
         </div>
       </section>
-
-      {/* 04b. Graduation Countdown (when enabled by admin) */}
-      {homepage.graduation && (
-        <GraduationCountdownCard
-          graduation={homepage.graduation}
-          onNavigate={onNavigate}
-        />
-      )}
 
       {/* 05. Academic Programmes */}
       <section className="py-20 sm:py-24 px-4 sm:px-6">
