@@ -801,7 +801,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
             <CreditCard size={16} aria-hidden="true" />
             <span>MODULE 20 · FINANCE &amp; ACCOUNTS MANAGEMENT PORTAL</span>
           </div>
-          <h1 className="text-2xl font-bold">HIGHTECH COLLEGE Finance &amp; Cash Office</h1>
+          <h1 className="text-2xl font-bold">HI-TECH College Finance &amp; Cash Office</h1>
           <p className="text-blue-100 text-xs mt-1">
             Fee billing structures, student financial ledgers, M-Pesa Daraja STK reconciliation &amp; official receipts.
           </p>
@@ -1185,7 +1185,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
                                   onClick={() =>
                                     handleExportItemizedLedgersPdf(
                                       [ledger],
-                                      `HIGHTECH COLLEGE · ITEMIZED FEE LEDGER (${ledger.studentRegNo})`
+                                      `HI-TECH COLLEGE · ITEMIZED FEE LEDGER (${ledger.studentRegNo})`
                                     )
                                   }
                                   className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-[#092c60] font-semibold rounded-lg inline-flex items-center gap-1"

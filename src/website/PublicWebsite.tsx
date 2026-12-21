@@ -31,7 +31,6 @@ import { mapEventBannerPath } from "./events/eventBannerKeys";
 import { resolveWebsiteMediaUrl } from "../modules/website/website-media";
 import { CourseProgramme } from "../types";
 import { usePublicProgrammes } from "./lib/publicData";
-import { EventBanner } from "../modules/college-events";
 
 interface PublicWebsiteProps {
   initialPage?: string;
@@ -155,7 +154,6 @@ export default function PublicWebsite({
         onOpenPortalModal={() => setIsPortalModalOpen(true)}
         onSwitchToERP={onSwitchToERP}
       />
-      <EventBanner surface="website" onOpenCalendar={() => handleNavigate("events-calendar")} />
 
       {/* Main Content Area */}
       <main className="flex-1">
@@ -164,7 +162,6 @@ export default function PublicWebsite({
             onNavigate={(page) => handleNavigate(page)}
             onSelectCourse={handleSelectCourse}
             onOpenPortalModal={() => setIsPortalModalOpen(true)}
-            onSwitchToERP={onSwitchToERP}
           />
         )}
 
@@ -320,10 +317,6 @@ export default function PublicWebsite({
             onOpenCalendar={() => handleNavigate("events-calendar")}
             onOpenVerifyTicket={() => handleNavigate("events-verify-ticket")}
             onOpenNews={() => handleNavigate("news")}
-            onOpenStudentGraduation={() => onSwitchToERP("/portal/student/graduation")}
-            onOpenCredentialVerify={(kind = "certificate") =>
-              onSwitchToERP(kind === "transcript" ? "/verify-transcript" : "/verify-certificate")
-            }
           />
         )}
 

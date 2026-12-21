@@ -95,14 +95,14 @@ export function ProtectedRoute({
   }
 
   if (!authed || !user) {
-    return <SessionLoading message="Redirecting to HIGHTECH COLLEGE Portal Sign-In..." />;
+    return <SessionLoading message="Redirecting to HI-TECH College Portal Sign-In..." />;
   }
 
   if (!isAccountActive(user)) {
     return (
       <AccessDenied
         title="Account not active"
-        message="Your account is pending activation or currently suspended. Please contact the HIGHTECH COLLEGE Registrar or ICT Office."
+        message="Your account is pending activation or currently suspended. Please contact the HI-TECH College Registrar or ICT Office."
         actionLabel="Go to Portal Sign-In"
         onAction={() => onRedirect('/portal/login')}
         onSecondaryAction={onNavigateHome}
@@ -153,7 +153,7 @@ export function ProtectedRoute({
     return (
       <AccessDenied
         title="Role not authorized"
-        message="Your assigned HIGHTECH COLLEGE role does not include access to this section."
+        message="Your assigned HI-TECH College role does not include access to this section."
         actionLabel="Return to Workspace"
         onAction={() => onRedirect(getUserDashboardPath(user))}
         onSecondaryAction={onNavigateHome}

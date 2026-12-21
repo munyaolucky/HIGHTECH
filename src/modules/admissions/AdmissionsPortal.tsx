@@ -328,7 +328,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
             <GraduationCap size={16} />
             <span>MODULE 24 · ADMISSIONS &amp; STUDENT ENROLMENT PORTAL</span>
           </div>
-          <h1 className="text-2xl font-bold">HIGHTECH COLLEGE Admissions Management</h1>
+          <h1 className="text-2xl font-bold">HI-TECH College Admissions Management</h1>
           <p className="text-blue-100 text-xs mt-1">
             Application lifecycle, missing document follow-ups, admission offers &amp; atomic HCA/STU student conversion.
           </p>

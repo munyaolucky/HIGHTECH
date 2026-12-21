@@ -162,8 +162,8 @@ test('studentPortalService seeds all 14 assessment types and persists assessment
   );
 });
 
-test('StudentSidebar renders collapsible Exams & Assessments submenu with all 14 items and active state', () => {
-  assert.equal(STUDENT_EXAM_SUBMENU_ITEMS.length, 14);
+test('StudentSidebar renders collapsible Exams & Assessments submenu with all 11 items and active state', () => {
+  assert.equal(STUDENT_EXAM_SUBMENU_ITEMS.length, 11);
 
   const html = renderToStaticMarkup(
     React.createElement(StudentSidebar, {
@@ -182,8 +182,7 @@ test('StudentSidebar renders collapsible Exams & Assessments submenu with all 14
   );
 
   assertNoAntiPatterns(html, 'StudentSidebar');
-  assert.match(html, /Copy_of_Hightech_Graduation_Party_Invitation__Edited__e2aeb36c\.png/);
-  assert.match(html, /HIGHTECH COLLEGE/);
+  assert.match(html, /HI-TECH COLLEGE/);
   assert.match(html, /Student Portal/);
   assert.match(html, /Exams &amp; Assessments/);
   for (const item of STUDENT_EXAM_SUBMENU_ITEMS) {

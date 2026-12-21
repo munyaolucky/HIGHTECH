@@ -540,7 +540,7 @@ export const teachingService = {
       mimeType: sanitizeText(input.mimeType || 'application/pdf', 120),
       fileSizeBytes: Number(input.fileSizeBytes),
       fileContentBase64: String(
-        input.fileContentBase64 || Buffer.from(`HIGHTECH Document: ${title}`).toString('base64')
+        input.fileContentBase64 || Buffer.from(`HI-TECH Document: ${title}`).toString('base64')
       ),
       changeSummary: 'Initial upload',
       uploadedById: actor.id,
@@ -607,7 +607,7 @@ export const teachingService = {
       mimeType: sanitizeText(input.mimeType || 'application/pdf', 120),
       fileSizeBytes: Number(input.fileSizeBytes),
       fileContentBase64: String(
-        input.fileContentBase64 || Buffer.from(`HIGHTECH Document v${nextVer}: ${doc.title}`).toString('base64')
+        input.fileContentBase64 || Buffer.from(`HI-TECH Document v${nextVer}: ${doc.title}`).toString('base64')
       ),
       changeSummary: sanitizeText(input.changeSummary || `Version ${nextVer} update`, 300),
       uploadedById: actor.id,
@@ -2499,7 +2499,7 @@ export const teachingService = {
       professionalQualifications: '',
       employmentStatus: staffAcc?.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
       department: staffAcc?.department || actor.department || 'Academic Department',
-      school: staffAcc?.department || actor.department || 'HIGHTECH COLLEGE',
+      school: staffAcc?.department || actor.department || 'HI-TECH College',
       campus: staffAcc?.campus || 'Main Campus',
       reportingHod: deptHod ? `${deptHod.fullName} (${deptHod.roleTitle || 'HOD'})` : 'Unassigned',
       officeLocation: staffAcc?.officeLocation || '',

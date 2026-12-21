@@ -42,7 +42,7 @@ const INITIAL_STATE: CommunityState = {
   elections: [
     {
       id: 'elc-2026-src',
-      title: 'HIGHTECH Students Representative Council (SRC) General Election 2026',
+      title: 'HI-TECH Students Representative Council (SRC) General Election 2026',
       branch: 'Nairobi Main Campus',
       description: 'Annual secret-ballot student union leadership election across computing and business schools.',
       nominationStart: '2026-10-15',
@@ -107,7 +107,7 @@ const INITIAL_STATE: CommunityState = {
     {
       id: 'clb-ai',
       code: 'CLB-AI-NRB',
-      name: 'HIGHTECH AI, Robotics & Cloud Society',
+      name: 'HI-TECH AI, Robotics & Cloud Society',
       branch: 'Nairobi Main Campus',
       category: 'Technology & Research',
       description: 'Weekly Python, PyTorch, and Raspberry Pi hardware sprints.',

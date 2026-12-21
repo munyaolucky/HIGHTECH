@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, CheckCircle, ClipboardList, Home, Menu } from 'lucide-react';
+import { Bell, CalendarDays, CheckCircle, ClipboardList, Home, Menu } from 'lucide-react';
 import { AuthContext } from '../../auth/AuthProvider';
 import CommandPaletteModal, { type CommandPaletteItem } from '../../components/CommandPaletteModal';
 import { PortalConfirmDialog } from '../../components/ui/PortalUI';
@@ -216,22 +216,11 @@ export default function StaffLayout({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandOpen((open) => !open);
-      } else if (e.key === 'Escape') {
-        setMobileOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  useEffect(() => {
-    if (!mobileOpen || typeof window === 'undefined') return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [mobileOpen]);
 
   const persistPreferences = useCallback(
     async (patch: Partial<UserUiPreferences>) => {
@@ -371,9 +360,6 @@ export default function StaffLayout({
 
   return (
     <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] flex">
-      <a href="#staff-main-content" className="ht-skip-link">
-        Skip to main content
-      </a>
       <StaffSidebar
         role={role}
         actualRole={actualRole}
@@ -425,9 +411,7 @@ export default function StaffLayout({
         />
 
         <main
-          id="staff-main-content"
-          tabIndex={-1}
-          className={`mx-auto w-full max-w-[1600px] flex-1 outline-none ${
+          className={`mx-auto w-full max-w-[1600px] flex-1 ${
             preferences.density === 'compact' ? 'p-3 md:p-4' : 'p-4 md:p-7'
           }`}
         >
@@ -451,23 +435,23 @@ export default function StaffLayout({
         </main>
 
         <footer className="no-print border-t border-[var(--ht-border)] bg-[var(--ht-surface)] px-5 py-4 text-center text-xs text-[var(--ht-text-muted)]">
-          © {new Date().getFullYear()} HIGHTECH COLLEGE · Staff Portal
+          © {new Date().getFullYear()} HI-TECH College · Staff Portal
         </footer>
       </div>
 
       {/* MOBILE STAFF BOTTOM NAVIGATION BAR */}
       <nav
         aria-label="Mobile staff quick navigation"
-        className="ht-bottom-nav no-print lg:hidden fixed inset-x-0 bottom-0 z-30 min-h-14 bg-[var(--ht-topbar-bg)] backdrop-blur-md border-t border-[var(--ht-border)] px-2 pt-0 ht-pb-safe grid grid-cols-5 items-center gap-1"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 h-16 bg-[var(--ht-surface)]/95 backdrop-blur-md border-t border-[var(--ht-border)] px-2 grid grid-cols-5 items-center gap-1"
       >
         <button
           type="button"
           aria-current={activePath === '/staff/dashboard' ? 'page' : undefined}
           onClick={() => handleNavigate('/staff/dashboard')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
             activePath === '/staff/dashboard'
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <Home size={18} aria-hidden="true" />
@@ -477,10 +461,10 @@ export default function StaffLayout({
           type="button"
           aria-current={activePath === '/staff/tasks' ? 'page' : undefined}
           onClick={() => handleNavigate('/staff/tasks')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
             activePath === '/staff/tasks'
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <ClipboardList size={18} aria-hidden="true" />
@@ -490,10 +474,10 @@ export default function StaffLayout({
           type="button"
           aria-current={activePath === '/staff/approvals' ? 'page' : undefined}
           onClick={() => handleNavigate('/staff/approvals')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
             activePath === '/staff/approvals'
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <CheckCircle size={18} aria-hidden="true" />
@@ -503,10 +487,10 @@ export default function StaffLayout({
           type="button"
           aria-current={activePath === '/staff/calendar' ? 'page' : undefined}
           onClick={() => handleNavigate('/staff/calendar')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
             activePath === '/staff/calendar'
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <CalendarDays size={18} aria-hidden="true" />
@@ -516,10 +500,10 @@ export default function StaffLayout({
           type="button"
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen(true)}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
             mobileOpen
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <Menu size={18} aria-hidden="true" />
@@ -536,7 +520,7 @@ export default function StaffLayout({
       <PortalConfirmDialog
         isOpen={logoutConfirmOpen}
         title="Sign out of Staff Portal"
-        message="You will exit your current staff workspace and return to the HIGHTECH COLLEGE public portal."
+        message="You will exit your current staff workspace and return to the HI-TECH College public portal."
         confirmLabel="Sign out"
         cancelLabel="Stay signed in"
         tone="danger"

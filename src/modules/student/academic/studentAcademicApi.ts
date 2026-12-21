@@ -1,8 +1,3 @@
-import { downloadAuthenticatedFile } from '../../../lib/download';
-
-export type StudentAcademicExportType = 'report' | 'transcript';
-export type StudentAcademicExportFormat = 'pdf' | 'csv';
-
 async function fetchAcademicJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
     method: 'GET',
@@ -212,16 +207,5 @@ export const studentAcademicApi = {
         workstation: string | null;
       }>;
     }>('/api/student/academic/exam-timetable');
-  },
-  exportUrl(type: StudentAcademicExportType, format: StudentAcademicExportFormat): string {
-    return `/api/student/academic/export?type=${encodeURIComponent(type)}&format=${encodeURIComponent(format)}`;
-  },
-  downloadExport(
-    type: StudentAcademicExportType,
-    format: StudentAcademicExportFormat
-  ): Promise<string> {
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    const prefix = type === 'transcript' ? 'HIGHTECH-Unofficial-Transcript' : 'HIGHTECH-Academic-Report';
-    return downloadAuthenticatedFile(this.exportUrl(type, format), `${prefix}-${dateStamp}.${format}`);
   },
 };

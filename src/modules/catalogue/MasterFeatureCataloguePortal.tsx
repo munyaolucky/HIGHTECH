@@ -126,7 +126,7 @@ export default function MasterFeatureCataloguePortal() {
             </div>
 
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
-              HIGHTECH COLLEGE – COMPLETE INTEGRATED DIGITAL COLLEGE MANAGEMENT SYSTEM
+              HI-TECH COLLEGE – COMPLETE INTEGRATED DIGITAL COLLEGE MANAGEMENT SYSTEM
             </h1>
 
             <p className="text-sm sm:text-base text-blue-100 font-medium leading-relaxed">
@@ -876,7 +876,7 @@ export default function MasterFeatureCataloguePortal() {
                 Total Fixed Project Valuation: KES 400,000
               </h2>
               <p className="text-xs sm:text-sm text-teal-100 leading-relaxed font-medium">
-                Comprehensive turnkey delivery of the HIGHTECH COLLEGE integrated digital platform.
+                Comprehensive turnkey delivery of the HI-TECH College integrated digital platform.
                 Covers 100% source code ownership, zero recurring software license fees, and full TVETA accreditation compliance.
               </p>
             </div>
@@ -920,7 +920,7 @@ export default function MasterFeatureCataloguePortal() {
           {/* Commercial Comparison Table */}
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
             <h3 className="text-base font-extrabold text-[#153B70]">
-              Commercial Value Comparison: Off-The-Shelf vs. HIGHTECH Custom Build
+              Commercial Value Comparison: Off-The-Shelf vs. HI-TECH Custom Build
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -928,7 +928,7 @@ export default function MasterFeatureCataloguePortal() {
                   <tr>
                     <th className="py-2.5 px-3 font-bold">Cost Component</th>
                     <th className="py-2.5 px-3 font-bold">Standard Commercial Off-the-Shelf ERP</th>
-                    <th className="py-2.5 px-3 font-bold text-[#153B70]">HIGHTECH COLLEGE Turnkey Build</th>
+                    <th className="py-2.5 px-3 font-bold text-[#153B70]">HI-TECH College Turnkey Build</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 text-slate-600">
@@ -1004,7 +1004,7 @@ export default function MasterFeatureCataloguePortal() {
 
               <div>
                 <h1 className="text-2xl font-black tracking-tight text-[#092c60] uppercase">
-                  HIGHTECH COLLEGE
+                  HI-TECH COLLEGE
                 </h1>
                 <p className="text-xs font-bold text-[#d92332] tracking-wider uppercase">
                   Integrated Academic &amp; Central Certification Platform
@@ -1046,7 +1046,7 @@ export default function MasterFeatureCataloguePortal() {
               </span>
             </div>
             <p className="text-xs text-slate-700 leading-relaxed">
-              This document summarizes the complete architectural blueprint and operational feature catalogue of the HIGHTECH COLLEGE Integrated Digital College Management System.
+              This document summarizes the complete architectural blueprint and operational feature catalogue of the HI-TECH College Integrated Digital College Management System.
               The unified system operates from one shared Cloud SQL PostgreSQL database, delivering multi-role portals for Public Website, Admin Portal, Student Portal, and Staff Portal.
               The reconciled master roadmap covers <strong>12 major systems (Parts A–L)</strong>, <strong>84 functional modules</strong>, <strong>44 database domains</strong>, <strong>63 computerized testing formats</strong>, <strong>32 granular user roles</strong>, and enforces TVETA and Kenya Data Protection Act (ODPC) safeguards.
             </p>
@@ -1216,7 +1216,7 @@ export default function MasterFeatureCataloguePortal() {
                     <span className="font-serif italic text-slate-800 text-xs">Eng. P. M. Ndung'u</span>
                   </div>
                   <p className="text-[11px] font-bold text-slate-900">Chairman, Board of Governors</p>
-                  <p className="text-[10px] text-slate-500">HIGHTECH COLLEGE</p>
+                  <p className="text-[10px] text-slate-500">HI-TECH College</p>
                 </div>
 
                 <div className="border border-slate-300 p-3 rounded bg-white">
@@ -1224,7 +1224,7 @@ export default function MasterFeatureCataloguePortal() {
                     <span className="font-serif italic text-slate-800 text-xs">Dr. E. K. Chemweno</span>
                   </div>
                   <p className="text-[11px] font-bold text-slate-900">College Principal / CEO</p>
-                  <p className="text-[10px] text-slate-500">HIGHTECH COLLEGE</p>
+                  <p className="text-[10px] text-slate-500">HI-TECH College</p>
                 </div>
 
                 <div className="border border-slate-300 p-3 rounded bg-white">
@@ -1245,7 +1245,7 @@ export default function MasterFeatureCataloguePortal() {
               </div>
 
               <div className="text-center text-[10px] text-slate-500 pt-4">
-                © {new Date().getFullYear()} HIGHTECH COLLEGE. All Rights Reserved. Regulated under TVET Act No. 29 of 2013, Republic of Kenya.
+                © {new Date().getFullYear()} HI-TECH College. All Rights Reserved. Regulated under TVET Act No. 29 of 2013, Republic of Kenya.
               </div>
             </div>
           </div>

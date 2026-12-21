@@ -1,20 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Bell,
-  ChevronRight,
-  LogOut,
-  Menu,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
-  Sun,
-  X,
-} from 'lucide-react';
+import { Bell, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { PortalNavGroup, filterNavByPermissions } from '../config/portal-ui-navigation';
-import { FestiveLogo } from '../modules/college-events';
-import { PortalMobileBottomNav } from './portal/PortalMobileBottomNav';
-import { PWAInstallButton } from './pwa/PWAInstallButton';
 
 export interface PortalShellProps {
   brandTitle?: string;
@@ -36,7 +22,7 @@ export interface PortalShellProps {
 }
 
 export function PortalShell({
-  brandTitle = 'HIGHTECH COLLEGE',
+  brandTitle = 'HI-TECH COLLEGE',
   brandSubtitle = 'Academic Portal',
   navGroups,
   activePath,
@@ -58,37 +44,9 @@ export function PortalShell({
 
   const visibleGroups = filterNavByPermissions(navGroups, permissions);
 
-  const activeBreadcrumb = (() => {
-    for (const group of visibleGroups) {
-      const matched = group.items.find(
-        (item) => activePath === item.path || activePath.startsWith(`${item.path}/`)
-      );
-      if (matched) {
-        return { groupLabel: group.label, itemLabel: matched.label };
-      }
-    }
-    return null;
-  })();
-
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [activePath]);
-
-  useEffect(() => {
-    if (!mobileMenuOpen || typeof window === 'undefined') return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileMenuOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [mobileMenuOpen]);
-
-  const flatNavItems = visibleGroups.flatMap((group) => group.items);
 
   const initials =
     userName
@@ -100,10 +58,6 @@ export function PortalShell({
 
   return (
     <div className={`portal-shell ${sidebarCollapsed ? 'portal-shell--collapsed' : ''}`}>
-      <a href="#portal-shell-main" className="ht-skip-link">
-        Skip to main content
-      </a>
-
       {mobileMenuOpen && (
         <button
           type="button"
@@ -118,9 +72,11 @@ export function PortalShell({
         aria-label="Primary navigation"
       >
         <div className="portal-sidebar__brand">
-          <FestiveLogo variant="sidebar" size="sm" compact={sidebarCollapsed} />
+          <span className="portal-sidebar__brand-mark" aria-hidden="true">
+            HT
+          </span>
           {!sidebarCollapsed && (
-            <div className="portal-sidebar__brand-text min-w-0 flex-1">
+            <div className="min-w-0 flex-1">
               <div className="portal-sidebar__brand-title truncate">{brandTitle}</div>
               <div className="portal-sidebar__brand-subtitle truncate">{brandSubtitle}</div>
             </div>
@@ -158,9 +114,7 @@ export function PortalShell({
                         className={`portal-sidebar__item ${isActive ? 'is-active' : ''}`}
                       >
                         <Icon size={18} aria-hidden />
-                        {!sidebarCollapsed && (
-                          <span className="portal-sidebar__label truncate">{item.label}</span>
-                        )}
+                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                         {!sidebarCollapsed && item.badge !== undefined && (
                           <span className="portal-sidebar__badge">{item.badge}</span>
                         )}
@@ -173,17 +127,15 @@ export function PortalShell({
           ))}
         </nav>
 
-        <div className="portal-sidebar__footer space-y-1.5">
-          <PWAInstallButton variant="sidebar" compact={sidebarCollapsed} />
+        <div className="portal-sidebar__footer">
           <button
             type="button"
             onClick={onSignOut}
             className="portal-sidebar__item"
-            title="Sign out"
-            aria-label="Sign out"
+            title={sidebarCollapsed ? 'Sign out' : undefined}
           >
             <LogOut size={18} aria-hidden />
-            {!sidebarCollapsed && <span className="portal-sidebar__label">Sign out</span>}
+            {!sidebarCollapsed && <span>Sign out</span>}
           </button>
         </div>
       </aside>
@@ -194,36 +146,25 @@ export function PortalShell({
             <button
               type="button"
               className="portal-icon-btn lg:hidden"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-expanded={mobileMenuOpen}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
             >
-              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+              <Menu size={18} />
             </button>
             <button
               type="button"
-              className="portal-icon-btn hidden lg:inline-flex shrink-0"
+              className="portal-icon-btn hidden lg:inline-flex"
               onClick={() => setSidebarCollapsed((c) => !c)}
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+              <Menu size={18} />
             </button>
-
-            {activeBreadcrumb && (
-              <div className="portal-topbar__crumb hidden md:inline-flex min-w-0">
-                <span className="truncate max-w-[140px]">{activeBreadcrumb.groupLabel}</span>
-                <ChevronRight size={13} className="shrink-0 opacity-60" aria-hidden="true" />
-                <span className="portal-topbar__crumb-current truncate max-w-[190px]">
-                  {activeBreadcrumb.itemLabel}
-                </span>
-              </div>
-            )}
 
             <button
               type="button"
               onClick={onSearch}
               disabled={!onSearch}
-              className="portal-topbar__search-trigger hidden sm:inline-flex whitespace-nowrap shrink-0"
+              className="portal-topbar__search-trigger hidden sm:inline-flex"
               aria-label="Quick search"
             >
               <Search size={15} aria-hidden="true" />
@@ -255,7 +196,7 @@ export function PortalShell({
             >
               <Bell size={18} />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-md bg-[#b82933] px-1 text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-md bg-[#b91c1c] px-1 text-[10px] font-bold text-white tabular-nums">
                   {unreadCount}
                 </span>
               )}
@@ -279,23 +220,8 @@ export function PortalShell({
           </div>
         </header>
 
-        <main id="portal-shell-main" tabIndex={-1} className="portal-content outline-none">
-          {children}
-        </main>
+        <main className="portal-content">{children}</main>
       </div>
-
-      <PortalMobileBottomNav
-        ariaLabel="Mobile portal navigation"
-        items={flatNavItems.slice(0, 4).map((item) => ({
-          id: item.id,
-          label: item.label,
-          icon: item.icon,
-          active: activePath === item.path || activePath.startsWith(`${item.path}/`),
-          onSelect: () => onNavigate(item.path),
-        }))}
-        onOpenMore={flatNavItems.length > 0 ? () => setMobileMenuOpen(true) : undefined}
-        moreOpen={mobileMenuOpen}
-      />
     </div>
   );
 }

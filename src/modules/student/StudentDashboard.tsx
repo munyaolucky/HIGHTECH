@@ -22,7 +22,6 @@ import {
   HeartHandshake,
   Home,
   Laptop,
-  LayoutGrid,
   LogOut,
   MapPin,
   Menu,
@@ -36,6 +35,7 @@ import {
   Settings,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Star,
   Sun,
   UploadCloud,
@@ -74,13 +74,6 @@ import CollegeConnectPortal from '../communications/CollegeConnectPortal';
 import SecureExamPage from './exams/secure/SecureExamPage';
 import { startServerSecureExamSession } from './exams/secure/secureExamData';
 import type { ExamSession } from './exams/secure/examTypes';
-import {
-  DailyMotivation,
-  EventBanner,
-  EventCountdown,
-  EventNotification,
-  FestiveLogo,
-} from '../college-events';
 
 interface StudentTaskSummaryItem {
   id: string;
@@ -175,49 +168,49 @@ function StudentTaskSummary() {
   );
 
   return (
-    <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-5 space-y-3">
+    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[var(--ht-text)]">
-          <ClipboardList size={17} className="text-[var(--ht-accent-text)]" />
-          <h3 className="font-display text-sm font-semibold">My Assigned Academic Tasks</h3>
+        <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+          <ClipboardList size={18} className="text-[#1769AA] dark:text-blue-400" />
+          <h3 className="text-sm font-semibold">My Assigned Academic Tasks</h3>
         </div>
-        <span className="text-xs font-mono font-medium tabular-nums text-[var(--ht-text-muted)]">
+        <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-mono font-semibold tabular-nums text-[#102D50] dark:text-slate-200">
           {openTasks.length} open
         </span>
       </div>
 
       {notice && (
-        <p className="rounded-lg border border-[var(--ht-border)] bg-[var(--ht-accent-soft)] px-3 py-2 text-xs text-[var(--ht-text)]">
+        <p className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 px-3 py-2 text-xs text-[#102D50] dark:text-blue-200">
           {notice}
         </p>
       )}
 
       {loading ? (
-        <p className="text-xs text-[var(--ht-text-muted)]">Loading assigned tasks...</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Loading assigned tasks...</p>
       ) : openTasks.length === 0 ? (
-        <p className="text-xs text-[var(--ht-text-muted)]">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           No pending follow-up tasks assigned right now.
         </p>
       ) : (
-        <div className="divide-y divide-[var(--ht-border)]">
+        <div className="divide-y divide-slate-200/70 dark:divide-slate-800">
           {openTasks.slice(0, 5).map((task) => (
             <div key={task.id} className="py-3 first:pt-0 last:pb-0 space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                 <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-xs font-semibold text-[var(--ht-text)]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-white">
                       {task.title}
                     </p>
                     {task.sourceReferralId && (
-                      <span className="text-[11px] font-medium text-[var(--ht-accent-text)]">
-                        · Academic Follow-Up
+                      <span className="rounded-md border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-indigo-700 dark:text-indigo-300">
+                        Academic Follow-Up
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-[var(--ht-text-muted)]">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
                     {task.description}
                   </p>
-                  <p className="text-[11px] font-mono tabular-nums text-[var(--ht-text-subtle)]">
+                  <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                     Status: {task.status.replaceAll('_', ' ')}
                     {task.dueAt ? ` · Due ${task.dueAt.slice(0, 10)}` : ''}
                     {task.completionEvidence && task.completionEvidence.length > 0
@@ -225,7 +218,7 @@ function StudentTaskSummary() {
                       : ''}
                   </p>
                   {task.reviewComment && (
-                    <p className="text-[11px] text-[var(--ht-warning)]">
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300">
                       Feedback: {task.reviewComment}
                     </p>
                   )}
@@ -235,7 +228,7 @@ function StudentTaskSummary() {
                     <button
                       type="button"
                       onClick={() => void updateStatus(task.id, 'IN_PROGRESS')}
-                      className="rounded-lg border border-[var(--ht-border)] px-2.5 py-1 text-xs font-semibold text-[var(--ht-accent-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors whitespace-nowrap shrink-0"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
                     >
                       Start
                     </button>
@@ -244,7 +237,7 @@ function StudentTaskSummary() {
                     <button
                       type="button"
                       onClick={() => void updateStatus(task.id, 'SUBMITTED')}
-                      className="rounded-lg bg-[var(--ht-accent)] px-2.5 py-1 text-xs font-semibold text-[var(--ht-accent-foreground)] hover:bg-[var(--ht-accent-hover)] transition-colors whitespace-nowrap shrink-0"
+                      className="rounded-lg bg-[#1769AA] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#12568E] whitespace-nowrap shrink-0"
                     >
                       Submit
                     </button>
@@ -256,7 +249,7 @@ function StudentTaskSummary() {
                       setDocIdInput('');
                       setNoteInput('');
                     }}
-                    className="rounded-lg border border-[var(--ht-border)] px-2.5 py-1 text-xs font-semibold text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors whitespace-nowrap shrink-0"
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
                   >
                     Evidence / Note
                   </button>
@@ -387,9 +380,6 @@ const SEARCH_DIRECTORY: { label: string; keywords: string; section: StudentPorta
   { label: 'Appeals & Remarking Requests', keywords: 'appeal remarking grade correction attendance missed exam fee waiver', section: 'exams-appeals' },
   { label: 'Certificates & Academic Progress', keywords: 'certificates progress credits gpa standing cdacc knec', section: 'exams-progress' },
   { label: 'Certification Hub, Exam Credits & QR Certificates', keywords: 'certification hub icdl modules exam credits wallet ledger qr certificates', section: 'certification-hub' },
-  { label: 'Graduation Hub, Eligibility & Clearance', keywords: 'graduation convocation ceremony countdown rsvp gown clearance eligibility', section: 'graduation' },
-  { label: 'My Digital Certificates & Downloads', keywords: 'digital certificates diploma award pdf qr verify correction', section: 'certificates' },
-  { label: 'My Academic Transcripts (Interim & Final)', keywords: 'academic transcript gpa official statement interim final pdf', section: 'transcripts' },
   { label: 'Fees & Payments Overview', keywords: 'fees overview balance progress instalment', section: 'fees-overview' },
   { label: 'Fee Statement & Ledger Export', keywords: 'fee statement charges credits balance csv', section: 'fees-statement' },
   { label: 'Pay Fees (M-Pesa STK & Bank Deposit)', keywords: 'pay fees mpesa stk push paybill bank deposit', section: 'fees-pay' },
@@ -545,17 +535,8 @@ export default function StudentDashboard({
     if (category === 'SECURITY') {
       return 'settings';
     }
-    if (t.includes('graduation') || t.includes('convocation') || category === 'GRADUATION') {
-      return 'graduation';
-    }
-    if (t.includes('transcript')) {
-      return 'transcripts';
-    }
-    if (t.includes('event') || t.includes('ticket')) {
+    if (t.includes('event') || t.includes('ticket') || t.includes('certificate')) {
       return 'events';
-    }
-    if (t.includes('certificate')) {
-      return 'certificates';
     }
     if (t.includes('exam') || t.includes('cat') || t.includes('practical')) {
       return 'examinations';
@@ -710,15 +691,15 @@ export default function StudentDashboard({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] font-sans flex flex-col transition-colors">
+    <div className="min-h-screen bg-[#F6F8FB] dark:bg-[#0B1322] text-[#102D50] dark:text-slate-100 font-sans flex flex-col transition-colors">
       {/* TOP PORTAL HEADER */}
-      <header aria-label="Student primary top navigation" className="sticky top-0 z-40 h-15 px-4 sm:px-6 bg-[var(--ht-topbar-bg)] backdrop-blur-md border-b border-[var(--ht-border)] flex items-center justify-between gap-4 transition-colors">
+      <header aria-label="Student primary top navigation" className="sticky top-0 z-40 h-16 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between gap-4 transition-colors">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             aria-label="Toggle student menu"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="lg:hidden p-2 rounded-lg text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors shrink-0"
+            className="lg:hidden p-2 rounded-lg text-[#102D50] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -726,29 +707,31 @@ export default function StudentDashboard({
           <button
             type="button"
             onClick={() => navigate('dashboard')}
-            className="flex items-center gap-2.5 text-left min-w-0"
+            className="flex items-center gap-2.5 text-left"
           >
-            <FestiveLogo variant="sidebar" size="sm" />
+            <div className="w-9 h-9 rounded-lg bg-[#102D50] text-[#F5EBDD] border-b-2 border-[#B83232] flex items-center justify-center shrink-0 font-extrabold text-sm">
+              H
+            </div>
             <div className="min-w-0">
-              <span className="font-display block text-sm sm:text-[15px] font-bold text-[var(--ht-text)] tracking-tight truncate">
-                HIGHTECH COLLEGE
-              </span>
-              <p className="text-[11px] font-medium text-[var(--ht-text-muted)] hidden sm:block">
+              <h1 className="text-sm sm:text-base font-bold text-[#102D50] dark:text-white tracking-tight truncate">
+                HI-TECH COLLEGE
+              </h1>
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block">
                 Student Portal
               </p>
             </div>
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3">
           {/* MOBILE COMPANION LAUNCHER */}
           <button
             type="button"
             onClick={() => openMobileCompanion('today')}
-            className={`hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            className={`hidden sm:inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activePage === 'mobile-companion'
-                ? 'bg-[#0c2340] dark:bg-[var(--ht-accent)] text-white border-transparent'
-                : 'border-[var(--ht-border)] bg-[var(--ht-surface-muted)] text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)]'
+                ? 'bg-[#102D50] text-white border-[#102D50] dark:bg-[#1769AA] dark:border-[#1769AA]'
+                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#102D50] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             <Smartphone size={14} />
@@ -765,15 +748,15 @@ export default function StudentDashboard({
               setNotificationOpen(false);
               setProfileOpen(false);
             }}
-            className="md:hidden min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors shrink-0"
+            className="md:hidden min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-[#102D50] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
           >
             {mobileSearchOpen ? <X size={18} /> : <Search size={18} />}
           </button>
 
           {/* LIVE PORTAL SEARCH (DESKTOP & TABLET) */}
           <div className="relative hidden md:block">
-            <div className="w-60 lg:w-68 h-9 px-3 bg-[var(--ht-surface-muted)] border border-[var(--ht-border)] rounded-lg flex items-center gap-2 text-[var(--ht-text-subtle)] focus-within:bg-[var(--ht-surface)] focus-within:border-[var(--ht-accent)] focus-within:ring-2 focus-within:ring-[var(--ht-accent)]/20 transition-colors">
-              <Search size={14} className="shrink-0" aria-hidden="true" />
+            <div className="w-64 lg:w-72 h-10 px-3 bg-[#F4F7FB] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center gap-2 text-slate-600 dark:text-slate-300 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/25">
+              <Search size={15} className="shrink-0" aria-hidden="true" />
               <input
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
@@ -785,14 +768,14 @@ export default function StudentDashboard({
                 }}
                 placeholder="Search anything..."
                 aria-label="Search student portal"
-                className="w-full bg-transparent text-xs text-[var(--ht-text)] placeholder:text-[var(--ht-text-subtle)] focus:outline-none"
+                className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
               />
               {searchValue && (
                 <button
                   type="button"
                   onClick={() => setSearchValue('')}
                   aria-label="Clear search query"
-                  className="text-[var(--ht-text-subtle)] hover:text-[var(--ht-text)]"
+                  className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
                 >
                   <X size={14} />
                 </button>
@@ -800,21 +783,21 @@ export default function StudentDashboard({
             </div>
 
             {searchMatches.length > 0 && (
-              <div className="absolute top-11 right-0 w-80 bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl shadow-[var(--ht-shadow-md)] p-1.5 z-50">
+              <div className="absolute top-11 right-0 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-lg p-1.5 z-50">
                 {searchMatches.map((item) => (
                   <button
                     key={item.key}
                     type="button"
                     onClick={() => navigate(item.section)}
-                    className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--ht-text)] hover:bg-[var(--ht-accent-soft)] hover:text-[var(--ht-accent-text)] rounded-lg flex items-center justify-between gap-2 transition-colors"
+                    className="w-full text-left px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-[#eef4fd] dark:hover:bg-slate-800 hover:text-[#102D50] dark:hover:text-white rounded-xl flex items-center justify-between gap-2"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{item.label}</span>
-                      <span className="block text-[10px] font-mono text-[var(--ht-text-muted)]">
+                      <span className="block text-[10px] font-mono text-slate-600 dark:text-slate-300">
                         {item.category}
                       </span>
                     </span>
-                    <ArrowRight size={13} className="text-[var(--ht-text-subtle)] shrink-0" aria-hidden="true" />
+                    <ArrowRight size={13} className="text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -825,10 +808,10 @@ export default function StudentDashboard({
           <button
             type="button"
             onClick={() => ctx?.openSwitcher?.()}
-            className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[var(--ht-surface-muted)] hover:bg-[var(--ht-surface-subtle)] text-[var(--ht-text)] text-xs font-semibold border border-[var(--ht-border)] transition-colors whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-slate-700 text-[#092c60] dark:text-blue-200 text-xs font-bold border border-blue-200 dark:border-slate-700 transition"
             title="Browse all 20 institutional portals"
           >
-            <LayoutGrid size={14} className="text-[var(--ht-accent-text)] shrink-0" aria-hidden="true" />
+            <Sparkles size={14} className="text-amber-500" />
             <span>Campus Portals</span>
           </button>
 
@@ -838,9 +821,9 @@ export default function StudentDashboard({
             aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             onClick={toggleTheme}
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors shrink-0"
+            className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-[#102D50] dark:text-[#E8B44A] hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
           >
-            {isDark ? <Sun size={17} /> : <Moon size={17} />}
+            {isDark ? <Sun size={18} /> : <Moon size={18} />}
           </button>
 
           {/* NOTIFICATIONS DROPDOWN */}
@@ -854,22 +837,22 @@ export default function StudentDashboard({
                 setNotificationOpen(!notificationOpen);
                 setProfileOpen(false);
               }}
-              className="relative w-9 h-9 rounded-lg flex items-center justify-center text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors shrink-0"
+              className="relative w-10 h-10 rounded-xl flex items-center justify-center text-[#102D50] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <Bell size={18} />
+              <Bell size={20} />
               {unreadNotifications.length > 0 && (
-                <span className="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 rounded-md bg-[#b82933] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                   {unreadNotifications.length}
                 </span>
               )}
             </button>
 
             {notificationOpen && (
-              <div className="absolute right-0 top-11 w-80 bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl shadow-[var(--ht-shadow-md)] p-3 z-50 space-y-2">
-                <div className="flex items-center justify-between pb-2 border-b border-[var(--ht-border)]">
+              <div className="absolute right-0 top-12 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl p-3 z-50 space-y-2">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                   <div>
-                    <strong className="text-xs text-[var(--ht-text)] block">Notifications</strong>
-                    <span className="text-[11px] text-[var(--ht-text-muted)] tabular-nums">
+                    <strong className="text-xs text-slate-900 dark:text-white block">Notifications</strong>
+                    <span className="text-[11px] text-slate-600 dark:text-slate-300">
                       {unreadNotifications.length} unread
                     </span>
                   </div>
@@ -879,13 +862,13 @@ export default function StudentDashboard({
                       engagementService.markAllRead();
                       refresh();
                     }}
-                    className="text-[11px] font-semibold text-[var(--ht-accent-text)] hover:underline"
+                    className="text-[11px] font-semibold text-[#1769AA] dark:text-blue-400 hover:underline"
                   >
                     Mark all read
                   </button>
                 </div>
 
-                <div className="divide-y divide-[var(--ht-border)] max-h-60 scrollview-y pr-1">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 scrollview-y pr-1">
                   {engState.notifications.map((item) => (
                     <button
                       key={item.id}
@@ -895,12 +878,12 @@ export default function StudentDashboard({
                         refresh();
                         navigate(resolveNotificationSection(item.category, item.title));
                       }}
-                      className="w-full text-left py-2.5 px-1.5 hover:bg-[var(--ht-surface-muted)] rounded-lg text-xs space-y-0.5 transition-colors"
+                      className="w-full text-left py-2.5 px-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg text-xs space-y-0.5"
                     >
-                      <strong className={`block ${item.read ? 'text-[var(--ht-text-muted)]' : 'text-[var(--ht-text)]'}`}>
+                      <strong className={`block ${item.read ? 'text-slate-600 dark:text-slate-300' : 'text-slate-900 dark:text-white'}`}>
                         {item.title}
                       </strong>
-                      <p className="text-[11px] text-[var(--ht-text-muted)] line-clamp-2">{item.message}</p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">{item.message}</p>
                     </button>
                   ))}
                 </div>
@@ -918,63 +901,63 @@ export default function StudentDashboard({
                 setProfileOpen(!profileOpen);
                 setNotificationOpen(false);
               }}
-              className="flex items-center gap-2.5 ml-0.5 p-1 rounded-lg hover:bg-[var(--ht-surface-subtle)] text-left transition-colors"
+              className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-left"
             >
               <img
                 src={studentAvatarUrl}
                 alt={profile.fullName}
                 referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-lg object-cover border border-[var(--ht-border)] bg-[var(--ht-surface-subtle)] shrink-0"
+                className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
               />
-              <div className="hidden sm:block leading-tight">
-                <strong className="text-xs font-semibold text-[var(--ht-text)] block truncate max-w-[140px]">
+              <div className="hidden sm:block">
+                <strong className="text-xs font-bold text-slate-900 dark:text-white block leading-tight">
                   {profile.fullName}
                 </strong>
-                <span className="text-[10px] font-mono text-[var(--ht-text-muted)] block truncate max-w-[140px]">
+                <span className="text-[10px] font-mono text-slate-600 dark:text-slate-300">
                   {profile.registrationNumber}
                 </span>
               </div>
-              <ChevronDown size={14} className="text-[var(--ht-text-subtle)] hidden sm:block" aria-hidden="true" />
+              <ChevronDown size={15} className="text-slate-600 dark:text-slate-300 hidden sm:block" aria-hidden="true" />
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-11 w-56 bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl shadow-[var(--ht-shadow-md)] p-1.5 z-50 text-xs">
+              <div className="absolute right-0 top-12 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl p-1.5 z-50 text-xs">
                 <button
                   type="button"
                   onClick={() => navigate('profile')}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-[var(--ht-surface-muted)] flex items-center gap-2 text-[var(--ht-text)] font-medium transition-colors"
+                  className="w-full px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-800 dark:text-slate-100 font-medium"
                 >
                   <User size={15} /> My Profile
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('student-id')}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-[var(--ht-surface-muted)] flex items-center gap-2 text-[var(--ht-text)] font-medium transition-colors"
+                  className="w-full px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-800 dark:text-slate-100 font-medium"
                 >
                   <UserRound size={15} /> Digital ID Card
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('appeals')}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-[var(--ht-surface-muted)] flex items-center gap-2 text-[var(--ht-text)] font-medium transition-colors"
+                  className="w-full px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-800 dark:text-slate-100 font-medium"
                 >
                   <Scale size={15} /> Academic Appeals
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('settings')}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-[var(--ht-surface-muted)] flex items-center gap-2 text-[var(--ht-text)] font-medium transition-colors"
+                  className="w-full px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-800 dark:text-slate-100 font-medium"
                 >
                   <Settings size={15} /> Account Settings
                 </button>
-                <div className="my-1 border-t border-[var(--ht-border)]" />
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                 <button
                   type="button"
                   onClick={() => {
                     setProfileOpen(false);
                     setActiveModal('logout');
                   }}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-[var(--ht-danger-soft)] flex items-center gap-2 text-[var(--ht-danger)] font-semibold transition-colors"
+                  className="w-full px-3 py-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/50 flex items-center gap-2 text-red-700 dark:text-red-400 font-semibold"
                 >
                   <LogOut size={15} /> Log Out
                 </button>
@@ -986,8 +969,8 @@ export default function StudentDashboard({
 
       {/* EXPANDABLE MOBILE GLOBAL SEARCH BAR */}
       {mobileSearchOpen && (
-        <div className="md:hidden px-4 py-3 bg-[var(--ht-surface)] border-b border-[var(--ht-border)] z-30 space-y-2">
-          <div className="h-10 px-3 bg-[var(--ht-surface-muted)] border border-[var(--ht-border)] rounded-lg flex items-center gap-2 text-[var(--ht-text-subtle)] focus-within:border-[var(--ht-accent)] focus-within:ring-2 focus-within:ring-[var(--ht-accent)]/20">
+        <div className="md:hidden px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 z-30 space-y-2">
+          <div className="h-10 px-3 bg-[#F4F7FB] dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl flex items-center gap-2 text-slate-600 dark:text-slate-300 focus-within:border-[#1769AA] focus-within:ring-2 focus-within:ring-[#1769AA]/25">
             <Search size={15} className="shrink-0" aria-hidden="true" />
             <input
               value={searchValue}
@@ -1004,35 +987,35 @@ export default function StudentDashboard({
               autoFocus
               placeholder="Search anything..."
               aria-label="Search student portal on mobile"
-              className="w-full bg-transparent text-xs text-[var(--ht-text)] placeholder:text-[var(--ht-text-subtle)] focus:outline-none"
+              className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
             />
             {searchValue && (
               <button
                 type="button"
                 onClick={() => setSearchValue('')}
                 aria-label="Clear mobile search"
-                className="text-[var(--ht-text-subtle)] hover:text-[var(--ht-text)]"
+                className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
               >
                 <X size={14} />
               </button>
             )}
           </div>
           {searchMatches.length > 0 && (
-            <div className="bg-[var(--ht-surface-muted)] border border-[var(--ht-border)] rounded-xl p-1">
+            <div className="bg-[#F4F7FB] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-1">
               {searchMatches.map((item) => (
                 <button
                   key={item.key}
                   type="button"
                   onClick={() => navigate(item.section)}
-                  className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--ht-text)] hover:bg-[var(--ht-surface)] rounded-lg flex items-center justify-between gap-2"
+                  className="w-full text-left px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-700 rounded-lg flex items-center justify-between gap-2"
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{item.label}</span>
-                    <span className="block text-[10px] font-mono text-[var(--ht-text-muted)]">
+                    <span className="block text-[10px] font-mono text-slate-600 dark:text-slate-300">
                       {item.category}
                     </span>
                   </span>
-                  <ArrowRight size={13} className="text-[var(--ht-text-subtle)] shrink-0" aria-hidden="true" />
+                  <ArrowRight size={13} className="text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -1101,55 +1084,50 @@ export default function StudentDashboard({
               )
             ) : (
               <>
-                <EventBanner surface="student" onOpenCalendar={() => navigate('calendar')} />
-
                 {/* CAMPUS HERO BANNER */}
-                <section className="portal-panel relative min-h-[248px] rounded-2xl overflow-hidden text-white flex items-center bg-[#0c2340] border border-white/10">
+                <section className="portal-panel relative min-h-[250px] rounded-2xl overflow-hidden text-white flex items-center bg-[#0a3671]">
                   <img
                     src={campusHeroUrl}
-                    alt="HIGHTECH COLLEGE Nairobi Main Campus"
+                    alt="HI-TECH College Nairobi Main Campus"
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#0c2340]/95 via-[#0c2340]/82 to-[#0c2340]/28" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#052352]/95 via-[#052a5b]/85 to-[#052a5b]/25" />
 
                   <div className="relative z-10 p-6 sm:p-10 max-w-xl space-y-3">
-                    <p className="text-xs font-medium font-mono text-[#e5ba63]">
+                    <span className="text-[11px] font-extrabold tracking-widest text-[#fbc52e]">
                       {profile.registrationNumber} · {profile.programme}
-                    </p>
-                    <h1 className="font-display text-2xl sm:text-4xl font-bold leading-tight tracking-tight text-balance">
+                    </span>
+                    <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
                       Welcome back, {profile.fullName.split(' ')[0]}
-                    </h1>
-                    <p className="text-sm sm:text-[15px] text-slate-200 leading-relaxed">
+                    </h2>
+                    <p className="text-sm sm:text-base text-blue-100 font-medium">
                       {profile.campus} · {profile.academicYear} {profile.semester} —{' '}
-                      <span className="tabular-nums">{pendingAssignments.length}</span> pending assignment(s) · Nominal Roll:{' '}
+                      {pendingAssignments.length} pending assignment(s) · Nominal Roll:{' '}
                       {state.semesterReported ? 'Reported' : 'Action Required'}
                     </p>
-                    <div className="pt-1 flex flex-wrap gap-2.5">
+                    <div className="pt-1 flex flex-wrap gap-3">
                       <button
                         type="button"
                         onClick={() => navigate('programme')}
-                        className="px-4 py-2.5 bg-white hover:bg-slate-100 text-[#0c2340] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                        className="px-5 py-2.5 bg-[#ffc400] hover:bg-[#ffda54] text-[#092b5d] text-xs font-extrabold rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                       >
-                        Explore Your Programme <ArrowRight size={15} />
+                        Explore Your Programme <ArrowRight size={16} />
                       </button>
                       <button
                         type="button"
                         onClick={() => navigate('finance')}
-                        className="px-4 py-2.5 bg-white/12 hover:bg-white/20 text-white text-xs font-semibold rounded-lg border border-white/25 whitespace-nowrap shrink-0 transition-colors tabular-nums"
+                        className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-lg border border-white/25 whitespace-nowrap shrink-0 transition-colors"
                       >
                         Balance: KES {fin.balance.toLocaleString()}
                       </button>
                     </div>
                   </div>
 
-                  <div className="hidden sm:flex items-center gap-1.5 absolute right-6 bottom-5 z-10 text-xs font-medium text-slate-200">
-                    <ShieldCheck size={14} className="text-[#e5ba63]" aria-hidden="true" />
-                    <span>Student Portal · {profile.status}</span>
+                  <div className="hidden sm:flex items-center gap-1.5 absolute right-6 bottom-4 z-10 text-xs font-bold text-blue-100">
+                    <ShieldCheck size={15} /> Student Portal · {profile.status}
                   </div>
                 </section>
-
-                <DailyMotivation />
 
                 {/* MOBILE-FIRST COMPANION TRACKER RINGS & QUICK HUB (<1024px) */}
                 <section aria-label="Mobile companion summary" className="lg:hidden space-y-3">
@@ -1157,7 +1135,7 @@ export default function StudentDashboard({
                     <button
                       type="button"
                       onClick={() => openMobileCompanion('today')}
-                      className="portal-card min-h-[82px] bg-[var(--ht-surface)] border border-[var(--ht-border)] hover:border-[var(--ht-border-strong)] rounded-xl p-3.5 flex items-center gap-3 text-left transition-colors"
+                      className="portal-card min-h-[82px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#1769AA]/60 rounded-2xl p-3.5 flex items-center gap-3 text-left shadow-2xs"
                     >
                       <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 36 36" className="w-12 h-12 -rotate-90" aria-hidden="true">
@@ -1175,13 +1153,13 @@ export default function StudentDashboard({
                             className="stroke-emerald-600 dark:stroke-emerald-400"
                           />
                         </svg>
-                        <span className="absolute text-[11px] font-bold font-mono tabular-nums text-[var(--ht-text)]">
+                        <span className="absolute text-[11px] font-extrabold font-mono text-slate-900 dark:text-white">
                           {profile.attendanceRate}%
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <span className="text-[11px] font-medium text-[var(--ht-text-muted)] block">Attendance</span>
-                        <strong className="text-xs font-semibold text-[var(--ht-text)] block truncate">
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">Attendance</span>
+                        <strong className="text-xs font-extrabold text-[#102D50] dark:text-white block truncate">
                           {profile.attendanceRate >= 75 ? 'Exam Cleared' : 'Action Needed'}
                         </strong>
                       </div>
@@ -1190,7 +1168,7 @@ export default function StudentDashboard({
                     <button
                       type="button"
                       onClick={() => openMobileCompanion('alerts-pay')}
-                      className="portal-card min-h-[82px] bg-[var(--ht-surface)] border border-[var(--ht-border)] hover:border-[var(--ht-border-strong)] rounded-xl p-3.5 flex items-center gap-3 text-left transition-colors"
+                      className="portal-card min-h-[82px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#1769AA]/60 rounded-2xl p-3.5 flex items-center gap-3 text-left shadow-2xs"
                     >
                       <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 36 36" className="w-12 h-12 -rotate-90" aria-hidden="true">
@@ -1205,16 +1183,16 @@ export default function StudentDashboard({
                             strokeDasharray="100"
                             strokeDashoffset={100 - Math.min(100, Math.round(fin.percentPaid))}
                             strokeLinecap="round"
-                            className="stroke-[#1463a6] dark:stroke-[#6cb8f6]"
+                            className="stroke-[#1769AA] dark:stroke-blue-400"
                           />
                         </svg>
-                        <span className="absolute text-[11px] font-bold font-mono tabular-nums text-[var(--ht-text)]">
+                        <span className="absolute text-[11px] font-extrabold font-mono text-slate-900 dark:text-white">
                           {fin.percentPaid}%
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <span className="text-[11px] font-medium text-[var(--ht-text-muted)] block">Fees Paid</span>
-                        <strong className="text-xs font-semibold text-[var(--ht-text)] block truncate tabular-nums">
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">Fees Paid</span>
+                        <strong className="text-xs font-extrabold text-[#102D50] dark:text-white block truncate">
                           KES {fin.balance.toLocaleString()}
                         </strong>
                       </div>
@@ -1224,10 +1202,10 @@ export default function StudentDashboard({
                   <button
                     type="button"
                     onClick={() => setMobileSheetOpen(true)}
-                    className="w-full min-h-[46px] px-4 py-2.5 bg-[#0c2340] dark:bg-[var(--ht-accent)] hover:bg-[#14335a] dark:hover:bg-[var(--ht-accent-hover)] text-white rounded-xl text-xs font-semibold flex items-center justify-between gap-3 transition-colors"
+                    className="w-full min-h-[48px] px-4 py-2.5 bg-[#102D50] hover:bg-[#1769AA] text-white rounded-2xl text-xs font-bold flex items-center justify-between gap-3 shadow-sm"
                   >
                     <span className="inline-flex items-center gap-2">
-                      <Smartphone size={16} className="text-[#e5ba63] dark:text-white" />
+                      <Smartphone size={16} className="text-[#E8B44A]" />
                       <span>Open Mobile Companion Hub (Learning, Docs, CBT, M-Pesa)</span>
                     </span>
                     <ArrowRight size={15} />
@@ -1322,22 +1300,20 @@ export default function StudentDashboard({
                   return (
                     <section
                       aria-label="Student readiness status"
-                      className={`bg-[var(--ht-surface)] border ${info.tone} rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs`}
+                      className={`bg-white dark:bg-slate-900 border ${info.tone} rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs`}
                     >
                       <div className="space-y-0.5">
-                        <p className="font-semibold text-[var(--ht-accent-text)]">
-                          Portal readiness · Onboarding:{' '}
-                          <span className="capitalize">{effectiveStage.toLowerCase()}</span> · Standing:{' '}
-                          <span className="capitalize">{String(profile.status).toLowerCase()}</span>
+                        <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
+                          PORTAL READINESS · ONBOARDING: {effectiveStage} · STANDING: {profile.status}
                         </p>
-                        <p className="text-[var(--ht-text-muted)]">{info.headline}</p>
+                        <p className="text-slate-700 dark:text-slate-200">{info.headline}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {info.ctaLabel && info.ctaSection && (
                           <button
                             type="button"
                             onClick={() => navigate(info.ctaSection!)}
-                            className="px-3.5 py-2 bg-[#0c2340] dark:bg-[var(--ht-accent)] hover:bg-[#14335a] dark:hover:bg-[var(--ht-accent-hover)] text-white font-semibold rounded-lg whitespace-nowrap transition-colors"
+                            className="px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-semibold rounded-xl whitespace-nowrap"
                           >
                             {info.ctaLabel}
                           </button>
@@ -1346,7 +1322,7 @@ export default function StudentDashboard({
                           <button
                             type="button"
                             onClick={() => navigate('course-registration')}
-                            className="px-3.5 py-2 bg-[#0c2340] dark:bg-[var(--ht-accent)] hover:bg-[#14335a] dark:hover:bg-[var(--ht-accent-hover)] text-white font-semibold rounded-lg whitespace-nowrap transition-colors"
+                            className="px-3.5 py-2 bg-[#102D50] hover:bg-[#1769AA] text-white font-semibold rounded-xl whitespace-nowrap"
                           >
                             Report &amp; Register Units
                           </button>
@@ -1357,7 +1333,7 @@ export default function StudentDashboard({
                             <button
                               type="button"
                               onClick={() => navigate('finance')}
-                              className="px-3.5 py-2 bg-[#15803d] hover:bg-[#166534] text-white font-semibold rounded-lg whitespace-nowrap transition-colors"
+                              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl whitespace-nowrap"
                             >
                               Settle via M-Pesa
                             </button>
@@ -1383,7 +1359,7 @@ export default function StudentDashboard({
                     snap
                     showArrows
                     hideScrollbar
-                    fadeColor={isDark ? 'from-[#09111f]' : 'from-[#f5f7fa]'}
+                    fadeColor={isDark ? 'from-[#0B1322]' : 'from-[#F6F8FB]'}
                     ariaLabel="Quick actions horizontal scrollview"
                   >
                     <div className="portal-card-stagger flex xl:grid xl:grid-cols-6 gap-3 pb-1">
@@ -1394,16 +1370,16 @@ export default function StudentDashboard({
                             key={action.page}
                             type="button"
                             onClick={() => navigate(action.page)}
-                            className="portal-card bg-[var(--ht-surface)] border border-[var(--ht-border)] hover:border-[var(--ht-border-strong)] scrollview-snap-item min-w-[205px] xl:min-w-0 rounded-xl p-3.5 min-h-[70px] flex items-center gap-3 text-left group transition-colors"
+                            className="portal-card bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#1769AA] dark:hover:border-blue-500 scrollview-snap-item min-w-[205px] xl:min-w-0 rounded-xl p-3.5 min-h-[70px] flex items-center gap-3 text-left group"
                           >
-                            <span className="w-9 h-9 rounded-lg bg-[var(--ht-accent-soft)] text-[var(--ht-accent-text)] flex items-center justify-center shrink-0 group-hover:bg-[var(--ht-accent)] group-hover:text-[var(--ht-accent-foreground)] transition-colors">
+                            <span className="w-9 h-9 rounded-lg bg-[#eef4fd] dark:bg-slate-800 text-[#1769AA] dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:bg-[#1769AA] group-hover:text-white transition-colors">
                               <Icon size={18} />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <strong className="block text-xs font-semibold text-[var(--ht-text)] leading-tight truncate">
+                              <strong className="block text-xs font-semibold text-[#102D50] dark:text-white leading-tight truncate">
                                 {action.title}
                               </strong>
-                              <span className="block text-[11px] text-[var(--ht-text-muted)] truncate mt-0.5">
+                              <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                                 {action.description}
                               </span>
                             </span>
@@ -1419,72 +1395,72 @@ export default function StudentDashboard({
                   {/* LEFT 2 COLUMNS */}
                   <div className="lg:col-span-2 space-y-6">
                     {/* ACADEMIC OVERVIEW (UNIFIED FLAT ARCHITECTURAL SURFACE) */}
-                    <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl overflow-hidden">
-                      <div className="px-5 py-4 border-b border-[var(--ht-border)] flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-[var(--ht-text)]">
-                          <BarChart3 size={17} className="text-[var(--ht-accent-text)]" />
-                          <h3 className="font-display text-sm font-semibold">Your Academic Overview</h3>
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl overflow-hidden">
+                      <div className="px-5 py-4 border-b border-slate-200/75 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+                          <BarChart3 size={18} className="text-[#1769AA] dark:text-blue-400" />
+                          <h3 className="text-sm font-semibold">Your Academic Overview</h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => navigate('exams-progress')}
-                          className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                          className="text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                         >
                           View Details <ArrowRight size={13} />
                         </button>
                       </div>
 
-                      <div className="px-5 py-3.5 border-b border-[var(--ht-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="px-5 py-3.5 border-b border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
                         <div>
-                          <span className="text-[var(--ht-text-muted)] block text-[11px]">
+                          <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
                             Current Programme
                           </span>
-                          <strong className="text-sm font-semibold text-[var(--ht-text)]">
+                          <strong className="text-sm font-semibold text-[#102D50] dark:text-white">
                             {profile.programme}
                           </strong>
                         </div>
-                        <div className="flex items-center gap-5 font-mono tabular-nums text-xs text-[var(--ht-text-muted)]">
+                        <div className="flex items-center gap-5 font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
                           <div>
-                            <span className="text-[11px] text-[var(--ht-text-muted)] block font-sans">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-sans">
                               Academic Year
                             </span>
-                            <strong className="text-[var(--ht-text)]">
+                            <strong className="text-[#102D50] dark:text-white">
                               {profile.academicYear}
                             </strong>
                           </div>
                           <div>
-                            <span className="text-[11px] text-[var(--ht-text-muted)] block font-sans">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-sans">
                               Current Term
                             </span>
-                            <strong className="text-[var(--ht-text)] font-sans">
+                            <strong className="text-[#102D50] dark:text-white font-sans">
                               {profile.semester}
                             </strong>
                           </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 divide-x divide-[var(--ht-border)]">
+                      <div className="grid grid-cols-3 divide-x divide-slate-200/80 dark:divide-slate-800">
                         <div className="p-4 sm:p-5">
-                          <span className="text-[11px] font-medium text-[var(--ht-text-muted)] block">
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
                             Registered Units
                           </span>
-                          <strong className="font-display text-2xl font-bold text-[var(--ht-text)] tabular-nums mt-1 block">
+                          <strong className="text-2xl font-bold text-[#102D50] dark:text-white font-mono tabular-nums mt-1 block">
                             {state.units.length}
                           </strong>
                         </div>
                         <div className="p-4 sm:p-5">
-                          <span className="text-[11px] font-medium text-[var(--ht-text-muted)] block">
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
                             Attendance Rate
                           </span>
-                          <strong className="font-display text-2xl font-bold text-[var(--ht-success)] tabular-nums mt-1 block">
+                          <strong className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1 block">
                             {profile.attendanceRate}%
                           </strong>
                         </div>
                         <div className="p-4 sm:p-5">
-                          <span className="text-[11px] font-medium text-[var(--ht-text-muted)] block">
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
                             Cumulative GPA
                           </span>
-                          <strong className="font-display text-2xl font-bold text-[var(--ht-accent-text)] tabular-nums mt-1 block">
+                          <strong className="text-2xl font-bold text-[#1769AA] dark:text-blue-400 font-mono tabular-nums mt-1 block">
                             {profile.gpa.toFixed(2)}
                           </strong>
                         </div>
@@ -1505,32 +1481,32 @@ export default function StudentDashboard({
 
                     {/* TODAY'S TIMETABLE & RECENT EXAM RESULTS */}
                     <div className="portal-card-stagger grid grid-cols-1 md:grid-cols-2 gap-5">
-                      <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-5 space-y-3">
+                      <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-5 space-y-3">
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 text-[var(--ht-text)]">
-                            <Clock size={17} className="text-[var(--ht-accent-text)]" />
-                            <h3 className="font-display text-sm font-semibold">Weekly Classes Snapshot</h3>
+                          <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+                            <Clock size={18} className="text-[#1769AA] dark:text-blue-400" />
+                            <h3 className="text-sm font-extrabold">Weekly Classes Snapshot</h3>
                           </div>
                           <button
                             type="button"
                             onClick={() => navigate('timetable')}
-                            className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline whitespace-nowrap"
+                            className="text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline"
                           >
                             Timetable
                           </button>
                         </div>
-                        <div className="divide-y divide-[var(--ht-border)] text-xs">
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                           {state.units.slice(0, 4).map((u) => (
                             <div key={u.code} className="py-2.5 flex items-center justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="font-mono font-semibold text-[var(--ht-accent-text)]">
+                                <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
                                   {u.day} · {u.time}
                                 </p>
-                                <strong className="text-[var(--ht-text)] font-medium block truncate">
+                                <strong className="text-slate-900 dark:text-slate-100 block truncate">
                                   {u.code} — {u.title}
                                 </strong>
                               </div>
-                              <span className="text-[11px] font-medium text-[var(--ht-text-muted)] shrink-0">
+                              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 shrink-0">
                                 {u.room}
                               </span>
                             </div>
@@ -1538,21 +1514,21 @@ export default function StudentDashboard({
                         </div>
                       </section>
 
-                      <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-5 space-y-3">
+                      <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-5 space-y-3">
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 text-[var(--ht-text)]">
-                            <FileCheck2 size={17} className="text-[var(--ht-accent-text)]" />
-                            <h3 className="font-display text-sm font-semibold">Recent Exam Results</h3>
+                          <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+                            <FileCheck2 size={18} className="text-[#1769AA] dark:text-blue-400" />
+                            <h3 className="text-sm font-extrabold">Recent Exam Results</h3>
                           </div>
                           <button
                             type="button"
                             onClick={() => navigate('results')}
-                            className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline whitespace-nowrap"
+                            className="text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline"
                           >
                             Full Transcript
                           </button>
                         </div>
-                        <div className="divide-y divide-[var(--ht-border)] text-xs">
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                           {state.units.slice(0, 4).map((u) => (
                             <div key={u.code} className="py-2.5 flex items-center justify-between gap-2">
                               <div className="min-w-0">
@@ -1578,41 +1554,41 @@ export default function StudentDashboard({
                     </div>
 
                     {/* UPCOMING EVENTS & PENDING ASSIGNMENTS */}
-                    <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-4 sm:p-5 space-y-3">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-[var(--ht-text)]">
-                          <CalendarDays size={18} className="text-[var(--ht-accent-text)]" />
-                          <h3 className="font-display text-sm font-semibold">Upcoming Deadlines &amp; Examinations</h3>
+                        <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+                          <CalendarDays size={20} className="text-[#1769AA] dark:text-blue-400" />
+                          <h3 className="text-sm font-extrabold">Upcoming Deadlines &amp; Examinations</h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => navigate('calendar')}
-                          className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                          className="text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                         >
-                          View Calendar <ArrowRight size={13} />
+                          View Calendar <ArrowRight size={14} />
                         </button>
                       </div>
 
-                      <div className="divide-y divide-[var(--ht-border)]">
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
                         {upcomingEvents.map((ev) => (
                           <button
                             key={ev.title}
                             type="button"
                             onClick={() => navigate(ev.actionSection)}
-                            className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--ht-surface-muted)] rounded-lg px-1.5 transition-colors"
+                            className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/60 rounded-xl px-1.5 transition-colors"
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-11 h-11 rounded-lg bg-[var(--ht-accent-soft)] text-[var(--ht-accent-text)] flex flex-col items-center justify-center shrink-0">
-                                <span className="text-[9px] font-bold">{ev.month}</span>
-                                <strong className="text-base font-bold leading-none font-mono tabular-nums">
+                              <div className="w-12 h-11 rounded-xl bg-[#e6f0ff] dark:bg-blue-950/70 text-[#102D50] dark:text-blue-300 flex flex-col items-center justify-center shrink-0">
+                                <span className="text-[9px] font-extrabold">{ev.month}</span>
+                                <strong className="text-base font-extrabold leading-none font-mono tabular-nums">
                                   {ev.day}
                                 </strong>
                               </div>
                               <div className="min-w-0">
-                                <strong className="text-xs font-semibold text-[var(--ht-text)] block truncate">
+                                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block truncate">
                                   {ev.title}
                                 </strong>
-                                <span className="text-[11px] text-[var(--ht-text-muted)] inline-flex items-center gap-3 mt-0.5">
+                                <span className="text-[11px] text-slate-600 dark:text-slate-300 inline-flex items-center gap-3 mt-0.5">
                                   <span className="inline-flex items-center gap-1">
                                     <Clock size={12} /> {ev.time}
                                   </span>
@@ -1622,23 +1598,23 @@ export default function StudentDashboard({
                                 </span>
                               </div>
                             </div>
-                            <ArrowRight size={14} className="text-[var(--ht-text-subtle)] shrink-0" />
+                            <ArrowRight size={14} className="text-slate-600 dark:text-slate-300 shrink-0" />
                           </button>
                         ))}
                       </div>
                     </section>
 
                     {/* STUDENT SERVICES SHORTCUTS (FLAT HAIRLINE GRID) */}
-                    <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl overflow-hidden">
-                      <div className="px-5 py-4 border-b border-[var(--ht-border)] flex items-center justify-between gap-2 text-[var(--ht-text)]">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl overflow-hidden">
+                      <div className="px-5 py-4 border-b border-slate-200/75 dark:border-slate-800 flex items-center justify-between gap-2 text-[#102D50] dark:text-white">
                         <div className="flex items-center gap-2">
-                          <Wallet size={17} className="text-[var(--ht-accent-text)]" />
-                          <h3 className="font-display text-sm font-semibold">Student Services</h3>
+                          <Wallet size={18} className="text-[#1769AA] dark:text-blue-400" />
+                          <h3 className="text-sm font-semibold">Student Services</h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => navigate('role-capabilities')}
-                          className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                          className="text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:underline inline-flex items-center gap-1"
                         >
                           <ShieldCheck size={14} /> My Duties &amp; Access
                         </button>
@@ -1708,18 +1684,18 @@ export default function StudentDashboard({
                   {/* RIGHT COLUMN */}
                   <div className="portal-card-stagger space-y-5">
                     {/* LIVE NOTIFICATIONS */}
-                    <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-4 sm:p-5 space-y-3">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3">
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-[var(--ht-text)]">
-                          <Bell size={17} className="text-[var(--ht-accent-text)]" />
-                          <h3 className="font-display text-sm font-semibold">Notifications</h3>
+                        <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+                          <Bell size={19} className="text-[#1769AA] dark:text-blue-400" />
+                          <h3 className="text-sm font-extrabold">Notifications</h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => navigate('notifications')}
-                          className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                          className="text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline inline-flex items-center gap-1"
                         >
-                          View All <ArrowRight size={13} />
+                          View All <ArrowRight size={14} />
                         </button>
                       </div>
 
@@ -1771,41 +1747,41 @@ export default function StudentDashboard({
                     </section>
 
                     {/* LIVE FEE SUMMARY */}
-                    <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-4 sm:p-5 space-y-3.5">
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3.5">
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-[var(--ht-text)]">
-                          <CreditCard size={17} className="text-[var(--ht-accent-text)]" />
-                          <h3 className="font-display text-sm font-semibold">Fee Summary</h3>
+                        <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+                          <CreditCard size={19} className="text-[#1769AA] dark:text-blue-400" />
+                          <h3 className="text-sm font-extrabold">Fee Summary</h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => navigate('finance')}
-                          className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline whitespace-nowrap"
+                          className="text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline"
                         >
                           Details
                         </button>
                       </div>
 
-                      <div className="pt-1 pb-2.5 border-y border-[var(--ht-border)] space-y-1">
-                        <span className="text-[11px] font-medium text-[var(--ht-text-muted)] block">
+                      <div className="pt-1 pb-2 border-y border-slate-200/75 dark:border-slate-800 space-y-1">
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
                           Outstanding Balance
                         </span>
-                        <strong className="font-display text-2xl font-bold text-[var(--ht-text)] tabular-nums block">
+                        <strong className="text-2xl font-bold text-[#102D50] dark:text-white font-mono tabular-nums block">
                           KES {fin.balance.toLocaleString()}.00
                         </strong>
-                        <span className="text-[11px] text-[var(--ht-text-muted)] block font-mono tabular-nums">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-mono tabular-nums">
                           {state.transactions.length} Verified Receipt(s) · Billed KES {fin.totalBilled.toLocaleString()}
                         </span>
                       </div>
 
                       <div className="space-y-1.5">
                         <div className="flex justify-between text-xs">
-                          <span className="text-[var(--ht-text-muted)]">Fee clearance progress</span>
-                          <strong className="text-[var(--ht-success)] font-mono tabular-nums">
+                          <span className="text-slate-600 dark:text-slate-400">Fee clearance progress</span>
+                          <strong className="text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                             {fin.percentPaid}%
                           </strong>
                         </div>
-                        <div className="h-2 rounded-full bg-[var(--ht-surface-subtle)] overflow-hidden">
+                        <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                           <div
                             className={`h-full rounded-full bg-emerald-600 transition-all duration-300 ${progressWidthClass}`}
                           />
@@ -1815,7 +1791,7 @@ export default function StudentDashboard({
                       <button
                         type="button"
                         onClick={() => navigate('finance')}
-                        className="w-full py-2.5 px-4 bg-[var(--ht-accent)] hover:bg-[var(--ht-accent-hover)] text-[var(--ht-accent-foreground)] text-xs font-semibold rounded-lg flex items-center justify-between transition-colors"
+                        className="w-full py-2.5 px-4 bg-[#1769AA] hover:bg-[#12568E] text-white text-xs font-semibold rounded-lg flex items-center justify-between transition-colors"
                       >
                         <span className="inline-flex items-center gap-2">
                           <CreditCard size={15} /> Make a Payment (M-Pesa)
@@ -1825,28 +1801,28 @@ export default function StudentDashboard({
                     </section>
 
                     {/* RECENT ACTIVITIES AUDIT FEED */}
-                    <section className="portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-5 space-y-3">
-                      <div className="flex items-center justify-between pb-2 border-b border-[var(--ht-border)]">
-                        <div className="flex items-center gap-2 text-[var(--ht-text)]">
-                          <Activity size={17} className="text-[var(--ht-accent-text)]" />
-                          <h3 className="font-display text-sm font-semibold">Recent Activity</h3>
+                    <section className="portal-panel bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl p-5 space-y-3">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-200/75 dark:border-slate-800">
+                        <div className="flex items-center gap-2 text-[#102D50] dark:text-white">
+                          <Activity size={17} className="text-[#1769AA] dark:text-blue-400" />
+                          <h3 className="text-sm font-semibold">Recent Activity</h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => navigate('settings')}
-                          className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline whitespace-nowrap"
+                          className="text-xs font-semibold text-[#1769AA] dark:text-blue-400 hover:underline"
                         >
                           Audit Log
                         </button>
                       </div>
-                      <div className="divide-y divide-[var(--ht-border)] text-xs">
+                      <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
                         {state.auditLog.slice(0, 4).map((ev) => (
                           <div key={ev.id} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
-                            <div className="flex items-center justify-between font-mono text-[10px] text-[var(--ht-text-subtle)]">
-                              <span className="font-semibold text-[var(--ht-accent-text)]">{ev.module}</span>
+                            <div className="flex items-center justify-between font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                              <span className="font-semibold text-[#1769AA] dark:text-blue-400">{ev.module}</span>
                               <span className="tabular-nums">{new Date(ev.timestampIso).toLocaleTimeString()}</span>
                             </div>
-                            <p className="font-medium text-[var(--ht-text)] line-clamp-1">
+                            <p className="font-medium text-slate-800 dark:text-slate-100 line-clamp-1">
                               {ev.detail}
                             </p>
                           </div>
@@ -1855,28 +1831,28 @@ export default function StudentDashboard({
                     </section>
 
                     {/* INNOVATION HUB PROMO BANNER */}
-                    <section className="portal-panel relative min-h-[168px] rounded-xl overflow-hidden text-white p-5 flex items-center bg-[#0c2340] border border-white/10">
+                    <section className="portal-panel relative min-h-[168px] rounded-2xl overflow-hidden text-white p-5 flex items-center bg-[#073b83]">
                       <img
                         src={libraryPromoUrl}
-                        alt="HIGHTECH COLLEGE Innovation Hub"
+                        alt="HI-TECH College Innovation Hub"
                         referrerPolicy="no-referrer"
                         className="absolute inset-0 w-full h-full object-cover"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-r from-[#0c2340]/95 via-[#0c2340]/82 to-[#0c2340]/35" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#042868]/95 via-[#053e85]/85 to-[#042d64]/35" />
                       <div className="relative z-10 space-y-2">
-                        <span className="text-[11px] font-medium text-[#e5ba63]">
-                          Learn · Innovate · Excel
+                        <span className="text-[10px] font-extrabold tracking-widest text-[#E8B44A]">
+                          LEARN • INNOVATE • EXCEL
                         </span>
-                        <h3 className="font-display text-lg font-bold leading-snug text-balance">
-                          Build Your Future with HIGHTECH COLLEGE
+                        <h3 className="text-lg font-extrabold leading-snug">
+                          Build Your Future with <span className="text-[#E8B44A]">HI-TECH College</span>
                         </h3>
-                        <p className="text-[11px] text-slate-200">
+                        <p className="text-[11px] text-blue-100">
                           Explore labs, exam cards &amp; campus facilities ({resources.exams.length} scheduled exams).
                         </p>
                         <button
                           type="button"
                           onClick={() => navigate('college-information')}
-                          className="px-3.5 py-1.5 bg-white hover:bg-slate-100 text-[#0c2340] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                          className="px-3.5 py-1.5 bg-[#E8B44A] hover:bg-[#f2c361] text-[#102D50] text-xs font-extrabold rounded-xl inline-flex items-center gap-1.5"
                         >
                           Learn More <ArrowRight size={14} />
                         </button>
@@ -1884,21 +1860,21 @@ export default function StudentDashboard({
                     </section>
 
                     {/* SUPPORT CARD */}
-                    <section className="portal-card bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl p-4 flex items-start gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-[var(--ht-accent-soft)] text-[var(--ht-accent-text)] flex items-center justify-center shrink-0">
-                        <Headphones size={18} />
+                    <section className="portal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#1769AA]/50 rounded-2xl p-4 flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#e8f2ff] dark:bg-blue-950/60 text-[#1769AA] dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Headphones size={20} />
                       </div>
                       <div className="space-y-1">
-                        <strong className="font-display text-xs font-semibold text-[var(--ht-text)] block">
+                        <strong className="text-xs font-bold text-slate-900 dark:text-white block">
                           Student Support Centre
                         </strong>
-                        <p className="text-[11px] text-[var(--ht-text-muted)]">
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300">
                           Need help with exams, hostels, or fees?
                         </p>
                         <button
                           type="button"
                           onClick={() => navigate('support')}
-                          className="text-xs font-semibold text-[var(--ht-accent-text)] hover:underline inline-flex items-center gap-1"
+                          className="text-xs font-bold text-[#1769AA] dark:text-blue-400 hover:underline inline-flex items-center gap-1"
                         >
                           Get Help <ArrowRight size={13} />
                         </button>
@@ -1906,40 +1882,37 @@ export default function StudentDashboard({
                     </section>
                   </div>
                 </div>
-
-                <EventCountdown surface="student" limit={4} />
-                <EventNotification />
               </>
             )}
 
             {/* CLEAN PORTAL FOOTER */}
-            <footer className="pt-4 border-t border-[var(--ht-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--ht-text-muted)]">
+            <footer className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
               <div>
-                <strong className="font-display text-[var(--ht-text)] block">HIGHTECH COLLEGE</strong>
-                <span className="text-[11px]">Learn · Innovate · Excel</span>
+                <strong className="text-[#102D50] dark:text-white block">HI-TECH COLLEGE</strong>
+                <span className="text-[11px]">Learn • Innovate • Excel</span>
               </div>
               <p className="text-[11px]">
-                © {new Date().getFullYear()} HIGHTECH COLLEGE. All rights reserved.
+                © {new Date().getFullYear()} HI-TECH College. All rights reserved.
               </p>
               <div className="flex items-center gap-4 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setActiveModal('privacy')}
-                  className="hover:text-[var(--ht-text)] hover:underline"
+                  className="hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
                 >
                   Privacy
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveModal('terms')}
-                  className="hover:text-[var(--ht-text)] hover:underline"
+                  className="hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
                 >
                   Terms
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('support')}
-                  className="hover:text-[var(--ht-text)] hover:underline"
+                  className="hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
                 >
                   Help Centre
                 </button>
@@ -1952,60 +1925,60 @@ export default function StudentDashboard({
       {/* MOBILE BOTTOM NAVIGATION BAR (THUMB-ZONE ERGONOMIC) */}
       <nav
         aria-label="Mobile student navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[var(--ht-topbar-bg)] backdrop-blur-md border-t border-[var(--ht-border)] px-1.5 grid grid-cols-5 items-center no-print"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1.5 grid grid-cols-5 items-center no-print"
       >
         <button
           type="button"
           aria-current={activePage === 'dashboard' ? 'page' : undefined}
           onClick={() => navigate('dashboard')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-colors ${
             activePage === 'dashboard'
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          <Home size={18} />
+          <Home size={19} />
           <span>Home</span>
         </button>
         <button
           type="button"
           aria-current={activePage === 'mobile-companion' ? 'page' : undefined}
           onClick={() => openMobileCompanion('today')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-colors ${
             activePage === 'mobile-companion'
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          <Smartphone size={18} />
+          <Smartphone size={19} />
           <span>Companion</span>
         </button>
         <button
           type="button"
           aria-current={activePage === 'finance' ? 'page' : undefined}
           onClick={() => navigate('finance')}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-colors ${
             activePage === 'finance'
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          <CreditCard size={18} />
+          <CreditCard size={19} />
           <span>M-Pesa</span>
         </button>
         <button
           type="button"
           aria-current={activePage === 'notifications' ? 'page' : undefined}
           onClick={() => navigate('notifications')}
-          className={`relative min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-semibold transition-colors ${
+          className={`relative min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-colors ${
             activePage === 'notifications'
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          <Bell size={18} />
+          <Bell size={19} />
           {unreadNotifications.length > 0 && (
-            <span className="absolute top-1 right-3 min-w-4 h-4 px-1 rounded-md bg-[#b82933] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+            <span className="absolute top-1.5 right-3 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
               {unreadNotifications.length}
             </span>
           )}
@@ -2015,46 +1988,41 @@ export default function StudentDashboard({
           type="button"
           aria-expanded={mobileSheetOpen}
           onClick={() => setMobileSheetOpen(true)}
-          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-semibold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-colors ${
             mobileSheetOpen
-              ? 'text-[var(--ht-accent-text)] bg-[var(--ht-accent-soft)]'
-              : 'text-[var(--ht-text-muted)]'
+              ? 'text-[#1769AA] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          <Menu size={18} />
+          <Menu size={19} />
           <span>Hub</span>
         </button>
       </nav>
 
-      {/* MOBILE QUICK ACTION BOTTOM SHEET */}
+      {/* PHASE 5 MOBILE QUICK ACTION BOTTOM SHEET */}
       {mobileSheetOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setMobileSheetOpen(false);
-          }}
+          className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile student companion quick hub"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mobile student companion quick hub"
-            className="w-full bg-[var(--ht-surface)] border-t border-[var(--ht-border)] rounded-t-2xl p-4 pb-6 space-y-4 shadow-2xl max-h-[82vh] overflow-y-auto"
-          >
-            <div className="w-10 h-1 bg-[var(--ht-border-strong)] rounded-full mx-auto" />
+          <div className="w-full bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-3xl p-4 pb-6 space-y-4 shadow-2xl max-h-[82vh] overflow-y-auto">
+            <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto" />
             <div className="flex items-center justify-between gap-2">
               <div>
-                <strong className="font-display text-sm font-bold text-[var(--ht-text)] block">
+                <strong className="text-sm font-extrabold text-[#102D50] dark:text-white block">
                   Student Mobile Quick Hub
                 </strong>
-                <span className="text-xs text-[var(--ht-text-muted)]">
-                  Quick access to your everyday student workflows
+                <span className="text-xs text-slate-600 dark:text-slate-300">
+                  Direct thumb access to all Phase 5 student workflows
                 </span>
               </div>
               <button
                 type="button"
                 aria-label="Close mobile hub"
                 onClick={() => setMobileSheetOpen(false)}
-                className="min-h-[40px] min-w-[40px] rounded-lg border border-[var(--ht-border)] flex items-center justify-center text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)]"
+                className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200"
               >
                 <X size={18} />
               </button>
@@ -2078,9 +2046,9 @@ export default function StudentDashboard({
                     key={tile.label}
                     type="button"
                     onClick={tile.action}
-                    className="min-h-[52px] p-3 rounded-xl bg-[var(--ht-surface-muted)] border border-[var(--ht-border)] text-left flex items-center gap-2.5 font-semibold text-[var(--ht-text)] hover:bg-[var(--ht-accent-soft)] transition-colors"
+                    className="min-h-[54px] p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-left flex items-center gap-2.5 font-bold text-[#102D50] dark:text-slate-100 hover:bg-blue-50 dark:hover:bg-slate-700"
                   >
-                    <Icon size={17} className="text-[var(--ht-accent-text)] shrink-0" />
+                    <Icon size={18} className="text-[#1769AA] dark:text-blue-400 shrink-0" />
                     <span className="truncate">{tile.label}</span>
                   </button>
                 );
@@ -2093,7 +2061,7 @@ export default function StudentDashboard({
                 setMobileSheetOpen(false);
                 setSidebarOpen(true);
               }}
-              className="w-full min-h-[46px] bg-[#0c2340] dark:bg-[var(--ht-accent)] hover:bg-[#14335a] dark:hover:bg-[var(--ht-accent-hover)] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors"
+              className="w-full min-h-[48px] bg-[#102D50] hover:bg-[#1769AA] text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2"
             >
               <Menu size={16} /> Open Full Portal Directory
             </button>
@@ -2118,21 +2086,16 @@ export default function StudentDashboard({
       {/* PRIVACY / TERMS MODAL */}
       {(activeModal === 'privacy' || activeModal === 'terms') && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveModal(null);
-          }}
+          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="student-legal-modal-title"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="student-legal-modal-title"
-            className="bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl"
-          >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3
                 id="student-legal-modal-title"
-                className="font-display text-base font-bold text-[var(--ht-text)]"
+                className="text-base font-bold text-[#102D50] dark:text-white"
               >
                 {activeModal === 'privacy'
                   ? 'Student Data Privacy Policy'
@@ -2142,21 +2105,21 @@ export default function StudentDashboard({
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="Close modal"
-                className="p-1.5 rounded-lg text-[var(--ht-text-subtle)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
+                className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X size={18} />
               </button>
             </div>
-            <p className="text-xs text-[var(--ht-text-muted)] leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {activeModal === 'privacy'
-                ? 'HIGHTECH COLLEGE processes student academic, fee, and biometric/QR attendance records in strict compliance with the Kenya Data Protection Act (2019). Guardian portal sharing requires explicit student consent and may be revoked at any time in Settings.'
+                ? 'HI-TECH College processes student academic, fee, and biometric/QR attendance records in strict compliance with the Kenya Data Protection Act (2019). Guardian portal sharing requires explicit student consent and may be revoked at any time in Settings.'
                 : 'Students have read-only access to Registrar-approved examination marks and verified M-Pesa fee receipts. Final examination hall entry requires at least 75% unit attendance and 100% semester fee clearance.'}
             </p>
             <div className="flex justify-end pt-2">
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#0c2340] dark:bg-[var(--ht-accent)] hover:bg-[#14335a] dark:hover:bg-[var(--ht-accent-hover)] rounded-lg transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#102D50] hover:bg-[#1769AA] rounded-xl"
               >
                 Close
               </button>

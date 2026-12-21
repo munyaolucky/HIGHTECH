@@ -263,7 +263,7 @@ export default function PlatformBaselineWorkspace({
   const handleCopyChecklist = async () => {
     if (!baseline) return;
     const text = [
-      `HIGHTECH COLLEGE Sprint 1 — Platform Baseline (${baseline.counts.sprintCompleted}/${baseline.counts.sprintTotal})`,
+      `HI-TECH College Sprint 1 — Platform Baseline (${baseline.counts.sprintCompleted}/${baseline.counts.sprintTotal})`,
       ...baseline.checklist.map(
         (c) => `[${c.completed ? 'x' : ' '}] ${c.orderIndex}. ${c.title} — ${c.evidenceSummary}`
       ),

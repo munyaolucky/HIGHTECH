@@ -24,15 +24,8 @@ import {
   LockKeyhole,
   Settings,
 } from "lucide-react";
-import {
-  COLLEGE_LOGO_ALT,
-  COLLEGE_LOGO_HEIGHT,
-  COLLEGE_LOGO_SRC,
-  COLLEGE_LOGO_WIDTH,
-} from "../../config/branding";
 import { COLLEGE_INFO } from "../../data/college";
 import { websiteApi } from "../../modules/website/website-api";
-import { PWAInstallButton } from "../../components/pwa/PWAInstallButton";
 const hitechCampusImg = new URL(
   "../../assets/images/hitech_innovation_campus_1794981896251.jpg",
   import.meta.url
@@ -273,22 +266,18 @@ export default function WebsiteFooter({
                 e.preventDefault();
                 goTo({ page: "home" });
               }}
-              aria-label="HIGHTECH COLLEGE homepage"
-              className="flex flex-wrap sm:flex-nowrap items-center gap-4 group"
+              aria-label="HI-TECH College homepage"
+              className="flex items-center gap-4 group"
             >
-              <div className="rounded-xl bg-white px-3 py-2 shadow-md border border-white/25 shrink-0">
-                <img
-                  src={COLLEGE_LOGO_SRC}
-                  alt={COLLEGE_LOGO_ALT}
-                  width={COLLEGE_LOGO_WIDTH}
-                  height={COLLEGE_LOGO_HEIGHT}
-                  className="h-14 w-auto max-w-[92px] object-contain"
-                  decoding="async"
-                />
+              <div className="w-[82px] min-w-[82px] h-[96px] rounded-[44%_44%_48%_48%] border-[3px] border-white bg-gradient-to-br from-[#173c6b] to-[#061b3d] text-[#ffc928] flex flex-col items-center justify-center gap-1 shadow-[0_0_0_3px_rgba(255,201,40,0.22)]">
+                <GraduationCap size={42} strokeWidth={1.7} />
+                <span className="text-[10px] font-black tracking-wide text-white bg-[#e30620] px-2 py-0.5 rounded-sm">
+                  HI-TECH
+                </span>
               </div>
-              <div className="min-w-0">
-                <div className="text-2xl sm:text-[26px] font-black tracking-tight leading-none whitespace-nowrap">
-                  HIGHTECH <span className="text-[#e30620]">COLLEGE</span>
+              <div>
+                <div className="text-2xl sm:text-[28px] font-black tracking-tight leading-none whitespace-nowrap">
+                  HI-TECH <span className="text-[#e30620]">COLLEGE</span>
                 </div>
                 <p className="mt-2 text-xs italic text-[#c5d0e1]">
                   {COLLEGE_INFO.motto}
@@ -493,7 +482,7 @@ export default function WebsiteFooter({
                   {!campusImageError ? (
                     <img
                       src={hitechCampusImg}
-                      alt="HIGHTECH COLLEGE campus and students"
+                      alt="HI-TECH College campus and students"
                       referrerPolicy="no-referrer"
                       loading="lazy"
                       onError={() => setCampusImageError(true)}
@@ -594,7 +583,6 @@ export default function WebsiteFooter({
                 <span>Verify Certificate</span>
                 <ArrowRight size={15} />
               </button>
-              <PWAInstallButton variant="footer" label="Install Portal App" />
             </div>
           </div>
 

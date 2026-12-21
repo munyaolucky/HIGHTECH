@@ -1,5 +1,5 @@
 /**
- * HIGHTECH COLLEGE Academic & Certification Platform
+ * HI-TECH College Academic & Certification Platform
  * Initial Seed Data for Knowledge Base Articles & Escalations
  * Strictly grounded in approved institutional data (TVETA accredited)
  */
@@ -40,7 +40,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     category: 'ADMISSIONS',
     question: 'What are the admission requirements for Certificate and Diploma programmes?',
     answer:
-      'HIGHTECH COLLEGE entry requirements are aligned with TVETA and KNEC national standards: \n• Diploma Programmes: Minimum mean grade of C- (Minus) in KCSE or a relevant Craft Certificate from an accredited institution.\n• Craft Certificate Programmes: Minimum mean grade of D (Plain) or D- (Minus) in KCSE.\n• Artisan & Vocational Programmes: Open entry for KCPE certificate holders or secondary school leavers.\nApplicants must present KCSE/KCPE result slips, National ID or Birth Certificate, and two passport-size photos during registration.',
+      'HI-TECH College entry requirements are aligned with TVETA and KNEC national standards: \n• Diploma Programmes: Minimum mean grade of C- (Minus) in KCSE or a relevant Craft Certificate from an accredited institution.\n• Craft Certificate Programmes: Minimum mean grade of D (Plain) or D- (Minus) in KCSE.\n• Artisan & Vocational Programmes: Open entry for KCPE certificate holders or secondary school leavers.\nApplicants must present KCSE/KCPE result slips, National ID or Birth Certificate, and two passport-size photos during registration.',
     keywords: [
       'admission',
       'requirements',
@@ -55,7 +55,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     ],
     status: 'PUBLISHED',
     displayOrder: 1,
-    citations: ['HIGHTECH COLLEGE Prospectus 2026/2027', 'TVETA Curriculum Guidelines'],
+    citations: ['HI-TECH College Prospectus 2026/2027', 'TVETA Curriculum Guidelines'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-01-10T08:00:00Z',
     updatedAt: '2026-02-15T10:30:00Z',
@@ -64,7 +64,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     id: 'kb-002',
     institutionId: 'HCA-KE-2026',
     category: 'ADMISSIONS',
-    question: 'How do I submit an application to HIGHTECH COLLEGE online?',
+    question: 'How do I submit an application to HI-TECH College online?',
     answer:
       'You can apply directly online in 3 easy steps:\n1. Click "Admissions" or "Apply Now" on our official website navigation.\n2. Complete the online admission form with your personal details, preferred course, and campus choice (Main Campus Nairobi, Eldoret, Kisumu, or Mombasa).\n3. Upload scanned copies of your KCSE/KCPE certificates and National ID/Birth Certificate.\nOnce submitted, you will receive an instant provisional Admission Reference number (e.g. HCA/APP/2026/XXX). Our Admissions Office reviews submissions within 24-48 hours.',
     keywords: [
@@ -78,7 +78,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     ],
     status: 'PUBLISHED',
     displayOrder: 2,
-    citations: ['HIGHTECH Admissions Office Operational Procedure HCA/SOP/ADM-02'],
+    citations: ['HI-TECH Admissions Office Operational Procedure HCA/SOP/ADM-02'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-01-12T09:00:00Z',
     updatedAt: '2026-02-18T14:15:00Z',
@@ -89,7 +89,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     category: 'FINANCE',
     question: 'How do I pay college fees via M-Pesa?',
     answer:
-      'All official fee payments must be made strictly through the college official bank paybill:\n• Paybill / Business Number: 247247 (Equity Bank) or 522522 (KCB Bank)\n• Account Number: Enter your full Student Registration Number (e.g. HCA/STU/2026/001) or Applicant Ref (HCA/APP/2026/012).\n• Name Verification: Verify the recipient displays HIGHTECH COLLEGE.\n\n⚠️ IMPORTANT SECURITY NOTICE: HIGHTECH COLLEGE never asks students or parents to send money to personal M-Pesa phone numbers. Do not pay any individual staff member directly.',
+      'All official fee payments must be made strictly through the college official bank paybill:\n• Paybill / Business Number: 247247 (Equity Bank) or 522522 (KCB Bank)\n• Account Number: Enter your full Student Registration Number (e.g. HCA/STU/2026/001) or Applicant Ref (HCA/APP/2026/012).\n• Name Verification: Verify the recipient displays HI-TECH COLLEGE.\n\n⚠️ IMPORTANT SECURITY NOTICE: HI-TECH College never asks students or parents to send money to personal M-Pesa phone numbers. Do not pay any individual staff member directly.',
     keywords: [
       'fee',
       'fees',
@@ -104,7 +104,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     ],
     status: 'PUBLISHED',
     displayOrder: 3,
-    citations: ['HIGHTECH COLLEGE Finance Policy & Approved Payment Channels 2026'],
+    citations: ['HI-TECH College Finance Policy & Approved Payment Channels 2026'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-01-15T11:00:00Z',
     updatedAt: '2026-03-01T09:00:00Z',
@@ -137,9 +137,9 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     id: 'kb-005',
     institutionId: 'HCA-KE-2026',
     category: 'ACADEMICS',
-    question: 'What courses and academic programmes are offered at HIGHTECH COLLEGE?',
+    question: 'What courses and academic programmes are offered at HI-TECH College?',
     answer:
-      'HIGHTECH COLLEGE offers TVETA/KNEC/CDACC certified programmes across major faculties:\n1. School of Computing & Informatics: Diploma/Cert in Information Technology, Software Development, Cyber Security & Networking.\n2. School of Business & Management: Diploma/Cert in Business Management, Accounting (KASNEB/CPA), Human Resource Management, and Supply Chain.\n3. School of Engineering & Technology: Electrical & Electronics Engineering, Automotive Engineering, and Solar PV Technology.\n4. School of Health & Applied Sciences: Health Records & Information Technology, Community Health, and Medical Laboratory Technology.\n5. School of Hospitality & Tourism: Food & Beverage Production, Hotel Management, and Catering Services.\nIntakes take place in January, May, and September every academic year.',
+      'HI-TECH College offers TVETA/KNEC/CDACC certified programmes across major faculties:\n1. School of Computing & Informatics: Diploma/Cert in Information Technology, Software Development, Cyber Security & Networking.\n2. School of Business & Management: Diploma/Cert in Business Management, Accounting (KASNEB/CPA), Human Resource Management, and Supply Chain.\n3. School of Engineering & Technology: Electrical & Electronics Engineering, Automotive Engineering, and Solar PV Technology.\n4. School of Health & Applied Sciences: Health Records & Information Technology, Community Health, and Medical Laboratory Technology.\n5. School of Hospitality & Tourism: Food & Beverage Production, Hotel Management, and Catering Services.\nIntakes take place in January, May, and September every academic year.',
     keywords: [
       'courses',
       'programmes',
@@ -154,7 +154,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     ],
     status: 'PUBLISHED',
     displayOrder: 5,
-    citations: ['HIGHTECH COLLEGE Academic Prospectus 2026'],
+    citations: ['HI-TECH College Academic Prospectus 2026'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-01-18T10:00:00Z',
     updatedAt: '2026-02-20T16:00:00Z',
@@ -165,7 +165,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     category: 'ICT_SUPPORT',
     question: 'How do I access the Student Portal or reset my portal password?',
     answer:
-      'To access the HIGHTECH Student Portal:\n1. Click "Student Portal" on the college website header or ERP portal switcher.\n2. Enter your assigned Registration Number (format: HCA/STU/2026/XXX) and your institutional password.\n3. If you forgot your password, click "Forgot Password" on the login screen or email ictsupport@hitechcollege.ac.ke with your student ID, full name, and registered phone number. You can also request an IT escalation ticket via this chat.',
+      'To access the HI-TECH Student Portal:\n1. Click "Student Portal" on the college website header or ERP portal switcher.\n2. Enter your assigned Registration Number (format: HCA/STU/2026/XXX) and your institutional password.\n3. If you forgot your password, click "Forgot Password" on the login screen or email ictsupport@hitechcollege.ac.ke with your student ID, full name, and registered phone number. You can also request an IT escalation ticket via this chat.',
     keywords: [
       'portal',
       'student portal',
@@ -190,7 +190,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     category: 'EXAMINATIONS',
     question: 'What are the examination rules and what is the fee clearance threshold for exam cards?',
     answer:
-      'According to HIGHTECH COLLEGE Examination Regulations:\n• Continuous Assessment Tests (CATs): Students must have cleared at least 75% of term tuition fees to sit for mid-term CATs.\n• Final KNEC, CDACC & College Exams: 100% fee clearance is mandatory to obtain a stamped Examination Card.\n• Minimum Class Attendance: 75% verified biometric/class register attendance is required to qualify for examination sitting.\n• Examination Results: Official transcripts (TRX) are issued through the Registrar Portal and verified via Central QR codes.',
+      'According to HI-TECH College Examination Regulations:\n• Continuous Assessment Tests (CATs): Students must have cleared at least 75% of term tuition fees to sit for mid-term CATs.\n• Final KNEC, CDACC & College Exams: 100% fee clearance is mandatory to obtain a stamped Examination Card.\n• Minimum Class Attendance: 75% verified biometric/class register attendance is required to qualify for examination sitting.\n• Examination Results: Official transcripts (TRX) are issued through the Registrar Portal and verified via Central QR codes.',
     keywords: [
       'exam',
       'examinations',
@@ -205,7 +205,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     ],
     status: 'PUBLISHED',
     displayOrder: 7,
-    citations: ['HIGHTECH Examination Board Regulations Article 14'],
+    citations: ['HI-TECH Examination Board Regulations Article 14'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-01-22T14:00:00Z',
     updatedAt: '2026-02-28T15:30:00Z',
@@ -214,9 +214,9 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     id: 'kb-008',
     institutionId: 'HCA-KE-2026',
     category: 'GENERAL',
-    question: 'Is HIGHTECH COLLEGE accredited by the government and TVETA?',
+    question: 'Is HI-TECH College accredited by the government and TVETA?',
     answer:
-      'Yes. HIGHTECH COLLEGE is fully accredited by the Technical and Vocational Education and Training Authority (TVETA) under registration number TVETA/PUBLIC/2021/048. Our curricula are registered and examined in collaboration with the Kenya National Examinations Council (KNEC), TVET CDACC (Curriculum Development, Assessment and Certification Council), KASNEB, and NITA.',
+      'Yes. HI-TECH College is fully accredited by the Technical and Vocational Education and Training Authority (TVETA) under registration number TVETA/PUBLIC/2021/048. Our curricula are registered and examined in collaboration with the Kenya National Examinations Council (KNEC), TVET CDACC (Curriculum Development, Assessment and Certification Council), KASNEB, and NITA.',
     keywords: [
       'accreditation',
       'accredited',
@@ -239,9 +239,9 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     id: 'kb-009',
     institutionId: 'HCA-KE-2026',
     category: 'GENERAL',
-    question: 'Where are the HIGHTECH COLLEGE campuses located and what are the office hours?',
+    question: 'Where are the HI-TECH College campuses located and what are the office hours?',
     answer:
-      'HIGHTECH COLLEGE operates multiple campuses across Kenya:\n• Main Campus (Nairobi): Commercial District, Haile Selassie Avenue, Technology House.\n• Eldoret Campus: Oginga Odinga Street, West Gate Plaza.\n• Kisumu Campus: Mega City Complex, Wing B.\n• Mombasa Campus: Nkurumah Road, Coastal Towers.\n\nOffice Hours: Monday to Friday: 8:00 AM – 5:00 PM; Saturday: 8:30 AM – 1:00 PM; Closed on Sundays and Public Holidays.\nOfficial Phone: +254 700 123 456 / +254 720 987 654\nOfficial Email: info@hitechcollege.ac.ke',
+      'HI-TECH College operates multiple campuses across Kenya:\n• Main Campus (Nairobi): Commercial District, Haile Selassie Avenue, Technology House.\n• Eldoret Campus: Oginga Odinga Street, West Gate Plaza.\n• Kisumu Campus: Mega City Complex, Wing B.\n• Mombasa Campus: Nkurumah Road, Coastal Towers.\n\nOffice Hours: Monday to Friday: 8:00 AM – 5:00 PM; Saturday: 8:30 AM – 1:00 PM; Closed on Sundays and Public Holidays.\nOfficial Phone: +254 700 123 456 / +254 720 987 654\nOfficial Email: info@hitechcollege.ac.ke',
     keywords: [
       'location',
       'campuses',
@@ -257,7 +257,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     ],
     status: 'PUBLISHED',
     displayOrder: 9,
-    citations: ['HIGHTECH COLLEGE Directory & Campus Operational Manual'],
+    citations: ['HI-TECH College Directory & Campus Operational Manual'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-01-26T11:00:00Z',
     updatedAt: '2026-02-15T09:00:00Z',
@@ -266,9 +266,9 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     id: 'kb-010',
     institutionId: 'HCA-KE-2026',
     category: 'ADMISSIONS',
-    question: 'Jinsi ya kujiunga na chuo cha HIGHTECH COLLEGE (Kiswahili)?',
+    question: 'Jinsi ya kujiunga na chuo cha HI-TECH College (Kiswahili)?',
     answer:
-      'Kujiunga na chuo cha HIGHTECH COLLEGE:\n1. Bofya kiungo cha "Apply" au "Admissions" kwenye tovuti yetu rasmi.\n2. Jaza fomu ya maombi na uambatishe nakala ya matokeo ya KCSE/KCPE na Kitambulisho cha Kitaifa au Cheti cha Kuzaliwa.\n3. Mahitaji ya kozi: Stashahada (Diploma) inahitaji alama ya C- au cheti cha ufundi. Cheti cha ufundi (Certificate) kinahitaji alama ya D au D-.\nOfisi ya udahili itakujibu ndani ya saa 24-48 na nambari yako ya usajili wa muda.',
+      'Kujiunga na chuo cha HI-TECH College:\n1. Bofya kiungo cha "Apply" au "Admissions" kwenye tovuti yetu rasmi.\n2. Jaza fomu ya maombi na uambatishe nakala ya matokeo ya KCSE/KCPE na Kitambulisho cha Kitaifa au Cheti cha Kuzaliwa.\n3. Mahitaji ya kozi: Stashahada (Diploma) inahitaji alama ya C- au cheti cha ufundi. Cheti cha ufundi (Certificate) kinahitaji alama ya D au D-.\nOfisi ya udahili itakujibu ndani ya saa 24-48 na nambari yako ya usajili wa muda.',
     keywords: [
       'kujiunga',
       'chuo',
@@ -281,7 +281,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     ],
     status: 'PUBLISHED',
     displayOrder: 10,
-    citations: ['Mwongozo wa Masomo wa Chuo cha HIGHTECH 2026'],
+    citations: ['Mwongozo wa Masomo wa Chuo cha HI-TECH 2026'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-01-28T09:30:00Z',
     updatedAt: '2026-01-28T09:30:00Z',
@@ -296,7 +296,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     keywords: ['ada', 'lipa', 'mpesa', 'malipo', 'fedha', 'chuo'],
     status: 'PUBLISHED',
     displayOrder: 11,
-    citations: ['Sera ya Malipo ya Ada HIGHTECH 2026'],
+    citations: ['Sera ya Malipo ya Ada HI-TECH 2026'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-01-28T10:00:00Z',
     updatedAt: '2026-01-28T10:00:00Z',
@@ -318,7 +318,7 @@ export const INITIAL_KNOWLEDGE_ARTICLES: ChatbotKnowledgeArticle[] = [
     ],
     status: 'DRAFT',
     displayOrder: 12,
-    citations: ['HIGHTECH Academic Credit Transfer & Prior Learning Policy'],
+    citations: ['HI-TECH Academic Credit Transfer & Prior Learning Policy'],
     createdById: 'HCA/ADMIN/2026/001',
     createdAt: '2026-02-01T15:00:00Z',
     updatedAt: '2026-02-01T15:00:00Z',
@@ -586,11 +586,11 @@ export const INITIAL_PROMPT_TEMPLATES: AIPromptTemplate[] = [
   {
     id: 'prm-001',
     institutionId: 'HCA-KE-2026',
-    name: 'HIGHTECH Grounded Support Advisor',
+    name: 'HI-TECH Grounded Support Advisor',
     description: 'Primary system instruction enforcing strict TVETA/KNEC grounding and zero hallucination on fees or results.',
     version: 2,
     content:
-      'You are the official HIGHTECH COLLEGE Digital Support Advisor. Answer strictly from the verified institutional knowledge articles provided in context. Never invent fee amounts, bursary decisions, admission offers, or exam results. When confidence is below 0.68 or personal records are requested, direct the visitor to the Student Portal (HCA/STU/...) or create a human escalation ticket. Respond in English or Kiswahili matching the visitor query.',
+      'You are the official HI-TECH College Digital Support Advisor. Answer strictly from the verified institutional knowledge articles provided in context. Never invent fee amounts, bursary decisions, admission offers, or exam results. When confidence is below 0.68 or personal records are requested, direct the visitor to the Student Portal (HCA/STU/...) or create a human escalation ticket. Respond in English or Kiswahili matching the visitor query.',
     status: 'PUBLISHED',
     createdById: 'HCA/ADMIN/2026/001',
     publishedById: 'HCA/ADMIN/2026/001',
@@ -601,11 +601,11 @@ export const INITIAL_PROMPT_TEMPLATES: AIPromptTemplate[] = [
   {
     id: 'prm-002',
     institutionId: 'HCA-KE-2026',
-    name: 'HIGHTECH Grounded Support Advisor',
+    name: 'HI-TECH Grounded Support Advisor',
     description: 'Initial v1 baseline prompt before Kiswahili bilingual support instructions.',
     version: 1,
     content:
-      'You are the HIGHTECH COLLEGE Support Assistant. Use only the provided Knowledge Base articles to answer prospective student questions about courses and admissions. Refer personal account requests to human support.',
+      'You are the HI-TECH College Support Assistant. Use only the provided Knowledge Base articles to answer prospective student questions about courses and admissions. Refer personal account requests to human support.',
     status: 'ARCHIVED',
     createdById: 'HCA/ADMIN/2026/001',
     publishedById: 'HCA/ADMIN/2026/001',
@@ -616,11 +616,11 @@ export const INITIAL_PROMPT_TEMPLATES: AIPromptTemplate[] = [
   {
     id: 'prm-003',
     institutionId: 'HCA-KE-2026',
-    name: 'HIGHTECH Grounded Support Advisor',
+    name: 'HI-TECH Grounded Support Advisor',
     description: 'v3 Draft adding January 2027 intake orientation calendar notes and CDACC assessment FAQs.',
     version: 3,
     content:
-      'You are the official HIGHTECH COLLEGE Digital Support Advisor (2026/2027 Cycle). Answer strictly from approved knowledge articles and cite official sources. Highlight January, May, and September intakes as well as TVETA/CDACC/KNEC certification tracks. Never fabricate fee figures or private student statements.',
+      'You are the official HI-TECH College Digital Support Advisor (2026/2027 Cycle). Answer strictly from approved knowledge articles and cite official sources. Highlight January, May, and September intakes as well as TVETA/CDACC/KNEC certification tracks. Never fabricate fee figures or private student statements.',
     status: 'DRAFT',
     createdById: 'HCA/STAFF/2026/002',
     publishedById: null,
@@ -635,7 +635,7 @@ export const INITIAL_PROMPT_HISTORY: AIPromptVersionHistory[] = [
     id: 'ph-001',
     institutionId: 'HCA-KE-2026',
     promptId: 'prm-002',
-    promptName: 'HIGHTECH Grounded Support Advisor',
+    promptName: 'HI-TECH Grounded Support Advisor',
     version: 1,
     action: 'PUBLISHED',
     contentSnapshot: INITIAL_PROMPT_TEMPLATES[1].content,
@@ -647,7 +647,7 @@ export const INITIAL_PROMPT_HISTORY: AIPromptVersionHistory[] = [
     id: 'ph-002',
     institutionId: 'HCA-KE-2026',
     promptId: 'prm-001',
-    promptName: 'HIGHTECH Grounded Support Advisor',
+    promptName: 'HI-TECH Grounded Support Advisor',
     version: 2,
     action: 'PUBLISHED',
     contentSnapshot: INITIAL_PROMPT_TEMPLATES[0].content,
@@ -659,7 +659,7 @@ export const INITIAL_PROMPT_HISTORY: AIPromptVersionHistory[] = [
     id: 'ph-003',
     institutionId: 'HCA-KE-2026',
     promptId: 'prm-003',
-    promptName: 'HIGHTECH Grounded Support Advisor',
+    promptName: 'HI-TECH Grounded Support Advisor',
     version: 3,
     action: 'CREATED',
     contentSnapshot: INITIAL_PROMPT_TEMPLATES[2].content,
@@ -710,7 +710,7 @@ export const INITIAL_INDEX_JOBS: AIKnowledgeIndexJob[] = [
     id: 'idx-003',
     institutionId: 'HCA-KE-2026',
     articleId: 'kb-005',
-    articleQuestion: 'What courses and academic programmes are offered at HIGHTECH COLLEGE?',
+    articleQuestion: 'What courses and academic programmes are offered at HI-TECH College?',
     articleCategory: 'ACADEMICS',
     status: 'INDEXED',
     attempts: 1,
@@ -746,7 +746,7 @@ export const INITIAL_INDEX_JOBS: AIKnowledgeIndexJob[] = [
     id: 'idx-005',
     institutionId: 'HCA-KE-2026',
     articleId: 'kb-010',
-    articleQuestion: 'Jinsi ya kujiunga na chuo cha HIGHTECH COLLEGE (Kiswahili)?',
+    articleQuestion: 'Jinsi ya kujiunga na chuo cha HI-TECH College (Kiswahili)?',
     articleCategory: 'ADMISSIONS',
     status: 'PENDING',
     attempts: 0,
@@ -980,7 +980,7 @@ export const INITIAL_GOVERNANCE_AUDITS: AIGovernanceAudit[] = [
     action: 'PROMPT_PUBLISHED',
     targetType: 'AI_PROMPT',
     targetId: 'prm-001',
-    details: { name: 'HIGHTECH Grounded Support Advisor', version: 2, previousVersion: 1 },
+    details: { name: 'HI-TECH Grounded Support Advisor', version: 2, previousVersion: 1 },
     createdAt: '2026-10-15T09:30:00Z',
   },
   {
@@ -1002,7 +1002,7 @@ export const INITIAL_GOVERNANCE_AUDITS: AIGovernanceAudit[] = [
     action: 'PROMPT_CREATED',
     targetType: 'AI_PROMPT',
     targetId: 'prm-003',
-    details: { name: 'HIGHTECH Grounded Support Advisor', version: 3 },
+    details: { name: 'HI-TECH Grounded Support Advisor', version: 3 },
     createdAt: '2026-11-10T14:20:00Z',
   },
   {
@@ -1013,7 +1013,7 @@ export const INITIAL_GOVERNANCE_AUDITS: AIGovernanceAudit[] = [
     action: 'INDEXING_REQUESTED',
     targetType: 'KNOWLEDGE_BASE',
     targetId: 'kb-010',
-    details: { articleQuestion: 'Jinsi ya kujiunga na chuo cha HIGHTECH COLLEGE (Kiswahili)?' },
+    details: { articleQuestion: 'Jinsi ya kujiunga na chuo cha HI-TECH College (Kiswahili)?' },
     createdAt: '2026-11-12T18:20:00Z',
   },
 ];

@@ -442,7 +442,7 @@ export default function AISupportCentrePortal() {
                       }`}
                     >
                       <div className="flex items-center justify-between text-[10px] opacity-80 font-bold">
-                        <span>{m.role === 'USER' ? actorName : 'HIGHTECH AI Support'}</span>
+                        <span>{m.role === 'USER' ? actorName : 'HI-TECH AI Support'}</span>
                         <span>{new Date(m.createdAt).toLocaleTimeString()}</span>
                       </div>
                       <div className="whitespace-pre-line leading-relaxed">

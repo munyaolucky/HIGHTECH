@@ -1,10 +1,8 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react';
-import { Award, CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Award, CheckCircle2, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { AuthContext } from '../../../../auth/AuthProvider';
-import { AcademicExportActions } from '../../../../components/ui/AcademicExportActions';
 import { PortalCard, PortalEmptyState, PortalPageHeader } from '../../../../components/ui/PortalUI';
 import { downloadStudentDocument } from '../../../../lib/download';
-import { studentAcademicApi } from '../../academic/studentAcademicApi';
 import CumulativeGpaChart, { type CumulativeGpaPoint } from '../../components/CumulativeGpaChart';
 import { ExamWorkspaceProps, examWorkspaceFetch } from './examWorkspaceUtils';
 
@@ -76,6 +74,8 @@ export default function AcademicProgressPage({
     void loadProgress();
   }, [loadProgress]);
 
+  const totalCredits =
+    progress?.totalRegisteredCredits ?? units.reduce((s, u) => s + (u.credits || 0), 0);
   const completedModules =
     progress?.completedModulesCount ??
     units.filter((u) => u.moduleStatus === 'COMPLETED').length;
@@ -105,29 +105,19 @@ export default function AcademicProgressPage({
         >
           View Official Transcript
         </button>
-        <AcademicExportActions
-          ariaLabel="Export academic progress report"
-          onSuccess={(msg) => onNotify('ok', msg)}
-          onError={(msg) => onNotify('err', msg)}
-          items={[
-            {
-              id: 'progress-report-pdf',
-              label: 'Report PDF',
-              format: 'pdf',
-              variant: 'primary',
-              title: 'Download academic report PDF with GPA, units, results, and attendance',
-              onExport: () => studentAcademicApi.downloadExport('report', 'pdf'),
-            },
-            {
-              id: 'progress-report-csv',
-              label: 'Report CSV',
-              format: 'csv',
-              variant: 'secondary',
-              title: 'Download academic report CSV with GPA, units, results, and attendance',
-              onExport: () => studentAcademicApi.downloadExport('report', 'csv'),
-            },
-          ]}
-        />
+        <button
+          type="button"
+          onClick={() => {
+            downloadStudentDocument(
+              `Academic_Standing_${regNo.replace(/\//g, '_')}.txt`,
+              `HI-TECH COLLEGE ACADEMIC PROGRESSION STATEMENT\nStudent: ${user?.fullName ?? 'Student'}\nReg No: ${regNo}\nProgramme: ${progress?.programmeName ?? 'Enrolled Programme'}\nGPA: ${gpaText} / 4.00\nCredits Registered: ${totalCredits}\nCompleted Modules: ${completedModules}/${units.length}\nAttendance Rate: ${attendancePct}%\n`
+            );
+            onNotify('ok', 'Academic progression statement downloaded.');
+          }}
+          className="px-3.5 py-2 rounded-lg bg-[#102D50] hover:bg-[#0b203a] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+        >
+          <Download size={14} /> Export Progress Statement
+        </button>
       </PortalPageHeader>
 
       <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 text-xs overflow-hidden">
@@ -223,7 +213,7 @@ export default function AcademicProgressPage({
                     onClick={() => {
                       downloadStudentDocument(
                         `${cert.serialNumber.replace(/\//g, '_')}.txt`,
-                        `HIGHTECH COLLEGE VERIFIED CERTIFICATE\nCredential: ${cert.certificateTitle}\nRecipient: ${user?.fullName ?? 'Student'} (${regNo})\nIssuing Body: ${cert.examBody}\nSerial: ${cert.serialNumber}\nVerification Code: ${cert.verificationCode ?? cert.serialNumber}\n`
+                        `HI-TECH COLLEGE VERIFIED CERTIFICATE\nCredential: ${cert.certificateTitle}\nRecipient: ${user?.fullName ?? 'Student'} (${regNo})\nIssuing Body: ${cert.examBody}\nSerial: ${cert.serialNumber}\nVerification Code: ${cert.verificationCode ?? cert.serialNumber}\n`
                       );
                       onNotify('ok', `Downloaded verified certificate: ${cert.certificateTitle}`);
                     }}

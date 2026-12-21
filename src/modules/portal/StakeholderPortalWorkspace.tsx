@@ -19,13 +19,6 @@ import {
 } from 'lucide-react';
 import type { PortalCapabilities } from './CollegeRoleDashboard';
 import LearningCommunicationHub from '../learning-communication/LearningCommunicationHub';
-import { DailyMotivation, EventBanner, EventNotification } from '../college-events';
-import {
-  COLLEGE_LOGO_ALT,
-  COLLEGE_LOGO_HEIGHT,
-  COLLEGE_LOGO_SRC,
-  COLLEGE_LOGO_WIDTH,
-} from '../../config/branding';
 
 export type StakeholderPortalRole = 'parent' | 'alumni' | 'employer' | 'contractor' | 'partner';
 
@@ -240,34 +233,22 @@ export default function StakeholderPortalWorkspace({
     <div className="min-h-screen bg-[#F4F7FB] dark:bg-[#0b1424] text-slate-900 dark:text-slate-100 p-4 sm:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <header className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-4 min-w-0">
-            <div className="rounded-xl bg-white border border-slate-200/90 dark:border-white/20 px-2.5 py-1.5 shadow-sm shrink-0">
-              <img
-                src={COLLEGE_LOGO_SRC}
-                alt={COLLEGE_LOGO_ALT}
-                width={COLLEGE_LOGO_WIDTH}
-                height={COLLEGE_LOGO_HEIGHT}
-                className="h-11 w-auto max-w-[74px] object-contain"
-                decoding="async"
-              />
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#1769AA] dark:text-blue-400">
+              <HeaderIcon size={15} />
+              <span>HI-TECH College Stakeholder Portal</span>
             </div>
-            <div className="space-y-1 min-w-0">
-              <div className="flex items-center gap-2 text-xs font-medium text-[#1769AA] dark:text-blue-400">
-                <HeaderIcon size={15} />
-                <span>HIGHTECH COLLEGE Stakeholder Portal</span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold text-[#092c60] dark:text-white">
-                {meta.title}
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">{meta.subtitle}</p>
-              {capabilities && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
-                  Signed in as <strong>{capabilities.accountProperties.fullName}</strong> (
-                  <span className="font-mono">{capabilities.accountProperties.registrationNumber}</span>
-                  ) · Scope: {capabilities.dataScopeSummary}
-                </p>
-              )}
-            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#092c60] dark:text-white">
+              {meta.title}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">{meta.subtitle}</p>
+            {capabilities && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
+                Signed in as <strong>{capabilities.accountProperties.fullName}</strong> (
+                <span className="font-mono">{capabilities.accountProperties.registrationNumber}</span>
+                ) · Scope: {capabilities.dataScopeSummary}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -297,10 +278,6 @@ export default function StakeholderPortalWorkspace({
             </button>
           </div>
         </header>
-
-        <EventBanner surface="website" />
-        <DailyMotivation />
-        <EventNotification />
 
         {banner && (
           <div

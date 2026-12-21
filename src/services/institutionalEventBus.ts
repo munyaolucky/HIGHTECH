@@ -1,5 +1,5 @@
 /**
- * HIGHTECH COLLEGE Institutional Event Bus & Channel Dispatcher
+ * HI-TECH College Institutional Event Bus & Channel Dispatcher
  * Dispatches and routes typed operational events to designated staff members and roles
  */
 

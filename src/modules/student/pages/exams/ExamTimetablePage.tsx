@@ -214,7 +214,7 @@ export function ExamTimetablePage({ onNavigate, onNotify }: ExamWorkspaceProps) 
     );
     downloadStudentDocument(
       `Exam_Timetable_${regNo.replace(/\//g, '_')}.txt`,
-      `HIGHTECH COLLEGE EXAMINATION TIMETABLE\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\n\n` +
+      `HI-TECH COLLEGE EXAMINATION TIMETABLE\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\n\n` +
         (lines.length > 0 ? lines.join('\n') : 'No published examination sittings yet.')
     );
     onNotify('ok', 'Examination timetable downloaded.');
@@ -312,7 +312,7 @@ export function ExamTimetablePage({ onNavigate, onNotify }: ExamWorkspaceProps) 
             </div>
 
             <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-lg">
-              {['ALL', 'ONLINE', 'HIGHTECH', 'TVET CDACC', 'KNEC'].map((body) => (
+              {['ALL', 'ONLINE', 'HI-TECH', 'TVET CDACC', 'KNEC'].map((body) => (
                 <button
                   key={body}
                   type="button"
@@ -513,7 +513,7 @@ export function ExamTimetablePage({ onNavigate, onNotify }: ExamWorkspaceProps) 
       >
         <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-200 list-disc pl-4 leading-relaxed">
           <li>
-            Present both your HIGHTECH Digital/Physical Student ID and verified Examination Card at the hall entrance.
+            Present both your HI-TECH Digital/Physical Student ID and verified Examination Card at the hall entrance.
           </li>
           <li>
             No mobile phones, smartwatches, or unauthorized electronic storage devices are allowed inside examination rooms.

@@ -428,7 +428,7 @@ async function runSeed(): Promise<void> {
           code: 'SECURITY_LOGIN_ALERT',
           category: 'SECURITY',
           titleTemplate: 'New portal sign-in detected',
-          bodyTemplate: 'A sign-in to your HIGHTECH COLLEGE account occurred from {{device}}.',
+          bodyTemplate: 'A sign-in to your HI-TECH College account occurred from {{device}}.',
           channels: ['IN_APP', 'EMAIL'],
           mandatory: true,
         },
@@ -502,7 +502,7 @@ async function runSeed(): Promise<void> {
           priority: 'NORMAL',
           title: 'Signing Authority Certificate Active',
           message:
-            'HIGHTECH COLLEGE Institutional Root CA certificate CA-2026-001 is active for digital document signing.',
+            'HI-TECH College Institutional Root CA certificate CA-2026-001 is active for digital document signing.',
           actionUrl: '/staff/signatures',
           senderName: 'Institutional Document Governance',
         }
@@ -551,7 +551,7 @@ async function runSeed(): Promise<void> {
   if (Number(certCount) === 0) {
     const fingerprint = crypto
       .createHash('sha256')
-      .update('HIGHTECH-COLLEGE-ROOT-CA-2026')
+      .update('HI-TECH-COLLEGE-ROOT-CA-2026')
       .digest('hex')
       .toUpperCase();
     await db
@@ -559,8 +559,8 @@ async function runSeed(): Promise<void> {
       .values({
         id: 'cert-hca-2026-001',
         serialNumber: 'HCA-CA-2026-0001',
-        subjectName: 'HIGHTECH COLLEGE Institutional Signatory Authority',
-        issuerName: 'HIGHTECH COLLEGE Institutional Root CA',
+        subjectName: 'HI-TECH College Institutional Signatory Authority',
+        issuerName: 'HI-TECH College Institutional Root CA',
         fingerprintSha256: fingerprint,
         status: 'ACTIVE',
         expiresAt: new Date('2028-12-31T23:59:59Z'),
@@ -692,7 +692,7 @@ async function runSeed(): Promise<void> {
           id: 'cmp-nairobi',
           code: 'NBO',
           name: 'Nairobi Main Campus',
-          address: 'Tom Mboya Street, Hightech Plaza, Nairobi CBD',
+          address: 'Tom Mboya Street, Hi-Tech Plaza, Nairobi CBD',
           phone: '+254 720 100 200',
           email: 'nairobi@hitech.ac.ke',
           isMain: true,

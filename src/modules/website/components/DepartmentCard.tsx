@@ -28,7 +28,7 @@ export function DepartmentCard({
         {resolvedBanner && !imgError ? (
           <img
             src={resolvedBanner}
-            alt={`${department.name} laboratory and learning space at HIGHTECH COLLEGE`}
+            alt={`${department.name} laboratory and learning space at HI-TECH College`}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"

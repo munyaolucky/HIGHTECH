@@ -1561,7 +1561,7 @@ const SEED_TEMPLATES: DocumentTemplateRecord[] = [
     description: 'Formal admission letter issued by Admissions & Office of the Registrar with reporting date and fee terms.',
     subjectTemplate: 'OFFER OF ADMISSION — {{programme}} ({{intake}})',
     bodyTemplate:
-      'Dear {{recipientName}},\n\nFollowing your application and verification of your academic credentials, HIGHTECH COLLEGE is pleased to offer you provisional admission into the {{programme}} programme at {{campusName}}.\n\nRegistration Number: {{registrationNumber}}\nReporting Date: {{reportingDate}}\nTuition Fee Deposit Required: {{feeDeposit}}\n\nYou are required to present your original national identification document and academic certificates during physical registration at the Academic Registry.\n\nCongratulations on your admission to HIGHTECH COLLEGE.',
+      'Dear {{recipientName}},\n\nFollowing your application and verification of your academic credentials, HI-TECH College is pleased to offer you provisional admission into the {{programme}} programme at {{campusName}}.\n\nRegistration Number: {{registrationNumber}}\nReporting Date: {{reportingDate}}\nTuition Fee Deposit Required: {{feeDeposit}}\n\nYou are required to present your original national identification document and academic certificates during physical registration at the Academic Registry.\n\nCongratulations on your admission to HI-TECH College.',
     defaultFields: {
       programme: 'Diploma in Information Communication Technology (Level 6)',
       intake: 'September 2026 Intake',
@@ -1576,7 +1576,7 @@ const SEED_TEMPLATES: DocumentTemplateRecord[] = [
       accentColor: 'navy',
       alignment: 'left',
       showWatermark: false,
-      watermarkText: 'HIGHTECH COLLEGE',
+      watermarkText: 'HI-TECH COLLEGE',
       showHeader: true,
       showFooter: true,
       showSignatureBlock: true,
@@ -1594,7 +1594,7 @@ const SEED_TEMPLATES: DocumentTemplateRecord[] = [
     description: 'Registrar-signed academic standing, unit completion, and verification summary.',
     subjectTemplate: 'OFFICIAL ACADEMIC CONFIRMATION & TRANSCRIPT — {{registrationNumber}}',
     bodyTemplate:
-      'TO WHOM IT MAY CONCERN\n\nThis is to certify that {{recipientName}} (Admission No: {{registrationNumber}}) is a bona fide student of HIGHTECH COLLEGE pursuing {{programme}}.\n\nAcademic Standing: {{academicStanding}}\nCumulative Mean Grade: {{meanGrade}}\nCompleted Units Verified: {{unitsCompleted}}\n\nAny alteration renders this document invalid. Authenticity may be confirmed online via the HIGHTECH COLLEGE QR verification portal.',
+      'TO WHOM IT MAY CONCERN\n\nThis is to certify that {{recipientName}} (Admission No: {{registrationNumber}}) is a bona fide student of HI-TECH College pursuing {{programme}}.\n\nAcademic Standing: {{academicStanding}}\nCumulative Mean Grade: {{meanGrade}}\nCompleted Units Verified: {{unitsCompleted}}\n\nAny alteration renders this document invalid. Authenticity may be confirmed online via the HI-TECH College QR verification portal.',
     defaultFields: {
       registrationNumber: 'HCA/STU/2026/001',
       programme: 'Diploma in Information Communication Technology',
@@ -1626,7 +1626,7 @@ const SEED_TEMPLATES: DocumentTemplateRecord[] = [
     description: 'Confidential HR employment contract appointment subject to independent Principal sign-off.',
     subjectTemplate: 'LETTER OF APPOINTMENT — {{positionTitle}}',
     bodyTemplate:
-      'Dear {{recipientName}},\n\nFurther to your successful interview, HIGHTECH COLLEGE appoints you to the position of {{positionTitle}} in the {{departmentName}}, effective {{startDate}}.\n\nEmployee Number: {{employeeNumber}}\nDuty Station: {{campusName}}\nContract Term: {{contractTerm}}\n\nThis appointment is governed by the HIGHTECH COLLEGE Human Resources Policy Manual and requires your signed acceptance within seven (7) working days.',
+      'Dear {{recipientName}},\n\nFurther to your successful interview, HI-TECH College appoints you to the position of {{positionTitle}} in the {{departmentName}}, effective {{startDate}}.\n\nEmployee Number: {{employeeNumber}}\nDuty Station: {{campusName}}\nContract Term: {{contractTerm}}\n\nThis appointment is governed by the HI-TECH College Human Resources Policy Manual and requires your signed acceptance within seven (7) working days.',
     defaultFields: {
       positionTitle: 'Senior ICT Lecturer',
       departmentName: 'School of Computing & Informatics',
@@ -1659,7 +1659,7 @@ const SEED_TEMPLATES: DocumentTemplateRecord[] = [
     description: 'Finance-verified fee balance and M-Pesa settlement confirmation letter.',
     subjectTemplate: 'FEE ACCOUNT STATEMENT & CLEARANCE — {{registrationNumber}}',
     bodyTemplate:
-      'Student Name: {{recipientName}}\nRegistration Number: {{registrationNumber}}\nAcademic Term: {{academicTerm}}\n\nTotal Billed Tuition & Statutory Fees: {{totalBilled}}\nVerified M-Pesa / Bank Receipts: {{totalPaid}}\nOutstanding Balance: {{balance}}\n\nClearance Status: {{clearanceStatus}}\n\nIssued by the Office of the Senior Finance Officer, HIGHTECH COLLEGE.',
+      'Student Name: {{recipientName}}\nRegistration Number: {{registrationNumber}}\nAcademic Term: {{academicTerm}}\n\nTotal Billed Tuition & Statutory Fees: {{totalBilled}}\nVerified M-Pesa / Bank Receipts: {{totalPaid}}\nOutstanding Balance: {{balance}}\n\nClearance Status: {{clearanceStatus}}\n\nIssued by the Office of the Senior Finance Officer, HI-TECH College.',
     defaultFields: {
       registrationNumber: 'HCA/STU/2026/001',
       academicTerm: 'Trimester 2 · 2026',
@@ -1689,7 +1689,7 @@ const SEED_TEMPLATES: DocumentTemplateRecord[] = [
     name: 'Official Institutional Memorandum',
     category: 'OFFICIAL_MEMO',
     defaultConfidentiality: 'PUBLIC',
-    description: 'Standard HIGHTECH COLLEGE institutional circular or departmental notice.',
+    description: 'Standard HI-TECH College institutional circular or departmental notice.',
     subjectTemplate: 'INTERNAL MEMORANDUM — {{memoTopic}}',
     bodyTemplate:
       'TO: {{recipientName}}\nFROM: {{senderOffice}}\nDATE: {{memoDate}}\nSUBJECT: {{memoTopic}}\n\n{{memoSummary}}\n\nAll concerned staff and heads of department are advised to take note and ensure compliance within the stated timelines.',
@@ -1705,7 +1705,7 @@ const SEED_TEMPLATES: DocumentTemplateRecord[] = [
       accentColor: 'navy',
       alignment: 'left',
       showWatermark: false,
-      watermarkText: 'HIGHTECH COLLEGE',
+      watermarkText: 'HI-TECH COLLEGE',
       showHeader: true,
       showFooter: true,
       showSignatureBlock: true,
@@ -2713,7 +2713,7 @@ function buildFullSeedDatabase(): PortalDatabase {
               id: 'prov-gemini-primary',
               institutionId: 'hitech-main',
               providerKey: 'gemini-server',
-              displayName: 'HIGHTECH Grounded AI Engine (Server Proxy)',
+              displayName: 'HI-TECH Grounded AI Engine (Server Proxy)',
               endpointLabel: 'process.env.GEMINI_API_KEY (Server-Side)',
               chatModel: 'gemini-2.5-flash',
               embeddingModel: 'text-embedding-004',
@@ -2750,10 +2750,10 @@ function buildFullSeedDatabase(): PortalDatabase {
             {
               id: 'prm-grounded-1',
               institutionId: 'hitech-main',
-              name: 'HIGHTECH Grounded Academic Advisor',
+              name: 'HI-TECH Grounded Academic Advisor',
               description: 'Answers exclusively from approved institutional knowledge articles with PII redaction.',
               version: 1,
-              content: 'You are the HIGHTECH COLLEGE Institutional Support Advisor. Answer strictly from approved knowledge base citations. Escalate fee adjustments, exam appeals, or account unlocks to human staff.',
+              content: 'You are the HI-TECH College Institutional Support Advisor. Answer strictly from approved knowledge base citations. Escalate fee adjustments, exam appeals, or account unlocks to human staff.',
               status: 'PUBLISHED',
               createdById: 'system',
               publishedById: 'system',
@@ -3323,27 +3323,9 @@ export function registerPostgresSyncHook(
   postgresSyncHook = hook;
 }
 
-function normalizeLegacyBrandText(raw: string): string {
-  return raw
-    .replace(/HI-TECH College of Technology &amp; Applied Sciences/g, 'HIGHTECH COLLEGE')
-    .replace(/HI-TECH College of Technology & Applied Sciences/g, 'HIGHTECH COLLEGE')
-    .replace(/HI-TECH College of Accountancy &amp; Technology/g, 'HIGHTECH COLLEGE')
-    .replace(/HI-TECH College of Accountancy & Technology/g, 'HIGHTECH COLLEGE')
-    .replace(/HI-TECH COLLEGE OF ACADEMIA &amp; TECHNOLOGY/g, 'HIGHTECH COLLEGE')
-    .replace(/HI-TECH COLLEGE OF ACADEMIA & TECHNOLOGY/g, 'HIGHTECH COLLEGE')
-    .replace(/HI-TECH College/g, 'HIGHTECH COLLEGE')
-    .replace(/HI-TECH/g, 'HIGHTECH')
-    .replace(/Hi-Tech/g, 'Hightech');
-}
-
 export function hydrateDbFromSnapshot(snapshot: Partial<PortalDatabase>): PortalDatabase {
-  const serialized = JSON.stringify(snapshot);
-  const normalized = normalizeLegacyBrandText(serialized);
-  const effectiveSnapshot =
-    normalized !== serialized ? (JSON.parse(normalized) as Partial<PortalDatabase>) : snapshot;
-  const hydrated = hydrateDatabaseDefaults(effectiveSnapshot);
-  const changed = normalized !== serialized;
-  suppressSyncHook = !changed;
+  const hydrated = hydrateDatabaseDefaults(snapshot);
+  suppressSyncHook = true;
   try {
     saveDb(hydrated);
   } finally {
@@ -3358,12 +3340,7 @@ export function getDb(): PortalDatabase {
   if (fs.existsSync(DB_PATH)) {
     try {
       const raw = fs.readFileSync(DB_PATH, 'utf8');
-      const normalized = normalizeLegacyBrandText(raw);
-      const parsed = JSON.parse(normalized) as Partial<PortalDatabase>;
-      cachedDb = hydrateDatabaseDefaults(parsed);
-      if (normalized !== raw) {
-        saveDb(cachedDb);
-      }
+      cachedDb = hydrateDatabaseDefaults(JSON.parse(raw) as Partial<PortalDatabase>);
       return cachedDb;
     } catch {
       // fallback to fresh seed if corrupted

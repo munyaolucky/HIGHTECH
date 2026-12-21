@@ -106,7 +106,7 @@ export function buildOfficialRegistrationPdfDocument(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text('HIGHTECH COLLEGE · ACADEMIC REGISTRY', margin, 36);
+  doc.text('HI-TECH COLLEGE · ACADEMIC REGISTRY', margin, 36);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
@@ -273,7 +273,7 @@ export function buildOfficialRegistrationPdfDocument(
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      'HIGHTECH COLLEGE Academic Registry · Official computer-generated confirmation of APPROVED unit registrations.',
+      'HI-TECH College Academic Registry · Official computer-generated confirmation of APPROVED unit registrations.',
       margin,
       pageHeight - 22
     );

@@ -62,7 +62,7 @@ export function StaffDirectoryPage({
   }, [loadStaff]);
 
   useEffect(() => {
-    document.title = 'Our Staff | HIGHTECH COLLEGE';
+    document.title = 'Our Staff | HI-TECH College of Technology & Applied Sciences';
   }, []);
 
   return (
@@ -77,7 +77,7 @@ export function StaffDirectoryPage({
             Our Staff &amp; Academic Leadership
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-slate-200 sm:text-base">
-            Meet HIGHTECH COLLEGE’s Principal’s Office, Registrar, Heads of Departments, TVET-accredited lecturers, ICT engineers, and student support specialists.
+            Meet HI-TECH College’s Principal’s Office, Registrar, Heads of Departments, TVET-accredited lecturers, ICT engineers, and student support specialists.
           </p>
         </div>
       </section>

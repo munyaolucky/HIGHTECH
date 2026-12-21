@@ -533,7 +533,7 @@ async function extractWithGeminiOcr(params: {
   });
 
   const prompt = [
-    'You are extracting structured examination questions from an uploaded HIGHTECH COLLEGE examination paper.',
+    'You are extracting structured examination questions from an uploaded HI-TECH College examination paper.',
     'Extract instructions and every question with its question number, prompt text, question type, marks, and options (if multiple-choice or true/false).',
     `Allowed question types ONLY: ${STUDIO_QUESTION_TYPES.join(', ')}.`,
     'STRICT NON-FABRICATION RULE: ONLY extract answers if the document explicitly contains an ANSWER KEY or MARKING SCHEME.',

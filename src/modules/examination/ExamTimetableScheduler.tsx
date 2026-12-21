@@ -58,7 +58,7 @@ export interface ExamRegistrationItem {
   unitCode: string;
   unitTitle: string;
   departmentName: string;
-  examBody: 'HIGHTECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB' | 'NITA';
+  examBody: 'HI-TECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB' | 'NITA';
   deliveryMode: 'WRITTEN_HALL' | 'CBT_LAB';
   durationMinutes: number;
   source: 'POSTGRES_SIS' | 'STORE_SEED' | 'MANUAL';
@@ -224,7 +224,7 @@ export default function ExamTimetableScheduler({
     unitCode: '',
     unitTitle: '',
     deliveryMode: 'WRITTEN_HALL' as 'WRITTEN_HALL' | 'CBT_LAB',
-    examBody: 'HIGHTECH INTERNAL' as 'HIGHTECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB',
+    examBody: 'HI-TECH INTERNAL' as 'HI-TECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB',
   });
   const [venueForm, setVenueForm] = useState({
     code: '',
@@ -619,7 +619,7 @@ export default function ExamTimetableScheduler({
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg text-slate-900 dark:text-slate-100"
               >
                 <option value="ALL">All Examining Bodies</option>
-                <option value="HIGHTECH INTERNAL">HIGHTECH INTERNAL</option>
+                <option value="HI-TECH INTERNAL">HI-TECH INTERNAL</option>
                 <option value="TVET CDACC">TVET CDACC</option>
                 <option value="KNEC">KNEC</option>
                 <option value="KASNEB">KASNEB</option>

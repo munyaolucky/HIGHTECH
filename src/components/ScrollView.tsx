@@ -244,8 +244,8 @@ export function ScrollToTopButton({ lifted = false }: { lifted?: boolean }) {
       type="button"
       aria-label="Scroll back to top"
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      className={`fixed right-4 sm:right-5 z-40 no-print w-10 h-10 rounded-full bg-[#092c60] hover:bg-[#0866d7] text-white border border-white/20 shadow-lg flex items-center justify-center transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-        lifted ? 'bottom-24' : 'bottom-20 md:bottom-6'
+      className={`fixed right-5 z-40 no-print w-10 h-10 rounded-full bg-[#092c60] hover:bg-[#0866d7] text-white border border-white/20 shadow-lg flex items-center justify-center transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+        lifted ? 'bottom-24' : 'bottom-6'
       }`}
     >
       <ArrowUp size={18} />

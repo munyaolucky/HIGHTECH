@@ -94,19 +94,6 @@ import supportRoutes from './server/modules/support/support.routes.ts';
 import operationsRoutes from './server/modules/operations/operations.routes.ts';
 import workflowRoutes from './server/modules/workflows/workflow.routes.ts';
 import { startWorkflowScheduler } from './server/modules/workflows/workflow.scheduler.ts';
-import {
-  collegeEventsRouter,
-  eventApiErrorHandler,
-  startCollegeEventsScheduler,
-} from './server/modules/college-events/index.ts';
-import {
-  certificatesRouter,
-  publicCertificatesRouter,
-} from './server/modules/certificates/certificate.routes.ts';
-import {
-  publicTranscriptsRouter,
-  transcriptsRouter,
-} from './server/modules/transcripts/transcript.routes.ts';
 import { checkProductionConfig, publicErrorMessage, resolveTrustProxy, securityHeaders } from './server/lib/productionGuards.ts';
 import { saveDb, getDb } from './server/data/store.ts';
 
@@ -146,7 +133,7 @@ async function startServer() {
     res.json({
       success: true,
       status: 'ok',
-      service: 'hightech-college-portal',
+      service: 'hi-tech-college-portal',
       uptimeSeconds: Math.floor(process.uptime()),
       startedAt: serverStartedAt,
       timestamp: new Date().toISOString(),
@@ -201,14 +188,9 @@ async function startServer() {
   // Backend API Modules
   app.use('/api/public/events', publicEventsRoutes);
   app.use('/api/public/chatbot', publicChatbotRoutes);
-  app.use('/api/public/certificates', publicCertificatesRouter);
-  app.use('/api/public/transcripts', publicTranscriptsRouter);
   app.use('/api/public', publicWebsiteRoutes);
   app.use('/api/website', websiteCmsRoutes);
   app.use('/api/events', staffEventsRoutes);
-  app.use('/api/college-events', collegeEventsRouter);
-  app.use('/api/certificates', certificatesRouter);
-  app.use('/api/academics/transcripts', transcriptsRouter);
   app.use('/api/admissions', admissionsRoutes);
   app.use('/api/executive', executiveRoutes);
   app.use('/api/auth', authRoutes);
@@ -282,7 +264,6 @@ async function startServer() {
   });
 
   // Structured API error handler
-  app.use('/api', eventApiErrorHandler);
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     console.error('Unhandled API error:', err);
     if (res.headersSent) return;
@@ -290,62 +271,19 @@ async function startServer() {
   });
 
   if (!isProd) {
-    const hmrEnabled = process.env.DISABLE_HMR !== 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: hmrEnabled,
-        ws: hmrEnabled ? { server } : false,
-        watch: hmrEnabled ? {} : null,
+        hmr: process.env.DISABLE_HMR !== 'true',
       },
       appType: 'spa',
     });
-
-    if (!hmrEnabled) {
-      app.get('/@vite/client', async (_req, res, next) => {
-        try {
-          const transformed = await vite.transformRequest('/@vite/client');
-          if (!transformed?.code) return next();
-          const startMarker = 'const transport = normalizeModuleRunnerTransport((() => {';
-          const endMarker = '})());';
-          const startIdx = transformed.code.indexOf(startMarker);
-          const endIdx =
-            startIdx !== -1 ? transformed.code.indexOf(endMarker, startIdx) : -1;
-          const noopTransport =
-            '/* HMR WebSocket disabled while DISABLE_HMR=true */\nconst transport = { async connect() {}, async disconnect() {}, async send() {}, async invoke() {} };';
-          const code =
-            startIdx !== -1 && endIdx !== -1
-              ? `${transformed.code.slice(0, startIdx)}${noopTransport}${transformed.code.slice(endIdx + endMarker.length)}`
-              : transformed.code.replace(
-                  /const transport = normalizeModuleRunnerTransport\([\s\S]*?\}\)\(\)\);/,
-                  noopTransport
-                );
-          res.setHeader('Cache-Control', 'no-cache');
-          res.type('application/javascript; charset=utf-8').send(code);
-        } catch (err) {
-          next(err);
-        }
-      });
-    }
-
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    // Hashed build assets can be cached for a year; SW/manifest/index.html must always revalidate.
+    // Hashed build assets can be cached for a year; index.html must always revalidate.
     app.use('/assets', express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '365d' }));
-    app.use(
-      express.static(distDir, {
-        maxAge: 0,
-        setHeaders(res, filePath) {
-          if (/(?:sw\.js|registerSW\.js|manifest\.webmanifest)$/i.test(filePath)) {
-            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-          }
-          if (filePath.endsWith('.webmanifest')) {
-            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
-          }
-        },
-      })
-    );
+    app.use(express.static(distDir, { maxAge: 0 }));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
@@ -362,14 +300,13 @@ async function startServer() {
 
   taskBackgroundJobsService.startTaskBackgroundJobs();
   startWorkflowScheduler();
-  startCollegeEventsScheduler();
 
   attachExamMessagingWebSocket(server);
   attachCollegeConnectWebSocket(server);
   attachLearningCommunicationWebSocket(server);
 
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`HIGHTECH COLLEGE full-stack portal listening on http://0.0.0.0:${PORT}`);
+    console.log(`HI-TECH College full-stack portal listening on http://0.0.0.0:${PORT}`);
   });
 
   // Graceful shutdown: stop accepting connections and flush the local store before the host kills us.
@@ -387,6 +324,6 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start HIGHTECH COLLEGE server:', err);
+  console.error('Failed to start HI-TECH College server:', err);
   process.exit(1);
 });

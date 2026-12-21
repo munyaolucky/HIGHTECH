@@ -276,7 +276,7 @@ test('requirePortalAuth rejects unauthenticated calls with 401 and buildCapabili
   assert.equal(statusCode, 401);
   assert.deepEqual(jsonBody, {
     success: false,
-    error: 'Authentication required. Please sign in to the HIGHTECH COLLEGE Portal.',
+    error: 'Authentication required. Please sign in to the HI-TECH College Portal.',
   });
 
   // Seed two staff audit entries for distinct actors to confirm strict caller isolation

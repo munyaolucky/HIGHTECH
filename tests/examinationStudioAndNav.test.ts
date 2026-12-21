@@ -159,7 +159,7 @@ test('PDF Exam parser validates magic bytes & size limits cleanly and never fabr
 
   // 3. Valid PDF WITHOUT an Answer Key must leave answers blank with needsAnswerReview: true
   const noKeyPdf = makePdfBase64([
-    'HIGHTECH COLLEGE MOCK PAPER',
+    'HI-TECH COLLEGE MOCK PAPER',
     '1. What is the time complexity of binary search? (2 marks)',
     'A. O(n)',
     'B. O(log n)',

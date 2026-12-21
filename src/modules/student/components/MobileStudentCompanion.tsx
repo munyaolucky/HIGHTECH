@@ -718,7 +718,7 @@ export default function MobileStudentCompanion({
                       onClick={() => {
                         downloadStudentDocument(
                           mat.fileName || `${mat.id}.txt`,
-                          `HIGHTECH E-LEARNING RESOURCE\nTitle: ${mat.title}\nUnit: ${mat.courseOrClass || 'General'}\n`
+                          `HI-TECH E-LEARNING RESOURCE\nTitle: ${mat.title}\nUnit: ${mat.courseOrClass || 'General'}\n`
                         );
                         onNotify('ok', `Downloaded "${mat.title}".`);
                       }}
@@ -969,22 +969,22 @@ export default function MobileStudentCompanion({
               {
                 title: 'Official Admission Letter',
                 file: `Admission_Letter_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
-                body: `HIGHTECH COLLEGE ADMISSION LETTER\nStudent: ${studentInfo.fullName}\nReg No: ${regNo}\nProgramme: ${studentInfo.programme}\nStatus: ${studentInfo.status}\n`,
+                body: `HI-TECH COLLEGE ADMISSION LETTER\nStudent: ${studentInfo.fullName}\nReg No: ${regNo}\nProgramme: ${studentInfo.programme}\nStatus: ${studentInfo.status}\n`,
               },
               {
                 title: 'Official Academic Transcript',
                 file: `Official_Transcript_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
-                body: `HIGHTECH COLLEGE OFFICIAL TRANSCRIPT\nStudent: ${studentInfo.fullName} (${regNo})\nCumulative GPA: ${progressStats.gpa.toFixed(2)}\n`,
+                body: `HI-TECH COLLEGE OFFICIAL TRANSCRIPT\nStudent: ${studentInfo.fullName} (${regNo})\nCumulative GPA: ${progressStats.gpa.toFixed(2)}\n`,
               },
               {
                 title: 'Fee Statement & Clearance Summary',
                 file: `Fee_Statement_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
-                body: `HIGHTECH COLLEGE FEE STATEMENT\nBilled: KES ${feeSummary.totalFees}\nPaid: KES ${feeSummary.totalPaid}\nBalance: KES ${feeSummary.balance}\n`,
+                body: `HI-TECH COLLEGE FEE STATEMENT\nBilled: KES ${feeSummary.totalFees}\nPaid: KES ${feeSummary.totalPaid}\nBalance: KES ${feeSummary.balance}\n`,
               },
               {
                 title: 'Digital Student ID Verification',
                 file: `Student_ID_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
-                body: `HIGHTECH COLLEGE DIGITAL ID\nHolder: ${studentInfo.fullName}\nReg No: ${regNo}\nCampus: ${studentInfo.campus}\n`,
+                body: `HI-TECH COLLEGE DIGITAL ID\nHolder: ${studentInfo.fullName}\nReg No: ${regNo}\nCampus: ${studentInfo.campus}\n`,
               },
             ].map((doc) => (
               <button
@@ -1131,7 +1131,7 @@ export default function MobileStudentCompanion({
                 onClick={() => {
                   downloadStudentDocument(
                     `Exam_Permit_${(regNo || 'Student').replace(/\//g, '_')}.txt`,
-                    `HIGHTECH COLLEGE EXAM PERMIT\nStudent: ${studentInfo.fullName}\nReg No: ${regNo}\nCleared: ${
+                    `HI-TECH COLLEGE EXAM PERMIT\nStudent: ${studentInfo.fullName}\nReg No: ${regNo}\nCleared: ${
                       feeSummary.examCleared ? 'YES' : 'PENDING BALANCE'
                     }\n`
                   );

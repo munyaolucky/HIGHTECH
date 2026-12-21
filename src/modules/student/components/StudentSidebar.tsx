@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { PWAInstallButton } from '../../../components/pwa/PWAInstallButton';
 import {
   Award,
   BarChart3,
@@ -43,7 +42,6 @@ import {
   STUDENT_SECTION_PATHS,
   StudentPortalSection,
 } from '../../../types/studentPortal';
-import { FestiveLogo } from '../../college-events/components/FestiveLogo';
 
 export interface ExamSubmenuItem {
   label: string;
@@ -124,24 +122,6 @@ export const STUDENT_EXAM_SUBMENU_ITEMS: ExamSubmenuItem[] = [
     path: '/portal/student/exams/progress',
     icon: Award,
   },
-  {
-    label: 'Graduation Hub',
-    page: 'graduation',
-    path: '/portal/student/graduation',
-    icon: GraduationCap,
-  },
-  {
-    label: 'My Certificates',
-    page: 'certificates',
-    path: '/portal/student/certificates',
-    icon: Award,
-  },
-  {
-    label: 'My Transcripts',
-    page: 'transcripts',
-    path: '/portal/student/transcripts',
-    icon: FileText,
-  },
 ];
 
 const EXAM_SECTIONS = new Set<StudentPortalSection>([
@@ -157,9 +137,6 @@ const EXAM_SECTIONS = new Set<StudentPortalSection>([
   'exams-appeals',
   'exams-progress',
   'certification-hub',
-  'graduation',
-  'certificates',
-  'transcripts',
   'results',
   'clearance',
   'appeals',
@@ -361,23 +338,23 @@ export default function StudentSidebar({
           aria-current={isActive ? 'page' : undefined}
           title={sidebarCollapsed ? item.label : undefined}
           onClick={(e) => handleNavClick(e, item.page)}
-          className={`flex w-full min-h-[38px] items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] border transition-colors duration-150 motion-reduce:transition-none whitespace-nowrap focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63] focus-visible:outline-offset-2 ${
+          className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-all duration-150 motion-reduce:transition-none whitespace-nowrap focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
             isActive
-              ? 'bg-white/13 border-white/14 text-white font-semibold'
-              : 'border-transparent text-slate-300 hover:bg-white/7 hover:text-white font-medium'
-          } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
+              ? 'bg-[#1769aa] text-white font-semibold'
+              : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white font-medium'
+          } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
         >
-          <Icon size={16} className="shrink-0 opacity-90" />
+          <Icon size={17} className="shrink-0 opacity-90" />
           {!sidebarCollapsed && (
             <>
               <span className="flex-1 truncate">{item.label}</span>
               {unread > 0 ? (
-                <span className="text-[11px] font-mono tabular-nums font-bold text-[#e5ba63]">
+                <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">
                   {unread}
                 </span>
               ) : (
                 item.badgeText && (
-                  <span className="text-[11px] font-medium text-slate-400">{item.badgeText}</span>
+                  <span className="text-[11px] font-medium text-[#9ec0e6]">{item.badgeText}</span>
                 )
               )}
             </>
@@ -410,28 +387,30 @@ export default function StudentSidebar({
           type="button"
           aria-label="Close navigation overlay"
           onClick={onCloseMobile}
-          className="fixed inset-0 top-15 bg-slate-950/50 z-20 lg:hidden"
+          className="fixed inset-0 top-[64px] bg-slate-950/50 z-20 lg:hidden"
         />
       )}
 
       <aside
-        aria-label="HIGHTECH COLLEGE Student Sidebar"
-        className={`fixed lg:sticky top-15 left-0 z-30 bg-[var(--ht-sidebar-bg)] text-white flex flex-col border-r border-white/10 transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
+        aria-label="HI-TECH College Student Sidebar"
+        className={`fixed lg:sticky top-[64px] left-0 z-30 bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
           sidebarCollapsed
-            ? 'lg:w-[72px] lg:min-h-[calc(100vh-3.75rem)] lg:h-auto h-[calc(100vh-3.75rem)]'
-            : 'w-[260px] min-w-[260px] h-[calc(100vh-3.75rem)]'
+            ? 'lg:w-[74px] lg:min-h-[calc(100vh-64px)] lg:h-auto h-[calc(100vh-64px)]'
+            : 'w-[264px] min-w-[264px] h-[calc(100vh-64px)]'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         {/* Brand Anchor & Collapse Control */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10">
+        <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10">
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2.5 min-w-0">
-              <FestiveLogo variant="sidebar" size="sm" compact />
+              <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 text-white grid place-items-center shrink-0">
+                <GraduationCap size={18} />
+              </div>
               <div className="min-w-0">
-                <strong className="font-display block text-xs font-bold tracking-tight text-white truncate">
-                  HIGHTECH COLLEGE
+                <strong className="block text-xs font-bold tracking-tight text-white truncate">
+                  HI-TECH COLLEGE
                 </strong>
-                <small className="block text-[11px] text-slate-300 truncate">
+                <small className="block text-[11px] text-[#b8cde3] truncate">
                   Student Portal
                 </small>
               </div>
@@ -444,7 +423,7 @@ export default function StudentSidebar({
               onClick={onToggleCollapse}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="grid place-items-center w-8 h-8 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63]"
+              className="grid place-items-center w-8 h-8 rounded-lg hover:bg-white/10 text-[#cbd9e8] hover:text-white transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b]"
             >
               {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>
@@ -462,7 +441,7 @@ export default function StudentSidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close student navigation"
-            className="lg:hidden grid place-items-center w-9 h-9 rounded-lg hover:bg-white/10 text-slate-200 hover:text-white focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63]"
+            className="lg:hidden grid place-items-center w-10 h-10 rounded-lg hover:bg-white/10 text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b]"
           >
             <X size={18} />
           </button>
@@ -471,14 +450,14 @@ export default function StudentSidebar({
         {/* Minimal Quick Menu Filter */}
         {!sidebarCollapsed && (
           <div className="px-3 pt-3">
-            <div className="bg-white/7 border border-white/12 rounded-lg px-2.5 py-1.5 flex items-center gap-2 focus-within:border-white/30 focus-within:bg-white/10 transition-colors">
-              <Search size={13} className="text-slate-400 shrink-0" aria-hidden="true" />
+            <div className="bg-white/7 border border-white/10 rounded-lg px-2.5 py-1.5 flex items-center gap-2 focus-within:border-[#f2b84b] focus-within:bg-white/10">
+              <Search size={13} className="text-[#a9bfd6] shrink-0" aria-hidden="true" />
               <input
                 value={menuQuery}
                 onChange={(e) => setMenuQuery(e.target.value)}
                 placeholder="Jump to menu..."
                 aria-label="Filter student sidebar menu"
-                className="w-full bg-transparent text-xs text-white placeholder:text-slate-400 focus:outline-none"
+                className="w-full bg-transparent text-xs text-white placeholder:text-[#a9bfd6] focus:outline-none"
               />
               {menuQuery && (
                 <button
@@ -502,7 +481,7 @@ export default function StudentSidebar({
           }`}
         >
           {!sidebarCollapsed && (
-            <div className="px-2.5 pb-1 text-[11px] font-semibold text-slate-400">
+            <div className="px-2.5 pb-1 text-[11px] font-medium text-[#95aec9]">
               Main menu
             </div>
           )}
@@ -524,20 +503,20 @@ export default function StudentSidebar({
                 title={sidebarCollapsed ? 'Exams & Assessments' : undefined}
                 aria-expanded={showExamSubmenu}
                 aria-controls="student-exam-submenu"
-                className={`flex w-full min-h-[38px] items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-left border transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63] focus-visible:outline-offset-2 ${
+                className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
                   isExamGroupActive && !showExamSubmenu
-                    ? 'bg-white/13 border-white/14 text-white font-semibold'
+                    ? 'bg-[#1769aa] text-white font-semibold'
                     : isExamGroupActive
-                    ? 'bg-white/8 border-transparent text-white font-semibold'
-                    : 'border-transparent text-slate-300 hover:bg-white/7 hover:text-white'
-                } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
+                    ? 'bg-white/10 text-white font-semibold'
+                    : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white'
+                } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
               >
-                <ClipboardCheck size={16} className="shrink-0 opacity-90" />
+                <ClipboardCheck size={17} className="shrink-0 opacity-90" />
                 {!sidebarCollapsed && (
                   <>
                     <span className="flex-1 truncate">Exams &amp; Assessments</span>
                     {pendingAssessmentsCount > 0 && (
-                      <span className="text-[11px] font-mono tabular-nums font-bold text-[#e5ba63]">
+                      <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">
                         {pendingAssessmentsCount}
                       </span>
                     )}
@@ -577,10 +556,10 @@ export default function StudentSidebar({
                         href={sub.path}
                         aria-current={isSubActive ? 'page' : undefined}
                         onClick={(e) => handleNavClick(e, sub.page)}
-                        className={`flex items-center gap-2.5 min-h-[34px] px-2.5 py-1.5 rounded-md text-[12px] transition-colors duration-150 whitespace-nowrap focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63] focus-visible:outline-offset-2 ${
+                        className={`flex items-center gap-2.5 min-h-[36px] px-2.5 py-1.5 rounded-md text-[12px] transition-colors duration-150 whitespace-nowrap focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
                           isSubActive
-                            ? 'bg-white/13 text-white font-semibold'
-                            : 'text-slate-300 hover:bg-white/7 hover:text-white font-normal'
+                            ? 'bg-[#e9f2fc] text-[#102d50] font-semibold'
+                            : 'text-[#c4d5e6] hover:bg-white/8 hover:text-white font-normal'
                         }`}
                       >
                         <Icon size={15} className="shrink-0 opacity-85" />
@@ -608,15 +587,15 @@ export default function StudentSidebar({
                 title={sidebarCollapsed ? 'Fees & Payments' : undefined}
                 aria-expanded={showFeesSubmenu}
                 aria-controls="student-fees-submenu"
-                className={`flex w-full min-h-[38px] items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-left border transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63] focus-visible:outline-offset-2 ${
+                className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
                   isFeesGroupActive && !showFeesSubmenu
-                    ? 'bg-white/13 border-white/14 text-white font-semibold'
+                    ? 'bg-[#1769aa] text-white font-semibold'
                     : isFeesGroupActive
-                    ? 'bg-white/8 border-transparent text-white font-semibold'
-                    : 'border-transparent text-slate-300 hover:bg-white/7 hover:text-white'
-                } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
+                    ? 'bg-white/10 text-white font-semibold'
+                    : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white'
+                } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
               >
-                <Wallet size={16} className="shrink-0 opacity-90" />
+                <Wallet size={17} className="shrink-0 opacity-90" />
                 {!sidebarCollapsed && (
                   <>
                     <span className="flex-1 truncate">Fees &amp; Payments</span>
@@ -656,10 +635,10 @@ export default function StudentSidebar({
                         href={sub.path}
                         aria-current={isSubActive ? 'page' : undefined}
                         onClick={(e) => handleNavClick(e, sub.page)}
-                        className={`flex items-center gap-2.5 min-h-[34px] px-2.5 py-1.5 rounded-md text-[12px] transition-colors duration-150 whitespace-nowrap focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63] focus-visible:outline-offset-2 ${
+                        className={`flex items-center gap-2.5 min-h-[36px] px-2.5 py-1.5 rounded-md text-[12px] transition-colors duration-150 whitespace-nowrap focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
                           isSubActive
-                            ? 'bg-white/13 text-white font-semibold'
-                            : 'text-slate-300 hover:bg-white/7 hover:text-white font-normal'
+                            ? 'bg-[#e9f2fc] text-[#102d50] font-semibold'
+                            : 'text-[#c4d5e6] hover:bg-white/8 hover:text-white font-normal'
                         }`}
                       >
                         <Icon size={15} className="shrink-0 opacity-85" />
@@ -682,7 +661,7 @@ export default function StudentSidebar({
                   type="button"
                   onClick={() => setServicesOpen((prev) => !prev)}
                   aria-expanded={servicesOpen || Boolean(q)}
-                  className="w-full px-2.5 py-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-400 hover:text-white rounded-md focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63] transition-colors"
+                  className="w-full px-2.5 py-1.5 flex items-center justify-between text-[11px] font-medium text-[#95aec9] hover:text-white rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b]"
                 >
                   <span>Campus services</span>
                   <ChevronDown
@@ -707,29 +686,27 @@ export default function StudentSidebar({
         <div className="p-3 border-t border-white/10 space-y-2">
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2.5 px-1.5 py-1">
-              <div className="w-8 h-8 rounded-lg bg-white/13 text-white grid place-items-center font-semibold text-xs shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#e9f2fc] text-[#102d50] grid place-items-center font-bold text-xs shrink-0">
                 {initials}
               </div>
               <div className="min-w-0">
                 <strong className="block text-xs font-semibold text-white truncate">
                   {studentName}
                 </strong>
-                <small className="block text-[11px] font-mono text-slate-300 truncate">
+                <small className="block text-[11px] font-mono text-[#b8cde3] truncate">
                   {registrationNumber}
                 </small>
               </div>
             </div>
           )}
 
-          <PWAInstallButton variant="sidebar" compact={sidebarCollapsed} />
-
           <div className="group/slogout relative">
             <button
               type="button"
               onClick={onLogoutClick}
               title={sidebarCollapsed ? 'Log out' : undefined}
-              className={`w-full min-h-[38px] px-3 rounded-lg hover:bg-white/8 text-slate-300 hover:text-rose-200 flex items-center gap-2.5 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[2px] focus-visible:outline-[#e5ba63] ${
-                sidebarCollapsed ? 'justify-center px-0' : ''
+              className={`w-full min-h-[38px] px-3 rounded-lg hover:bg-red-500/20 text-[#d5e1ee] hover:text-white flex items-center gap-2.5 text-xs font-medium transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] ${
+                sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''
               }`}
             >
               <LogOut size={15} />

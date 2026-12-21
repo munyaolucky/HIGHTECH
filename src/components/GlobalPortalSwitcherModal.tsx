@@ -1,11 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  COLLEGE_LOGO_ALT,
-  COLLEGE_LOGO_HEIGHT,
-  COLLEGE_LOGO_SRC,
-  COLLEGE_LOGO_WIDTH,
-} from '../config/branding';
-import {
   GraduationCap,
   Globe,
   FileCheck2,
@@ -27,6 +21,8 @@ import {
   Search,
   X,
   ArrowRight,
+  Sparkles,
+  Layers,
   KeyRound,
   CheckCircle2,
 } from 'lucide-react';
@@ -328,122 +324,97 @@ export default function GlobalPortalSwitcherModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/65 backdrop-blur-sm animate-fadeIn"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="portal-hub-title"
-        className="bg-[var(--ht-surface)] text-[var(--ht-text)] rounded-2xl shadow-2xl border border-[var(--ht-border)] max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden"
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* HEADER */}
-        <div className="bg-[#0c2340] text-white px-5 py-4 sm:px-6 sm:py-5 border-b border-white/10 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="rounded-lg bg-white px-2 py-1 shrink-0 flex items-center justify-center">
-              <img
-                src={COLLEGE_LOGO_SRC}
-                alt={COLLEGE_LOGO_ALT}
-                width={COLLEGE_LOGO_WIDTH}
-                height={COLLEGE_LOGO_HEIGHT}
-                className="h-8 w-auto max-w-[56px] object-contain"
-                decoding="async"
-                referrerPolicy="no-referrer"
-              />
+        <div className="bg-gradient-to-r from-[#061d40] via-[#092c60] to-[#0c3a7a] text-white p-4 sm:p-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-300 text-[#092c60] flex items-center justify-center font-black shadow-md shrink-0">
+              <GraduationCap size={22} />
             </div>
-            <div className="min-w-0">
-              <h2
-                id="portal-hub-title"
-                className="font-display font-bold text-base sm:text-lg text-white tracking-tight truncate"
-              >
-                Institutional Portal Hub
-              </h2>
-              <p className="text-xs text-slate-300 truncate mt-0.5">
-                <span className="tabular-nums">{ALL_PORTALS_REGISTRY.length}</span> workspaces · HIGHTECH COLLEGE Integrated Academic, Enterprise ERP &amp; AI Platform
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-extrabold text-base sm:text-lg text-white tracking-tight">
+                  Institutional Portal Hub
+                </h2>
+                <span className="bg-amber-400 text-[#092c60] text-[10px] font-black px-2 py-0.5 rounded-full">
+                  20 Workspaces
+                </span>
+              </div>
+              <p className="text-xs text-blue-200">
+                HI-TECH College Integrated Academic, Enterprise ERP &amp; AI Platform
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close portal switcher"
-            className="p-2 text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition-colors shrink-0"
-            title="Close Switcher (Esc)"
-          >
-            <X size={20} />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close portal switcher"
+              className="p-2 text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition"
+              title="Close Switcher (Esc)"
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         {/* SEARCH & CATEGORY BAR */}
-        <div className="px-5 py-4 sm:px-6 bg-[var(--ht-surface-muted)] border-b border-[var(--ht-border)] space-y-3">
+        <div className="p-4 bg-[#f8fafc] border-b border-slate-200 space-y-3">
           <div className="relative">
-            <Search
-              size={17}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ht-text-subtle)] pointer-events-none"
-            />
+            <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search workspaces by name, keyword, module number or capability (e.g., M-Pesa, Transcripts, CBT, Library)..."
-              aria-label="Search institutional workspaces"
-              className="w-full pl-10 pr-10 py-2.5 bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl text-sm text-[var(--ht-text)] placeholder:text-[var(--ht-text-subtle)] focus:outline-none focus:border-[var(--ht-accent)] focus:ring-2 focus:ring-[var(--ht-accent)]/20"
+              className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0866d7] focus:ring-2 focus:ring-blue-100 shadow-sm"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--ht-text-subtle)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
               >
-                <X size={15} />
+                <X size={16} />
               </button>
             )}
           </div>
 
           {/* Category Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none text-xs">
-            {categories.map((cat) => {
-              const active = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
-                  aria-pressed={active}
-                  className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap shrink-0 transition-colors tabular-nums ${
-                    active
-                      ? 'bg-[#0c2340] dark:bg-[var(--ht-accent)] text-white border border-transparent'
-                      : 'bg-[var(--ht-surface)] text-[var(--ht-text-muted)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] border border-[var(--ht-border)]'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors ${
+                  selectedCategory === cat.id
+                    ? 'bg-[#092c60] text-white shadow-sm'
+                    : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
           </div>
         </div>
 
         {/* PORTAL CARDS GRID */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-[var(--ht-bg)]">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {filteredPortals.length === 0 ? (
-            <div className="py-12 text-center text-[var(--ht-text-muted)] space-y-2">
-              <Search size={28} className="mx-auto text-[var(--ht-text-subtle)]" />
-              <p className="text-sm font-semibold text-[var(--ht-text)]">
-                No portals match &ldquo;{search}&rdquo;
-              </p>
+            <div className="py-12 text-center text-slate-500 space-y-2">
+              <Search size={32} className="mx-auto text-slate-300" />
+              <p className="text-sm font-semibold">No portals match &ldquo;{search}&rdquo;</p>
               <button
                 type="button"
                 onClick={() => {
                   setSearch('');
                   setSelectedCategory('all');
                 }}
-                className="text-xs text-[var(--ht-accent-text)] font-semibold hover:underline"
+                className="text-xs text-[#0866d7] font-bold hover:underline"
               >
                 Clear search filters
               </button>
@@ -458,49 +429,45 @@ export default function GlobalPortalSwitcherModal({
                     key={portal.id}
                     type="button"
                     onClick={() => handleSelect(portal.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`portal-card p-4 rounded-xl border text-left flex flex-col justify-between group transition-colors ${
+                    className={`portal-card p-3.5 rounded-xl border text-left flex flex-col justify-between group relative ${
                       isActive
-                        ? 'bg-[var(--ht-accent-soft)] border-[var(--ht-accent)]'
-                        : 'bg-[var(--ht-surface)] border-[var(--ht-border)] hover:border-[var(--ht-border-strong)]'
+                        ? 'bg-[#eef4fd] border-[#0866d7] shadow-sm ring-2 ring-blue-200'
+                        : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-[#0866d7]/50 shadow-sm'
                     }`}
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2.5 mb-3">
+                      <div className="flex items-start justify-between gap-2 mb-2">
                         <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                            isActive
-                              ? 'bg-[var(--ht-accent)] text-[var(--ht-accent-foreground)]'
-                              : 'bg-[var(--ht-accent-soft)] text-[var(--ht-accent-text)]'
-                          }`}
+                          className={`w-9 h-9 rounded-lg bg-gradient-to-tr ${portal.gradientClass} flex items-center justify-center shrink-0 shadow-sm`}
                         >
                           <Icon size={18} />
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ht-text-subtle)] text-right min-w-0 pt-0.5">
-                          <span className="truncate">{portal.badge}</span>
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                          <span className="text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                            {portal.badge}
+                          </span>
                           {isActive && (
-                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--ht-success)] whitespace-nowrap shrink-0">
-                              <span aria-hidden="true" className="text-[var(--ht-text-subtle)]">·</span>
-                              <CheckCircle2 size={12} /> Active
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
+                              <CheckCircle2 size={10} /> Active
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <strong className="font-display text-sm font-semibold text-[var(--ht-text)] group-hover:text-[var(--ht-accent-text)] block transition-colors leading-snug">
+                      <strong className="text-sm font-bold text-slate-900 group-hover:text-[#0866d7] block transition-colors leading-tight">
                         {portal.label}
                       </strong>
-                      <p className="text-xs text-[var(--ht-text-muted)] mt-1 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
                         {portal.description}
                       </p>
                     </div>
 
-                    <div className="mt-3.5 pt-2.5 border-t border-[var(--ht-border)] flex items-center justify-between gap-2 text-xs">
-                      <span className="text-[11px] text-[var(--ht-text-subtle)] truncate">
+                    <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-400 group-hover:text-[#0866d7]">
+                      <span className="text-[11px] font-medium text-slate-400">
                         {portal.categoryLabel}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--ht-text-muted)] group-hover:text-[var(--ht-accent-text)] whitespace-nowrap shrink-0 transition-colors">
-                        Open <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                      <span className="inline-flex items-center gap-1">
+                        Open Workspace <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
                       </span>
                     </div>
                   </button>

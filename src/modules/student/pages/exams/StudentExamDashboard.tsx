@@ -2,14 +2,14 @@ import React, { useCallback, useContext, useEffect, useState } from 'react';
 import {
   ArrowRight,
   CalendarDays,
+  Download,
   FileCheck,
   Monitor,
   RefreshCw,
 } from 'lucide-react';
 import { AuthContext } from '../../../../auth/AuthProvider';
-import { AcademicExportActions } from '../../../../components/ui/AcademicExportActions';
 import { PortalCard, PortalPageHeader } from '../../../../components/ui/PortalUI';
-import { studentAcademicApi } from '../../academic/studentAcademicApi';
+import { downloadStudentDocument } from '../../../../lib/download';
 import {
   ExamWorkspaceProps,
   examWorkspaceFetch,
@@ -158,6 +158,7 @@ export function StudentExamDashboard({
     typeof data.progress?.gpa === 'number' ? data.progress.gpa.toFixed(2) : '—';
   const feeCleared = data.fees ? data.fees.outstandingBalance <= 0 : false;
   const attendancePct = data.progress?.attendanceRatePct ?? 100;
+  const regNo = user?.registrationNumber || 'STUDENT';
 
   return (
     <div className="space-y-6">
@@ -191,29 +192,19 @@ export function StudentExamDashboard({
         >
           <Monitor size={14} /> Online CBT Exams
         </button>
-        <AcademicExportActions
-          ariaLabel="Export academic summary report"
-          onSuccess={(msg) => onNotify('ok', msg)}
-          onError={(msg) => onNotify('err', msg)}
-          items={[
-            {
-              id: 'dashboard-report-pdf',
-              label: 'Report PDF',
-              format: 'pdf',
-              variant: 'primary',
-              title: 'Download full academic report in PDF format',
-              onExport: () => studentAcademicApi.downloadExport('report', 'pdf'),
-            },
-            {
-              id: 'dashboard-report-csv',
-              label: 'CSV',
-              format: 'csv',
-              variant: 'secondary',
-              title: 'Download full academic report in CSV format',
-              onExport: () => studentAcademicApi.downloadExport('report', 'csv'),
-            },
-          ]}
-        />
+        <button
+          type="button"
+          onClick={() => {
+            downloadStudentDocument(
+              `Exam_Summary_${regNo.replace(/\//g, '_')}.txt`,
+              `HI-TECH COLLEGE STUDENT ASSESSMENT OVERVIEW\nStudent: ${user?.fullName ?? 'Student'} (${regNo})\nPending: ${pendingAssessments.length}\nUpcoming Exams: ${upcomingExamsCount}\nAverage Score: ${averageScore}%\nReleased Results: ${releasedResultsCount}\n`
+            );
+            onNotify('ok', 'Assessment summary report downloaded.');
+          }}
+          className="px-3.5 py-2 rounded-lg bg-[#102D50] hover:bg-[#0b203a] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+        >
+          <Download size={14} /> Export Summary
+        </button>
       </PortalPageHeader>
 
       <section

@@ -48,14 +48,13 @@ interface ButtonProps {
 }
 
 const buttonStyles: Record<ButtonVariant, string> = {
-  primary:
-    'bg-[var(--ht-accent)] text-[var(--ht-accent-foreground)] hover:bg-[var(--ht-accent-hover)]',
+  primary: 'bg-[#1769AA] text-white hover:bg-[#12568E]',
   secondary:
-    'bg-[var(--ht-surface)] border border-[var(--ht-border-strong)] text-[var(--ht-text)] hover:bg-[var(--ht-surface-muted)]',
+    'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800',
   success: 'bg-emerald-700 text-white hover:bg-emerald-800',
-  danger: 'bg-[#b82933] text-white hover:bg-[#961f28]',
+  danger: 'bg-red-700 text-white hover:bg-red-800',
   ghost:
-    'bg-transparent text-[var(--ht-text-muted)] hover:bg-[var(--ht-surface-subtle)] hover:text-[var(--ht-text)]',
+    'bg-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800',
 };
 
 export function PortalButton({
@@ -71,7 +70,7 @@ export function PortalButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ht-accent-text)] disabled:opacity-50 disabled:cursor-not-allowed ${buttonStyles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769AA] disabled:opacity-50 disabled:cursor-not-allowed ${buttonStyles[variant]} ${className}`}
     >
       {children}
     </button>
@@ -110,9 +109,9 @@ export function PortalPageHeader({
           aria-label="Workspace breadcrumb"
           className="flex items-center gap-1.5 text-xs font-medium text-[var(--ht-text-muted)] mb-1.5"
         >
-          <span>HIGHTECH COLLEGE</span>
+          <span>HI-TECH College</span>
           <ChevronRight size={13} aria-hidden="true" className="text-[var(--ht-text-subtle)]" />
-          <span className="text-[var(--ht-accent-text)] font-semibold">
+          <span className="text-[var(--ht-accent)] font-semibold">
             {formatBreadcrumbText(breadcrumbSection)}
           </span>
         </nav>
@@ -143,7 +142,7 @@ export function PortalCard({
 }) {
   return (
     <section
-      className={`portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl overflow-hidden ${className}`}
+      className={`portal-panel bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl overflow-hidden shadow-[var(--ht-shadow-sm)] hover:border-[var(--ht-border-strong)] ${className}`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[var(--ht-border)]">
         <div className="min-w-0">
@@ -258,7 +257,7 @@ export function PortalToolbar({
           onChange={(e) => onSearch(e.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="w-full bg-[var(--ht-surface)] border border-[var(--ht-border)] text-[var(--ht-text)] rounded-lg pl-9 pr-4 py-2 text-xs sm:text-sm focus:border-[var(--ht-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--ht-accent)]/20"
+          className="w-full bg-[var(--ht-surface)] border border-[var(--ht-border)] text-[var(--ht-text)] rounded-lg pl-9 pr-4 py-2 text-xs sm:text-sm focus:border-[var(--ht-accent)] focus:outline-none focus:ring-2 focus:ring-[#1769AA]/20"
         />
       </div>
 
@@ -373,19 +372,19 @@ export function PortalConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#09111f]/60 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="portal-confirm-dialog-title"
     >
-      <div className="bg-[var(--ht-surface)] border-t md:border border-[var(--ht-border)] rounded-t-2xl md:rounded-xl md:max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl ht-pb-safe">
+      <div className="bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div
-              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 tone === 'danger'
-                  ? 'bg-[var(--ht-danger-soft)] text-[var(--ht-danger)]'
-                  : 'bg-[var(--ht-accent-soft)] text-[var(--ht-accent-text)]'
+                  ? 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400'
+                  : 'bg-blue-50 dark:bg-blue-950/60 text-[#1769AA] dark:text-blue-400'
               }`}
             >
               <AlertTriangle size={18} aria-hidden="true" />

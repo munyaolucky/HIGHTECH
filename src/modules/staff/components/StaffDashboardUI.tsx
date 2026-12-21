@@ -36,7 +36,7 @@ export function StaffPageHeader({
     <div className="portal-panel mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-5 shadow-[var(--ht-shadow-sm)] sm:flex-row sm:items-center">
       <div className="min-w-0">
         <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[var(--ht-text-muted)]">
-          <span>HIGHTECH COLLEGE</span>
+          <span>HI-TECH College</span>
           <ChevronRight size={13} />
           <span className="truncate">{breadcrumb}</span>
         </div>

@@ -1,12 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, ShieldAlert } from 'lucide-react';
-import {
-  COLLEGE_BRAND_NAME,
-  COLLEGE_LOGO_ALT,
-  COLLEGE_LOGO_HEIGHT,
-  COLLEGE_LOGO_SRC,
-  COLLEGE_LOGO_WIDTH,
-} from '../../config/branding';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, ShieldAlert } from 'lucide-react';
 
 export default function ResetPasswordPage({
   initialToken = '',
@@ -68,21 +61,9 @@ export default function ResetPasswordPage({
   return (
     <div className="min-h-screen bg-[#F4F7FB] dark:bg-[#0b1424] flex flex-col justify-center px-4 py-10">
       <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-7 space-y-5">
-        <div className="space-y-2">
-          <div className="flex items-center gap-3 pb-1">
-            <div className="inline-flex items-center justify-center rounded-xl bg-white border border-slate-200/90 dark:border-white/20 px-2 py-1.5 shadow-sm shrink-0">
-              <img
-                src={COLLEGE_LOGO_SRC}
-                alt={COLLEGE_LOGO_ALT}
-                width={COLLEGE_LOGO_WIDTH}
-                height={COLLEGE_LOGO_HEIGHT}
-                className="h-9 w-auto max-w-[60px] object-contain"
-                decoding="async"
-              />
-            </div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#102D50] dark:text-blue-200">
-              {COLLEGE_BRAND_NAME}
-            </span>
+        <div className="space-y-1.5">
+          <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#1769AA] dark:text-blue-400">
+            <KeyRound size={20} />
           </div>
           <h1 className="text-xl font-bold text-[#102D50] dark:text-white">Set a new password</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">

@@ -92,7 +92,7 @@ export default function TeachingDocumentsHub() {
         fileName: `${(unitMeta.code || 'DOC').replace(/\s+/g, '')}_${category.toLowerCase()}.pdf`,
         mimeType: 'application/pdf',
         fileSizeBytes: 24576,
-        fileContentBase64: btoa(`HIGHTECH Teaching Document: ${title}`),
+        fileContentBase64: btoa(`HI-TECH Teaching Document: ${title}`),
       };
       if (selectedFile) {
         filePayload = await readFileAsBase64(selectedFile);

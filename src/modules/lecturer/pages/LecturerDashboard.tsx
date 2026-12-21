@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { lecturerApi, useLecturerWorkspaceSync } from '../services/lecturerApi';
 import { teachingModuleApi } from '../../../services/teachingModuleApi';
-import { DailyMotivation, EventCountdown, EventNotification } from '../../college-events';
 
 interface LecturerDashboardProps {
   onNavigate: (tab: string) => void;
@@ -136,8 +135,6 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
           </button>
         </div>
       </div>
-
-      <DailyMotivation />
 
       {/* MY TEACHING & DOCUMENTS SECTION */}
       <section aria-labelledby="my-teaching-heading" className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
@@ -284,9 +281,6 @@ export default function LecturerDashboard({ onNavigate }: LecturerDashboardProps
           </div>
         </section>
       </div>
-
-      <EventCountdown surface="staff" limit={4} />
-      <EventNotification />
     </div>
   );
 }

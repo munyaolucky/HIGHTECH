@@ -152,7 +152,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
             <BookOpen size={16} />
             <span>MODULE 22 · PHYSICAL &amp; DIGITAL LIBRARY MANAGEMENT</span>
           </div>
-          <h1 className="text-2xl font-bold">HIGHTECH COLLEGE Central Library Portal</h1>
+          <h1 className="text-2xl font-bold">HI-TECH College Central Library Portal</h1>
           <p className="text-blue-100 text-xs mt-1">
             Integrated catalogue, copy barcodes, loan circulation, digital reading rooms &amp; overdue fine tracking.
           </p>

@@ -194,7 +194,7 @@ export default function QrManagementWorkspace({
         body: JSON.stringify({
           token: scanToken.trim(),
           purpose: scanPurpose,
-          deviceInfo: 'HIGHTECH Central QR Validator',
+          deviceInfo: 'HI-TECH Central QR Validator',
         }),
       });
       setScanResult(data);
@@ -320,7 +320,7 @@ export default function QrManagementWorkspace({
             </p>
             <h1 className="text-2xl font-bold text-[#102D50] dark:text-white tracking-tight flex items-center gap-2.5">
               <QrCode size={24} className="text-[#1769AA] dark:text-blue-400" />
-              <span>HIGHTECH Central QR-Code Management System</span>
+              <span>HI-TECH Central QR-Code Management System</span>
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-300">
               Tokenized SHA-256 verification across Student &amp; Staff IDs, Class Attendance,

@@ -1,5 +1,5 @@
 /**
- * HIGHTECH COLLEGE Examination & LMS Assessment Engine Service
+ * HI-TECH College Examination & LMS Assessment Engine Service
  * Implements pure client-side business rules matching the LMS & ACA-002 specification:
  * - Safe recursive-descent formula evaluator (no eval / no Function constructor)
  * - Answer key stripping via candidateView() snapshot freeze
@@ -223,8 +223,8 @@ function buildSeedState(): ExamEngineState {
       autoMarkable: true,
       marks: 10,
       prompt: 'In the atomic registration sequence HCA/STAFF/2026/001, the prefix HCA identifies which accredited college?',
-      correctText: 'HIGHTECH COLLEGE',
-      acceptedSynonyms: ['HI TECH College', 'Hitech College', 'HIGHTECH COLLEGE Africa'],
+      correctText: 'HI-TECH College',
+      acceptedSynonyms: ['HI TECH College', 'Hitech College', 'HI-TECH College Africa'],
       status: 'APPROVED',
       authorId: 'staff-lect-01',
       authorName: 'Dr. Peter Otieno',
@@ -539,7 +539,7 @@ function buildSeedState(): ExamEngineState {
       title: 'CSC 301 Data Structures & Algorithms Proctored CBT Exam',
       unitCode: 'CSC 301',
       assessmentKind: 'EXAMINATION',
-      examBody: 'HIGHTECH INTERNAL',
+      examBody: 'HI-TECH INTERNAL',
       totalMarks: 100,
       passMarkPercent: 50,
       durationMinutes: 45,
@@ -630,7 +630,7 @@ function buildSeedState(): ExamEngineState {
       responses: {
         'q-csc-01': 'Call Stack',
         'q-csc-02': ['Merge Sort', 'Heap Sort', 'Timsort'],
-        'q-csc-03': 'HIGHTECH COLLEGE',
+        'q-csc-03': 'HI-TECH College',
         'q-csc-07':
           'B-Tree indexes keep sorted disk pages enabling efficient O(log n) traversal and range scans across verification batches, whereas hash tables only accelerate exact point equality keys.',
       },

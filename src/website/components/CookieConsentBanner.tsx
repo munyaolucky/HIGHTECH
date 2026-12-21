@@ -226,7 +226,7 @@ export default function CookieConsentBanner({
               )}
 
               <p className="text-xs leading-relaxed text-slate-600">
-                HIGHTECH COLLEGE uses strictly necessary cookies to keep the portal secure, and
+                HI-TECH College uses strictly necessary cookies to keep the portal secure, and
                 blocks optional functional, analytics, and outreach scripts until you grant
                 permission. Read our{' '}
                 <button

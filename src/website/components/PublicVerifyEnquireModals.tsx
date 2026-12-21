@@ -146,7 +146,7 @@ export default function PublicVerifyEnquireModals({
                 <QrCode className="w-5 h-5 text-amber-400" />
                 <div>
                   <h2 className="text-sm font-extrabold">
-                    HIGHTECH Public Credential &amp; Record Verification
+                    HI-TECH Public Credential &amp; Record Verification
                   </h2>
                   <p className="text-[11px] text-blue-200">
                     Privacy-minimized check · Cloud SQL Registry &amp; Signed Transcripts
@@ -352,7 +352,7 @@ export default function PublicVerifyEnquireModals({
                   className="mt-0.5 accent-[#1769AA]"
                 />
                 <span>
-                  I consent to HIGHTECH COLLEGE contacting me regarding programme admissions under
+                  I consent to HI-TECH College contacting me regarding programme admissions under
                   the Kenya Data Protection Act, 2019.
                 </span>
               </label>

@@ -19,7 +19,7 @@ export function PortalRedirect({
     onRedirect(getUserDashboardPath(user));
   }, [isLoading, isAuthenticated, user, onRedirect]);
 
-  return <SessionLoading message="Opening your assigned HIGHTECH COLLEGE workspace..." />;
+  return <SessionLoading message="Opening your assigned HI-TECH College workspace..." />;
 }
 
 export default PortalRedirect;

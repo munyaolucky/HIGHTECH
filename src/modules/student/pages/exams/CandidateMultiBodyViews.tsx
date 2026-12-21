@@ -920,7 +920,7 @@ export default function CandidateMultiBodyViews({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="font-mono font-bold text-[#1769AA] dark:text-blue-400">
-              HIGHTECH COLLEGE · MULTI-BODY DIGITAL SKILLS PASSPORT
+              HI-TECH COLLEGE · MULTI-BODY DIGITAL SKILLS PASSPORT
             </p>
             <h2 className="text-xl font-bold text-[#102D50] dark:text-white">
               {passport?.student?.studentName || 'Candidate'} ({passport?.student?.studentRegNo})

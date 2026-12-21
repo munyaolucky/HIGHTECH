@@ -64,7 +64,7 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
       level: "Short & Digital Literacy Courses",
       grades: "Open to all students, professionals and form four leavers",
       duration: "4 - 8 Weeks",
-      examBody: "NITA / HIGHTECH"
+      examBody: "NITA / HI-TECH"
     }
   ];
 
@@ -80,7 +80,7 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
             Admissions & Enrolment Process
           </h1>
           <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
-            Joining HIGHTECH COLLEGE is seamless. Learn about our intake periods, minimum entry qualifications, and how your automated student portal is set up.
+            Joining HI-TECH College is seamless. Learn about our intake periods, minimum entry qualifications, and how your automated student portal is set up.
           </p>
         </div>
       </div>
@@ -92,7 +92,7 @@ export default function Admissions({ onNavigate, onOpenPortalModal }: Admissions
             Simple 4-Step Pathway
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100">
-            How to Apply & Join HIGHTECH COLLEGE
+            How to Apply & Join HI-TECH College
           </h2>
         </div>
 

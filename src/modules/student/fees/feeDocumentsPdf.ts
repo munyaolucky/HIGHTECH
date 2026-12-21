@@ -44,7 +44,7 @@ export function buildTermInvoicePdfDocument(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text('HIGHTECH COLLEGE · STUDENT FINANCE OFFICE', margin, 36);
+  doc.text('HI-TECH COLLEGE · STUDENT FINANCE OFFICE', margin, 36);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
@@ -191,7 +191,7 @@ export function buildTermInvoicePdfDocument(
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'HIGHTECH COLLEGE Finance Department · Official system-generated term fee invoice.',
+    'HI-TECH College Finance Department · Official system-generated term fee invoice.',
     margin,
     pageHeight - 24
   );
@@ -233,7 +233,7 @@ export function buildFeeStatementPdfDocument(statement: StudentFeeStatementDto):
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text('HIGHTECH COLLEGE · OFFICIAL STUDENT FEE STATEMENT', margin, 36);
+  doc.text('HI-TECH COLLEGE · OFFICIAL STUDENT FEE STATEMENT', margin, 36);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.text(
@@ -357,7 +357,7 @@ export function buildFeeStatementPdfDocument(statement: StudentFeeStatementDto):
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'HIGHTECH COLLEGE Student Finance Ledger · System-verified statement of account.',
+    'HI-TECH College Student Finance Ledger · System-verified statement of account.',
     margin,
     pageHeight - 22
   );
@@ -396,7 +396,7 @@ export function buildMpesaVerificationReceiptPdfDocument(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text('HIGHTECH COLLEGE · M-PESA VERIFICATION RECEIPT', margin, 36);
+  doc.text('HI-TECH COLLEGE · M-PESA VERIFICATION RECEIPT', margin, 36);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.text(
@@ -482,7 +482,7 @@ export function buildMpesaVerificationReceiptPdfDocument(
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'Verified against Safaricom Daraja callback audit log · HIGHTECH COLLEGE Student Finance.',
+    'Verified against Safaricom Daraja callback audit log · HI-TECH College Student Finance.',
     margin,
     pageHeight - 24
   );
@@ -555,7 +555,7 @@ export function buildOfficialFeeReceiptPdfDocument(receipt: FinanceReceiptRecord
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text('HIGHTECH COLLEGE · OFFICIAL FEE PAYMENT RECEIPT', margin, 36);
+  doc.text('HI-TECH COLLEGE · OFFICIAL FEE PAYMENT RECEIPT', margin, 36);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.text(`CHANNEL: ${cleanPdfText(receipt.method)} · STUDENT FINANCE LEDGER`, margin, 56);
@@ -621,7 +621,7 @@ export function buildOfficialFeeReceiptPdfDocument(receipt: FinanceReceiptRecord
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'HIGHTECH COLLEGE Finance Office · Official verified payment receipt.',
+    'HI-TECH College Finance Office · Official verified payment receipt.',
     margin,
     pageHeight - 24
   );
@@ -652,7 +652,7 @@ export function downloadPaymentTransactionReceiptPdf(
     studentId: payment.studentId,
     studentRegNo: payment.studentRegNo,
     studentName: payment.studentName,
-    programme: account?.programme || 'HIGHTECH COLLEGE Programme',
+    programme: account?.programme || 'HI-TECH College Programme',
     academicYear: account?.academicYear || '2026',
     termLabel: account?.termLabel || 'Academic Year 2026',
     method: payment.method,

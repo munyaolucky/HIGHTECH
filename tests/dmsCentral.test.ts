@@ -153,7 +153,7 @@ function buildStudentActor(): DocumentActor & { registrationNumber: string } {
   };
 }
 
-function validPdfBase64(label = 'HIGHTECH Valid PDF Payload'): string {
+function validPdfBase64(label = 'HI-TECH Valid PDF Payload'): string {
   return Buffer.from(`%PDF-1.4\n% ${label}\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF`, 'utf8').toString('base64');
 }
 

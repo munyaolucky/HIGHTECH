@@ -1,7 +1,5 @@
 import React, { useState } from "react";
 import Hero from "../components/Hero";
-import PortalAccessBanner from "../components/PortalAccessBanner";
-import { FeaturedCountdownSection } from "../../modules/college-events/countdown/FeaturedCountdownSection";
 import CourseCard from "../components/CourseCard";
 import ScrollView from "../../components/ScrollView";
 import { COLLEGE_INFO, FAQS_LIST } from "../../data/college";
@@ -27,15 +25,9 @@ interface HomeProps {
   onNavigate: (page: string) => void;
   onSelectCourse: (course: CourseProgramme) => void;
   onOpenPortalModal: () => void;
-  onSwitchToERP?: (target: string) => void;
 }
 
-export default function Home({
-  onNavigate,
-  onSelectCourse,
-  onOpenPortalModal,
-  onSwitchToERP,
-}: HomeProps) {
+export default function Home({ onNavigate, onSelectCourse, onOpenPortalModal }: HomeProps) {
   const [courseLayout, setCourseLayout] = useState<"scroll" | "grid">("scroll");
   const { courses: COURSES_CATALOGUE } = usePublicProgrammes();
   const { news: NEWS_AND_EVENTS } = usePublicNews();
@@ -52,21 +44,65 @@ export default function Home({
         onOpenPortalModal={onOpenPortalModal}
       />
 
-      {/* Featured Live Institutional Countdown */}
-      <FeaturedCountdownSection
-        surface="website"
-        onOpenGraduation={() => onNavigate("graduation")}
-        onOpenCalendar={() => onNavigate("events-calendar")}
-        onOpenEvents={() => onNavigate("events")}
-      />
-
-      {/* Interactive Portal Access, Tracking & Self-Service Banner */}
+      {/* Special Banner: "How Can Students Get Portal" Quick Explanation */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <PortalAccessBanner
-          onNavigate={onNavigate}
-          onOpenPortalModal={onOpenPortalModal}
-          onSwitchToERP={onSwitchToERP}
-        />
+        <div className="bg-gradient-to-r from-[#153b70] via-[#102b55] to-[#07162c] text-white rounded-2xl p-6 sm:p-8 shadow-xl border border-blue-900/40 relative overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-8 space-y-3">
+              <p className="text-xs font-semibold text-amber-300">
+                Student Portal Access Information
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance">
+                How Can a Student Access the HI-TECH Portal?
+              </h2>
+              <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-2xl">
+                Every admitted student receives an official <strong>Student Registration Number</strong> (e.g., <code>HCA/STU/2026/001</code>). Simply click <strong>"Student Portal"</strong> on the top right of this website to view units, download official transcripts, pay fees via M-Pesa STK push, and take online CBT assessments.
+              </p>
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onOpenPortalModal}
+                  className="bg-[#d92332] hover:bg-[#b81d2a] text-white px-5 py-2.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>Launch Student Portal Now</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("apply")}
+                  className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <HelpCircle className="w-4 h-4 text-amber-300" />
+                  <span>Apply Online Now</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-white/15 pt-5 lg:pt-0 lg:pl-6 space-y-3 text-xs">
+              <div className="font-semibold text-amber-300 text-sm">
+                4-Step Portal Journey
+              </div>
+              <ol className="space-y-2.5 text-slate-200">
+                <li className="flex items-baseline gap-2.5">
+                  <span className="font-mono font-bold text-amber-300 shrink-0">01.</span>
+                  <span>Apply online &amp; submit KCSE index</span>
+                </li>
+                <li className="flex items-baseline gap-2.5">
+                  <span className="font-mono font-bold text-amber-300 shrink-0">02.</span>
+                  <span>System issues <strong className="font-mono">HCA/STU/2026/001</strong></span>
+                </li>
+                <li className="flex items-baseline gap-2.5">
+                  <span className="font-mono font-bold text-amber-300 shrink-0">03.</span>
+                  <span>Activate account &amp; sign in securely</span>
+                </li>
+                <li className="flex items-baseline gap-2.5">
+                  <span className="font-mono font-bold text-emerald-300 shrink-0">04.</span>
+                  <span>Manage units, timetable &amp; results</span>
+                </li>
+              </ol>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Featured Programmes Section */}
@@ -162,7 +198,7 @@ export default function Home({
         )}
       </section>
 
-      {/* Why Choose HIGHTECH COLLEGE */}
+      {/* Why Choose HI-TECH College */}
       <section className="bg-slate-100 dark:bg-slate-900/60 py-16 border-y border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
@@ -170,7 +206,7 @@ export default function Home({
               Institutional Advantages
             </span>
             <h2 className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight text-balance">
-              Why Choose HIGHTECH COLLEGE?
+              Why Choose HI-TECH College?
             </h2>
             <p className="text-slate-600 dark:text-slate-300 text-sm">
               We bridge the gap between classroom theory and enterprise technology readiness through high-standard TVET training.
@@ -323,7 +359,7 @@ export default function Home({
         <div className="bg-[#0f274a] text-white rounded-2xl p-8 sm:p-12 text-center space-y-6 relative overflow-hidden">
           <div className="max-w-2xl mx-auto space-y-3">
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
-              Ready to Kickstart Your Career at HIGHTECH COLLEGE?
+              Ready to Kickstart Your Career at HI-TECH College?
             </h2>
             <p className="text-slate-300 text-sm">
               Applications for the 2026 Academic Year intakes are currently being processed. Secure your admission place and receive your registration number today.

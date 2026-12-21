@@ -15,7 +15,7 @@ import {
 export default function CampusLife() {
   const clubs = [
     {
-      name: "HIGHTECH Robotics & AI Club",
+      name: "HI-TECH Robotics & AI Club",
       members: "240+ Active Members",
       focus: "Embedded systems, drone automation, computer vision, and machine learning competitions.",
       icon: Cpu,
@@ -27,7 +27,7 @@ export default function CampusLife() {
       icon: Sparkles,
     },
     {
-      name: "Rotaract Club of HIGHTECH COLLEGE",
+      name: "Rotaract Club of HI-TECH College",
       members: "150+ Members",
       focus: "Community service, leadership mentorship, environmental conservation, and social outreach.",
       icon: HeartHandshake,
@@ -62,7 +62,7 @@ export default function CampusLife() {
             Campus Life & Student Experience
           </h1>
           <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
-            At HIGHTECH COLLEGE, learning goes far beyond lecture halls. Discover student clubs, competitive sports, secure hostel facilities, and student leadership opportunities.
+            At HI-TECH College, learning goes far beyond lecture halls. Discover student clubs, competitive sports, secure hostel facilities, and student leadership opportunities.
           </p>
         </div>
       </div>
@@ -161,7 +161,7 @@ export default function CampusLife() {
             <Trophy className="w-8 h-8 text-amber-400" />
             <h3 className="font-bold text-base text-white">Championship Athletics</h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              HIGHTECH teams compete in the Kenya National TVET Sports Organization (KETTISO) tournaments in football, rugby, basketball, and volleyball.
+              HI-TECH teams compete in the Kenya National TVET Sports Organization (KETTISO) tournaments in football, rugby, basketball, and volleyball.
             </p>
           </div>
           <div className="space-y-2">

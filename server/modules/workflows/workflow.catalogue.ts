@@ -1,7 +1,7 @@
 import type { WorkflowDefinitionInput } from './workflow.types.ts';
 
 /**
- * Built-in HIGHTECH COLLEGE approval catalogue.
+ * Built-in HI-TECH College approval catalogue.
  * Each definition is an editable starting template; activation must be explicit.
  * Role assignment is resolved against active accounts and campus scope at runtime.
  */

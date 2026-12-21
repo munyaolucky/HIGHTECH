@@ -47,7 +47,7 @@ async function recordSecurityAlert(userId: number, title: string, message: strin
     title,
     message,
     actionUrl: '/staff/security',
-    senderName: 'HIGHTECH Security & MFA',
+    senderName: 'HI-TECH Security & MFA',
   });
   await db.insert(notificationDeliveries).values({
     id: `ndel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
@@ -125,8 +125,8 @@ export const mfaService = {
       });
     }
 
-    const label = encodeURIComponent(`HIGHTECH COLLEGE:${userRow.email}`);
-    const issuer = encodeURIComponent('HIGHTECH COLLEGE');
+    const label = encodeURIComponent(`HI-TECH College:${userRow.email}`);
+    const issuer = encodeURIComponent('HI-TECH College');
     const otpauthUri = `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
     const qrDataUrl = await QRCode.toDataURL(otpauthUri, { width: 220, margin: 1 });
 

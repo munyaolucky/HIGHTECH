@@ -1073,7 +1073,7 @@ export default function ExaminationStudioWorkspace({ mode = 'LECTURER', onNotify
                 Download Printable Question Paper PDF
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                Clean A4 question paper with HIGHTECH COLLEGE header, instructions, marks per question, and automatic draft watermark until published.
+                Clean A4 question paper with HI-TECH College header, instructions, marks per question, and automatic draft watermark until published.
               </p>
             </div>
             <button

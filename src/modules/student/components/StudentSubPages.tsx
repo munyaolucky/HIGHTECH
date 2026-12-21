@@ -91,9 +91,6 @@ import StudentAcademicExtras from './StudentAcademicExtras';
 import StudentDmsWorkspace from './StudentDmsWorkspace';
 import StudentEventsPanel from './StudentEventsPanel';
 import LearningCommunicationHub from '../../learning-communication/LearningCommunicationHub';
-import { StudentGraduationPortal } from '../../college-events/graduation/StudentGraduationPortal';
-import { StudentCertificatesPortal } from '../../certification/certificates/StudentCertificatesPortal';
-import { StudentTranscriptsPortal } from '../../academics/transcripts/StudentTranscriptsPortal';
 
 interface StudentSubPagesProps {
   activeSection: StudentPortalSection;
@@ -274,18 +271,6 @@ const SECTION_META: Record<
   Exclude<StudentPortalSection, 'dashboard'>,
   { title: string; subtitle: string }
 > = {
-  graduation: {
-    title: 'Graduation Hub',
-    subtitle: 'Ceremony countdown, academic eligibility, graduand registration, and departmental clearance status',
-  },
-  certificates: {
-    title: 'My Digital Certificates',
-    subtitle: 'Issued official HIGHTECH COLLEGE certificates, PDF downloads, and correction requests',
-  },
-  transcripts: {
-    title: 'My Academic Transcripts',
-    subtitle: 'Request interim or final official transcripts, preview semester records, and download issued PDFs',
-  },
   profile: {
     title: 'My Student Profile',
     subtitle: 'Official student identity record, personal contacts, and Next of Kin details',
@@ -471,7 +456,7 @@ const SECTION_META: Record<
     subtitle: 'Complete overview of your student duties, live portal events, identity properties, and authorized scopes',
   },
   'college-information': {
-    title: 'HIGHTECH COLLEGE Campus Directory',
+    title: 'HI-TECH College Campus Directory',
     subtitle: 'Nairobi Main Campus facilities, laboratories, operating hours, and student handbook',
   },
   'mobile-companion': {
@@ -901,33 +886,6 @@ export default function StudentSubPages({
           onNotify={onNotify}
           onLaunchSecureExam={onLaunchSecureExam}
         />
-      </div>
-    );
-  }
-
-  if (activeSection === 'graduation') {
-    return (
-      <div className="space-y-5">
-        {SectionShellHeader()}
-        <StudentGraduationPortal />
-      </div>
-    );
-  }
-
-  if (activeSection === 'certificates') {
-    return (
-      <div className="space-y-5">
-        {SectionShellHeader()}
-        <StudentCertificatesPortal />
-      </div>
-    );
-  }
-
-  if (activeSection === 'transcripts') {
-    return (
-      <div className="space-y-5">
-        {SectionShellHeader()}
-        <StudentTranscriptsPortal />
       </div>
     );
   }
@@ -2053,7 +2011,7 @@ export default function StudentSubPages({
                       onClick={() => {
                         downloadStudentDocument(
                           `${doc.id}_digital_pack.txt`,
-                          `HIGHTECH DIGITAL LIBRARY\nTitle: ${doc.title}\nSource: ${doc.authorOrSource}\nProgramme: ${doc.programme}\nAccess: ${doc.accessLevel}\n`
+                          `HI-TECH DIGITAL LIBRARY\nTitle: ${doc.title}\nSource: ${doc.authorOrSource}\nProgramme: ${doc.programme}\nAccess: ${doc.accessLevel}\n`
                         );
                         onNotify('ok', `Downloaded summary for "${doc.title}".`);
                       }}
@@ -2092,7 +2050,7 @@ export default function StudentSubPages({
 
         <div className="max-w-md bg-[#092c60] text-white rounded-2xl p-6 space-y-5 border border-blue-900">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold tracking-wide text-amber-300">HIGHTECH COLLEGE AFRICA</span>
+            <span className="font-bold tracking-wide text-amber-300">HI-TECH COLLEGE AFRICA</span>
             <span className="font-mono">{sisProfile?.intakeName || 'OFFICIAL ID'}</span>
           </div>
           <div className="flex items-center gap-4">
@@ -2131,7 +2089,7 @@ export default function StudentSubPages({
       {
         title: 'Official Student Identity Record',
         file: `Identity_${regNo.replace(/\//g, '_')}.txt`,
-        body: `HIGHTECH COLLEGE STUDENT IDENTITY RECORD\nStudent: ${studentName}\nReg No: ${regNo}\nProgramme: ${studentProgramme}\nCampus: ${studentCampus}\nStatus: ${sisProfile?.status ?? 'ACTIVE'}`,
+        body: `HI-TECH COLLEGE STUDENT IDENTITY RECORD\nStudent: ${studentName}\nReg No: ${regNo}\nProgramme: ${studentProgramme}\nCampus: ${studentCampus}\nStatus: ${sisProfile?.status ?? 'ACTIVE'}`,
       },
       {
         title: 'Fee Balance Summary Sheet',
@@ -2146,7 +2104,7 @@ export default function StudentSubPages({
       {
         title: 'Student Academic Handbook & Integrity Code',
         file: 'HITECH_Student_Handbook.txt',
-        body: 'HIGHTECH COLLEGE ACADEMIC CODE: 75% minimum class attendance, full fee clearance prior to final examinations, zero tolerance for academic malpractice, Kenya Data Protection Act compliance.',
+        body: 'HI-TECH COLLEGE ACADEMIC CODE: 75% minimum class attendance, full fee clearance prior to final examinations, zero tolerance for academic malpractice, Kenya Data Protection Act compliance.',
       },
     ];
 
@@ -3298,7 +3256,7 @@ export default function StudentSubPages({
         <div className="min-h-[240px]">
           <img
             src={campusHeroUrl}
-            alt="HIGHTECH COLLEGE Nairobi Main Campus"
+            alt="HI-TECH College Nairobi Main Campus"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
@@ -3308,7 +3266,7 @@ export default function StudentSubPages({
             Nairobi Main Campus · Innovation &amp; ICT Centre
           </p>
           <h3 className="text-lg font-bold text-[#092c60] dark:text-white">
-            HIGHTECH COLLEGE Academic &amp; Student Services
+            HI-TECH College Academic &amp; Student Services
           </h3>
           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
             TVET-registered and KNEC/CDACC/KASNEB accredited examination centre equipping learners in Software Engineering, Cybersecurity, Cloud Computing, and Business Systems.

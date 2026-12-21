@@ -33,7 +33,6 @@ import { PortalConfirmDialog } from "../../components/ui/PortalUI";
 import StaffEventFeedPane from "../../components/StaffEventFeedPane";
 import StaffIdentityDrawer from "../../components/StaffIdentityDrawer";
 import { institutionalEventBus } from "../../services/institutionalEventBus";
-import { EventBanner, FestiveLogo } from "../college-events";
 
 import "./lecturer.css";
 
@@ -238,9 +237,9 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
       {/* SIDEBAR */}
       <aside className={`lecturer-sidebar ${mobileMenuOpen ? "open" : ""}`}>
         <div className="lecturer-brand">
-          <FestiveLogo variant="sidebar" size="sm" compact />
+          <div className="brand-logo">HCA</div>
           <div className="min-w-0 flex-1">
-            <strong>HIGHTECH COLLEGE</strong>
+            <strong>HI-TECH COLLEGE</strong>
             <small>Lecturer &amp; Trainer Portal</small>
           </div>
           <button
@@ -549,7 +548,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
               {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
             <div className="min-w-0">
-              <strong className="truncate">HIGHTECH COLLEGE Faculty Workspace</strong>
+              <strong className="truncate">HI-TECH College Faculty Workspace</strong>
               <small className="truncate">
                 {lecturerTitle} · Staff Reg:{" "}
                 <code className="font-mono text-[#102e57] dark:text-amber-300 font-bold">
@@ -736,8 +735,6 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           </div>
         )}
 
-        <EventBanner surface="staff" />
-
         {/* ROUTED CONTENT VIEW */}
         <div className="lecturer-content">
           {activeTab === "dashboard" && (
@@ -852,7 +849,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
         <PortalConfirmDialog
           isOpen={logoutModalOpen}
           title="Sign out of Lecturer Portal"
-          message="Return to the HIGHTECH COLLEGE public portal? Any saved lesson plans, registers, and draft questions remain stored."
+          message="Return to the HI-TECH College public portal? Any saved lesson plans, registers, and draft questions remain stored."
           confirmLabel="Sign out"
           cancelLabel="Stay in workspace"
           tone="danger"

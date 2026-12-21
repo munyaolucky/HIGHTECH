@@ -6,7 +6,6 @@ export interface Column<T> {
   key: string;
   header: string;
   align?: 'left' | 'right' | 'center';
-  mobileHidden?: boolean;
   render: (row: T) => React.ReactNode;
 }
 
@@ -18,7 +17,6 @@ export interface DataTableProps<T> {
   loading?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
-  responsive?: boolean;
   onRowClick?: (row: T) => void;
 }
 
@@ -36,7 +34,6 @@ export function DataTable<T>({
   loading = false,
   emptyTitle = 'No records found',
   emptyDescription = 'Adjust your filters or create a new record.',
-  responsive = true,
   onRowClick,
 }: DataTableProps<T>) {
   if (loading) {
@@ -48,17 +45,13 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={`ht-table-wrap ${responsive ? 'ht-table-wrap--stacked' : ''}`.trim()}>
-      <table className={`ht-table ${responsive ? 'ht-table--stacked' : ''}`.trim()}>
+    <div className="ht-table-wrap">
+      <table className="ht-table">
         <caption className="ht-sr-only">{caption}</caption>
         <thead>
           <tr>
             {columns.map((c) => (
-              <th
-                key={c.key}
-                scope="col"
-                className={`${ALIGN_CLASS[c.align ?? 'left']} ${c.mobileHidden ? 'ht-mobile-hide' : ''}`.trim()}
-              >
+              <th key={c.key} scope="col" className={ALIGN_CLASS[c.align ?? 'left']}>
                 {c.header}
               </th>
             ))}
@@ -83,11 +76,7 @@ export function DataTable<T>({
               className={onRowClick ? 'ht-table__row--clickable' : undefined}
             >
               {columns.map((c) => (
-                <td
-                  key={c.key}
-                  data-label={c.header}
-                  className={`${ALIGN_CLASS[c.align ?? 'left']} ${c.mobileHidden ? 'ht-mobile-hide' : ''}`.trim()}
-                >
+                <td key={c.key} className={ALIGN_CLASS[c.align ?? 'left']}>
                   {c.render(row)}
                 </td>
               ))}

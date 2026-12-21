@@ -219,7 +219,7 @@ function renderTaskEmailBodies(params: {
   const priorityLine = `Priority: ${params.task?.priority || 'NORMAL'}`;
   const statusLine = `Status: ${params.task?.status || 'ACTIVE'}`;
   const portalUrl = (process.env.APP_URL || '').trim();
-  const actionLine = portalUrl ? `Open Task Centre: ${portalUrl}` : 'Sign in to the HIGHTECH COLLEGE Portal Task Centre to review and take action.';
+  const actionLine = portalUrl ? `Open Task Centre: ${portalUrl}` : 'Sign in to the HI-TECH College Portal Task Centre to review and take action.';
 
   const textBody = [
     `Hello ${params.recipientName},`,
@@ -233,7 +233,7 @@ function renderTaskEmailBodies(params: {
     '',
     actionLine,
     '',
-    'HIGHTECH COLLEGE Academic & Institutional Task Centre',
+    'HI-TECH College Academic & Institutional Task Centre',
   ]
     .filter((line) => line !== undefined)
     .join('\n');
@@ -253,7 +253,7 @@ function renderTaskEmailBodies(params: {
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #f8fafc; padding: 24px;">
   <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;">
     <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1769AA;">
-      HIGHTECH COLLEGE · Task Centre Notification (${escapeHtml(params.eventType)})
+      HI-TECH College · Task Centre Notification (${escapeHtml(params.eventType)})
     </p>
     <h2 style="margin: 0 0 12px; font-size: 18px; color: #102D50;">${safeTitle}</h2>
     <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #334155;">Hello ${safeName},</p>
@@ -380,7 +380,7 @@ function dispatchEmailRecord(
   const transport = buildSmtpTransport();
   const from =
     (process.env.SMTP_FROM || '').trim() ||
-    'HIGHTECH COLLEGE Portal <noreply@hitech.ac.ke>';
+    'HI-TECH College Portal <noreply@hitech.ac.ke>';
 
   const outbox: TaskEmailOutboxRecord = {
     id: makeId('temail'),
@@ -390,7 +390,7 @@ function dispatchEmailRecord(
     recipientName: params.recipientName,
     recipientEmail: params.recipientEmail,
     eventType: params.eventType,
-    subject: `[HIGHTECH Task Centre] ${params.title}`,
+    subject: `[HI-TECH Task Centre] ${params.title}`,
     textBody,
     htmlBody,
     provider: transport ? 'SMTP' : 'PORTAL_QUEUE',
@@ -455,7 +455,7 @@ export async function dispatchEmailRecordAsync(
   const transport = buildSmtpTransport();
   const from =
     (process.env.SMTP_FROM || '').trim() ||
-    'HIGHTECH COLLEGE Portal <noreply@hitech.ac.ke>';
+    'HI-TECH College Portal <noreply@hitech.ac.ke>';
 
   const outbox: TaskEmailOutboxRecord = {
     id: makeId('temail'),
@@ -465,7 +465,7 @@ export async function dispatchEmailRecordAsync(
     recipientName: params.recipientName,
     recipientEmail: params.recipientEmail,
     eventType: params.eventType,
-    subject: `[HIGHTECH Task Centre] ${params.title}`,
+    subject: `[HI-TECH Task Centre] ${params.title}`,
     textBody,
     htmlBody,
     provider: transport ? 'SMTP' : 'PORTAL_QUEUE',

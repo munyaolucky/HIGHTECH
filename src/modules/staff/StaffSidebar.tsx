@@ -1,6 +1,5 @@
 import type { ElementType } from 'react';
 import { useMemo, useRef, useState } from 'react';
-import { PWAInstallButton } from '../../components/pwa/PWAInstallButton';
 import {
   AlertTriangle,
   Award,
@@ -84,7 +83,6 @@ import {
   type ResolvedNavGroup,
 } from '../../config/navigationTree';
 import { type StaffRole } from '../../config/staff-navigation';
-import { FestiveLogo } from '../college-events';
 
 const iconMap: Record<string, ElementType> = {
   LayoutDashboard,
@@ -329,25 +327,25 @@ export default function StaffSidebar({
           onClick={() => handleSelectPath(item.path)}
           title={collapsed ? `${item.label} — ${item.description}` : item.description}
           aria-current={isActive ? 'page' : undefined}
-          className={`flex flex-1 min-w-0 items-center gap-2.5 rounded-lg text-left border transition-colors duration-150 motion-reduce:transition-none ${
+          className={`flex flex-1 min-w-0 items-center gap-2.5 rounded-xl text-left transition-all duration-150 motion-reduce:transition-none ${
             collapsed
-              ? 'justify-center px-0 py-2.5 min-h-[40px]'
+              ? 'justify-center px-0 py-2.5 min-h-[42px]'
               : density === 'compact'
               ? 'px-2.5 py-1.5 text-xs'
               : 'px-3 py-2 text-xs sm:text-[13px]'
           } ${
             isActive
-              ? 'bg-white/13 border-white/14 font-semibold text-white'
-              : 'border-transparent text-slate-300 hover:bg-white/7 hover:text-white'
+              ? 'bg-[#1769AA] ring-1 ring-white/25 font-semibold text-white shadow-xs'
+              : 'text-blue-100/90 hover:bg-white/10 hover:text-white'
           }`}
         >
-          <Icon size={16} className="shrink-0" aria-hidden="true" />
+          <Icon size={17} className="shrink-0" aria-hidden="true" />
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-medium">{item.label}</span>
                 {badgeCount > 0 && (
-                  <span className="rounded-md bg-[#b82933] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums shrink-0">
+                  <span className="rounded-md bg-[#B83232] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums shrink-0">
                     {badgeCount}
                   </span>
                 )}
@@ -355,7 +353,7 @@ export default function StaffSidebar({
               {density !== 'compact' && (
                 <p
                   className={`truncate text-[10px] leading-tight mt-0.5 ${
-                    isActive ? 'text-slate-200' : 'text-slate-400'
+                    isActive ? 'text-blue-100' : 'text-blue-200/65'
                   }`}
                 >
                   {item.description}
@@ -364,7 +362,7 @@ export default function StaffSidebar({
             </div>
           )}
           {collapsed && badgeCount > 0 && (
-            <span className="absolute right-1.5 top-1 h-2 w-2 rounded-sm bg-[#e5ba63]" />
+            <span className="absolute right-1.5 top-1 h-2 w-2 rounded-sm bg-[#E8B44A]" />
           )}
         </button>
 
@@ -403,10 +401,10 @@ export default function StaffSidebar({
   }
 
   const widthClass = collapsed
-    ? 'w-[72px]'
+    ? 'w-20'
     : sidebarWidth === 'wide'
-    ? 'w-76'
-    : 'w-[264px]';
+    ? 'w-80'
+    : 'w-72';
 
   return (
     <>
@@ -420,34 +418,34 @@ export default function StaffSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/10 bg-[var(--ht-sidebar-bg)] text-white transition-[width,transform] duration-200 ease-out motion-reduce:transition-none lg:sticky lg:top-0 lg:translate-x-0 ${
-          collapsed ? 'lg:min-h-screen lg:h-auto' : 'lg:h-screen'
-        } ${widthClass} ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/15 bg-[#102D50] text-white transition-[width,transform] duration-200 ease-out motion-reduce:transition-none lg:static lg:translate-x-0 ${widthClass} ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="flex h-15 items-center justify-between border-b border-white/10 px-4 shrink-0">
+        <div className="flex h-16 items-center justify-between border-b-2 border-[#B83232] px-4 shrink-0">
           {!collapsed ? (
             <div className="flex items-center gap-2.5 min-w-0">
-              <FestiveLogo variant="sidebar" size="sm" compact />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5EBDD] text-sm font-black text-[#102D50]">
+                H
+              </div>
               <div className="min-w-0">
-                <div className="font-display text-[13px] font-bold tracking-tight text-white truncate">
-                  HIGHTECH COLLEGE
+                <div className="text-sm font-extrabold tracking-tight text-white truncate">
+                  HI-TECH COLLEGE
                 </div>
-                <div className="text-[11px] font-medium text-slate-300 truncate">
+                <div className="text-[11px] font-semibold text-[#F5EBDD] truncate">
                   Staff Portal
                 </div>
               </div>
             </div>
           ) : (
-            <div className="mx-auto">
-              <FestiveLogo variant="sidebar" size="sm" compact />
+            <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5EBDD] text-xs font-black text-[#102D50]">
+              H
             </div>
           )}
           <button
             type="button"
             onClick={onCloseMobile}
-            className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
+            className="rounded-lg p-1.5 text-blue-200 hover:bg-white/10 lg:hidden"
             aria-label="Close sidebar"
           >
             <X size={19} />
@@ -456,17 +454,17 @@ export default function StaffSidebar({
 
         {!collapsed && (
           <div className="border-b border-white/10 px-3.5 py-3 space-y-2.5 shrink-0">
-            <div className="px-1">
-              <div className="text-[11px] font-medium text-slate-400">{copy.signedRole}</div>
-              <div className="mt-0.5 text-xs font-semibold text-white truncate">
+            <div className="rounded-xl bg-white/10 px-3 py-2.5">
+              <div className="text-[10px] font-medium text-blue-200">{copy.signedRole}</div>
+              <div className="mt-0.5 text-xs font-bold text-white truncate">
                 {displayRole}
               </div>
             </div>
 
             <div className="relative">
               <Search
-                size={13}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-200/75"
               />
               <input
                 type="search"
@@ -474,14 +472,14 @@ export default function StaffSidebar({
                 onChange={(e) => setNavSearch(e.target.value)}
                 placeholder={copy.searchPlaceholder}
                 aria-label="Filter navigation menu"
-                className="w-full rounded-lg border border-white/12 bg-white/7 py-1.5 pl-8 pr-7 text-xs text-white placeholder:text-slate-400 outline-none focus:border-white/30 focus:bg-white/10 transition-colors"
+                className="w-full rounded-xl border border-white/15 bg-white/10 py-1.5 pl-8 pr-7 text-xs text-white placeholder:text-blue-200/70 outline-none focus:border-[#E8B44A] focus:bg-white/15"
               />
               {navSearch && (
                 <button
                   type="button"
                   onClick={() => setNavSearch('')}
                   aria-label="Clear menu filter"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-blue-200 hover:text-white"
                 >
                   <X size={13} />
                 </button>
@@ -539,24 +537,24 @@ export default function StaffSidebar({
                     type="button"
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold text-slate-400 hover:bg-white/7 hover:text-white transition-colors"
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold tracking-wide text-blue-200/90 hover:bg-white/10 hover:text-white transition-colors"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <GroupIcon size={13} className="shrink-0 text-slate-400" />
+                      <GroupIcon size={14} className="shrink-0 text-[#E8B44A]" />
                       <span className="truncate">{group.label}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
                       {!isOpen && groupBadgeTotal > 0 && (
-                        <span className="rounded-md bg-[#b82933] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
+                        <span className="rounded-md bg-[#B83232] px-1.5 py-0.2 font-mono text-[10px] font-bold text-white tabular-nums">
                           {groupBadgeTotal}
                         </span>
                       )}
-                      {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                      {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </span>
                   </button>
 
                   {isOpen && (
-                    <div className="space-y-0.5 pl-0.5">
+                    <div className="space-y-1 pl-1">
                       {group.items.map((item) => renderNavNode(item, group.id))}
                     </div>
                   )}
@@ -567,8 +565,8 @@ export default function StaffSidebar({
 
           {/* RECENTLY VISITED */}
           {!collapsed && recentNodes.length > 0 && (
-            <div className="space-y-0.5 pt-2.5 border-t border-white/10">
-              <div className="px-2.5 pb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+            <div className="space-y-1 pt-2 border-t border-white/10">
+              <div className="px-2.5 pb-1 flex items-center gap-1.5 text-[11px] font-semibold text-blue-300/80">
                 <Clock size={12} />
                 <span>{copy.recent}</span>
               </div>
@@ -577,15 +575,12 @@ export default function StaffSidebar({
           )}
         </nav>
 
-        <div className={`border-t border-white/10 shrink-0 ${collapsed ? 'p-2 empty:hidden' : 'px-3 py-2.5 space-y-2'}`}>
-          <PWAInstallButton variant="sidebar" compact={collapsed} />
-          {!collapsed && (
-            <div className="px-1 text-[11px] text-slate-400 flex items-center justify-between">
-              <span>HIGHTECH COLLEGE ERP</span>
-              <span className="font-mono text-[10px] text-slate-300 tabular-nums">{computedTree.items.length} links</span>
-            </div>
-          )}
-        </div>
+        {!collapsed && (
+          <div className="border-t border-white/10 px-4 py-2.5 text-[11px] text-blue-200/80 flex items-center justify-between shrink-0">
+            <span>HI-TECH College ERP</span>
+            <span className="font-mono text-[10px] text-[#E8B44A]">{computedTree.items.length} links</span>
+          </div>
+        )}
       </aside>
     </>
   );

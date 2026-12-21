@@ -63,7 +63,7 @@ export default function LearningMaterials() {
   };
 
   const downloadMaterial = (item: LearningMaterialItem) => {
-    const blob = new Blob([`HIGHTECH COLLEGE Academic Material\nUnit: ${item.unitCode}\nTitle: ${item.title}\nTopic: ${item.topic}\n\n${item.description || "Verified faculty resource."}`], {
+    const blob = new Blob([`HI-TECH College Academic Material\nUnit: ${item.unitCode}\nTitle: ${item.title}\nTopic: ${item.topic}\n\n${item.description || "Verified faculty resource."}`], {
       type: item.mimeType || "text/plain",
     });
     const url = URL.createObjectURL(blob);

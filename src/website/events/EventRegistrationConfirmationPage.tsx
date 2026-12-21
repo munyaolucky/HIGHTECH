@@ -120,7 +120,7 @@ export default function EventRegistrationConfirmationPage({
   if (loading) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-slate-600">
-        Verifying your HIGHTECH COLLEGE event ticket...
+        Verifying your HI-TECH College event ticket...
       </div>
     );
   }
@@ -257,7 +257,7 @@ export default function EventRegistrationConfirmationPage({
               </div>
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5EBDD]">
-                  HIGHTECH COLLEGE Official Event Pass
+                  HI-TECH College Official Event Pass
                 </p>
                 <h1 className="text-lg sm:text-xl font-black">{ticket.event.title}</h1>
               </div>

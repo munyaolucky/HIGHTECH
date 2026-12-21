@@ -585,7 +585,7 @@ export default function StaffUserManagementPage() {
       <header className="user-management__header">
         <div>
           <div className="user-management__eyebrow">
-            HIGHTECH COLLEGE · STAFF WORKSPACE
+            HI-TECH COLLEGE · STAFF WORKSPACE
           </div>
           <h1>User Management</h1>
           <p>

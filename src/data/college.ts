@@ -1,5 +1,5 @@
 /**
- * HIGHTECH COLLEGE Institutional Data & Course Catalogue
+ * HI-TECH College Institutional Data & Course Catalogue
  * Approved TVET Kenya Institutional Dataset
  */
 
@@ -54,8 +54,8 @@ export interface CollegeInfo {
 }
 
 export const COLLEGE_INFO: CollegeInfo = {
-  name: "HIGHTECH COLLEGE",
-  shortName: "HIGHTECH COLLEGE",
+  name: "HI-TECH College of Technology & Applied Sciences",
+  shortName: "HI-TECH College",
   tagline: "Empowering Next-Generation Digital Innovators & Leaders",
   motto: "Excellence in Technology, Skill & Innovation",
   established: 2012,
@@ -68,7 +68,7 @@ export const COLLEGE_INFO: CollegeInfo = {
   ],
   registrationNumber: "TVETA/PUBLIC/0291/2026",
   headquarters: {
-    address: "HIGHTECH Academic Towers, Haile Selassie Avenue",
+    address: "HI-TECH Academic Towers, Haile Selassie Avenue",
     city: "Nairobi",
     country: "Kenya",
     postalCode: "P.O. Box 48291 - 00100 GPO"
@@ -102,7 +102,7 @@ export const COLLEGE_INFO: CollegeInfo = {
     {
       name: "Nairobi Main Campus",
       type: "Main Academic & Research Centre",
-      address: "HIGHTECH Academic Towers, Haile Selassie Avenue, Nairobi CBD",
+      address: "HI-TECH Academic Towers, Haile Selassie Avenue, Nairobi CBD",
       phone: "+254 712 345 678",
       email: "nairobi@hitech.ac.ke"
     },
@@ -199,7 +199,7 @@ export const COURSES_CATALOGUE: CourseProgramme[] = [
     intake: ["January", "May", "September"],
     mode: ["Full-time", "Part-time", "Online"],
     minimumRequirements: "KCSE Mean Grade C (Plain) with C in Mathematics or Physics",
-    examiningBody: "HIGHTECH",
+    examiningBody: "HI-TECH",
     tuitionPerTerm: 32000,
     featured: true,
     overview: "Pioneering industry curriculum focused on data science, deep neural networks, computer vision, natural language processing, predictive analytics, and enterprise model deployment using Python, PyTorch, and TensorFlow.",
@@ -366,9 +366,9 @@ export const COURSES_CATALOGUE: CourseProgramme[] = [
 export const NEWS_AND_EVENTS: NewsArticle[] = [
   {
     id: "news-001",
-    title: "HIGHTECH COLLEGE Signs National Digital Talent Pipeline Partnership with TVETA",
+    title: "HI-TECH College Signs National Digital Talent Pipeline Partnership with TVETA",
     summary: "New industry initiative will fund 500 scholarships for high-demand AI, Cloud, and Cybersecurity diploma programmes across all four campuses.",
-    content: "The Technical and Vocational Education and Training Authority (TVETA) has formally accredited and partnered with HIGHTECH COLLEGE to spearhead the 2026 National Digital Talent Initiative. Under this memorandum of understanding, industry partners will co-fund practical training labs, certification vouchers, and 6-month guaranteed paid internships for eligible students.",
+    content: "The Technical and Vocational Education and Training Authority (TVETA) has formally accredited and partnered with HI-TECH College to spearhead the 2026 National Digital Talent Initiative. Under this memorandum of understanding, industry partners will co-fund practical training labs, certification vouchers, and 6-month guaranteed paid internships for eligible students.",
     category: "Academics",
     publishedDate: "2026-10-24",
     author: "Registrar of Academic Affairs",
@@ -388,7 +388,7 @@ export const NEWS_AND_EVENTS: NewsArticle[] = [
   },
   {
     id: "news-003",
-    title: "HIGHTECH Robotics & AI Club Wins East Africa University Innovation Challenge",
+    title: "HI-TECH Robotics & AI Club Wins East Africa University Innovation Challenge",
     summary: "Students designed an autonomous agricultural drone equipped with computer vision for crop disease detection and soil moisture mapping.",
     content: "A multidisciplinary team of diploma students from the School of Computing and School of Engineering clinched 1st Place at the East Africa Tech Expo held at KICC Nairobi. The prototype utilizes edge AI and IoT sensors to monitor crop health in real-time.",
     category: "Research",
@@ -401,7 +401,7 @@ export const NEWS_AND_EVENTS: NewsArticle[] = [
     id: "news-004",
     title: "Official 14th Graduation Ceremony Scheduled for December 4th, 2026",
     summary: "Graduands are advised to verify their academic clearance status and fee balances via the Student Portal before the November 15th deadline.",
-    content: "The Senate of HIGHTECH COLLEGE wishes to notify all eligible candidates for the 14th Congregation for the Award of Diplomas and Certificates that the ceremony will be held at the Main Sports Grounds, Nairobi Main Campus. All clearance is strictly handled digitally through the Student Portal.",
+    content: "The Senate of HI-TECH College wishes to notify all eligible candidates for the 14th Congregation for the Award of Diplomas and Certificates that the ceremony will be held at the Main Sports Grounds, Nairobi Main Campus. All clearance is strictly handled digitally through the Student Portal.",
     category: "Events",
     publishedDate: "2026-09-12",
     author: "Academic Registrar",
@@ -413,7 +413,7 @@ export const NEWS_AND_EVENTS: NewsArticle[] = [
 export const FAQS_LIST = [
   {
     question: "How do I access and log into the Student Portal?",
-    answer: "Every admitted student at HIGHTECH COLLEGE receives an authentic Student Registration Number (e.g. HCA/STU/2026/001). To access your portal: 1) Click the 'Student Portal' button in the top navigation bar of this website; 2) Enter your Registration Number and password; 3) Instantly access your registered units, semester timetables, fee balances with M-Pesa STK push, digital library books, and exam transcripts."
+    answer: "Every admitted student at HI-TECH College receives an authentic Student Registration Number (e.g. HCA/STU/2026/001). To access your portal: 1) Click the 'Student Portal' button in the top navigation bar of this website; 2) Enter your Registration Number and password; 3) Instantly access your registered units, semester timetables, fee balances with M-Pesa STK push, digital library books, and exam transcripts."
   },
   {
     question: "How do I get my Student Registration Number if I am a new student?",
@@ -428,8 +428,8 @@ export const FAQS_LIST = [
     answer: "All fee payments are integrated with our automated Finance Portal. You can initiate an M-Pesa STK push directly inside the Student Portal or pay via Paybill 400222 (Account: Your Student Reg No, e.g. HCA/STU/2026/001). Receipts are generated automatically and reflect on your portal account within seconds."
   },
   {
-    question: "Are HIGHTECH COLLEGE certificates recognized by government and employers?",
-    answer: "Yes, 100%. HIGHTECH COLLEGE is fully accredited by the Technical and Vocational Education and Training Authority (TVETA). Our programmes are examined by national statutory bodies including TVET CDACC, KNEC, KASNEB, and NITA, making all graduates eligible for public and private sector employment."
+    question: "Are HI-TECH College certificates recognized by government and employers?",
+    answer: "Yes, 100%. HI-TECH College is fully accredited by the Technical and Vocational Education and Training Authority (TVETA). Our programmes are examined by national statutory bodies including TVET CDACC, KNEC, KASNEB, and NITA, making all graduates eligible for public and private sector employment."
   },
   {
     question: "Can I study online or in the evening while working?",
@@ -448,7 +448,7 @@ export const DOWNLOADABLE_RESOURCES = [
   },
   {
     id: "res-01",
-    title: "HIGHTECH COLLEGE Complete Prospectus 2026/2027",
+    title: "HI-TECH College Complete Prospectus 2026/2027",
     category: "Admissions",
     fileType: "PDF",
     size: "4.8 MB",

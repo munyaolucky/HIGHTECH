@@ -235,7 +235,7 @@ function resolveUnitMetadata(unitCode: string, fallbackTitle?: string) {
       : 'School of Computing & Informatics',
     examBody: (normalized.startsWith('FIN') || normalized.startsWith('ACC')
       ? 'KASNEB'
-      : 'HIGHTECH INTERNAL') as ExamBodyCode,
+      : 'HI-TECH INTERNAL') as ExamBodyCode,
     deliveryMode: (isCbt ? 'CBT_LAB' : 'WRITTEN_HALL') as ExamDeliveryMode,
     durationMinutes: isCbt ? 120 : 150,
   };
@@ -428,7 +428,7 @@ export const examTimetableService = {
               id: `pg-${row.regId}-${meta.unitCode.replace(/[^A-Z0-9]/gi, '').toLowerCase()}`,
               studentRegNo: row.studentRegNo.toUpperCase(),
               studentName: row.studentName,
-              programmeName: row.programmeName || 'HIGHTECH Academic Programme',
+              programmeName: row.programmeName || 'HI-TECH Academic Programme',
               campusId: row.campusId || 'cmp-nairobi',
               campusName: row.campusName || 'Nairobi Main Campus',
               academicPeriodId: row.periodId,

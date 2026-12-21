@@ -424,7 +424,7 @@ export default function EventDetailPage({
                 <span>Entry &amp; Preparation Requirements</span>
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                {event.requirements || "Standard HIGHTECH COLLEGE visitor or student identification."}
+                {event.requirements || "Standard HI-TECH College visitor or student identification."}
               </p>
             </div>
             {event.accessibilityInfo && (
@@ -457,7 +457,7 @@ export default function EventDetailPage({
                     <span>Event Evaluation &amp; Participant Feedback</span>
                   </h2>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Share feedback after attending to help HIGHTECH COLLEGE improve sessions.
+                    Share feedback after attending to help HI-TECH College improve sessions.
                   </p>
                 </div>
                 {event.feedbackSummary && (

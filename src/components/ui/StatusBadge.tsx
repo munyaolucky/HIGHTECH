@@ -70,7 +70,8 @@ export function StatusBadge({
 
   return (
     <span className={`ht-badge ht-badge--${resolvedTone} ${className}`.trim()}>
-      {display.replaceAll('_', ' ')}
+      <span className="ht-badge__dot" aria-hidden="true" />
+      <span>{display.replaceAll('_', ' ')}</span>
     </span>
   );
 }

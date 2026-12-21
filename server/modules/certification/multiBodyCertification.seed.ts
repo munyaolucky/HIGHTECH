@@ -37,8 +37,8 @@ export function createMultiBodyCertificationSeed(now = '2026-11-24T09:00:00.000Z
     {
       id: 'ab-hitech',
       code: 'HITECH',
-      name: 'HIGHTECH COLLEGE',
-      shortName: 'HIGHTECH COLLEGE',
+      name: 'HI-TECH College of Technology & Applied Sciences',
+      shortName: 'HI-TECH College',
       category: 'INTERNAL',
       country: 'Kenya',
       website: 'https://hitech.ac.ke',
@@ -169,7 +169,7 @@ export function createMultiBodyCertificationSeed(now = '2026-11-24T09:00:00.000Z
       id: 'qual-hitech-aiml',
       awardingBodyId: 'ab-hitech',
       code: 'QUAL-HITECH-AIML',
-      title: 'HIGHTECH Diploma in Applied AI & Cloud Engineering',
+      title: 'HI-TECH Diploma in Applied AI & Cloud Engineering',
       level: 'Diploma Level 6',
       category: 'Software & Applied Intelligence',
       version: 1,
@@ -178,7 +178,7 @@ export function createMultiBodyCertificationSeed(now = '2026-11-24T09:00:00.000Z
       minimumPassMark: 60,
       validityMonths: null,
       description:
-        'Internal HIGHTECH institutional diploma combining coursework, capstone system project, attendance compliance, and panel review.',
+        'Internal HI-TECH institutional diploma combining coursework, capstone system project, attendance compliance, and panel review.',
       status: 'ACTIVE',
       certificateTitle: 'Diploma in Applied AI & Machine Learning',
       requiresHumanApproval: true,
@@ -334,7 +334,7 @@ export function createMultiBodyCertificationSeed(now = '2026-11-24T09:00:00.000Z
       createdAt: now,
       updatedAt: now,
     },
-    // HIGHTECH Applied AI Diploma requirements
+    // HI-TECH Applied AI Diploma requirements
     {
       id: 'qreq-ai-1',
       qualificationId: 'qual-hitech-aiml',

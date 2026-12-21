@@ -1090,7 +1090,7 @@ export default function FeePaymentPage({
                 KCB Bank Kenya · Nairobi Main (EFT/RTGS)
               </strong>
               <p className="font-mono text-slate-700 dark:text-slate-300">
-                Account: 1104829103 · HIGHTECH COLLEGE Fees Collection
+                Account: 1104829103 · HI-TECH College Fees Collection
               </p>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">

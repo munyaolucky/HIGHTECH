@@ -52,7 +52,7 @@ export function buildItemizedLedgersPdfDocument(options: ItemizedLedgersPdfOptio
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15.5);
   doc.text(
-    cleanPdfText(options.title || 'HIGHTECH COLLEGE · ITEMIZED STUDENT FEE LEDGERS STATEMENT'),
+    cleanPdfText(options.title || 'HI-TECH COLLEGE · ITEMIZED STUDENT FEE LEDGERS STATEMENT'),
     margin,
     34
   );
@@ -269,7 +269,7 @@ export function buildItemizedLedgersPdfDocument(options: ItemizedLedgersPdfOptio
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      'HIGHTECH COLLEGE Finance Office · Official Itemized Fee Ledger Statement',
+      'HI-TECH College Finance Office · Official Itemized Fee Ledger Statement',
       margin,
       pageHeight - 18
     );

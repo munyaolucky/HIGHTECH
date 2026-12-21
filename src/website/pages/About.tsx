@@ -33,7 +33,7 @@ export default function About({ onNavigate, onOpenPortalModal }: AboutProps) {
             <span>Established 2012 • TVETA Registered TVETA/PUBLIC/0291/2026</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            About HIGHTECH COLLEGE
+            About HI-TECH College of Technology & Applied Sciences
           </h1>
           <p className="text-slate-300 text-sm sm:text-base max-w-3xl leading-relaxed">
             A premier Kenyan technical institution committed to nurturing competent, ethical, and innovation-driven professionals equipped for the digital economy.

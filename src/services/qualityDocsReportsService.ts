@@ -35,7 +35,7 @@ const INITIAL_STATE: QualityDocsState = {
     {
       id: 'doc-1',
       reference: 'DOC-2026-001',
-      title: 'HIGHTECH Quality Management Policy Manual v4.2',
+      title: 'HI-TECH Quality Management Policy Manual v4.2',
       category: 'policies-forms',
       branch: 'Nairobi Main Campus',
       fileName: 'hitech-qms-manual-v4.2.pdf',
@@ -137,7 +137,7 @@ const INITIAL_STATE: QualityDocsState = {
       reviewId: 'qrev-1',
       standardCode: 'TVETA-S1',
       documentId: 'doc-1',
-      documentTitle: 'HIGHTECH Quality Management Policy Manual v4.2',
+      documentTitle: 'HI-TECH Quality Management Policy Manual v4.2',
       summary: 'Approved institutional QMS manual establishing periodic lab safety audit schedules.',
       submittedByUserId: 'usr-qa-officer',
       submittedByName: 'C. Mwenda (QA Officer)',

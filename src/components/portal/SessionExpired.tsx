@@ -1,10 +1,4 @@
 import { Clock3, LogIn } from 'lucide-react';
-import {
-  COLLEGE_LOGO_ALT,
-  COLLEGE_LOGO_HEIGHT,
-  COLLEGE_LOGO_SRC,
-  COLLEGE_LOGO_WIDTH,
-} from '../../config/branding';
 
 export function SessionExpired({
   message = 'Your authenticated portal session has ended for security. Please sign in again to continue.',
@@ -22,19 +16,8 @@ export function SessionExpired({
         className="w-full max-w-lg rounded-2xl border border-[var(--ht-border)] bg-[var(--ht-surface)] p-7 text-center shadow-[var(--ht-shadow-md)] space-y-4"
         aria-labelledby="portal-session-expired-title"
       >
-        <div className="mx-auto inline-flex items-center justify-center rounded-xl bg-white border border-slate-200/80 px-2.5 py-1.5 shadow-sm">
-          <img
-            src={COLLEGE_LOGO_SRC}
-            alt={COLLEGE_LOGO_ALT}
-            width={COLLEGE_LOGO_WIDTH}
-            height={COLLEGE_LOGO_HEIGHT}
-            className="h-9 w-auto max-w-[60px] object-contain"
-            decoding="async"
-          />
-        </div>
-
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--ht-warning-soft)] text-[var(--ht-warning)]">
-          <Clock3 size={24} aria-hidden="true" />
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--ht-warning-soft)] text-[var(--ht-warning)]">
+          <Clock3 size={28} aria-hidden="true" />
         </div>
 
         <h1

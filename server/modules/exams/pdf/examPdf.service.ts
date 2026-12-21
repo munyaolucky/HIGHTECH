@@ -1,7 +1,5 @@
 import { jsPDF } from 'jspdf';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { getDb, saveDb } from '../../../data/store.ts';
 import { SecureExamHttpError } from '../secure/secureExam.service.ts';
 import type {
@@ -10,23 +8,6 @@ import type {
   SecureExamQuestionRecord,
   SecureExamSessionRecord,
 } from '../secure/secureExam.types.ts';
-
-const EXAM_LOGO_FILE_PATH = path.resolve(
-  process.cwd(),
-  'public/assets/aistudio/Copy_of_Hightech_Graduation_Party_Invitation__Edited__e2aeb36c.png'
-);
-let cachedExamLogoDataUri: string | null | undefined;
-
-function getExamLogoDataUri(): string | null {
-  if (cachedExamLogoDataUri !== undefined) return cachedExamLogoDataUri;
-  try {
-    const raw = fs.readFileSync(EXAM_LOGO_FILE_PATH);
-    cachedExamLogoDataUri = `data:image/png;base64,${raw.toString('base64')}`;
-  } catch {
-    cachedExamLogoDataUri = null;
-  }
-  return cachedExamLogoDataUri;
-}
 
 /**
  * Examination PDF service.
@@ -185,33 +166,13 @@ function drawPageHeader(doc: jsPDF, continuation = false): number {
   const pageWidth = doc.internal.pageSize.getWidth();
   doc.setFillColor(...COLORS.navy);
   doc.rect(0, 0, pageWidth, 25, 'F');
-  const logoDataUri = getExamLogoDataUri();
-  let textX = PAGE_LEFT;
-  if (logoDataUri) {
-    const boxW = 23;
-    const boxH = 16.5;
-    const boxY = 4.2;
-    const logoH = 13.5;
-    const logoW = logoH * (139 / 95);
-    doc.setFillColor(255, 255, 255);
-    doc.roundedRect(PAGE_LEFT, boxY, boxW, boxH, 1.5, 1.5, 'F');
-    doc.addImage(
-      logoDataUri,
-      'PNG',
-      PAGE_LEFT + (boxW - logoW) / 2,
-      boxY + (boxH - logoH) / 2,
-      logoW,
-      logoH
-    );
-    textX = PAGE_LEFT + boxW + 4;
-  }
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.text('HIGHTECH COLLEGE', textX, 11);
+  doc.text('HI-TECH COLLEGE', PAGE_LEFT, 11);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  doc.text('KITENGELA CAMPUS  |  EXAMINATION SERVICES', textX, 17);
+  doc.text('KITENGELA CAMPUS  |  EXAMINATION SERVICES', PAGE_LEFT, 17);
   if (continuation) {
     doc.text('CONTINUED', PAGE_RIGHT, 17, { align: 'right' });
   }
@@ -230,7 +191,7 @@ function drawFooter(doc: jsPDF, documentCode: string): void {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(...COLORS.grey);
-    doc.text(`HIGHTECH COLLEGE  |  ${documentCode}`, PAGE_LEFT, height - 8);
+    doc.text(`HI-TECH COLLEGE  |  ${documentCode}`, PAGE_LEFT, height - 8);
     doc.text(`Page ${page} of ${count}`, width - PAGE_LEFT, height - 8, { align: 'right' });
   }
 }

@@ -34,7 +34,7 @@ const CAMPUS_SLIDES: HeroCampusSlide[] = [
   {
     id: "ai-lab",
     image: computingLabImg,
-    alt: "HIGHTECH COLLEGE students collaborating at dual-monitor workstations in the AI and Computer Science Laboratory",
+    alt: "HI-TECH College students collaborating at dual-monitor workstations in the AI and Computer Science Laboratory",
     tag: "AI & COMPUTING LAB",
     title: "38+ Dual-Screen Practical Labs",
     caption: "Hands-on software engineering, cloud, and AI model training",
@@ -42,7 +42,7 @@ const CAMPUS_SLIDES: HeroCampusSlide[] = [
   {
     id: "innovation-hub",
     image: innovationHubImg,
-    alt: "Students walking across the landscaped courtyard outside the HIGHTECH COLLEGE Innovation Hub at golden hour",
+    alt: "Students walking across the landscaped courtyard outside the HI-TECH College Innovation Hub at golden hour",
     tag: "INNOVATION HUB",
     title: "Modern Digital Campus",
     caption: "Nairobi, Mombasa & Kisumu learning centres with high-speed Wi-Fi",
@@ -50,7 +50,7 @@ const CAMPUS_SLIDES: HeroCampusSlide[] = [
   {
     id: "digital-library",
     image: libraryPromoImg,
-    alt: "HIGHTECH COLLEGE students studying with laptops inside the modern digital library and resource centre",
+    alt: "HI-TECH College students studying with laptops inside the modern digital library and resource centre",
     tag: "DIGITAL LIBRARY",
     title: "24/7 E-Resources & Study Commons",
     caption: "Thousands of technical texts, KNEC past papers, and IEEE journals",
@@ -58,7 +58,7 @@ const CAMPUS_SLIDES: HeroCampusSlide[] = [
   {
     id: "main-campus",
     image: campusBannerImg,
-    alt: "Panoramic architectural view of the HIGHTECH COLLEGE main academic complex",
+    alt: "Panoramic architectural view of the HI-TECH College main academic complex",
     tag: "MAIN CAMPUS",
     title: "TVETA & KNEC Accredited Excellence",
     caption: "Industry-aligned diplomas and certificates since 2012",

@@ -116,7 +116,7 @@ export default function Contact() {
             <span>Multi-Campus Network Across Kenya</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Contact HIGHTECH COLLEGE
+            Contact HI-TECH College
           </h1>
           <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
             Have questions about admissions, academic certificates, fee payments, or campus tours? Get in touch with our admissions counsellors and administrative team.
@@ -256,7 +256,7 @@ export default function Contact() {
                     className="mt-0.5 accent-[#153b70]"
                   />
                   <span>
-                    I consent to HIGHTECH COLLEGE processing my enquiry details in accordance with the Kenya Data Protection Act, 2019 (ODPC).
+                    I consent to HI-TECH College processing my enquiry details in accordance with the Kenya Data Protection Act, 2019 (ODPC).
                   </span>
                 </label>
 

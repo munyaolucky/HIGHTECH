@@ -21,9 +21,6 @@ export type StudentPortalSection =
   | 'exams-appeals'
   | 'exams-progress'
   | 'certification-hub'
-  | 'graduation'
-  | 'certificates'
-  | 'transcripts'
   | 'results'
   | 'finance'
   | 'fees-overview'
@@ -75,9 +72,6 @@ export const STUDENT_SECTION_PATHS: Record<StudentPortalSection, string> = {
   'exams-appeals': '/portal/student/exams/appeals',
   'exams-progress': '/portal/student/exams/progress',
   'certification-hub': '/portal/student/certification',
-  graduation: '/portal/student/graduation',
-  certificates: '/portal/student/certificates',
-  transcripts: '/portal/student/transcripts',
   results: '/portal/student/exams/results',
   finance: '/portal/student/finance',
   'fees-overview': '/portal/student/fees',
@@ -125,9 +119,6 @@ export function resolveStudentSectionFromPath(pathname: string): StudentPortalSe
   if (clean === '/portal/student/exams/appeals') return 'exams-appeals';
   if (clean === '/portal/student/exams/progress') return 'exams-progress';
   if (clean === '/portal/student/certification') return 'certification-hub';
-  if (clean === '/portal/student/graduation') return 'graduation';
-  if (clean === '/portal/student/certificates') return 'certificates';
-  if (clean === '/portal/student/transcripts') return 'transcripts';
   if (clean === '/portal/student/fees' || clean === '/portal/student/fees/overview') {
     return 'fees-overview';
   }
@@ -189,7 +180,7 @@ export interface StudentAssessmentItem {
   lecturerName: string;
   venue?: string;
   durationMinutes?: number;
-  examBody?: 'HIGHTECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB';
+  examBody?: 'HI-TECH INTERNAL' | 'TVET CDACC' | 'KNEC' | 'KASNEB';
   scoreObtained?: number;
   gradeLabel?: string;
   lecturerFeedback?: string;

@@ -49,7 +49,7 @@ export function DepartmentProfilePage({
       setHodImgError(false);
       const data = await websiteApi.getPublicDepartmentBySlug(slug);
       setDepartment(data);
-      document.title = data.seoTitle || `${data.name} | HIGHTECH COLLEGE`;
+      document.title = data.seoTitle || `${data.name} | HI-TECH College`;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load department details.');
     } finally {
@@ -163,7 +163,7 @@ export function DepartmentProfilePage({
               {resolvedBanner && !imgError ? (
                 <img
                   src={resolvedBanner}
-                  alt={`${department.name} facility and students at HIGHTECH COLLEGE`}
+                  alt={`${department.name} facility and students at HI-TECH College`}
                   referrerPolicy="no-referrer"
                   onError={() => setImgError(true)}
                   className="h-full w-full object-cover"

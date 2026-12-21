@@ -2,32 +2,18 @@ import type { PortalRole } from '../types';
 import { ROLE_TO_STAFF_PERMISSIONS } from '../../server/modules/staff/staff.permissions';
 
 const roleEventPerms = (role: StaffRole): string[] =>
-  (ROLE_TO_STAFF_PERMISSIONS[role] ?? []).filter(
-    (p) => p.startsWith('event.') || p.startsWith('events.')
-  );
-
-const roleCredentialDomainPerms = (role: StaffRole): string[] =>
-  (ROLE_TO_STAFF_PERMISSIONS[role] ?? []).filter(
-    (p) =>
-      p.startsWith('graduation.') ||
-      p.startsWith('certificate.') ||
-      p.startsWith('transcript.')
-  );
+  (ROLE_TO_STAFF_PERMISSIONS[role] ?? []).filter((p) => p.startsWith('event.'));
 
 const roleAcademicDomainPerms = (role: StaffRole): string[] =>
   (ROLE_TO_STAFF_PERMISSIONS[role] ?? []).filter(
     (p) =>
       p.startsWith('event.') ||
-      p.startsWith('events.') ||
       p.startsWith('analytics.') ||
       p.startsWith('interventions.') ||
       p.startsWith('skills.') ||
       p.startsWith('exam.') ||
       p.startsWith('staff.tasks.') ||
-      p.startsWith('tasks.') ||
-      p.startsWith('graduation.') ||
-      p.startsWith('certificate.') ||
-      p.startsWith('transcript.')
+      p.startsWith('tasks.')
   );
 
 export type StaffRole =
@@ -252,7 +238,6 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'staff.documents.read',
       'staff.support.access',
       ...roleEventPerms('FINANCE_OFFICER'),
-      ...roleCredentialDomainPerms('FINANCE_OFFICER'),
     ],
     restrictedFrom: ['Academic Grading & Exam Moderation', 'HR Disciplinary Records', 'Confidential Student Counselling'],
     dataScopeSummary: 'Financial Operations · Fee accounts, KES/USD ledger, M-Pesa reconciliation & maker-checker billing',
@@ -337,7 +322,6 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'sis.students.read',
       'staff.documents.read',
       'staff.support.access',
-      ...roleCredentialDomainPerms('LIBRARIAN'),
     ],
     restrictedFrom: ['Student Tuition Accounts', 'HR Contracts & Payroll', 'Student Counselling Records'],
     dataScopeSummary: 'Library Services · Physical barcodes, 14-day loans, reservations & digital e-book repository',
@@ -502,7 +486,6 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'staff.registration.view',
       'staff.support.access',
       ...roleEventPerms('STUDENT_AFFAIRS'),
-      ...roleCredentialDomainPerms('STUDENT_AFFAIRS'),
     ],
     restrictedFrom: ['Finance Ledger Disbursement', 'Staff Payroll', 'Exam Moderation Keys'],
     dataScopeSummary: 'Student Welfare & Life · Confidential counselling intake, SRC secret-ballot elections & clubs governance',
@@ -622,7 +605,6 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
       'website.department.publish',
       'website.department.assign_staff',
       ...roleEventPerms('COMMUNICATIONS_OFFICER'),
-      ...roleCredentialDomainPerms('COMMUNICATIONS_OFFICER'),
     ],
     restrictedFrom: ['Confidential Student Welfare Cases', 'HR Personnel Files', 'Finance Bank Reconciliation'],
     dataScopeSummary: 'Communications · Official college notices, website bulletins, stakeholder broadcasts & events',
@@ -709,10 +691,6 @@ export const SHARED_STAFF_NAV: StaffNavItem[] = [
   { label: 'Broadcasts', path: '/staff/communications', icon: 'Megaphone', permission: 'comms.broadcast.manage' },
   { label: 'Website Content CMS', path: '/staff/website', icon: 'Globe', permission: 'website.content.view' },
   { label: 'Events Management', path: '/staff/events', icon: 'CalendarDays', permission: 'event.view' },
-  { label: 'Celebrations & Branding', path: '/staff/college-events', icon: 'Sparkles', permission: 'events.view' },
-  { label: 'Graduation & Countdowns', path: '/staff/graduation', icon: 'GraduationCap', permission: 'graduation.view' },
-  { label: 'Digital Certificates', path: '/staff/certificates', icon: 'Award', permission: 'certificate.view' },
-  { label: 'Academic Transcripts', path: '/staff/transcripts', icon: 'FileText', permission: 'transcript.view' },
   { label: 'Student Info (SIS)', path: '/staff/sis', icon: 'GraduationCap', permission: 'sis.students.read' },
   { label: 'User Registration', path: '/staff/registration', icon: 'UserPlus', permission: 'staff.registration.view' },
   { label: 'Manual Registration', path: '/staff/admin/users/manual-registration', icon: 'UserPlus', permission: 'staff.registration.view' },
@@ -864,34 +842,6 @@ export const UI_TO_BACKEND_PERMISSION_ALIASES: Record<string, readonly string[]>
   'comms.broadcast.manage': ['website.content.approve', 'event.notification.manage'],
   'website.content.view': ['website.content.view'],
   'event.view': ['event.view'],
-  'events.view': ['events.view'],
-  'graduation.view': [
-    'graduation.view',
-    'graduation.events.manage',
-    'graduation.events.publish',
-    'graduation.eligibility.view',
-    'graduation.registrations.view',
-    'graduation.clearance.academic',
-    'graduation.clearance.finance',
-    'graduation.clearance.library',
-    'graduation.clearance.administration',
-    'graduation.countdowns.manage',
-  ],
-  'certificate.view': [
-    'certificate.view',
-    'certificate.create',
-    'certificate.submit',
-    'certificate.approve',
-    'certificate.generate',
-    'certificate.issue',
-  ],
-  'transcript.view': [
-    'transcript.view',
-    'transcript.grading.manage',
-    'transcript.prepare',
-    'transcript.approve',
-    'transcript.issue',
-  ],
   'sis.students.read': ['students.view'],
   'staff.registration.view': ['registration.manage', 'users.create'],
   'staff.documents.read': ['staff.profile.view', 'teaching.documents.submit', 'teaching.documents.approve'],

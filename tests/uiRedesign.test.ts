@@ -173,7 +173,7 @@ test('AppErrorBoundary, PortalShell, and RedesignedStaffDashboard render clean m
     })
   );
   assertCleanMarkup('PortalShell+RedesignedStaffDashboard', shellHtml);
-  assert.ok(shellHtml.includes('HIGHTECH COLLEGE'));
+  assert.ok(shellHtml.includes('HI-TECH COLLEGE'));
   assert.ok(shellHtml.includes('Academic Registrar'));
   assert.ok(shellHtml.includes('2,450'));
 });
@@ -309,7 +309,7 @@ test('Public WebsiteHeader, WebsiteFooter, and Home render clean markup without 
   );
   assertCleanMarkup('Public Website Shell & Home', siteHtml);
   assert.ok(!siteHtml.includes('Google Gemini API Key'));
-  assert.ok(siteHtml.includes('HIGHTECH'));
+  assert.ok(siteHtml.includes('HI-TECH'));
 });
 
 test('UserPortalShell, StaffIdentityDrawer, and LecturerPortal render authenticated user identity instead of demo fixtures', () => {

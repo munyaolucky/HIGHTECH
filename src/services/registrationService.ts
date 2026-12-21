@@ -1,5 +1,5 @@
 /**
- * HIGHTECH Central Automatic Registration Number Generator Service
+ * HI-TECH Central Automatic Registration Number Generator Service
  * Standard Format: HCA/<TYPE>/<YEAR>/<SEQ>
  * e.g. HCA/STAFF/2026/001, HCA/STU/2026/001, HCA/CERT/2026/001
  * 

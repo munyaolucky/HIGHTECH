@@ -61,7 +61,7 @@ export const DEPARTMENT_BANNER_PRESETS = [
     value: '/src/assets/images/dept_engineering_lab_1795068915130.jpg',
   },
   {
-    label: 'HIGHTECH Innovation Campus Exterior',
+    label: 'HI-TECH Innovation Campus Exterior',
     value: '/src/assets/images/hitech_innovation_campus_1794981896251.jpg',
   },
   {
