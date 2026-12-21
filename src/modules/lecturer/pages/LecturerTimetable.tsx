@@ -1,14 +1,19 @@
-import React, { useState } from "react";
-import { Calendar, Clock, MapPin, Building, ArrowRight, Plus, CheckCircle2 } from "lucide-react";
-import { lecturerApi, TimetableEntry } from "../services/lecturerApi";
+import React from "react";
+import { Calendar, Clock, Building } from "lucide-react";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface LecturerTimetableProps {
   onRequestChange: () => void;
 }
 
 export default function LecturerTimetable({ onRequestChange }: LecturerTimetableProps) {
+  useLecturerWorkspaceSync();
   const timetable = lecturerApi.getTimetable();
+  const assignments = lecturerApi.getAssignments();
   const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+  const activeTerm = assignments[0]
+    ? `${assignments[0].semester} (${assignments[0].academicYear})`
+    : `${new Date().getFullYear()}/${new Date().getFullYear() + 1} Term`;
 
   return (
     <div className="space-y-6">
@@ -29,10 +34,12 @@ export default function LecturerTimetable({ onRequestChange }: LecturerTimetable
         <div className="flex items-center gap-2 text-xs">
           <span className="font-bold text-slate-800">Academic Term:</span>
           <span className="bg-blue-50 text-blue-900 font-semibold px-2.5 py-1 rounded-lg border border-blue-200">
-            Semester 1 (2025/2026)
+            {activeTerm}
           </span>
           <span className="text-slate-400">|</span>
-          <span className="text-slate-600">Total Contact Hours: <strong>10.5 Hours / Week</strong></span>
+          <span className="text-slate-600">
+            Allocated Slots: <strong>{timetable.length} / Week</strong>
+          </span>
         </div>
 
         <div className="flex items-center gap-2 text-xs">

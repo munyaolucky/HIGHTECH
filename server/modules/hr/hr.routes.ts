@@ -4,6 +4,7 @@ import { getDb, saveDb } from '../../data/store.ts';
 import { hasAnyStaffPermission, resolveActorIdentity } from '../../lib/accessScope.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { requireAuth } from '../../middleware/auth.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import {
   createHrModuleSeed,
@@ -24,7 +25,7 @@ router.use(requireAuth);
 function getHrState(): HrModuleState {
   const db = getDb();
   if (!db.hrState) {
-    db.hrState = createHrModuleSeed();
+    db.hrState = cleanOperationalSliceIfNoDemo('hrState', createHrModuleSeed());
     saveDb(db);
   }
   return db.hrState;

@@ -41,6 +41,7 @@ import StakeholderPortalWorkspace, {
 import PublicWebsite from "./website/PublicWebsite";
 import UserPortalShell from "./components/UserPortalShell";
 import { ScrollProgressBar, ScrollToTopButton } from "./components/ScrollView";
+import { OfflineIndicator } from "./components/OfflineIndicator";
 import { AuthProvider } from "./auth/AuthProvider";
 import { BrandingProvider } from "./modules/college-events/branding/BrandingProvider";
 import { EventThemeController } from "./modules/college-events/components/EventThemeController";
@@ -131,6 +132,7 @@ const PORTAL_ROLES = new Set<PortalRole>([
 ]);
 
 interface RouteState {
+  loginAudience?: "parent";
   mode:
     | "website"
     | "portal"
@@ -187,6 +189,17 @@ function parseLocationToRoute(): RouteState {
   if (pathname === "/portal/student/login") {
     return {
       mode: "student-login",
+      role: "website",
+      websitePage: "home",
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+    };
+  }
+
+  if (pathname === "/portal/parent/login") {
+    return {
+      mode: "login",
+      loginAudience: "parent",
       role: "website",
       websitePage: "home",
       staffInitialPath: "/staff/dashboard",
@@ -636,6 +649,17 @@ export default function App() {
         });
         return;
       }
+      if (target === "/portal/parent/login") {
+        pushUrl("/portal/parent/login", {
+          mode: "login",
+          loginAudience: "parent",
+          role: "website",
+          websitePage: "home",
+          staffInitialPath: "/staff/dashboard",
+          openLoginModal: false,
+        });
+        return;
+      }
       if (target === "portal-login" || target === "/portal/login") {
         pushUrl("/portal/login", {
           mode: "login",
@@ -876,6 +900,8 @@ export default function App() {
                 />
               ) : route.mode === "login" ? (
                 <PortalLoginPage
+                  audience={route.loginAudience === "parent" ? "parent" : "staff"}
+                  onNavigateParentLogin={() => navigateToPortal("/portal/parent/login")}
                   onSuccessRedirect={(dest, userRole) => {
                     const upperRole = userRole.toUpperCase() as StaffRole;
                     const staffRole = STAFF_ACCOUNTS[upperRole] ? upperRole : undefined;
@@ -1126,6 +1152,7 @@ export default function App() {
             </div>
 
             <ScrollToTopButton lifted={route.mode === "website"} />
+            <OfflineIndicator />
             </div>
             <GlobalPortalSwitcherWrapper
               navigateToPortal={navigateToPortal}

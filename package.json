@@ -17,6 +17,7 @@
     "db:migrate": "drizzle-kit migrate --config=src/db/drizzle.config.ts",
     "db:studio": "drizzle-kit studio --config=src/db/drizzle.config.ts",
     "db:check": "tsx scripts/database/check.ts",
+    "preflight": "tsx scripts/preflight.ts",
     "db:seed": "tsx scripts/seed.ts",
     "cloudsql:setup": "bash scripts/setup-cloudsql.sh"
   },
@@ -66,6 +67,7 @@
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

@@ -65,6 +65,7 @@ const createdPgSessionIds: string[] = [];
 const createdPgUserIds: number[] = [];
 const createdPgApplicationIds: string[] = [];
 const createdPgStudentProfileIds: string[] = [];
+const createdPgGuardianIds: string[] = [];
 const createdPgEmails: string[] = [];
 
 function staffCookie(userId: string, role: keyof typeof ROLE_TO_STAFF_PERMISSIONS): string {
@@ -200,6 +201,9 @@ after(async () => {
     for (const appId of createdPgApplicationIds) {
       await db.delete(admissionsApplications).where(eq(admissionsApplications.id, appId)).catch(() => {});
     }
+    for (const gid of createdPgGuardianIds) {
+      await db.delete(studentGuardians).where(eq(studentGuardians.id, gid)).catch(() => {});
+    }
     for (const pid of createdPgStudentProfileIds) {
       await db.delete(studentStatusHistory).where(eq(studentStatusHistory.studentId, pid)).catch(() => {});
       await db.delete(studentProfiles).where(eq(studentProfiles.id, pid)).catch(() => {});
@@ -215,12 +219,14 @@ after(async () => {
     for (const uid of createdPgUserIds) {
       await db.delete(users).where(eq(users.id, uid)).catch(() => {});
     }
-    // Restore Amina's guardian consent flag in PG
-    await db
-      .update(studentGuardians)
-      .set({ portalAccess: true, consentRecordedAt: new Date('2026-01-12T08:00:00.000Z') })
-      .where(eq(studentGuardians.id, 'grd-acc-stu-amina'))
-      .catch(() => {});
+    // Restore Amina's guardian consent flag in PG (when seeded demo row exists)
+    if (!createdPgGuardianIds.includes('grd-acc-stu-amina')) {
+      await db
+        .update(studentGuardians)
+        .set({ portalAccess: true, consentRecordedAt: new Date('2026-01-12T08:00:00.000Z') })
+        .where(eq(studentGuardians.id, 'grd-acc-stu-amina'))
+        .catch(() => {});
+    }
   }
 
   if (hadExistingDbFile && originalDbFileContents !== null) {
@@ -352,6 +358,96 @@ test('3. SIS /me, Empty Registered Units (No Mock Fallback), Guardian Consent Sy
     t.skip('PostgreSQL is not configured in this environment.');
     return;
   }
+  const parentEmail = `guardian.${Date.now()}@example.co.ke`;
+  if (isPostgresConfigured()) {
+    const [existingAmina] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.id, 'sis-acc-stu-amina'))
+      .limit(1);
+    if (!existingAmina) {
+      const [aminaUser] = await db
+        .insert(users)
+        .values({
+          uid: 'uid-test-amina-fixture',
+          email: 'awanjiku@student.hitech.ac.ke',
+          fullName: 'Amina Wanjiku Kamau',
+          primaryRole: 'STUDENT',
+          registrationNumber: 'HCA/STU/2026/001',
+          accountStatus: 'ACTIVE',
+          mustChangePassword: false,
+          passwordChangedAt: new Date(),
+          emailVerifiedAt: new Date(),
+          emailVerificationRequired: false,
+          requiresProfileCompletion: false,
+          mfaEnabled: false,
+        })
+        .returning();
+      createdPgUserIds.push(aminaUser.id);
+      await db.insert(studentProfiles).values({
+        id: 'sis-acc-stu-amina',
+        userId: aminaUser.id,
+        registrationNumber: 'HCA/STU/2026/001',
+        fullName: 'Amina Wanjiku Kamau',
+        email: aminaUser.email,
+      });
+      createdPgStudentProfileIds.push('sis-acc-stu-amina');
+    }
+
+    const [existingGrd] = await db
+      .select()
+      .from(studentGuardians)
+      .where(eq(studentGuardians.id, 'grd-acc-stu-amina'))
+      .limit(1);
+    if (!existingGrd) {
+      await db.insert(studentGuardians).values({
+        id: 'grd-acc-stu-amina',
+        studentId: 'sis-acc-stu-amina',
+        fullName: 'Grace Kamau',
+        relationship: 'Mother',
+        email: parentEmail,
+        isPrimary: true,
+        portalAccess: true,
+        consentRecordedAt: new Date('2026-01-12T08:00:00.000Z'),
+      });
+      createdPgGuardianIds.push('grd-acc-stu-amina');
+    }
+
+    const [existingStu2] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.id, 'sis-acc-stu-002'))
+      .limit(1);
+    if (!existingStu2) {
+      const [stu2User] = await db
+        .insert(users)
+        .values({
+          uid: `uid-test-stu2-${Date.now()}`,
+          email: `stu2.fixture.${Date.now()}@example.co.ke`,
+          fullName: 'Daniel Mwangi',
+          primaryRole: 'STUDENT',
+          registrationNumber: `HCA/STU/2026/002`,
+          accountStatus: 'ACTIVE',
+          mustChangePassword: false,
+          passwordChangedAt: new Date(),
+          emailVerifiedAt: new Date(),
+          emailVerificationRequired: false,
+          requiresProfileCompletion: false,
+          mfaEnabled: false,
+        })
+        .returning();
+      createdPgUserIds.push(stu2User.id);
+      await db.insert(studentProfiles).values({
+        id: 'sis-acc-stu-002',
+        userId: stu2User.id,
+        registrationNumber: 'HCA/STU/2026/002',
+        fullName: 'Daniel Mwangi',
+        email: stu2User.email,
+      });
+      createdPgStudentProfileIds.push('sis-acc-stu-002');
+    }
+  }
+
   const aminaCookie = await createPortalSessionCookie({
     email: 'awanjiku@student.hitech.ac.ke',
     fullName: 'Amina Wanjiku Kamau',
@@ -380,7 +476,8 @@ test('3. SIS /me, Empty Registered Units (No Mock Fallback), Guardian Consent Sy
   assert.equal(revokeConsent.status, 200);
 
   const parentCookie = await createPortalSessionCookie({
-    email: `guardian.${Date.now()}@example.co.ke`,
+    uid: 'default-parent',
+    email: parentEmail,
     fullName: 'Grace Kamau',
     primaryRole: 'PARENT',
   });

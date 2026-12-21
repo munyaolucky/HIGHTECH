@@ -34,7 +34,7 @@ const CLEAR_TOP_LEVEL = [
   'studentAccounts', 'staffInvitations', 'approvalWorkflows', 'tasks', 'taskNotificationPreferences', 'taskNotificationLogs', 'staffAuditLogs',
   'documents', 'documentVersions', 'documentAttachments', 'documentPermissions', 'documentApprovals', 'documentComments', 'documentRecipients',
   'documentSignatures', 'documentAuditLogs', 'documentRequests',
-  'registrations', 'activationInvitations', 'registrationAuditLogs',
+  'registrations', 'registrationIssuances', 'activationInvitations', 'registrationAuditLogs',
   'websiteStaffProfiles', 'departmentStaffAssignments', 'websiteAuditLogs', 'admissionApplications', 'newsletterSubscribers', 'cookieConsentAudits',
   'teachingTimetableSlots', 'teachingDocuments', 'teachingDocumentVersions', 'teachingDocumentApprovals', 'schemesOfWork', 'attendanceSessions',
   'attendanceCorrections', 'lessonDeliveryRecords', 'lessonObservations', 'studentAbsenceCases', 'absenceExplanations', 'absenceEvidence',
@@ -48,13 +48,32 @@ const CLEAR_TOP_LEVEL = [
 ] as const;
 
 /** Domain state objects: empty every array (people, bookings, loans, votes...). */
-const CLEAR_ALL_ARRAYS_IN = ['hrState', 'hostelsState', 'campusServicesState', 'communityState', 'qualityState'] as const;
+const CLEAR_ALL_ARRAYS_IN = [
+  'hrState',
+  'hostelsState',
+  'campusServicesState',
+  'communityState',
+  'qualityState',
+  'lecturerWorkspace',
+  'examWorkspaceState',
+] as const;
 
 /** Domain state objects where only the named arrays are cleared (the rest is reference/content data). */
 const CLEAR_SOME_ARRAYS_IN: Record<string, string[]> = {
   libraryState: ['loans', 'reservations', 'auditLog', 'books', 'digitalResources'],
   supportState: ['conversations', 'tickets', 'auditLog'], // keep help articles
-  examTimetableState: ['venues', 'manualRegistrations', 'runs', 'auditLogs'],
+  examTimetableState: ['manualRegistrations', 'runs', 'auditLogs'],
+  aiGovernanceState: [
+    'escalations',
+    'escalationHistory',
+    'fallbackQueries',
+    'healthHistory',
+    'indexJobs',
+    'alerts',
+    'audits',
+    'usageRecords',
+    'retrievalMetrics',
+  ],
   certificationState: [
     'classes', 'moduleAssignments', 'lecturerAllocations', 'wallets', 'creditTransactions', 'creditReservations', 'progressions',
     'examPapers', 'invigilatorSessions', 'markingSubmissions', 'certificates', 'auditLogs', 'studentQualifications',
@@ -97,6 +116,31 @@ export function stripDemoOperationalData<T extends object>(db: T): T {
   Object.assign(seq, ZERO_SEQUENCES, { staffSeq: 0, registrationSeq: {} });
   rec.sequences = seq;
   return db;
+}
+
+export function cleanOperationalSliceIfNoDemo<T>(
+  sliceKey:
+    | 'hrState'
+    | 'libraryState'
+    | 'hostelsState'
+    | 'campusServicesState'
+    | 'communityState'
+    | 'qualityState'
+    | 'supportState'
+    | 'examTimetableState'
+    | 'operationsEntries'
+    | 'certificationState'
+    | 'lecturerWorkspace'
+    | 'examWorkspaceState'
+    | 'aiGovernanceState',
+  value: T,
+  env: Env = process.env
+): T {
+  if (!shouldStripDemoData(env) && !isCleanNoDemoRuntime(env)) {
+    return value;
+  }
+  const wrapper = stripDemoOperationalData({ [sliceKey]: value });
+  return wrapper[sliceKey] as T;
 }
 
 /**

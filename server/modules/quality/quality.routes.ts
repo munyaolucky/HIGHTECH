@@ -5,6 +5,7 @@ import { resolveActorIdentity } from '../../lib/accessScope.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { buildCsvDocument } from '../../lib/csv.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import {
   BROAD_DOC_POLICY_ALLOWED_CATEGORIES,
   createQualityModuleSeed,
@@ -25,7 +26,7 @@ router.use(requirePortalAuth);
 function getQualityState(): QualityModuleState {
   const db = getDb();
   if (!db.qualityState) {
-    db.qualityState = createQualityModuleSeed();
+    db.qualityState = cleanOperationalSliceIfNoDemo('qualityState', createQualityModuleSeed());
     saveDb(db);
   }
   return db.qualityState;

@@ -77,6 +77,7 @@ import RegistrarPortal from '../registrar/RegistrarPortal';
 import NotificationCenterPage from '../notifications/NotificationCenterPage';
 import CommunicationDashboard from '../communications/CommunicationDashboard';
 import CollegeConnectPortal from '../communications/CollegeConnectPortal';
+import LearningCommunicationHub from '../learning-communication/LearningCommunicationHub';
 import AccountSecurityPage from '../security/AccountSecurityPage';
 import SignatureWorkspace from '../signatures/SignatureWorkspace';
 import StudentManagementPage from '../sis/StudentManagementPage';
@@ -549,6 +550,9 @@ export default function StaffDashboardRouter({
     );
   }
   if (activePath === '/staff/messages') return <CollegeConnectPortal displayName={user.fullName} />;
+  if (activePath === '/staff/learning-communication') {
+    return <LearningCommunicationHub initialTab="discussions" />;
+  }
   if (activePath === '/staff/notifications') {
     return <NotificationCenterPage onNavigatePath={onNavigate} />;
   }
@@ -568,11 +572,13 @@ export default function StaffDashboardRouter({
   }
   if (
     activePath === '/staff/website' ||
+    activePath === '/staff/website/homepage' ||
     activePath === '/staff/website/staff' ||
     activePath === '/staff/website/departments' ||
-    activePath === '/staff/website/approvals'
+    activePath === '/staff/website/approvals' ||
+    activePath === '/staff/website/newsletter'
   ) {
-    if (isSuperAdmin || !hasStaffPermission(user.permissions, 'website.content.view')) {
+    if (!hasStaffPermission(user.permissions, 'website.content.view')) {
       return (
         <StaffAccessDeniedView
           message="Website Staff & Department Content Management requires Admin, Principal, Registrar, HR, HOD, or Communications privileges."
@@ -581,12 +587,16 @@ export default function StaffDashboardRouter({
       );
     }
     const cmsTab =
-      activePath === '/staff/website/staff'
+      activePath === '/staff/website/homepage'
+        ? 'homepage'
+        : activePath === '/staff/website/staff'
         ? 'staff'
         : activePath === '/staff/website/departments'
         ? 'departments'
         : activePath === '/staff/website/approvals'
         ? 'approvals'
+        : activePath === '/staff/website/newsletter'
+        ? 'newsletter'
         : 'overview';
     return (
       <WebsiteCmsWorkspace

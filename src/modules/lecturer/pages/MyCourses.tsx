@@ -1,12 +1,13 @@
 import React from "react";
 import { BookOpen, Users, Calendar, MapPin, ArrowRight, FileText, CheckCircle2 } from "lucide-react";
-import { lecturerApi } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface MyCoursesProps {
   onSelectAssignment: (assignmentId: string, action: string) => void;
 }
 
 export default function MyCourses({ onSelectAssignment }: MyCoursesProps) {
+  useLecturerWorkspaceSync();
   const assignments = lecturerApi.getAssignments();
 
   return (
@@ -19,6 +20,15 @@ export default function MyCourses({ onSelectAssignment }: MyCoursesProps) {
         </div>
       </div>
 
+      {assignments.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
+          <BookOpen size={28} className="mx-auto text-slate-400" />
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">No Teaching Assignments Allocated</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Assigned academic units from the Registrar or Department Head will appear here once published.
+          </p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {assignments.map((assignment) => (
           <div
@@ -86,6 +96,7 @@ export default function MyCourses({ onSelectAssignment }: MyCoursesProps) {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }

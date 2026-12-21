@@ -58,6 +58,9 @@ interface LoginResponseData {
 }
 
 export interface PortalLoginPageProps {
+  /** 'parent' shows the Parent / Guardian wording; authentication is identical. */
+  audience?: 'staff' | 'parent';
+  onNavigateParentLogin?: () => void;
   onSuccessRedirect: (destination: string, userRole: string) => void;
   onNavigateForgotPassword: () => void;
   onNavigateActivate: () => void;
@@ -69,6 +72,8 @@ export interface PortalLoginPageProps {
 }
 
 export default function PortalLoginPage({
+  audience = 'staff',
+  onNavigateParentLogin,
   onSuccessRedirect,
   onNavigateForgotPassword,
   onNavigateActivate,
@@ -264,11 +269,15 @@ export default function PortalLoginPage({
     }
   };
 
-  const handleFederatedSignIn = async (provider: typeof googleAuthProvider | typeof microsoftAuthProvider) => {
+  const handleFederatedSignIn = async (provider: 'google' | 'microsoft') => {
+    const providerName = provider === 'google' ? 'Google' : 'Microsoft';
     setError('');
     setLoading(true);
     try {
-      const cred = await signInWithPopup(auth, provider);
+      const cred = await signInWithPopup(
+        auth,
+        provider === 'google' ? googleAuthProvider : microsoftAuthProvider
+      );
       const idToken = await cred.user.getIdToken();
       const res = await fetch('/api/auth/firebase', {
         method: 'POST',
@@ -281,7 +290,7 @@ export default function PortalLoginPage({
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
-        setError(json?.error || 'Federated Sign-In verification failed.');
+        setError(json?.error || `${providerName} Sign-In verification failed.`);
         return;
       }
       await completeNavigation(json.data as LoginResponseData);
@@ -289,15 +298,15 @@ export default function PortalLoginPage({
       setError(
         err instanceof Error
           ? err.message
-          : 'Federated Sign-In was cancelled or could not be completed.'
+          : `${providerName} Sign-In was cancelled or could not be completed.`
       );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogleSignIn = () => handleFederatedSignIn(googleAuthProvider);
-  const handleMicrosoftSignIn = () => handleFederatedSignIn(microsoftAuthProvider);
+  const handleGoogleSignIn = () => handleFederatedSignIn('google');
+  const handleMicrosoftSignIn = () => handleFederatedSignIn('microsoft');
 
   const handleMfaSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -536,7 +545,9 @@ export default function PortalLoginPage({
                   <span className="block text-[#B83232]">Integrated Digital Portal</span>
                 </h1>
                 <p className="mt-2.5 text-sm font-semibold italic text-[#102D50]/85 dark:text-slate-300">
-                  Unified access for students, lecturers, examiners, parents &amp; staff...
+                  {audience === 'parent'
+                    ? 'Parent & guardian access: follow your learner’s attendance, fees and results (with their consent).'
+                    : 'Unified access for students, lecturers, examiners, parents & staff...'}
                 </p>
               </div>
 
@@ -953,19 +964,18 @@ export default function PortalLoginPage({
                   <span>Sign in with Google Workspace</span>
                 </button>
 
-
-                {/* Microsoft 365 Sign-In */}
+                {/* Microsoft Sign-In */}
                 <button
                   type="button"
                   onClick={handleMicrosoftSignIn}
                   disabled={loading}
-                  className="mt-2.5 inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-bold text-[#102D50] dark:text-white transition hover:border-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] disabled:opacity-65 whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-bold text-[#102D50] dark:text-white transition hover:border-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] disabled:opacity-65 whitespace-nowrap shrink-0"
                 >
-                  <svg width="17" height="17" viewBox="0 0 23 23" aria-hidden="true">
-                    <rect x="1" y="1" width="10" height="10" fill="#f35325" />
-                    <rect x="12" y="1" width="10" height="10" fill="#81bc06" />
-                    <rect x="1" y="12" width="10" height="10" fill="#05a6f0" />
-                    <rect x="12" y="12" width="10" height="10" fill="#ffba08" />
+                  <svg width="18" height="18" viewBox="0 0 23 23" aria-hidden="true">
+                    <path fill="#F25022" d="M1 1h10v10H1z" />
+                    <path fill="#7FBA00" d="M12 1h10v10H12z" />
+                    <path fill="#00A4EF" d="M1 12h10v10H1z" />
+                    <path fill="#FFB900" d="M12 12h10v10H12z" />
                   </svg>
                   <span>Sign in with Microsoft 365</span>
                 </button>
@@ -993,6 +1003,21 @@ export default function PortalLoginPage({
                     <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Activate Account</span>
                   </button>
+                  {audience === 'staff' && onNavigateParentLogin && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                        |
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onNavigateParentLogin}
+                        className="inline-flex items-center gap-1.5 text-[#102D50] dark:text-slate-200 hover:text-[#1769AA] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] whitespace-nowrap shrink-0"
+                      >
+                        <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Parent / Guardian</span>
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 {/* Prospective Student Prompt */}

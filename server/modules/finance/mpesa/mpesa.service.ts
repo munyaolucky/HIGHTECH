@@ -126,23 +126,24 @@ export const mpesaService = {
     };
   },
 
-  async registerC2bUrls(): Promise<{ responseCode: string; responseDescription: string }> {
+  /** Registers the C2B validation + confirmation URLs with Safaricom (run once per shortcode). */
+  async registerC2bUrls(input?: {
+    confirmationUrl: string;
+    validationUrl: string;
+  }): Promise<{ responseCode: string; responseDescription: string }> {
     const cfg = getDarajaConfig();
     if (!isDarajaConfigured()) {
-      throw new Error('Daraja credentials are not configured; C2B URLs cannot be registered.');
+      throw new Error('Daraja is not configured; C2B URLs cannot be registered.');
     }
-    const confirmationUrl = (process.env.MPESA_C2B_CONFIRMATION_URL ?? '').trim();
-    const validationUrl = (process.env.MPESA_C2B_VALIDATION_URL ?? '').trim();
+    const confirmationUrl = (input?.confirmationUrl ?? process.env.MPESA_C2B_CONFIRMATION_URL ?? '').trim();
+    const validationUrl = (input?.validationUrl ?? process.env.MPESA_C2B_VALIDATION_URL ?? '').trim();
     if (!confirmationUrl || !validationUrl) {
       throw new Error('MPESA_C2B_CONFIRMATION_URL and MPESA_C2B_VALIDATION_URL must be configured.');
     }
     const token = await this.getAccessToken();
     const response = await fetch(`${cfg.baseUrl}/mpesa/c2b/v1/registerurl`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ShortCode: cfg.shortCode,
         ResponseType: 'Completed',
@@ -157,7 +158,7 @@ export const mpesaService = {
       errorMessage?: string;
     };
     if (!response.ok || !data.ResponseCode) {
-      throw new Error(data.errorMessage || data.ResponseDescription || 'Daraja C2B URL registration failed.');
+      throw new Error(data.errorMessage || data.ResponseDescription || 'C2B URL registration failed.');
     }
     return {
       responseCode: data.ResponseCode,
@@ -212,6 +213,36 @@ export const mpesaService = {
       originatorConversationId: data.OriginatorConversationID,
       responseDescription: data.ResponseDescription || 'Accepted',
     };
+  },
+
+  /** Asks Daraja for the real outcome of an STK push (fallback when the callback is lost). */
+  async queryStkStatus(checkoutRequestId: string) {
+    const cfg = getDarajaConfig();
+    if (!isDarajaConfigured()) {
+      throw new Error('Daraja is not configured; STK status cannot be queried.');
+    }
+    const token = await this.getAccessToken();
+    const timestamp = generateDarajaTimestamp();
+    const response = await fetch(`${cfg.baseUrl}/mpesa/stkpushquery/v1/query`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        BusinessShortCode: cfg.shortCode,
+        Password: generateDarajaPassword(cfg.shortCode, cfg.passkey, timestamp),
+        Timestamp: timestamp,
+        CheckoutRequestID: checkoutRequestId,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      ResultCode?: string | number;
+      ResultDesc?: string;
+      errorMessage?: string;
+    };
+    if (!response.ok && data.ResultCode === undefined) {
+      throw new Error(data.errorMessage || 'STK status query failed.');
+    }
+    return { resultCode: Number(data.ResultCode ?? -1), resultDesc: String(data.ResultDesc ?? '') };
   },
 };
 

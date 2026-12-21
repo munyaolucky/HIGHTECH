@@ -17,14 +17,18 @@ import {
   type TeachingDocumentDTO,
 } from '../../../services/teachingModuleApi';
 import ModuleDocumentRepository from '../../documents/ModuleDocumentRepository';
-
-const UNIT_OPTIONS = [
-  { code: 'CSC 301', title: 'Data Structures & Algorithms', assignmentId: 'asg-csc301', classGroupId: 'DICT-2026-A' },
-  { code: 'CSC 305', title: 'Database Management Systems', assignmentId: 'asg-csc305', classGroupId: 'DICT-2026-A' },
-  { code: 'CSC 312', title: 'Web Application Engineering', assignmentId: 'asg-csc312', classGroupId: 'DICT-2026-B' },
-];
+import { lecturerApi, useLecturerWorkspaceSync } from '../services/lecturerApi';
 
 export default function TeachingDocumentsHub() {
+  useLecturerWorkspaceSync();
+  const assignments = lecturerApi.getAssignments();
+  const unitOptions = assignments.map((a) => ({
+    code: a.unitId,
+    title: a.unitName,
+    assignmentId: a.id,
+    classGroupId: a.classGroupId,
+  }));
+
   const [docs, setDocs] = useState<TeachingDocumentDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +40,7 @@ export default function TeachingDocumentsHub() {
 
   // Upload form
   const [showUpload, setShowUpload] = useState(false);
-  const [unitCode, setUnitCode] = useState('CSC 301');
+  const [unitCode, setUnitCode] = useState(unitOptions[0]?.code || '');
   const [category, setCategory] = useState('LESSON_PLAN');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -77,9 +81,15 @@ export default function TeachingDocumentsHub() {
     setUploading(true);
     setError(null);
     try {
-      const unitMeta = UNIT_OPTIONS.find((u) => u.code === unitCode) ?? UNIT_OPTIONS[0];
+      const unitMeta = unitOptions.find((u) => u.code === unitCode) ??
+        unitOptions[0] ?? {
+          code: unitCode || 'GENERAL',
+          title: 'Academic Unit',
+          assignmentId: '',
+          classGroupId: 'GENERAL',
+        };
       let filePayload = {
-        fileName: `${unitCode.replace(/\s+/g, '')}_${category.toLowerCase()}.pdf`,
+        fileName: `${(unitMeta.code || 'DOC').replace(/\s+/g, '')}_${category.toLowerCase()}.pdf`,
         mimeType: 'application/pdf',
         fileSizeBytes: 24576,
         fileContentBase64: btoa(`HI-TECH Teaching Document: ${title}`),
@@ -236,7 +246,8 @@ export default function TeachingDocumentsHub() {
                 onChange={(e) => setUnitCode(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               >
-                {UNIT_OPTIONS.map((u) => (
+                {unitOptions.length === 0 && <option value="GENERAL">General Academic Unit</option>}
+                {unitOptions.map((u) => (
                   <option key={u.code} value={u.code}>
                     {u.code} — {u.title}
                   </option>
@@ -347,7 +358,7 @@ export default function TeachingDocumentsHub() {
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">Updated File (optional demo PDF)</label>
+              <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">Updated File (optional attachment)</label>
               <input
                 type="file"
                 accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg,.zip"

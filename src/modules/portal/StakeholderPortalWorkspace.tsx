@@ -11,12 +11,14 @@ import {
   HeartHandshake,
   Lock,
   LogOut,
+  MessageCircle,
   Plus,
   RefreshCw,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import type { PortalCapabilities } from './CollegeRoleDashboard';
+import LearningCommunicationHub from '../learning-communication/LearningCommunicationHub';
 
 export type StakeholderPortalRole = 'parent' | 'alumni' | 'employer' | 'contractor' | 'partner';
 
@@ -143,9 +145,11 @@ export default function StakeholderPortalWorkspace({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [parentView, setParentView] = useState<'overview' | 'communication'>('overview');
 
   const [parentForm, setParentForm] = useState({
     studentRegNo: '',
+    guardianPhone: '',
     relationship: 'Parent / Legal Guardian',
   });
   const [alumniForm, setAlumniForm] = useState({
@@ -319,7 +323,42 @@ export default function StakeholderPortalWorkspace({
           </div>
         ) : (
           workspace && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <>
+              {role === 'parent' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setParentView('overview')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 ${
+                      parentView === 'overview'
+                        ? 'bg-[#092c60] text-white border-[#092c60]'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    Student Progress &amp; Consent
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setParentView('communication')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      parentView === 'communication'
+                        ? 'bg-[#092c60] text-white border-[#092c60]'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <MessageCircle size={14} />
+                    <span>Learning &amp; Communication</span>
+                  </button>
+                </div>
+              )}
+
+              {role === 'parent' && parentView === 'communication' ? (
+                <LearningCommunicationHub
+                  initialTab="chat"
+                  title="Parent & Guardian Communication Centre"
+                />
+              ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* LEFT: ACTION FORM */}
               <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 text-xs">
                 {role === 'parent' && (
@@ -330,7 +369,7 @@ export default function StakeholderPortalWorkspace({
                         '/api/portal/stakeholder/parent/link-request',
                         parentForm,
                         `Submitted consent verification link request for ${parentForm.studentRegNo}.`
-                      ).then(() => setParentForm({ studentRegNo: '', relationship: 'Parent / Legal Guardian' }));
+                      ).then(() => setParentForm({ studentRegNo: '', guardianPhone: '', relationship: 'Parent / Legal Guardian' }));
                     }}
                     className="space-y-3"
                   >
@@ -353,6 +392,26 @@ export default function StakeholderPortalWorkspace({
                         }
                         className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg font-mono"
                       />
+                    </div>
+                    <div>
+                      <label className="block font-medium mb-1">
+                        Guardian phone registered with the college
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="e.g. 0712 345 678"
+                        value={parentForm.guardianPhone}
+                        onChange={(e) =>
+                          setParentForm({ ...parentForm, guardianPhone: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg font-mono"
+                      />
+                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        Must match the guardian number on your learner&apos;s admission record.
+                      </p>
                     </div>
                     <div>
                       <label className="block font-medium mb-1">Relationship</label>
@@ -857,7 +916,9 @@ export default function StakeholderPortalWorkspace({
                   </div>
                 )}
               </div>
-            </div>
+              </div>
+              )}
+            </>
           )
         )}
       </div>

@@ -1,5 +1,5 @@
-import { isMpesaCallbackAuthorised } from '../../lib/productionGuards.ts';
 import crypto from 'node:crypto';
+import { isMpesaCallbackAuthorised } from '../../lib/productionGuards.ts';
 import { Router, type Request, type Response } from 'express';
 import {
   requireAuth,
@@ -9,8 +9,12 @@ import {
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import { financeService, type FinanceStudentIdentity } from './finance.service.ts';
 import { FinanceHttpError } from './mpesa/mpesa.validation.ts';
+import { mpesaService, isB2cPayoutConfigured } from './mpesa/mpesa.service.ts';
 import { paymentMethodsService } from './payment-methods/payment-methods.service.ts';
-import { isB2cPayoutConfigured, mpesaService } from './mpesa/mpesa.service.ts';
+import {
+  buildFinancialSummaryFilename,
+  exportFinancialSummaryPdfBytes,
+} from '../../../src/modules/finance/financeSummaryPdf.ts';
 
 function handleFinanceError(res: Response, err: unknown): void {
   if (err instanceof FinanceHttpError) {
@@ -301,18 +305,13 @@ mpesaWebhookRoutes.post('/mpesa/callback', (req, res) => {
 
 mpesaWebhookRoutes.post('/mpesa/c2b/validation', (req, res) => {
   if (!isMpesaCallbackAuthorised(req.query.token)) {
-    res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
+    res.status(403).json({ ResultCode: 'C2B00016', ResultDesc: 'Rejected' });
     return;
   }
   try {
-    const result = financeService.processMpesaC2bValidation(req.body);
-    res.status(200).json({
-      ResultCode: result.accepted ? 0 : 1,
-      ResultDesc: result.reason,
-    });
-  } catch (error) {
-    console.error('[M-PESA C2B VALIDATION]', error instanceof Error ? error.message : 'Unknown error');
-    res.status(200).json({ ResultCode: 1, ResultDesc: 'Validation failed' });
+    res.status(200).json(financeService.validateMpesaC2b(req.body));
+  } catch {
+    res.status(200).json({ ResultCode: 'C2B00016', ResultDesc: 'Rejected' });
   }
 });
 
@@ -323,13 +322,11 @@ mpesaWebhookRoutes.post('/mpesa/c2b/confirmation', (req, res) => {
   }
   try {
     financeService.processMpesaC2bConfirmation(req.body);
-    res.status(200).json({ ResultCode: 0, ResultDesc: 'Completed' });
   } catch (error) {
-    console.error('[M-PESA C2B CONFIRMATION]', error instanceof Error ? error.message : 'Unknown error');
-    // Always acknowledge Daraja so it does not retry indefinitely; unmatched
-    // payments are recorded in the finance audit log for reconciliation.
-    res.status(200).json({ ResultCode: 0, ResultDesc: 'Callback received' });
+    console.error('[M-PESA C2B]', error instanceof Error ? error.message : 'Unknown error');
   }
+  // Daraja must always get an acknowledgement; no internal data is returned.
+  res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });
 });
 
 function verifyProviderCallbackSignature(req: Request): boolean {
@@ -382,6 +379,41 @@ staffFinanceRoutes.get(
   (_req, res) => {
     try {
       const data = financeService.getStaffFinanceDashboard();
+      res.json({ success: true, data });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/mpesa/c2b/register',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
+  async (req, res) => {
+    try {
+      const base = String(req.body?.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '').replace(/\/+$/, '');
+      const secret = process.env.MPESA_CALLBACK_SECRET ?? '';
+      if (!/^https:\/\//.test(base)) {
+        throw new FinanceHttpError(400, 'A public https base URL is required to register C2B URLs.');
+      }
+      const q = secret ? `?token=${encodeURIComponent(secret)}` : '';
+      const data = await mpesaService.registerC2bUrls({
+        confirmationUrl: `${base}/api/payments/mpesa/c2b/confirmation${q}`,
+        validationUrl: `${base}/api/payments/mpesa/c2b/validation${q}`,
+      });
+      res.json({ success: true, data });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/mpesa/stk/:checkoutRequestId/reconcile',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
+  async (req, res) => {
+    try {
+      const data = await financeService.reconcileStkPayment(String(req.params.checkoutRequestId));
       res.json({ success: true, data });
     } catch (err) {
       handleFinanceError(res, err);
@@ -498,7 +530,7 @@ staffFinanceRoutes.post(
 staffFinanceRoutes.post(
   '/refund-requests/:refundId/review',
   requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
-  async (req, res) => {
+  (req, res) => {
     try {
       const actor = req.staffUser!;
       const decision =
@@ -535,19 +567,6 @@ staffFinanceRoutes.post(
         actor: { id: actor.id, name: actor.fullName, role: actor.role },
       });
       res.json({ success: true, data: { refund } });
-    } catch (err) {
-      handleFinanceError(res, err);
-    }
-  }
-);
-
-staffFinanceRoutes.post(
-  '/mpesa/c2b/register-urls',
-  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
-  async (_req, res) => {
-    try {
-      const result = await mpesaService.registerC2bUrls();
-      res.json({ success: true, data: result });
     } catch (err) {
       handleFinanceError(res, err);
     }
@@ -656,6 +675,52 @@ staffFinanceRoutes.get(
     try {
       const report = financeService.getDebtorsAgeingReport();
       res.json({ success: true, data: report });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.get(
+  '/reports/financial-summary/pdf',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_VIEW),
+  (req, res) => {
+    try {
+      const dashboard = financeService.getStaffFinanceDashboard();
+      const ageing = financeService.getDebtorsAgeingReport();
+      const generatedAt = new Date().toISOString();
+      const pdfBytes = exportFinancialSummaryPdfBytes({
+        metrics: dashboard.metrics,
+        payments: dashboard.payments.map((p) => ({
+          method: p.method,
+          amount: p.amount,
+          status: p.status,
+        })),
+        monthlyTrends: (dashboard.monthlyTrends ?? []).map((t) => ({
+          periodLabel: t.monthLabel,
+          collections: t.collected,
+          outstandingBalance: t.outstanding,
+          paymentCount: t.paymentsCount,
+        })),
+        ageingSummary: ageing.summary,
+        topDebtors: ageing.rows,
+        feeStructures: (dashboard.feeStructures ?? []).map((fs) => ({
+          programmeName: fs.programmeName,
+          programmeCode: fs.programmeCode,
+          termLabel: fs.termLabel,
+          academicYear: fs.academicYear,
+          totalFee: fs.totalAmount,
+          isActive: fs.active,
+        })),
+        generatedBy: req.staffUser?.fullName ?? 'Finance Office',
+        generatedAt,
+      });
+      const filename = buildFinancialSummaryFilename(generatedAt.slice(0, 10));
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(200).send(Buffer.from(pdfBytes));
     } catch (err) {
       handleFinanceError(res, err);
     }

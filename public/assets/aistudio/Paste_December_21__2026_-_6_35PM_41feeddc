@@ -1,0 +1,1395 @@
+# **HI-TECH College Homepage — Complete Source Code**
+
+I checked the actual ZIP you uploaded. Your project uses:
+
+- React 19 + TypeScript
+- Vite 8
+- Tailwind CSS 4
+- Lucide React
+- Existing `Hero`, `CourseCard` and `ScrollView` components
+- Existing public programme and news APIs
+- Existing portal access modal
+- Existing website navigation
+
+**Important correction:** Your project uses `src/website/pages/Home.tsx`, not `src/website/pages/Home.tsx` with the imports I invented in my previous example. We should preserve your actual architecture and existing APIs.
+
+The following is a substantial homepage replacement designed around your existing components. It retains the three existing props and does not introduce imaginary API hooks.
+
+## **Part 1 —&#x20;**`src/website/pages/Home.tsx`
+
+This first complete implementation preserves your existing homepage structure and project contracts. It includes the hero, student portal guidance, academic programmes, institutional advantages, news, FAQs and admissions call to action.
+
+```
+
+import React, { useMemo, useState } from "react";
+import Hero from "../components/Hero";
+import CourseCard from "../components/CourseCard";
+import ScrollView from "../../components/ScrollView";
+import { COLLEGE_INFO, FAQS_LIST } from "../../data/college";
+import { usePublicNews, usePublicProgrammes } from "../lib/publicData";
+import type { CourseProgramme } from "../../types";
+import {
+  GraduationCap,
+  ShieldCheck,
+  Cpu,
+  BookOpen,
+  Award,
+  Users,
+  CheckCircle2,
+  ArrowRight,
+  Lock,
+  CalendarDays,
+  Building2,
+  Layers,
+  HelpCircle,
+  Laptop,
+  Library,
+  BriefcaseBusiness,
+  Globe,
+  Sparkles,
+  ChevronDown,
+  MonitorSmartphone,
+  Wallet,
+  Headphones,
+  Trophy,
+  MapPin,
+  BadgeCheck,
+  Network,
+  Clock,
+  MessageCircle,
+  Search,
+  Star,
+  HeartHandshake,
+  Lightbulb,
+  Menu,
+  X,
+  ExternalLink,
+  Phone,
+  Mail,
+  ArrowUpRight,
+} from "lucide-react";
+
+interface HomeProps {
+  onNavigate: (page: string) => void;
+  onSelectCourse: (course: CourseProgramme) => void;
+  onOpenPortalModal: () => void;
+}
+
+const BRAND = {
+  navy: "#153b70",
+  deepNavy: "#07162c",
+  red: "#d92332",
+  cream: "#f5ebdd",
+};
+
+const WHY_CHOOSE = [
+  {
+    icon: ShieldCheck,
+    title: "Recognised Qualifications",
+    description:
+      "Programmes aligned with recognised examination and awarding bodies, subject to the applicable programme approvals.",
+    color: "blue",
+  },
+  {
+    icon: Cpu,
+    title: "Practical Technology",
+    description:
+      "Develop practical skills in computing, networking, programming, digital systems and emerging technologies.",
+    color: "red",
+  },
+  {
+    icon: MonitorSmartphone,
+    title: "Digital Learning",
+    description:
+      "Access digital academic services, online learning resources and student communication.",
+    color: "emerald",
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: "Career Development",
+    description:
+      "Develop professional, technical and entrepreneurial skills for the modern workplace.",
+    color: "purple",
+  },
+  {
+    icon: Users,
+    title: "Student Support",
+    description:
+      "Access academic guidance, institutional communication and student welfare services.",
+    color: "orange",
+  },
+  {
+    icon: Lightbulb,
+    title: "Innovation",
+    description:
+      "Build creativity, problem-solving ability and confidence through practical learning.",
+    color: "amber",
+  },
+  {
+    icon: Network,
+    title: "Connected Campus",
+    description:
+      "Use integrated digital services to support your academic and administrative journey.",
+    color: "cyan",
+  },
+  {
+    icon: HeartHandshake,
+    title: "Community",
+    description:
+      "Become part of a learning community focused on collaboration and personal development.",
+    color: "pink",
+  },
+];
+
+const CAMPUS_SERVICES = [
+  {
+    icon: Laptop,
+    title: "Computer Laboratories",
+    description:
+      "Practical computing, programming, networking and ICT learning.",
+    image: "/images/computer-laboratory.jpg",
+  },
+  {
+    icon: Library,
+    title: "Digital Library",
+    description:
+      "Access educational resources, research materials and digital learning content.",
+    image: "/images/digital-library.jpg",
+  },
+  {
+    icon: Users,
+    title: "Student Support",
+    description:
+      "Academic guidance, student welfare and institutional assistance.",
+    image: "/images/student-support.jpg",
+  },
+  {
+    icon: Network,
+    title: "Digital Campus",
+    description:
+      "Connected academic, administrative and communication services.",
+    image: "/images/digital-campus.jpg",
+  },
+];
+
+const ADMISSION_STEPS = [
+  {
+    number: "01",
+    icon: Search,
+    title: "Explore Programmes",
+    description:
+      "Browse the available courses, entry requirements and programme information.",
+  },
+  {
+    number: "02",
+    icon: FileApplicationIcon,
+    title: "Apply Online",
+    description:
+      "Complete your application and provide the requested admission information.",
+  },
+  {
+    number: "03",
+    icon: ShieldCheck,
+    title: "Admission Review",
+    description:
+      "The admissions office reviews your application and supporting documents.",
+  },
+  {
+    number: "04",
+    icon: GraduationCap,
+    title: "Join HI-TECH",
+    description:
+      "Complete the admission process and begin your academic journey.",
+  },
+];
+
+function FileApplicationIcon() {
+  return <BookOpen className="w-6 h-6" />;
+}
+
+const QUICK_PORTAL_SERVICES = [
+  {
+    icon: BookOpen,
+    title: "Academic Information",
+    description: "Courses, units and academic progress.",
+  },
+  {
+    icon: CalendarDays,
+    title: "Timetables",
+    description: "Class schedules and examination dates.",
+  },
+  {
+    icon: Wallet,
+    title: "Student Finance",
+    description: "Fees, statements and payment records.",
+  },
+  {
+    icon: Award,
+    title: "Examination Results",
+    description: "Results and academic records.",
+  },
+  {
+    icon: Laptop,
+    title: "E-Learning",
+    description: "Digital learning and online resources.",
+  },
+  {
+    icon: MessageCircle,
+    title: "Communication",
+    description: "Notices and institutional messages.",
+  },
+];
+
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+  centered = false,
+}: {
+  eyebrow: string;
+  title: string;
+  description?: string;
+  centered?: boolean;
+}) {
+  return (
+    <div className={`${centered ? "text-center mx-auto" : ""} max-w-3xl`}>
+      <div className="flex items-center gap-2 text-[#d92332] text-xs font-bold uppercase tracking-[0.18em] mb-3">
+        <span className="w-7 h-[2px] bg-[#d92332]" />
+        {eyebrow}
+      </div>
+
+      <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+        {title}
+      </h2>
+
+      {description && (
+        <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-7">
+          {description}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PrimaryButton({
+  children,
+  onClick,
+  className = "",
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-[#d92332] hover:bg-[#b81d2a] text-white px-6 py-3.5 font-bold text-sm transition-all hover:-translate-y-0.5 shadow-lg shadow-red-950/10 ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export default function Home({
+  onNavigate,
+  onSelectCourse,
+  onOpenPortalModal,
+}: HomeProps) {
+  const [courseLayout, setCourseLayout] = useState<"scroll" | "grid">(
+    "scroll"
+  );
+
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [mobileQuickLinksOpen, setMobileQuickLinksOpen] = useState(false);
+  const [courseSearch, setCourseSearch] = useState("");
+
+  const { courses: COURSES_CATALOGUE } = usePublicProgrammes();
+  const { news: NEWS_AND_EVENTS } = usePublicNews();
+
+  const featuredCourses = useMemo(() => {
+    const featured = COURSES_CATALOGUE.filter((course) => course.featured);
+
+    return (featured.length > 0 ? featured : COURSES_CATALOGUE).slice(0, 6);
+  }, [COURSES_CATALOGUE]);
+
+  const filteredCourses = useMemo(() => {
+    const query = courseSearch.trim().toLowerCase();
+
+    if (!query) return featuredCourses;
+
+    return featuredCourses.filter((course) =>
+      course.name.toLowerCase().includes(query)
+    );
+  }, [courseSearch, featuredCourses]);
+
+  const latestNews = useMemo(
+    () => NEWS_AND_EVENTS.slice(0, 3),
+    [NEWS_AND_EVENTS]
+  );
+
+  const navigate = (page: string) => {
+    onNavigate(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const applyForCourse = (course?: CourseProgramme) => {
+    if (course) onSelectCourse(course);
+    navigate("apply");
+  };
+
+  return (
+    <main className="bg-white dark:bg-[#081321] text-slate-900 dark:text-white overflow-hidden">
+
+      {/* =====================================================
+          01. HERO / CAMPUS SHOWCASE
+      ====================================================== */}
+
+      <Hero
+        onNavigate={onNavigate}
+        onOpenPortalModal={onOpenPortalModal}
+      />
+
+      {/* =====================================================
+          02. INSTITUTIONAL INFORMATION STRIP
+      ====================================================== */}
+
+      <section className="relative z-20 px-4 sm:px-6 -mt-5">
+        <div className="max-w-7xl mx-auto">
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+
+            {[
+              {
+                icon: BadgeCheck,
+                title: "TVETA Registered",
+                subtitle: "Institutional recognition",
+                color: "text-blue-600",
+                bg: "bg-blue-50 dark:bg-blue-950",
+              },
+              {
+                icon: GraduationCap,
+                title: "Career Focused",
+                subtitle: "Professional development",
+                color: "text-red-600",
+                bg: "bg-red-50 dark:bg-red-950",
+              },
+              {
+                icon: MonitorSmartphone,
+                title: "Digital Learning",
+                subtitle: "Connected education",
+                color: "text-emerald-600",
+                bg: "bg-emerald-50 dark:bg-emerald-950",
+              },
+              {
+                icon: HeartHandshake,
+                title: "Student Support",
+                subtitle: "Academic assistance",
+                color: "text-purple-600",
+                bg: "bg-purple-50 dark:bg-purple-950",
+              },
+            ].map((item, index) => {
+              const Icon = item.icon;
+
+              return (
+                <div
+                  key={item.title}
+                  className={`p-4 sm:p-5 flex items-center gap-3 ${
+                    index % 2 === 0
+                      ? "border-r border-slate-200 dark:border-slate-800"
+                      : ""
+                  } ${
+                    index < 2
+                      ? "border-b lg:border-b-0 border-slate-200 dark:border-slate-800"
+                      : ""
+                  } ${
+                    index === 1
+                      ? "lg:border-r border-slate-200 dark:border-slate-800"
+                      : ""
+                  }`}
+                >
+                  <div className={`w-11 h-11 shrink-0 rounded-xl ${item.bg} flex items-center justify-center`}>
+                    <Icon className={`w-6 h-6 ${item.color}`} />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="font-bold text-xs sm:text-sm truncate">
+                      {item.title}
+                    </p>
+                    <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {item.subtitle}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================
+          03. ABOUT HI-TECH COLLEGE
+      ====================================================== */}
+
+      <section className="py-20 sm:py-24 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
+
+          <div className="space-y-6">
+
+            <SectionHeading
+              eyebrow="Welcome to HI-TECH College"
+              title="Learn Today. Innovate Tomorrow. Succeed Always."
+              description="HI-TECH College is committed to providing quality technical, vocational, business and professional education. Our learning environment focuses on practical knowledge, digital innovation and professional development."
+            />
+
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-8">
+              Through structured academic programmes, practical training,
+              modern learning resources and student support services, we
+              empower learners to pursue their educational and career goals.
+            </p>
+
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div className="flex gap-3 items-start">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div>
+                  <p className="font-bold text-sm">Practical Learning</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Skills and competence.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 items-start">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div>
+                  <p className="font-bold text-sm">Digital Innovation</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Modern learning systems.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-3">
+              <PrimaryButton onClick={() => navigate("about")}>
+                About Our College
+                <ArrowRight className="w-4 h-4" />
+              </PrimaryButton>
+
+              <button
+                type="button"
+                onClick={() => navigate("contact")}
+                className="rounded-xl border border-slate-300 dark:border-slate-700 px-6 py-3.5 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+              >
+                Contact Us
+              </button>
+            </div>
+
+          </div>
+
+          <div className="relative">
+
+            <div className="absolute -top-5 -left-5 w-28 h-28 bg-red-100 dark:bg-red-950 rounded-2xl -z-10" />
+
+            <div className="aspect-[5/4] rounded-3xl overflow-hidden bg-slate-100 dark:bg-slate-800 shadow-2xl">
+              <img
+                src="/images/hitech-campus.jpg"
+                alt="HI-TECH College campus"
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <div className="absolute -bottom-5 -right-3 sm:-right-5 max-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl rounded-2xl p-5">
+              <div className="flex items-center gap-2 text-emerald-600">
+                <CheckCircle2 className="w-5 h-5" />
+                <span className="font-bold text-xs">
+                  Education and Innovation
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+                Building knowledge, practical skills and professional confidence.
+              </p>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* =====================================================
+          04. ADMISSIONS PROMOTION
+      ====================================================== */}
+
+      <section className="px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto rounded-3xl overflow-hidden bg-gradient-to-r from-[#153b70] via-[#102b55] to-[#07162c] text-white relative">
+
+          <div className="absolute -right-20 -top-24 w-80 h-80 rounded-full border-[35px] border-white/5" />
+
+          <div className="relative z-10 p-8 sm:p-12 lg:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+
+            <div className="max-w-2xl space-y-4">
+              <div className="inline-flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-widest">
+                <Sparkles className="w-4 h-4" />
+                Admissions Office
+              </div>
+
+              <h2 className="text-3xl sm:text-4xl font-extrabold">
+                Your Future Starts Here.
+              </h2>
+
+              <p className="text-sm sm:text-base text-blue-100 leading-7">
+                Explore our academic programmes and submit your application
+                through the HI-TECH College admissions system.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <PrimaryButton onClick={() => applyForCourse()}>
+                Apply Online
+                <ArrowRight className="w-4 h-4" />
+              </PrimaryButton>
+
+              <button
+                type="button"
+                onClick={() => navigate("admissions")}
+                className="rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 px-6 py-3.5 text-sm font-bold transition"
+              >
+                Admission Information
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================
+          05. ACADEMIC PROGRAMMES
+      ====================================================== */}
+
+      <section className="py-20 sm:py-24 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto space-y-9">
+
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+
+            <SectionHeading
+              eyebrow="Academic Excellence"
+              title="Explore Our Programmes"
+              description="Discover academic and professional programmes designed to develop knowledge, practical competence and career readiness."
+            />
+
+            <div className="flex flex-wrap items-center gap-3">
+
+              <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setCourseLayout("scroll")}
+                  aria-pressed={courseLayout === "scroll"}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold ${
+                    courseLayout === "scroll"
+                      ? "bg-white dark:bg-slate-700 shadow"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Carousel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCourseLayout("grid")}
+                  aria-pressed={courseLayout === "grid"}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold ${
+                    courseLayout === "grid"
+                      ? "bg-white dark:bg-slate-700 shadow"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Grid
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate("academics")}
+                className="inline-flex items-center gap-2 text-sm font-bold text-[#153b70] dark:text-blue-400"
+              >
+                All Programmes
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+            </div>
+          </div>
+
+          <div className="relative max-w-md">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="search"
+              value={courseSearch}
+              onChange={(event) => setCourseSearch(event.target.value)}
+              placeholder="Search featured programmes..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-3 pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+              aria-label="Search featured programmes"
+            />
+          </div>
+
+          {filteredCourses.length > 0 ? (
+            courseLayout === "scroll" ? (
+              <ScrollView
+                direction="horizontal"
+                snap
+                showArrows
+                fadeColor="from-white dark:from-[#081321]"
+                ariaLabel="Featured academic programmes"
+              >
+                <div className="flex gap-5 pb-4 px-1">
+                  {filteredCourses.map((course) => (
+                    <div
+                      key={course.id}
+                      className="w-[290px] sm:w-[330px] shrink-0 flex scrollview-snap-item"
+                    >
+                      <CourseCard
+                        course={course}
+                        onSelect={onSelectCourse}
+                        onApply={() => applyForCourse(course)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </ScrollView>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredCourses.map((course) => (
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    onSelect={onSelectCourse}
+                    onApply={() => applyForCourse(course)}
+                  />
+                ))}
+              </div>
+            )
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+              <BookOpen className="w-10 h-10 mx-auto text-slate-400" />
+              <h3 className="font-bold mt-3">
+                No matching featured programmes
+              </h3>
+              <p className="text-sm text-slate-500 mt-2">
+                Try another search or browse the full programme catalogue.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCourseSearch("");
+                  navigate("academics");
+                }}
+                className="mt-5 font-bold text-sm text-[#153b70] dark:text-blue-400"
+              >
+                View Full Catalogue
+              </button>
+            </div>
+          )}
+
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              onClick={() => navigate("academics")}
+              className="inline-flex items-center gap-2 border border-slate-300 dark:border-slate-700 rounded-xl px-7 py-3 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+            >
+              Explore All {COURSES_CATALOGUE.length} Programmes
+              <ArrowUpRight className="w-4 h-4" />
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      {/* =====================================================
+          06. WHY CHOOSE HI-TECH
+      ====================================================== */}
+
+      <section className="py-20 bg-slate-50 dark:bg-slate-900/60 border-y border-slate-200 dark:border-slate-800 px-4 sm:px-6">
+
+        <div className="max-w-7xl mx-auto">
+
+          <SectionHeading
+            eyebrow="The HI-TECH Difference"
+            title="Why Choose HI-TECH College?"
+            description="An educational environment designed to combine academic learning, practical skills, technology and professional growth."
+            centered
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-12">
+
+            {WHY_CHOOSE.map((item) => {
+              const Icon = item.icon;
+
+              return (
+                <article
+                  key={item.title}
+                  className="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-7 hover:-translate-y-1 hover:shadow-xl transition-all duration-300"
+                >
+                  <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center group-hover:bg-[#153b70] group-hover:text-white transition-colors">
+                    <Icon className="w-7 h-7" />
+                  </div>
+
+                  <h3 className="text-base font-extrabold mt-6">
+                    {item.title}
+                  </h3>
+
+                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-3 leading-relaxed">
+                    {item.description}
+                  </p>
+
+                  <div className="mt-6 w-10 h-1 rounded-full bg-[#d92332] group-hover:w-16 transition-all" />
+                </article>
+              );
+            })}
+
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================
+          07. CAMPUS FACILITIES
+      ====================================================== */}
+
+      <section className="py-20 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto">
+
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <SectionHeading
+              eyebrow="Campus Experience"
+              title="Learn Beyond the Classroom"
+              description="Explore learning spaces and services that support academic achievement, collaboration and personal development."
+            />
+
+            <button
+              type="button"
+              onClick={() => navigate("campus-life")}
+              className="inline-flex items-center gap-2 text-sm font-bold text-[#153b70] dark:text-blue-400"
+            >
+              Explore Campus Life
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+            {CAMPUS_SERVICES.map((service) => {
+              const Icon = service.icon;
+
+              return (
+                <article
+                  key={service.title}
+                  className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:shadow-xl transition"
+                >
+                  <div className="aspect-[16/10] bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <img
+                      src={service.image}
+                      alt={service.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+
+                  <div className="p-6">
+                    <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950 text-[#153b70] dark:text-blue-300 flex items-center justify-center">
+                      <Icon className="w-6 h-6" />
+                    </div>
+
+                    <h3 className="font-extrabold mt-5">
+                      {service.title}
+                    </h3>
+
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+                      {service.description}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================
+          08. STUDENT PORTAL
+      ====================================================== */}
+
+      <section className="px-4 sm:px-6 pb-20">
+        <div className="max-w-7xl mx-auto">
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden bg-[#0c2345] text-white">
+
+            <div className="lg:col-span-7 p-7 sm:p-12 space-y-6">
+
+              <div className="inline-flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-widest">
+                <Lock className="w-4 h-4" />
+                Secure Digital Access
+              </div>
+
+              <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight">
+                Your College.
+                <span className="block text-blue-300">
+                  Your Portal.
+                </span>
+                Your Future.
+              </h2>
+
+              <p className="text-sm text-blue-100 leading-relaxed max-w-xl">
+                The HI-TECH College Smart Portal brings student academic
+                services and institutional communication together in one
+                secure digital environment.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {QUICK_PORTAL_SERVICES.map((service) => {
+                  const Icon = service.icon;
+
+                  return (
+                    <div key={service.title} className="flex items-start gap-3">
+                      <div className="w-9 h-9 shrink-0 rounded-lg bg-white/10 flex items-center justify-center">
+                        <Icon className="w-5 h-5 text-blue-200" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold">
+                          {service.title}
+                        </p>
+                        <p className="text-xs text-blue-200 mt-1">
+                          {service.description}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <PrimaryButton onClick={onOpenPortalModal}>
+                <Lock className="w-4 h-4" />
+                Access Student Portal
+                <ArrowRight className="w-4 h-4" />
+              </PrimaryButton>
+
+              <p className="text-xs text-slate-400">
+                Portal access is subject to account activation and authorised access.
+              </p>
+
+            </div>
+
+            <div className="lg:col-span-5 bg-gradient-to-br from-blue-700 to-[#10284c] p-8 sm:p-10 flex items-center justify-center">
+
+              <div className="w-full max-w-sm bg-white rounded-3xl p-6 text-slate-900 shadow-2xl">
+
+                <div className="flex justify-between items-center border-b border-slate-100 pb-5">
+                  <div>
+                    <p className="text-xs font-bold text-[#153b70]">
+                      HI-TECH COLLEGE
+                    </p>
+                    <h3 className="text-lg font-extrabold mt-1">
+                      Smart Portal
+                    </h3>
+                  </div>
+
+                  <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center">
+                    <GraduationCap className="w-7 h-7 text-[#153b70]" />
+                  </div>
+                </div>
+
+                <div className="space-y-3 mt-6">
+                  {QUICK_PORTAL_SERVICES.slice(0, 4).map((service) => {
+                    const Icon = service.icon;
+
+                    return (
+                      <div
+                        key={service.title}
+                        className="flex items-center justify-between p-3 rounded-xl bg-slate-50"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Icon className="w-5 h-5 text-[#153b70]" />
+                          <span className="text-xs font-bold">
+                            {service.title}
+                          </span>
+                        </div>
+
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-6 p-4 rounded-xl bg-blue-50">
+                  <div className="flex gap-2 items-center text-[#153b70]">
+                    <ShieldCheck className="w-5 h-5" />
+                    <span className="text-xs font-bold">
+                      Secure Student Services
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-500 mt-2">
+                    Access authorised services using your activated college account.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenPortalModal}
+                  className="w-full mt-5 rounded-xl bg-[#153b70] text-white py-3 text-xs font-bold hover:bg-[#102b55] transition"
+                >
+                  Open Portal
+                </button>
+
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================
+          09. ADMISSION PROCESS
+      ====================================================== */}
+
+      <section className="py-20 bg-slate-50 dark:bg-slate-900/60 border-y border-slate-200 dark:border-slate-800 px-4 sm:px-6">
+
+        <div className="max-w-7xl mx-auto">
+
+          <SectionHeading
+            eyebrow="Start Your Journey"
+            title="How to Join HI-TECH College"
+            description="Follow the admissions process to begin your academic journey."
+            centered
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-12">
+
+            {ADMISSION_STEPS.map((step) => {
+              const Icon = step.icon;
+
+              return (
+                <div
+                  key={step.number}
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 hover:shadow-lg transition"
+                >
+                  <div className="flex justify-between items-center">
+                    <span className="text-4xl font-black text-blue-100 dark:text-blue-950">
+                      {step.number}
+                    </span>
+                    <Icon className="w-6 h-6 text-[#153b70] dark:text-blue-400" />
+                  </div>
+
+                  <h3 className="font-extrabold text-base mt-6">
+                    {step.title}
+                  </h3>
+
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                    {step.description}
+                  </p>
+                </div>
+              );
+            })}
+
+          </div>
+
+          <div className="text-center mt-10">
+            <PrimaryButton onClick={() => applyForCourse()}>
+              Begin Application
+              <ArrowRight className="w-4 h-4" />
+            </PrimaryButton>
+          </div>
+
+        </div>
+      </section>
+
+      {/* =====================================================
+          10. NEWS AND ANNOUNCEMENTS
+      ====================================================== */}
+
+      <section className="py-20 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto space-y-9">
+
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <SectionHeading
+              eyebrow="College Updates"
+              title="News, Events & Announcements"
+              description="Stay informed about activities and announcements from HI-TECH College."
+            />
+
+            <button
+              type="button"
+              onClick={() => navigate("news")}
+              className="inline-flex items-center gap-2 text-sm font-bold text-[#153b70] dark:text-blue-400"
+            >
+              All Updates
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {latestNews.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+              {latestNews.map((article) => (
+                <article
+                  key={article.id}
+                  className="group relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all"
+                >
+
+                  <div className="flex justify-between items-center gap-3">
+                    <span className="bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-lg px-3 py-1 text-xs font-bold">
+                      {article.category}
+                    </span>
+
+                    <span className="text-xs text-slate-400 flex items-center gap-1">
+                      <CalendarDays className="w-3 h-3" />
+                      {article.publishedDate}
+                    </span>
+                  </div>
+
+                  <h3 className="font-extrabold text-lg mt-5 leading-snug group-hover:text-[#153b70] dark:group-hover:text-blue-400 transition">
+                    {article.title}
+                  </h3>
+
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed line-clamp-3">
+                    {article.summary}
+                  </p>
+
+                  <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                    <span className="text-xs font-bold text-[#153b70] dark:text-blue-400">
+                      Read Announcement
+                    </span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label={`Read ${article.title}`}
+                    onClick={() => navigate("news")}
+                    className="absolute inset-0 opacity-0"
+                  />
+
+                </article>
+              ))}
+
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+              <CalendarDays className="w-10 h-10 mx-auto text-slate-400" />
+              <h3 className="font-bold mt-3">No published updates</h3>
+              <p className="text-sm text-slate-500 mt-2">
+                New announcements and events will appear here when published.
+              </p>
+            </div>
+          )}
+
+        </div>
+      </section>
+
+      {/* =====================================================
+          11. STUDENT EXPERIENCE
+      ====================================================== */}
+
+      <section className="py-20 bg-[#0c2345] text-white px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+
+          <div>
+            <span className="text-amber-300 text-xs font-bold uppercase tracking-widest">
+              Student Experience
+            </span>
+
+            <h2 className="text-3xl sm:text-4xl font-extrabold mt-4 leading-tight">
+              More Than Education.
+              <span className="block text-blue-300">
+                A Community for Growth.
+              </span>
+            </h2>
+
+            <p className="text-sm text-blue-100 leading-8 mt-5">
+              Education is more than attending classes. Students need an
+              environment that encourages participation, innovation,
+              collaboration and personal development.
+            </p>
+
+            <div className="grid grid-cols-2 gap-5 mt-8">
+              {[
+                [Users, "Student Community"],
+                [Trophy, "Achievement"],
+                [Lightbulb, "Innovation"],
+                [HeartHandshake, "Student Welfare"],
+              ].map(([Icon, title], index) => {
+                const ItemIcon = Icon as React.ElementType;
+
+                return (
+                  <div key={index} className="flex gap-3 items-center">
+                    <ItemIcon className="w-6 h-6 text-amber-300" />
+                    <span className="text-sm font-bold">
+                      {title as string}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate("campus-life")}
+              className="mt-9 inline-flex items-center gap-2 bg-white text-[#153b70] px-6 py-3.5 rounded-xl font-bold text-sm hover:bg-blue-50 transition"
+            >
+              Discover Student Life
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <img
+              src="/images/student-library.jpg"
+              alt="Students learning"
+              loading="lazy"
+              className="rounded-2xl aspect-[4/5] object-cover"
+            />
+            <img
+              src="/images/student-collaboration.jpg"
+              alt="Students collaborating"
+              loading="lazy"
+              className="rounded-2xl aspect-[4/5] object-cover mt-8"
+            />
+          </div>
+
+        </div>
+      </section>
+
+      {/* =====================================================
+          12. FREQUENTLY ASKED QUESTIONS
+      ====================================================== */}
+
+      <section className="py-20 bg-slate-50 dark:bg-slate-900/60 px-4 sm:px-6">
+        <div className="max-w-4xl mx-auto">
+
+          <SectionHeading
+            eyebrow="Student Information"
+            title="Frequently Asked Questions"
+            description="Find answers to common questions about studying at HI-TECH College."
+            centered
+          />
+
+          <div className="space-y-3 mt-10">
+
+            {FAQS_LIST.slice(0, 10).map((faq, index) => {
+              const isOpen = openFaq === index;
+
+              return (
+                <div
+                  key={index}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
+                >
+
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : index)}
+                    aria-expanded={isOpen}
+                    className="w-full flex items-center justify-between gap-4 text-left p-5"
+                  >
+
+                    <span className="flex items-center gap-3 font-bold text-sm">
+                      <span className="w-8 h-8 shrink-0 rounded-lg bg-blue-50 dark:bg-blue-950 flex items-center justify-center">
+                        <HelpCircle className="w-4 h-4 text-[#153b70] dark:text-blue-300" />
+                      </span>
+
+                      {faq.question}
+                    </span>
+
+                    <ChevronDown
+                      className={`w-5 h-5 shrink-0 transition-transform ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div className="px-5 pb-5 pl-16">
+                      <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {faq.answer}
+                      </p>
+                    </div>
+                  )}
+
+                </div>
+              );
+            })}
+
+          </div>
+
+          <div className="text-center mt-8">
+            <button
+              type="button"
+              onClick={() => navigate("resources")}
+              className="inline-flex items-center gap-2 text-sm font-bold text-[#153b70] dark:text-blue-400 hover:underline"
+            >
+              Visit Student Resources
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      {/* =====================================================
+          13. CONTACT AND ADMISSIONS PROMOTION
+      ====================================================== */}
+
+      <section className="px-4 sm:px-6 py-20">
+        <div className="max-w-7xl mx-auto rounded-3xl bg-gradient-to-br from-[#102b55] via-[#153b70] to-[#07162c] text-white p-8 sm:p-14 text-center relative overflow-hidden">
+
+          <div className="absolute -left-24 -top-24 w-72 h-72 rounded-full border-[40px] border-white/5" />
+          <div className="absolute -right-24 -bottom-24 w-72 h-72 rounded-full border-[40px] border-white/5" />
+
+          <div className="relative z-10 max-w-3xl mx-auto">
+
+            <div className="flex justify-center mb-5">
+              <div className="w-16 h-16 bg-white/10 border border-white/20 rounded-2xl flex items-center justify-center">
+                <GraduationCap className="w-9 h-9 text-amber-300" />
+              </div>
+            </div>
+
+            <p className="text-xs font-bold uppercase tracking-widest text-blue-200">
+              HI-TECH COLLEGE
+            </p>
+
+            <h2 className="text-3xl sm:text-5xl font-black mt-4 leading-tight">
+              Take the Next Step Towards Your Future.
+            </h2>
+
+            <p className="text-sm sm:text-base text-blue-100 mt-5 leading-relaxed">
+              Discover your potential, develop practical skills and prepare
+              for tomorrow's opportunities. Start your journey with HI-TECH College.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-9">
+
+              <PrimaryButton onClick={() => applyForCourse()}>
+                Apply to HI-TECH
+                <ArrowRight className="w-4 h-4" />
+              </PrimaryButton>
+
+              <button
+                type="button"
+                onClick={() => navigate("contact")}
+                className="w-full sm:w-auto bg-white/10 hover:bg-white/20 border border-white/25 px-8 py-4 rounded-xl font-bold text-sm transition"
+              >
+                Talk to Admissions
+              </button>
+
+            </div>
+
+            <p className="text-xs text-blue-200 mt-7">
+              LEARN • INNOVATE • SUCCEED
+            </p>
+
+          </div>
+        </div>
+      </section>
+
+    </main>
+  );
+}
+
+```
+
+## **Part 2 — Important integration requirements**
+
+The above code is an expanded design implementation. Before using it as a production replacement, make these adjustments.
+
+**1. Programme type**
+
+Your existing project may define `CourseProgramme.name` differently. Confirm the property in `src/types/index.ts` before retaining the search expression:
+
+```
+course.name.toLowerCase()
+```
+
+If the property is `title`, change it to:
+
+```
+course.title.toLowerCase()
+```
+
+**2. Images**
+
+The new sections reference additional image locations. You can use the images already included in your uploaded project instead of creating duplicates:
+
+| Image                  | Existing asset                               |
+| ---------------------- | -------------------------------------------- |
+| Campus hero            | `campus_hero_banner_1794587290452.jpg`       |
+| Computing lab          | `hitech_computing_lab_1794981896260.jpg`     |
+| Innovation campus      | `hitech_innovation_campus_1794981896251.jpg` |
+| Digital library        | `student_library_promo_1794587291004.jpg`    |
+| Business department    | `dept_business_finance_1795068915149.jpg`    |
+| Engineering laboratory | `dept_engineering_lab_1795068915130.jpg`     |
+
+**3. Homepage navigation**
+
+The following navigation identifiers must match the actual identifiers in `PublicWebsite.tsx`:
+
+```
+home
+about
+academics
+admissions
+apply
+campus-life
+news
+resources
+contact
+```
+
+Do not change your route system simply to accommodate the homepage.
+
+**4. College branding**
+
+Use the existing institutional branding:
+
+- Navy: `#153b70`
+- Deep navy: `#07162c`
+- Red: `#d92332`
+- Cream: `#f5ebdd`
+
+## **Part 3 — Validation**
+
+Run these commands from the project root:
+
+```
+npm run lint
+```
+
+Then:
+
+```
+npm run build
+```
+
+Resolve TypeScript errors before deployment.
+
+## **Part 4 — Remaining homepage development**
+
+The next implementation should cover the following additional features:
+
+| Module          | Functionality                                     |
+| --------------- | ------------------------------------------------- |
+| Homepage CMS    | Admin edits all homepage content                  |
+| Event system    | Dynamic college events                            |
+| Graduation      | Graduation countdown and ceremony details         |
+| Seasonal themes | Christmas, Easter and national celebrations       |
+| Welcome window  | Personalised greeting on visitor or student login |
+| AI chatbot      | Admissions and student enquiries                  |
+| Dynamic banners | Admin uploads and schedules banners               |
+| SEO             | Metadata, structured data and social previews     |
+| Testimonials    | Approved student testimonials                     |
+| Newsletter      | Real subscription integration                     |
+| Search          | Programmes, departments, events and resources     |
+| Accessibility   | Keyboard navigation and screen-reader support     |
+| Mobile PWA      | Installable mobile and desktop experience         |
+
+**One important distinction:** The code above is not yet a verified drop-in replacement. I have not run the TypeScript compiler against the archive, and the additional image paths and programme search property need integration checks. The existing project also already has a working hero and homepage, so we should preserve those rather than replace working functionality blindly.
+
+I recommend continuing with **Part 2: Homepage CMS, dynamic events, graduation countdown, seasonal greetings and administrator-controlled homepage content**, using the actual existing backend and database.

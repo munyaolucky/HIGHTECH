@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Users, Search, FileDown, ArrowLeft, Eye, CheckCircle2, ShieldCheck } from "lucide-react";
-import { lecturerApi, EnrolledStudentItem } from "../services/lecturerApi";
+import { Users, Search, FileDown, ArrowLeft, Eye } from "lucide-react";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface ClassStudentsProps {
   assignmentId: string;
@@ -9,8 +9,9 @@ interface ClassStudentsProps {
 }
 
 export default function ClassStudents({ assignmentId, onBack, onSelectStudent }: ClassStudentsProps) {
+  useLecturerWorkspaceSync();
   const [search, setSearch] = useState("");
-  const students = lecturerApi.getClassStudents(assignmentId, search);
+  const students = lecturerApi.getClassStudents(assignmentId || undefined, search);
   const assignments = lecturerApi.getAssignments();
   const currentAssignment = assignments.find((a) => a.id === assignmentId) || assignments[0];
 
@@ -33,7 +34,7 @@ export default function ClassStudents({ assignmentId, onBack, onSelectStudent }:
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `${currentAssignment.unitId}_Class_Register.csv`);
+    link.setAttribute("download", `${currentAssignment?.unitId || "Cohort"}_Class_Register.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -48,12 +49,19 @@ export default function ClassStudents({ assignmentId, onBack, onSelectStudent }:
           </button>
           <div>
             <span className="eyebrow">ENROLLED STUDENTS REGISTER</span>
-            <h1>{currentAssignment.unitId}: {currentAssignment.unitName}</h1>
-            <p>Class Cohort: {currentAssignment.classGroupId} · {students.length} Students Listed</p>
+            <h1>
+              {currentAssignment
+                ? `${currentAssignment.unitId}: ${currentAssignment.unitName}`
+                : "Enrolled Student Register"}
+            </h1>
+            <p>
+              {currentAssignment ? `Class Cohort: ${currentAssignment.classGroupId} · ` : ""}
+              {students.length} Students Listed
+            </p>
           </div>
         </div>
 
-        <button type="button" onClick={handleExportCSV} className="primary-button">
+        <button type="button" onClick={handleExportCSV} className="primary-button" disabled={students.length === 0}>
           <FileDown size={15} /> Export Class List (CSV)
         </button>
       </div>

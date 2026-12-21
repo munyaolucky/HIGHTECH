@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { Wrench, AlertTriangle, CheckCircle2, ShieldAlert, Cpu, Plus, Send, X, Clock } from "lucide-react";
-import { lecturerApi, LaboratoryEquipmentItem, EquipmentFaultItem } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 export default function LaboratoryManagement() {
-  const [equipment] = useState<LaboratoryEquipmentItem[]>(lecturerApi.getLabEquipment());
-  const [faults, setFaults] = useState<EquipmentFaultItem[]>(lecturerApi.getFaults());
+  useLecturerWorkspaceSync();
+  const equipment = lecturerApi.getLabEquipment();
+  const faults = lecturerApi.getFaults();
+  const profile = lecturerApi.getProfile();
   const [showFaultModal, setShowFaultModal] = useState(false);
   const [selectedEqId, setSelectedEqId] = useState(equipment[0]?.id || "");
   const [description, setDescription] = useState("");
@@ -16,16 +18,15 @@ export default function LaboratoryManagement() {
     if (!description.trim()) return;
 
     const eq = equipment.find((item) => item.id === selectedEqId) || equipment[0];
-    const newFault = lecturerApi.reportFault({
-      equipmentId: eq.id,
-      equipmentName: eq.equipmentName,
-      assetCode: eq.assetCode,
-      reportedBy: "Dr. Peter Otieno Onyango",
+    lecturerApi.reportFault({
+      equipmentId: eq?.id || "GENERAL-LAB",
+      equipmentName: eq?.equipmentName || "Laboratory Equipment",
+      assetCode: eq?.assetCode || "UNASSIGNED",
+      reportedBy: profile.fullName || "Signed-in Lecturer",
       description: description.trim(),
       priority,
     });
 
-    setFaults([newFault, ...faults]);
     setShowFaultModal(false);
     setDescription("");
     setSuccessMsg("Equipment defect ticket logged with ICT Campus Infrastructure Maintenance team.");
@@ -111,6 +112,13 @@ export default function LaboratoryManagement() {
                   </td>
                 </tr>
               ))}
+              {equipment.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="text-center py-6 text-slate-400">
+                    No laboratory assets registered for your department yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -167,6 +175,13 @@ export default function LaboratoryManagement() {
                   </td>
                 </tr>
               ))}
+              {faults.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="text-center py-6 text-slate-400">
+                    No active maintenance or hardware defect tickets logged.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -193,6 +208,7 @@ export default function LaboratoryManagement() {
                   onChange={(e) => setSelectedEqId(e.target.value)}
                   className="w-full p-2.5 border border-slate-300 rounded-lg bg-white"
                 >
+                  {equipment.length === 0 && <option value="">General Laboratory Asset</option>}
                   {equipment.map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.assetCode} - {eq.equipmentName} ({eq.laboratoryName})

@@ -1,31 +1,34 @@
 import React, { useState } from "react";
 import { Video, Calendar, Clock, ExternalLink, Plus, CheckCircle2, X, Send } from "lucide-react";
-import { lecturerApi, OnlineClassItem } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 export default function OnlineClasses() {
-  const [classes, setClasses] = useState<OnlineClassItem[]>(lecturerApi.getOnlineClasses());
+  useLecturerWorkspaceSync();
+  const classes = lecturerApi.getOnlineClasses();
   const assignments = lecturerApi.getAssignments();
   const [showModal, setShowModal] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
+  const todayIso = new Date().toISOString().split("T")[0];
 
   const [form, setForm] = useState({
     assignmentId: assignments[0]?.id || "",
-    unitCode: assignments[0]?.unitId || "CSC 301",
+    unitCode: assignments[0]?.unitId || "",
     title: "",
     description: "",
-    scheduledStart: "2026-03-12T18:00",
-    scheduledEnd: "2026-03-12T19:30",
+    scheduledStart: `${todayIso}T18:00`,
+    scheduledEnd: `${todayIso}T19:30`,
     provider: "TEAMS" as "TEAMS" | "GOOGLE_MEET",
-    meetingUrl: "https://teams.microsoft.com/l/meetup-join/hca-virtual-class",
+    meetingUrl: "",
   });
 
   const handleSchedule = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim() || !form.meetingUrl.trim()) return;
 
-    const newClass = lecturerApi.scheduleOnlineClass({
-      assignmentId: form.assignmentId,
-      unitCode: form.unitCode,
+    const selected = assignments.find((a) => a.id === form.assignmentId) || assignments[0];
+    lecturerApi.scheduleOnlineClass({
+      assignmentId: form.assignmentId || selected?.id || "",
+      unitCode: form.unitCode || selected?.unitId || "GENERAL",
       title: form.title.trim(),
       description: form.description.trim(),
       scheduledStart: form.scheduledStart,
@@ -34,12 +37,12 @@ export default function OnlineClasses() {
       meetingUrl: form.meetingUrl.trim(),
     });
 
-    setClasses([newClass, ...classes]);
     setShowModal(false);
     setForm({
       ...form,
       title: "",
       description: "",
+      meetingUrl: "",
     });
     setSuccessMsg("Online class scheduled and calendar invites broadcast to enrolled students.");
     setTimeout(() => setSuccessMsg(""), 4000);
@@ -71,6 +74,11 @@ export default function OnlineClasses() {
       )}
 
       {/* ONLINE CLASSES LIST */}
+      {classes.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+          No virtual classes scheduled yet. Click &ldquo;Schedule Virtual Class&rdquo; to create an online session.
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {classes.map((c) => (
           <div
@@ -123,6 +131,7 @@ export default function OnlineClasses() {
           </div>
         ))}
       </div>
+      )}
 
       {/* SCHEDULE MODAL */}
       {showModal && (
@@ -150,6 +159,7 @@ export default function OnlineClasses() {
                   }}
                   className="w-full p-2.5 border border-slate-300 rounded-lg bg-white"
                 >
+                  {assignments.length === 0 && <option value="">No allocated units</option>}
                   {assignments.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.unitId}: {a.unitName}

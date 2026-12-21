@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ArrowLeft, Plus, CheckCircle2, Award, Clock, FileText, Send, X, ShieldCheck } from "lucide-react";
-import { lecturerApi } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface AssessmentDetailsProps {
   assessmentId: string;
@@ -13,12 +13,37 @@ export default function AssessmentDetails({
   onBack,
   onNavigateToQuestionBank,
 }: AssessmentDetailsProps) {
+  useLecturerWorkspaceSync();
   const assessment = lecturerApi.getAssessmentById(assessmentId) || lecturerApi.getAssessments()[0];
-  const allQuestions = lecturerApi.getQuestions({ unitCode: assessment.unitCode });
+  const allQuestions = assessment ? lecturerApi.getQuestions({ unitCode: assessment.unitCode }) : [];
   const [showAttachModal, setShowAttachModal] = useState(false);
   const [selectedQIds, setSelectedQIds] = useState<string[]>([]);
   const [successMsg, setSuccessMsg] = useState("");
-  const [status, setStatus] = useState(assessment.status);
+  const [statusOverride, setStatusOverride] = useState<string | null>(null);
+
+  if (!assessment) {
+    return (
+      <div className="space-y-6">
+        <div className="page-heading">
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={onBack} className="secondary-button py-1.5 px-3">
+              <ArrowLeft size={15} /> Back to Assessments
+            </button>
+            <div>
+              <span className="eyebrow">ASSESSMENT WORKSPACE</span>
+              <h1>No Assessment Selected</h1>
+              <p>Create or select an assessment from your list to attach questions and configure moderation.</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+          No assessment record is available yet.
+        </div>
+      </div>
+    );
+  }
+
+  const status = statusOverride || assessment.status;
 
   const handleToggleSelectQ = (id: string) => {
     setSelectedQIds((prev) =>
@@ -36,7 +61,7 @@ export default function AssessmentDetails({
   };
 
   const handleSubmitForApproval = () => {
-    setStatus("PENDING_APPROVAL");
+    setStatusOverride("PENDING_APPROVAL");
     setSuccessMsg("Assessment examination paper submitted to Head of Department & Exam Office for moderation.");
     setTimeout(() => setSuccessMsg(""), 4000);
   };
@@ -129,6 +154,11 @@ export default function AssessmentDetails({
         </div>
 
         <div className="space-y-3">
+          {allQuestions.length === 0 && (
+            <p className="text-xs text-slate-500 py-6 text-center">
+              No question bank items created for {assessment.unitCode} yet. Open Question Bank to create questions first.
+            </p>
+          )}
           {allQuestions.map((q, idx) => (
             <div
               key={q.id}

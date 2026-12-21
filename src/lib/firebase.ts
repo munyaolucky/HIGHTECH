@@ -12,3 +12,6 @@ export const googleAuthProvider = new GoogleAuthProvider();
  * a provider error to the user.
  */
 export const microsoftAuthProvider = new OAuthProvider('microsoft.com');
+microsoftAuthProvider.setCustomParameters({ prompt: 'select_account' });
+microsoftAuthProvider.addScope('email');
+microsoftAuthProvider.addScope('profile');

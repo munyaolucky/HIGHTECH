@@ -43,6 +43,10 @@ import type {
   WebsiteDepartmentRecord,
   WebsiteStaffProfileRecord,
 } from '../modules/website/website.types.ts';
+import {
+  createDefaultHomepageCmsConfig,
+  type HomepageCmsConfig,
+} from '../../shared/homepageCms.ts';
 import type { ReceptionOfficeState } from '../modules/reception/reception.types.ts';
 import type { ExamRemarkRequestRecord } from '../modules/exams/remarks/examRemark.types.ts';
 import {
@@ -1020,6 +1024,72 @@ export interface BackupRunRecord {
   triggeredBy: string;
   triggeredAt: string;
   notes?: string;
+export interface LecturerWorkspaceState {
+  lessonPlans: Array<Record<string, unknown>>;
+  materials: Array<Record<string, unknown>>;
+  timetableRequests: Array<Record<string, unknown>>;
+  classrooms: Array<Record<string, unknown>>;
+  labEquipment: Array<Record<string, unknown>>;
+  faults: Array<Record<string, unknown>>;
+  onlineClasses: Array<Record<string, unknown>>;
+  assessments: Array<Record<string, unknown>>;
+  questions: Array<Record<string, unknown>>;
+  profileCorrections: Array<Record<string, unknown>>;
+}
+
+export interface AiGovernanceState {
+  config: Record<string, unknown>;
+  providers: Array<Record<string, unknown>>;
+  healthHistory: Array<Record<string, unknown>>;
+  quotas: Array<Record<string, unknown>>;
+  prompts: Array<Record<string, unknown>>;
+  promptHistory: Array<Record<string, unknown>>;
+  indexJobs: Array<Record<string, unknown>>;
+  alerts: Array<Record<string, unknown>>;
+  audits: Array<Record<string, unknown>>;
+  usageRecords: Array<Record<string, unknown>>;
+  retrievalMetrics: Array<Record<string, unknown>>;
+  escalations: Array<Record<string, unknown>>;
+  escalationHistory: Array<Record<string, unknown>>;
+  fallbackQueries: Array<Record<string, unknown>>;
+}
+
+export interface ExamWorkspaceState {
+  questions: Array<Record<string, unknown>>;
+  assessments: Array<Record<string, unknown>>;
+  attempts: Array<Record<string, unknown>>;
+  seatingAllocations: Array<Record<string, unknown>>;
+  incidents: Array<Record<string, unknown>>;
+  supplementaryDecisions: Array<Record<string, unknown>>;
+  auditLog: Array<Record<string, unknown>>;
+}
+
+export interface LearningCommunicationStoreState {
+  courses: Array<Record<string, unknown>>;
+  lessons: Array<Record<string, unknown>>;
+  materials: Array<Record<string, unknown>>;
+  virtualSessions: Array<Record<string, unknown>>;
+  virtualParticipants: Array<Record<string, unknown>>;
+  physicalClassrooms: Array<Record<string, unknown>>;
+  physicalSessions: Array<Record<string, unknown>>;
+  attendance: Array<Record<string, unknown>>;
+  discussions: Array<Record<string, unknown>>;
+  discussionReplies: Array<Record<string, unknown>>;
+  discussionReactions: Array<Record<string, unknown>>;
+  discussionPollVotes: Array<Record<string, unknown>>;
+  assessments: Array<Record<string, unknown>>;
+  assessmentQuestions: Array<Record<string, unknown>>;
+  assessmentAttempts: Array<Record<string, unknown>>;
+  assessmentAnswers: Array<Record<string, unknown>>;
+  physicalExamVenues: Array<Record<string, unknown>>;
+  physicalExamSeating: Array<Record<string, unknown>>;
+  conversations: Array<Record<string, unknown>>;
+  conversationMembers: Array<Record<string, unknown>>;
+  messages: Array<Record<string, unknown>>;
+  messageReactions: Array<Record<string, unknown>>;
+  alerts: Array<Record<string, unknown>>;
+  alertAcknowledgements: Array<Record<string, unknown>>;
+  auditLogs: Array<Record<string, unknown>>;
 }
 
 export interface PortalDatabase {
@@ -1071,6 +1141,7 @@ export interface PortalDatabase {
   websiteStaffProfiles: WebsiteStaffProfileRecord[];
   departmentStaffAssignments: DepartmentStaffAssignmentRecord[];
   websiteAuditLogs: WebsiteAuditLogRecord[];
+  homepageCms?: HomepageCmsConfig;
   admissionApplications: AdmissionApplicationRecord[];
   newsletterSubscribers: NewsletterSubscriberRecord[];
   cookieConsentAudits: CookieConsentAuditRecord[];
@@ -1165,6 +1236,10 @@ export interface PortalDatabase {
   academicCatalogueState?: AcademicCatalogueStateRecord;
   collegeCelebrationState?: CollegeCelebrationStateRecord;
   backupRuns?: BackupRunRecord[];
+  lecturerWorkspace?: LecturerWorkspaceState;
+  aiGovernanceState?: AiGovernanceState;
+  examWorkspaceState?: ExamWorkspaceState;
+  learningCommunication?: LearningCommunicationStoreState;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -2721,6 +2796,7 @@ function buildFullSeedDatabase(): PortalDatabase {
     websiteStaffProfiles: SEED_WEBSITE_STAFF.map((s) => ({ ...s })),
     departmentStaffAssignments: SEED_DEPARTMENT_ASSIGNMENTS.map((a) => ({ ...a })),
     websiteAuditLogs: SEED_WEBSITE_AUDIT_LOGS.map((l) => ({ ...l })),
+    homepageCms: createDefaultHomepageCmsConfig(),
     admissionApplications: SEED_ADMISSION_APPLICATIONS.map((a) => ({ ...a })),
     newsletterSubscribers: [],
     cookieConsentAudits: [],
@@ -2767,6 +2843,130 @@ function buildFullSeedDatabase(): PortalDatabase {
         staffMessages: [],
         userUiPreferences: {},
         platformSystemConfig: createDefaultPlatformSystemConfig(),
+        lecturerWorkspace: {
+          lessonPlans: [],
+          materials: [],
+          timetableRequests: [],
+          classrooms: [],
+          labEquipment: [],
+          faults: [],
+          onlineClasses: [],
+          assessments: [],
+          questions: [],
+          profileCorrections: [],
+        },
+        aiGovernanceState: {
+          config: {
+            enabled: true,
+            globalEnabled: true,
+            confidenceThreshold: 0.68,
+            providerMode: 'CONTROLLED_RAG',
+            emergencyMode: false,
+            defaultLanguage: 'auto',
+            monthlyTokenLimit: 2500000,
+            monthlyRequestLimit: 25000,
+            maxContextArticles: 5,
+          },
+          providers: [
+            {
+              id: 'prov-gemini-primary',
+              institutionId: 'hitech-main',
+              providerKey: 'gemini-server',
+              displayName: 'HI-TECH Grounded AI Engine (Server Proxy)',
+              endpointLabel: 'process.env.GEMINI_API_KEY (Server-Side)',
+              chatModel: 'gemini-2.5-flash',
+              embeddingModel: 'text-embedding-004',
+              status: 'ACTIVE',
+              isDefault: true,
+            },
+          ],
+          healthHistory: [],
+          quotas: [
+            {
+              id: 'quota-student',
+              institutionId: 'hitech-main',
+              role: 'STUDENT',
+              monthlyTokens: 500000,
+              monthlyRequests: 300,
+              usedTokensThisMonth: 0,
+              usedRequestsThisMonth: 0,
+              enabled: true,
+              updatedAt: new Date().toISOString(),
+            },
+            {
+              id: 'quota-staff',
+              institutionId: 'hitech-main',
+              role: 'STAFF',
+              monthlyTokens: 1000000,
+              monthlyRequests: 1000,
+              usedTokensThisMonth: 0,
+              usedRequestsThisMonth: 0,
+              enabled: true,
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+          prompts: [
+            {
+              id: 'prm-grounded-1',
+              institutionId: 'hitech-main',
+              name: 'HI-TECH Grounded Academic Advisor',
+              description: 'Answers exclusively from approved institutional knowledge articles with PII redaction.',
+              version: 1,
+              content: 'You are the HI-TECH College Institutional Support Advisor. Answer strictly from approved knowledge base citations. Escalate fee adjustments, exam appeals, or account unlocks to human staff.',
+              status: 'PUBLISHED',
+              createdById: 'system',
+              publishedById: 'system',
+              publishedAt: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+          promptHistory: [],
+          indexJobs: [],
+          alerts: [],
+          audits: [],
+          usageRecords: [],
+          retrievalMetrics: [],
+          escalations: [],
+          escalationHistory: [],
+          fallbackQueries: [],
+        },
+        examWorkspaceState: {
+          questions: [],
+          assessments: [],
+          attempts: [],
+          seatingAllocations: [],
+          incidents: [],
+          supplementaryDecisions: [],
+          auditLog: [],
+        },
+        learningCommunication: {
+          courses: [],
+          lessons: [],
+          materials: [],
+          virtualSessions: [],
+          virtualParticipants: [],
+          physicalClassrooms: [],
+          physicalSessions: [],
+          attendance: [],
+          discussions: [],
+          discussionReplies: [],
+          discussionReactions: [],
+          discussionPollVotes: [],
+          assessments: [],
+          assessmentQuestions: [],
+          assessmentAttempts: [],
+          assessmentAnswers: [],
+          physicalExamVenues: [],
+          physicalExamSeating: [],
+          conversations: [],
+          conversationMembers: [],
+          messages: [],
+          messageReactions: [],
+          alerts: [],
+          alertAcknowledgements: [],
+          auditLogs: [],
+        },
       };
     })(),
   };
@@ -2852,6 +3052,10 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     websiteAuditLogs: Array.isArray(loaded.websiteAuditLogs)
       ? loaded.websiteAuditLogs
       : seed.websiteAuditLogs,
+    homepageCms:
+      loaded.homepageCms && typeof loaded.homepageCms === 'object'
+        ? loaded.homepageCms
+        : seed.homepageCms ?? createDefaultHomepageCmsConfig(),
     admissionApplications: Array.isArray(loaded.admissionApplications)
       ? loaded.admissionApplications
       : seed.admissionApplications,
@@ -3232,6 +3436,34 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
           },
         }
       : seed.platformSystemConfig,
+    lecturerWorkspace: loaded.lecturerWorkspace
+      ? {
+          ...seed.lecturerWorkspace!,
+          ...loaded.lecturerWorkspace,
+        }
+      : seed.lecturerWorkspace,
+    aiGovernanceState: loaded.aiGovernanceState
+      ? {
+          ...seed.aiGovernanceState!,
+          ...loaded.aiGovernanceState,
+          config: {
+            ...seed.aiGovernanceState!.config,
+            ...(loaded.aiGovernanceState.config ?? {}),
+          },
+        }
+      : seed.aiGovernanceState,
+    examWorkspaceState: loaded.examWorkspaceState
+      ? {
+          ...seed.examWorkspaceState!,
+          ...loaded.examWorkspaceState,
+        }
+      : seed.examWorkspaceState,
+    learningCommunication: loaded.learningCommunication
+      ? {
+          ...seed.learningCommunication!,
+          ...loaded.learningCommunication,
+        }
+      : seed.learningCommunication,
   };
 }
 
@@ -3267,6 +3499,10 @@ export function hydrateDbFromSnapshot(snapshot: Partial<PortalDatabase>): Portal
 
 export function getDb(): PortalDatabase {
   if (cachedDb) return cachedDb;
+  if (isTestRunnerEnvironment()) {
+    cachedDb = createSeedDatabase();
+    return cachedDb;
+  }
   ensureDir();
   if (fs.existsSync(DB_PATH)) {
     try {
@@ -3283,8 +3519,11 @@ export function getDb(): PortalDatabase {
 }
 
 export function saveDb(db: PortalDatabase): void {
-  ensureDir();
   cachedDb = db;
+  if (isTestRunnerEnvironment()) {
+    return;
+  }
+  ensureDir();
   const tmpPath = `${DB_PATH}.tmp.${process.pid}`;
   fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
   fs.renameSync(tmpPath, DB_PATH);

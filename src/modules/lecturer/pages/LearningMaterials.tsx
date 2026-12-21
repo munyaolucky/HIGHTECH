@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Plus, FileText, Download, Eye, EyeOff, CheckCircle2, UploadCloud, X, FileArchive, FileCode } from "lucide-react";
-import { lecturerApi, LearningMaterialItem } from "../services/lecturerApi";
+import { lecturerApi, LearningMaterialItem, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 export default function LearningMaterials() {
-  const [materials, setMaterials] = useState<LearningMaterialItem[]>(lecturerApi.getMaterials());
+  useLecturerWorkspaceSync();
+  const materials = lecturerApi.getMaterials();
   const assignments = lecturerApi.getAssignments();
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState("ALL");
@@ -11,12 +12,12 @@ export default function LearningMaterials() {
 
   const [form, setForm] = useState({
     assignmentId: assignments[0]?.id || "",
-    unitCode: assignments[0]?.unitId || "CSC 301",
+    unitCode: assignments[0]?.unitId || "",
     title: "",
     description: "",
     topic: "",
     fileName: "",
-    fileSize: "2.1 MB",
+    fileSize: "",
     mimeType: "application/pdf",
     published: true,
   });
@@ -27,30 +28,27 @@ export default function LearningMaterials() {
   });
 
   const handleTogglePublish = (id: string) => {
-    const updated = lecturerApi.toggleMaterialPublish(id);
-    if (updated) {
-      setMaterials(materials.map((m) => (m.id === id ? { ...updated } : m)));
-    }
+    lecturerApi.toggleMaterialPublish(id);
   };
 
   const handleUpload = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim() || !form.fileName.trim()) return;
 
-    const newMat = lecturerApi.uploadMaterial({
-      assignmentId: form.assignmentId,
-      unitCode: form.unitCode,
+    const selectedAssignment = assignments.find((a) => a.id === form.assignmentId) || assignments[0];
+    lecturerApi.uploadMaterial({
+      assignmentId: form.assignmentId || selectedAssignment?.id || "",
+      unitCode: form.unitCode || selectedAssignment?.unitId || "GENERAL",
       title: form.title.trim(),
       description: form.description.trim(),
       topic: form.topic.trim(),
       fileName: form.fileName.trim(),
-      fileSize: form.fileSize,
+      fileSize: form.fileSize.trim() || "—",
       mimeType: form.mimeType,
       published: form.published,
       publishedAt: form.published ? new Date().toISOString().split("T")[0] : undefined,
     });
 
-    setMaterials([newMat, ...materials]);
     setShowUploadModal(false);
     setForm({
       ...form,
@@ -58,21 +56,15 @@ export default function LearningMaterials() {
       description: "",
       topic: "",
       fileName: "",
+      fileSize: "",
     });
     setSuccessMsg("Learning material successfully uploaded to student portal library.");
     setTimeout(() => setSuccessMsg(""), 4000);
   };
 
-  const simulateDownload = (item: LearningMaterialItem) => {
-    // Increment download count
-    const updated = materials.map((m) =>
-      m.id === item.id ? { ...m, downloadCount: m.downloadCount + 1 } : m
-    );
-    setMaterials(updated);
-
-    // Trigger fake text download
-    const blob = new Blob([`HI-TECH College Academic Material\nUnit: ${item.unitCode}\nTitle: ${item.title}\nTopic: ${item.topic}\n\nContents verified by Faculty.`], {
-      type: item.mimeType,
+  const downloadMaterial = (item: LearningMaterialItem) => {
+    const blob = new Blob([`HI-TECH College Academic Material\nUnit: ${item.unitCode}\nTitle: ${item.title}\nTopic: ${item.topic}\n\n${item.description || "Verified faculty resource."}`], {
+      type: item.mimeType || "text/plain",
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -137,6 +129,11 @@ export default function LearningMaterials() {
       </div>
 
       {/* MATERIALS GRID */}
+      {filteredMaterials.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+          No learning materials uploaded yet for the selected unit filter.
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredMaterials.map((item) => (
           <div
@@ -195,7 +192,7 @@ export default function LearningMaterials() {
 
               <button
                 type="button"
-                onClick={() => simulateDownload(item)}
+                onClick={() => downloadMaterial(item)}
                 className="primary-button text-xs py-1"
               >
                 <Download size={13} /> Download File
@@ -204,6 +201,7 @@ export default function LearningMaterials() {
           </div>
         ))}
       </div>
+      )}
 
       {/* UPLOAD MODAL */}
       {showUploadModal && (
@@ -231,6 +229,7 @@ export default function LearningMaterials() {
                   }}
                   className="w-full p-2.5 border border-slate-300 rounded-lg bg-white"
                 >
+                  {assignments.length === 0 && <option value="">No allocated units</option>}
                   {assignments.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.unitId}: {a.unitName}

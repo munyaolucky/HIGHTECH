@@ -681,6 +681,7 @@ export const STAFF_ACCOUNTS: Record<StaffRole, StaffUserAccount> = {
 
 export const SHARED_STAFF_NAV: StaffNavItem[] = [
   { label: 'Dashboard', path: '/staff/dashboard', icon: 'LayoutDashboard' },
+  { label: 'Learning & Communication', path: '/staff/learning-communication', icon: 'MessageSquare' },
   { label: 'My Profile', path: '/staff/profile', icon: 'User' },
   { label: 'My Duties & Permissions', path: '/staff/duties', icon: 'ShieldCheck' },
   { label: 'Role Portal Overview', path: '/staff/role-dashboard', icon: 'LayoutDashboard' },

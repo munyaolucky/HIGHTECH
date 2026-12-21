@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ArrowLeft, Send, ClipboardCheck, Sparkles, AlertCircle } from "lucide-react";
-import { lecturerApi, LecturerAssessmentType } from "../services/lecturerApi";
+import { lecturerApi, LecturerAssessmentType, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface CreateAssessmentProps {
   onBack: () => void;
@@ -8,19 +8,21 @@ interface CreateAssessmentProps {
 }
 
 export default function CreateAssessment({ onBack, onAssessmentCreated }: CreateAssessmentProps) {
+  useLecturerWorkspaceSync();
   const assignments = lecturerApi.getAssignments();
+  const todayIso = new Date().toISOString().split("T")[0];
 
   const [form, setForm] = useState({
     assignmentId: assignments[0]?.id || "",
-    unitCode: assignments[0]?.unitId || "CSC 301",
+    unitCode: assignments[0]?.unitId || "",
     title: "",
-    instructions: "Answer all questions. Ensure code compilation passes standard validation flags.",
+    instructions: "Answer all questions carefully.",
     assessmentType: "CAT" as LecturerAssessmentType,
     totalMarks: 30,
     passMark: 15,
     durationMinutes: 60,
-    availableFrom: "2026-03-15T09:00",
-    availableUntil: "2026-03-15T12:00",
+    availableFrom: `${todayIso}T09:00`,
+    availableUntil: `${todayIso}T12:00`,
     allowLate: false,
     randomizeQuestions: true,
     status: "DRAFT" as const,
@@ -30,9 +32,10 @@ export default function CreateAssessment({ onBack, onAssessmentCreated }: Create
     e.preventDefault();
     if (!form.title.trim()) return;
 
+    const selected = assignments.find((a) => a.id === form.assignmentId) || assignments[0];
     const created = lecturerApi.createAssessment({
-      assignmentId: form.assignmentId,
-      unitCode: form.unitCode,
+      assignmentId: form.assignmentId || selected?.id || "",
+      unitCode: form.unitCode || selected?.unitId || "GENERAL",
       title: form.title.trim(),
       instructions: form.instructions.trim(),
       assessmentType: form.assessmentType,
@@ -80,6 +83,7 @@ export default function CreateAssessment({ onBack, onAssessmentCreated }: Create
                   });
                 }}
               >
+                {assignments.length === 0 && <option value="">No allocated units</option>}
                 {assignments.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.unitId}: {a.unitName}

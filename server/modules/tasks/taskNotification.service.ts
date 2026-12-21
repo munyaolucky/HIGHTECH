@@ -1,3 +1,5 @@
+import nodemailer from 'nodemailer';
+import { buildSmsTransport, toE164Kenya } from '../../lib/sms.ts';
 import { and, eq } from 'drizzle-orm';
 import { db as pgDb, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
@@ -17,8 +19,6 @@ import {
   type TaskNotificationPreferenceRecord,
 } from '../../data/store.ts';
 import type { AcademicReferralRecord } from '../certification/certification.types.ts';
-import { isEmailConfigured, sendEmail } from '../../lib/mailer.ts';
-import { isSmsConfigured, sendSms } from '../../lib/sms.ts';
 
 export type TaskNotificationActor = {
   id: string;
@@ -179,31 +179,32 @@ export function resolveRecipientContact(
 
 function buildSmtpTransport(): TaskEmailTransport | null {
   if (customEmailTransport) return customEmailTransport;
-  if (!isEmailConfigured()) return null;
+  const host = (process.env.SMTP_HOST || '').trim();
+  if (!host) return null;
+  const port = Number(process.env.SMTP_PORT || 587);
+  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+  const user = (process.env.SMTP_USER || '').trim();
+  const pass = (process.env.SMTP_PASS || '').trim();
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    ...(user && pass ? { auth: { user, pass } } : {}),
+  });
+
   return {
     async send(payload) {
-      const result = await sendEmail({
+      const info = await transporter.sendMail({
+        from: payload.from,
         to: payload.to,
         subject: payload.subject,
         text: payload.text,
         html: payload.html,
       });
-      if (result.error) throw new Error(result.error);
-      return { messageId: undefined };
+      return { messageId: info?.messageId };
     },
   };
-}
-
-function resolveRecipientPhone(db: PortalDatabase, contact: { id: string; email: string | null }): string | null {
-  const staff = db.staffAccounts.find((s) => s.id === contact.id);
-  if (staff?.phone) return staff.phone;
-  if (contact.email) {
-    const registration = db.registrations.find((r) => r.email.toLowerCase() === contact.email!.toLowerCase());
-    if (registration?.phone) return registration.phone;
-    const staffByEmail = db.staffAccounts.find((s) => s.email.toLowerCase() === contact.email!.toLowerCase());
-    if (staffByEmail?.phone) return staffByEmail.phone;
-  }
-  return null;
 }
 
 function renderTaskEmailBodies(params: {
@@ -504,6 +505,16 @@ export async function dispatchEmailRecordAsync(
   return outbox;
 }
 
+function lookupRecipientPhone(db: PortalDatabase, recipientId: string, email: string | null): string | null {
+  const staff = db.staffAccounts.find((a) => a.id === recipientId);
+  if (staff?.phone) return toE164Kenya(staff.phone);
+  if (email) {
+    const reg = db.registrations.find((r) => r.email.toLowerCase() === email.toLowerCase());
+    if (reg?.phone) return toE164Kenya(reg.phone);
+  }
+  return null;
+}
+
 export function dispatchTaskNotification(
   db: PortalDatabase,
   params: {
@@ -596,7 +607,6 @@ export function dispatchTaskNotification(
     channels,
     inAppDelivered: channels.includes('IN_APP'),
     emailStatus: shouldEmail ? 'QUEUED' : 'SKIPPED',
-    smsStatus: channels.includes('SMS') ? 'QUEUED' : 'SKIPPED',
     portalNotificationId: channels.includes('IN_APP') ? portalNotificationId : null,
     title: params.title,
     message: params.message,
@@ -623,18 +633,14 @@ export function dispatchTaskNotification(
   }
 
   if (channels.includes('SMS')) {
-    const phone = resolveRecipientPhone(db, contact);
-    if (!phone) {
-      entry.smsStatus = 'SKIPPED';
-    } else if (!isSmsConfigured()) {
-      entry.smsStatus = 'SKIPPED';
-    } else {
-      void sendSms({
-        to: phone,
-        message: `[HI-TECH Task Centre] ${params.title}: ${params.message}`.slice(0, 480),
-      })
-        .then((result) => {
-          entry.smsStatus = result.sent ? 'SENT' : result.skipped ? 'SKIPPED' : 'FAILED';
+    const phone = lookupRecipientPhone(db, contact.id, contact.email);
+    const sms = buildSmsTransport();
+    entry.smsStatus = phone && sms ? 'QUEUED' : 'SKIPPED';
+    if (phone && sms) {
+      void sms
+        .send(phone, `HI-TECH: ${params.title}. ${params.message}`)
+        .then(() => {
+          entry.smsStatus = 'SENT';
         })
         .catch(() => {
           entry.smsStatus = 'FAILED';

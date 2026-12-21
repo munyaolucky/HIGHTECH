@@ -73,12 +73,8 @@ interface BulkCommitResponseData {
   errors: Array<{ rowNumber: number; fullName: string; email: string; errors: string[] }>;
 }
 
-const CSV_TEMPLATE_TEXT = [
-  'fullName,email,phoneNumber,nationalId,programme,campus,intake,gender,studyMode',
-  'Mercy Chelangat Korir,mkorir2026@student.hitech.ac.ke,+254712340001,ID-39201411,DICT-L6,Nairobi Main Campus,September 2026 Intake,FEMALE,FULL_TIME',
-  'Daniel Mwangi Njoroge,dnjoroge2026@student.hitech.ac.ke,+254723450002,ID-38492018,DSE-L6,Westlands Technology Park Campus,September 2026 Intake,MALE,FULL_TIME',
-  'Fatuma Hassan Ali,fali2026@student.hitech.ac.ke,+254734560003,ID-40192837,CICT-L5,Mombasa Coastal Campus,September 2026 Intake,FEMALE,PART_TIME',
-].join('\n');
+const CSV_HEADER_LINE =
+  'fullName,email,phoneNumber,nationalId,programme,campus,intake,gender,studyMode';
 
 export default function BulkStudentCsvImport({
   academicYear,
@@ -91,8 +87,8 @@ export default function BulkStudentCsvImport({
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [csvText, setCsvText] = useState<string>(CSV_TEMPLATE_TEXT);
-  const [fileName, setFileName] = useState<string>('sample-student-intake.csv');
+  const [csvText, setCsvText] = useState<string>('');
+  const [fileName, setFileName] = useState<string>('No file selected');
   const [validating, setValidating] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -113,7 +109,7 @@ export default function BulkStudentCsvImport({
     (validatedSnapshot?.csv !== csvText || validatedSnapshot?.year !== academicYear);
 
   const handleDownloadTemplate = () => {
-    const blob = new Blob([CSV_TEMPLATE_TEXT], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([`${CSV_HEADER_LINE}\n`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -124,17 +120,9 @@ export default function BulkStudentCsvImport({
     URL.revokeObjectURL(url);
   };
 
-  const handleLoadFreshSample = () => {
-    const suffix = String(Date.now()).slice(-4);
-    const sample = [
-      'fullName,email,phoneNumber,nationalId,programme,campus,intake,gender,studyMode',
-      `Mercy Chelangat Korir,mercy.korir.${suffix}@student.hitech.ac.ke,+25471234${suffix},ID-41${suffix}01,DICT-L6,Nairobi Main Campus,September ${academicYear} Intake,FEMALE,FULL_TIME`,
-      `Daniel Mwangi Njoroge,daniel.njoroge.${suffix}@student.hitech.ac.ke,+25472345${suffix},ID-41${suffix}02,DSE-L6,Westlands Technology Park Campus,September ${academicYear} Intake,MALE,FULL_TIME`,
-      `Fatuma Hassan Ali,fatuma.ali.${suffix}@student.hitech.ac.ke,+25473456${suffix},ID-41${suffix}03,CICT-L5,Mombasa Coastal Campus,September ${academicYear} Intake,FEMALE,PART_TIME`,
-      `Kevin Ochieng Otieno,kevin.otieno.${suffix}@student.hitech.ac.ke,+25471988${suffix},ID-41${suffix}04,DBM-L6,Nairobi Main Campus,September ${academicYear} Intake,MALE,EVENING`,
-    ].join('\n');
-    setFileName(`student-intake-sample-${suffix}.csv`);
-    setCsvText(sample);
+  const handleInsertHeaderRow = () => {
+    setFileName('manual-csv-entry.csv');
+    setCsvText(`${CSV_HEADER_LINE}\n`);
     setValidationResult(null);
     setCommitResult(null);
     setErrorBanner(null);
@@ -328,16 +316,16 @@ export default function BulkStudentCsvImport({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-xs font-bold text-[#102D50] transition"
             >
               <Download size={14} />
-              <span>Download Template</span>
+              <span>Download Blank CSV Template</span>
             </button>
 
             <button
               type="button"
-              onClick={handleLoadFreshSample}
+              onClick={handleInsertHeaderRow}
               className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 px-3 py-2 text-xs font-bold text-[#1769AA] transition"
             >
               <Sparkles size={14} />
-              <span>Load Fresh Sample</span>
+              <span>Insert CSV Headers</span>
             </button>
           </div>
         </div>

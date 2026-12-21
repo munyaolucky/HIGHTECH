@@ -4,6 +4,7 @@ import { getDb, saveDb } from '../../data/store.ts';
 import { resolveActorIdentity } from '../../lib/accessScope.ts';
 import { appendStaffAuditLog } from '../../lib/auditContract.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import {
   createCampusServicesModuleSeed,
   generateChecksummedCredentialCode,
@@ -21,7 +22,7 @@ const router = Router();
 function getCampusServicesState(): CampusServicesModuleState {
   const db = getDb();
   if (!db.campusServicesState) {
-    db.campusServicesState = createCampusServicesModuleSeed();
+    db.campusServicesState = cleanOperationalSliceIfNoDemo('campusServicesState', createCampusServicesModuleSeed());
     saveDb(db);
   }
   return db.campusServicesState;

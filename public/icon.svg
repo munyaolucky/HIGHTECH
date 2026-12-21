@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="HI-TECH College">
+  <defs>
+    <linearGradient id="htBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#153b70" />
+      <stop offset="100%" stop-color="#07162c" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#htBg)" />
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#d92332" stroke-width="18" />
+  <polygon points="256,112 376,170 256,228 136,170" fill="#ffffff" />
+  <rect x="192" y="214" width="128" height="32" rx="8" fill="#ffffff" />
+  <rect x="358" y="170" width="14" height="90" rx="7" fill="#fbbf24" />
+  <circle cx="365" cy="264" r="12" fill="#fbbf24" />
+  <path d="M180 284h36v48h80v-48h36v132h-36v-50h-80v50h-36z" fill="#ffffff" />
+</svg>

@@ -2,8 +2,16 @@ import { Router } from 'express';
 import { requireAuth, requirePermission } from '../../middleware/auth.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import { websiteService } from './website.service.ts';
+import { homepageCmsService } from './homepageCms.service.ts';
+import { newsletterAdminService } from './newsletterAdmin.service.ts';
 
 const router = Router();
+
+// Public published-only homepage endpoint (registered BEFORE staff auth middleware).
+router.get('/public-homepage', (_req, res) => {
+  res.json({ success: true, data: homepageCmsService.getPublicPayload() });
+});
+
 router.use(requireAuth);
 
 router.get(
@@ -275,6 +283,231 @@ router.post(
       res.status(400).json({
         success: false,
         error: err instanceof Error ? err.message : 'Failed to assign department staff.',
+      });
+    }
+  }
+);
+
+router.get(
+  '/homepage',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_VIEW),
+  (_req, res) => {
+    res.json({ success: true, data: homepageCmsService.getAdminConfig() });
+  }
+);
+
+router.put(
+  '/homepage',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const updated = homepageCmsService.updateConfig(req.staffUser!, req.body ?? {});
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to save homepage configuration.',
+      });
+    }
+  }
+);
+
+router.patch(
+  '/homepage',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const updated = homepageCmsService.updateConfig(req.staffUser!, req.body ?? {});
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to update homepage settings.',
+      });
+    }
+  }
+);
+
+router.post(
+  '/homepage/banners',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const banner = homepageCmsService.saveBanner(req.staffUser!, req.body ?? {});
+      res.status(201).json({ success: true, data: banner });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to save homepage banner.',
+      });
+    }
+  }
+);
+
+router.post(
+  '/homepage/banners/:id/submit',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_VIEW),
+  (req, res) => {
+    try {
+      const banner = homepageCmsService.transitionBanner(
+        req.staffUser!,
+        String(req.params.id),
+        'submit'
+      );
+      res.json({ success: true, data: banner });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to submit banner.',
+      });
+    }
+  }
+);
+
+router.post(
+  '/homepage/banners/:id/approve',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const banner = homepageCmsService.transitionBanner(
+        req.staffUser!,
+        String(req.params.id),
+        'approve'
+      );
+      res.json({ success: true, data: banner });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to approve banner.',
+      });
+    }
+  }
+);
+
+router.post(
+  '/homepage/banners/:id/publish',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const banner = homepageCmsService.transitionBanner(
+        req.staffUser!,
+        String(req.params.id),
+        'publish'
+      );
+      res.json({ success: true, data: banner });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to publish banner.',
+      });
+    }
+  }
+);
+
+router.post(
+  '/homepage/banners/:id/archive',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const banner = homepageCmsService.transitionBanner(
+        req.staffUser!,
+        String(req.params.id),
+        'archive'
+      );
+      res.json({ success: true, data: banner });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to archive banner.',
+      });
+    }
+  }
+);
+
+router.post(
+  '/homepage/testimonials',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const created = homepageCmsService.addTestimonial(req.staffUser!, req.body ?? {});
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to add testimonial.',
+      });
+    }
+  }
+);
+
+router.patch(
+  '/homepage/testimonials/:id',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const updated = homepageCmsService.updateTestimonial(
+        req.staffUser!,
+        String(req.params.id),
+        req.body ?? {}
+      );
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to update testimonial.',
+      });
+    }
+  }
+);
+
+router.delete(
+  '/homepage/testimonials/:id',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      homepageCmsService.deleteTestimonial(req.staffUser!, String(req.params.id));
+      res.json({ success: true, data: { deleted: true } });
+    } catch (err) {
+      res.status(404).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Testimonial not found.',
+      });
+    }
+  }
+);
+
+router.get(
+  '/newsletter',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_VIEW),
+  (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+    res.json({ success: true, data: newsletterAdminService.listSubscribers(q) });
+  }
+);
+
+router.get(
+  '/newsletter/export/csv',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    const csv = newsletterAdminService.exportCsv(req.staffUser!);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="hitech-newsletter-subscribers.csv"');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(csv);
+  }
+);
+
+router.delete(
+  '/newsletter/:id',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      newsletterAdminService.deleteSubscriber(req.staffUser!, String(req.params.id));
+      res.json({ success: true, data: { deleted: true } });
+    } catch (err) {
+      res.status(404).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Subscriber not found.',
       });
     }
   }

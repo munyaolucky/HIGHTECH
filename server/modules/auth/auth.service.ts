@@ -996,7 +996,7 @@ export const authService = {
     try {
       decoded = await adminAuth.verifyIdToken(idToken);
     } catch {
-      throw new AuthHttpError(401, 'Invalid or expired federated sign-in credential.');
+throw new AuthHttpError(401, 'Invalid or expired federated sign-in credential.');
     }
 
     const signInProvider = (decoded as { firebase?: { sign_in_provider?: string } }).firebase?.sign_in_provider;
@@ -1006,7 +1006,7 @@ export const authService = {
 
     const email = decoded.email;
     if (!email) {
-      throw new AuthHttpError(400, `${providerLabel} account did not supply a verified email address.`);
+throw new AuthHttpError(400, `${providerLabel} account did not supply a verified email address.`);
     }
 
     const ipAddress = req.ip || '127.0.0.1';
@@ -1041,7 +1041,7 @@ export const authService = {
     await db.insert(loginEvents).values({
       userId: userRow.id,
       identifier: email,
-      authMethod: 'GOOGLE',
+      authMethod: decoded.firebase?.sign_in_provider === 'microsoft.com' ? 'MICROSOFT' : 'GOOGLE',
       outcome: 'SUCCESS',
       ipAddress,
       deviceLabel,

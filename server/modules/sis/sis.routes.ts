@@ -20,6 +20,8 @@ import { hashPasswordArgon2id, validatePasswordStrength } from '../../lib/crypto
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { requirePortalAuth } from '../../middleware/auth.ts';
 import { syncGuardianConsentToStakeholderState } from '../portal/stakeholder.routes.ts';
+import { registrationIssuancesService } from '../registration/registration-issuances.service.ts';
+import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import {
   commitBulkStudentsToPostgres,
   validateBulkStudentsForPostgres,
@@ -1499,6 +1501,186 @@ router.get('/reports/enrolment', async (req, res) => {
     res.status(500).json({
       success: false,
       error: err instanceof Error ? err.message : 'Unable to compute enrolment reports.',
+    });
+  }
+});
+
+router.get('/registrar/overview', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    if (!staff || !SIS_VIEW_ROLES.has(staff.role)) {
+      res.status(403).json({
+        success: false,
+        error: 'Academic Registrar overview requires authorized staff access.',
+      });
+      return;
+    }
+
+    const store = getDb();
+    let enrolledStudents: Array<{
+      id: string;
+      registrationNumber: string;
+      fullName: string;
+      programmeName: string;
+      campusName: string;
+      status: string;
+      admissionDate: string;
+    }> = [];
+
+    if (isPostgresConfigured()) {
+      const pgRows = await db
+        .select({
+          id: studentProfiles.id,
+          registrationNumber: studentProfiles.registrationNumber,
+          fullName: studentProfiles.fullName,
+          programmeName: studentProfiles.programmeName,
+          campusName: studentProfiles.campusName,
+          status: studentProfiles.status,
+          admissionDate: studentProfiles.admissionDate,
+          createdAt: studentProfiles.createdAt,
+        })
+        .from(studentProfiles)
+        .orderBy(desc(studentProfiles.createdAt));
+
+      enrolledStudents = pgRows.map((row) => ({
+        id: row.id,
+        registrationNumber: row.registrationNumber,
+        fullName: row.fullName,
+        programmeName: row.programmeName || 'Unassigned Programme',
+        campusName: row.campusName || 'Nairobi Main Campus',
+        status: row.status,
+        admissionDate: row.admissionDate
+          ? new Date(row.admissionDate).toISOString()
+          : row.createdAt.toISOString(),
+      }));
+    } else {
+      enrolledStudents = store.studentAccounts.map((acc) => ({
+        id: acc.id,
+        registrationNumber: acc.admissionNumber,
+        fullName: acc.fullName,
+        programmeName: acc.programme,
+        campusName: acc.campusName,
+        status: acc.status,
+        admissionDate: acc.createdAt,
+      }));
+    }
+
+    let changeRequests: Array<Record<string, unknown>> = [];
+    if (isPostgresConfigured()) {
+      const crRows = await db
+        .select({
+          id: studentChangeRequests.id,
+          studentId: studentChangeRequests.studentId,
+          changeType: studentChangeRequests.changeType,
+          status: studentChangeRequests.status,
+          reason: studentChangeRequests.reason,
+          requestedByName: studentChangeRequests.requestedByName,
+          reviewedByName: studentChangeRequests.reviewedByName,
+          reviewComment: studentChangeRequests.reviewComment,
+          effectiveDate: studentChangeRequests.effectiveDate,
+          createdAt: studentChangeRequests.createdAt,
+          studentName: studentProfiles.fullName,
+          registrationNumber: studentProfiles.registrationNumber,
+          programmeName: studentProfiles.programmeName,
+          campusName: studentProfiles.campusName,
+        })
+        .from(studentChangeRequests)
+        .innerJoin(studentProfiles, eq(studentChangeRequests.studentId, studentProfiles.id))
+        .orderBy(desc(studentChangeRequests.createdAt));
+      changeRequests = crRows;
+    }
+
+    let certificates: unknown[] = [];
+    try {
+      certificates = await registrationIssuancesService.list(staff, 'CERT');
+    } catch {
+      certificates = [];
+    }
+
+    const activeRegistrar = store.staffAccounts.find(
+      (s) => s.role === 'REGISTRAR' && s.status === 'ACTIVE'
+    );
+
+    res.json({
+      success: true,
+      data: {
+        chiefRegistrarName: activeRegistrar?.fullName ?? staff.fullName,
+        enrolledStudents,
+        changeRequests,
+        transcriptRequests: store.sisTranscriptRequests ?? [],
+        certificates,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to load Registrar overview.',
+    });
+  }
+});
+
+router.post('/registrar/certificates', async (req: Request, res: Response) => {
+  try {
+    await ensurePostgresSeeded();
+    const staff = req.staffUser;
+    if (
+      !staff ||
+      (!staff.permissions.includes(STAFF_PERMISSIONS.CERTIFICATES_ISSUE) &&
+        !['REGISTRAR', 'ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL'].includes(staff.role))
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Certificate issuance permission is required.',
+      });
+      return;
+    }
+
+    const recipientName = String(req.body?.recipientName ?? '').trim();
+    const programmeOrRole = String(req.body?.programmeOrRole ?? '').trim();
+    const identifierReference = String(req.body?.identifierReference ?? '').trim();
+    const department = String(req.body?.department ?? 'Academic Registry').trim();
+    const campus = String(req.body?.campus ?? 'Nairobi Main Campus').trim();
+    const year = Number(req.body?.year ?? new Date().getFullYear());
+
+    if (!recipientName || !identifierReference || !programmeOrRole) {
+      res.status(400).json({
+        success: false,
+        error: 'Recipient name, student registration number, and programme title are required.',
+      });
+      return;
+    }
+
+    const certActor = staff.permissions.includes(STAFF_PERMISSIONS.CERTIFICATES_ISSUE)
+      ? staff
+      : { ...staff, permissions: [...staff.permissions, STAFF_PERMISSIONS.CERTIFICATES_ISSUE] };
+
+    const issued = await registrationIssuancesService.issue(certActor, {
+      recordType: 'CERT',
+      year,
+      institutionCode: 'HCA',
+      recipientName,
+      identifierReference,
+      department,
+      programmeOrRole,
+      campus,
+    });
+
+    const store = getDb();
+    appendStaffAuditLog(store, {
+      actorId: staff.id,
+      actorName: staff.fullName,
+      actorRole: staff.role,
+      action: 'REGISTRAR_CERTIFICATE_ISSUED',
+      description: `Issued certificate ${issued.registrationNumber} to ${recipientName} (${identifierReference}).`,
+    });
+    saveDb(store);
+
+    res.status(201).json({ success: true, data: issued });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to issue official certificate.',
     });
   }
 });

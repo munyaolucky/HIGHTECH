@@ -327,6 +327,15 @@ export const MASTER_NAV_NODES: NavNode[] = [
     keywords: ['inbox', 'chat', 'college connect', 'discussion'],
   },
   {
+    id: 'nav-learning-communication',
+    label: 'Learning & Communication',
+    path: '/staff/learning-communication',
+    icon: 'MessageSquare',
+    group: 'workspace',
+    description: 'Unified discussions, online/physical classes, exams, live chat, notifications, and urgent alerts',
+    keywords: ['learning', 'communication', 'discussion', 'chat', 'alerts', 'exams'],
+  },
+  {
     id: 'nav-notifications',
     label: 'Notifications',
     path: '/staff/notifications',
@@ -1250,6 +1259,7 @@ export function buildPermittedNavigationTree(params: {
       '/staff/approvals',
       '/staff/calendar',
       '/staff/messages',
+      '/staff/learning-communication',
       '/staff/notifications',
       '/staff/activity',
       '/staff/reports',

@@ -20,7 +20,9 @@ import {
   type StoreData,
   type StudentAcademicIdentity,
 } from '../server/modules/student/studentAcademic.service.ts';
-import { isPostgresConfigured } from '../src/db/index.ts';
+import { eq } from 'drizzle-orm';
+import { db, isPostgresConfigured } from '../src/db/index.ts';
+import { studentProfiles, users } from '../src/db/schema.ts';
 import CloudSqlAcademicRegistrationCard from '../src/modules/student/components/CloudSqlAcademicRegistrationCard.tsx';
 import CumulativeGpaChart from '../src/modules/student/components/CumulativeGpaChart.tsx';
 import AcademicProgressPage from '../src/modules/student/pages/exams/AcademicProgressPage.tsx';
@@ -508,32 +510,78 @@ test('Phase 2.3 & 2.4 platform GET /units and GET /academic-registrations enforc
     );
     assert.equal(missingMock.state.statusCode, 404);
 
-    // Seeded student HCA/STU/2026/001 -> 200 on /units with own registrations
-    const seededMock = createMockRes();
-    await unitsHandler(
-      {
-        portalUser: {
-          uid: 'uid-amina',
-          pgUserId: 0,
+    // Student with linked profile -> 200 on /units with own registrations
+    let tempUserId: number | null = null;
+    let tempProfileId: string | null = null;
+    let targetRegNo = 'HCA/STU/2026/001';
+    const [existingAmina] = await db
+      .select()
+      .from(studentProfiles)
+      .where(eq(studentProfiles.registrationNumber, targetRegNo))
+      .limit(1);
+
+    if (!existingAmina) {
+      const uniqueSuffix = `${Date.now()}`;
+      targetRegNo = `HCA/STU/TEST/${uniqueSuffix}`;
+      const [u] = await db
+        .insert(users)
+        .values({
+          uid: `uid-units-test-${uniqueSuffix}`,
+          email: `units.test.${uniqueSuffix}@example.co.ke`,
+          fullName: 'Units Test Student',
           primaryRole: 'STUDENT',
-          registrationNumber: 'HCA/STU/2026/001',
-          fullName: 'Amina Wanjiku Kamau',
-        },
-        query: {},
-      } as unknown as Request,
-      seededMock.res
-    );
-    assert.equal(seededMock.state.statusCode, 200);
-    const body = seededMock.state.body as {
-      success: boolean;
-      data: {
-        student: { registrationNumber: string };
-        registrations: Array<{ approvalStatus: string; units: unknown[] }>;
+          registrationNumber: targetRegNo,
+          accountStatus: 'ACTIVE',
+        })
+        .returning();
+      tempUserId = u.id;
+      const [p] = await db
+        .insert(studentProfiles)
+        .values({
+          id: `sis-units-test-${uniqueSuffix}`,
+          userId: u.id,
+          registrationNumber: targetRegNo,
+          fullName: 'Units Test Student',
+          email: u.email,
+        })
+        .returning();
+      tempProfileId = p.id;
+    }
+
+    try {
+      const seededMock = createMockRes();
+      await unitsHandler(
+        {
+          portalUser: {
+            uid: tempUserId ? `uid-units-test-${targetRegNo}` : 'uid-amina',
+            pgUserId: tempUserId ?? 0,
+            primaryRole: 'STUDENT',
+            registrationNumber: targetRegNo,
+            fullName: tempUserId ? 'Units Test Student' : 'Amina Wanjiku Kamau',
+          },
+          query: {},
+        } as unknown as Request,
+        seededMock.res
+      );
+      assert.equal(seededMock.state.statusCode, 200);
+      const body = seededMock.state.body as {
+        success: boolean;
+        data: {
+          student: { registrationNumber: string };
+          registrations: Array<{ approvalStatus: string; units: unknown[] }>;
+        };
       };
-    };
-    assert.equal(body.success, true);
-    assert.equal(body.data.student.registrationNumber, 'HCA/STU/2026/001');
-    assert.equal(Array.isArray(body.data.registrations), true);
+      assert.equal(body.success, true);
+      assert.equal(body.data.student.registrationNumber, targetRegNo);
+      assert.equal(Array.isArray(body.data.registrations), true);
+    } finally {
+      if (tempProfileId) {
+        await db.delete(studentProfiles).where(eq(studentProfiles.id, tempProfileId)).catch(() => {});
+      }
+      if (tempUserId) {
+        await db.delete(users).where(eq(users.id, tempUserId)).catch(() => {});
+      }
+    }
   }
 });
 

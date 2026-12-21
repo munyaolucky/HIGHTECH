@@ -4,20 +4,14 @@ import {
   Search,
   Barcode,
   CheckCircle2,
-  AlertCircle,
-  FileText,
   Download,
   Filter,
   Plus,
-  ArrowRight,
   BookMarked,
   Clock,
-  User,
-  ShieldCheck,
   Eye,
   Layers,
 } from "lucide-react";
-import { collegeErpService, subscribeErpSync } from "../../services/collegeErpService";
 import { LibraryBook, BookLoan, DigitalResource, PortalRole } from "../../types";
 import { useSyncedPortalTab } from "../../context/PortalShellContext";
 import { portalApiJson } from "../../lib/portalApi";
@@ -31,10 +25,10 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
   const [activeTab, setActiveTab] = useSyncedPortalTab<
     "catalogue" | "circulation" | "digital" | "fines"
   >("library", "catalogue");
-  const [books, setBooks] = useState<LibraryBook[]>(() => collegeErpService.getState().books);
-  const [loans, setLoans] = useState<BookLoan[]>(() => collegeErpService.getState().loans);
+  const [books, setBooks] = useState<LibraryBook[]>([]);
+  const [loans, setLoans] = useState<BookLoan[]>([]);
   const [resources, setResources] = useState<DigitalResource[]>([]);
-  const [serverConnected, setServerConnected] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [libraryBanner, setLibraryBanner] = useState<string | null>(null);
@@ -46,14 +40,13 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
       digitalResources?: DigitalResource[];
     }>("/api/library/state");
     if (res.ok && res.data) {
-      setServerConnected(true);
-      setBooks(res.data.books);
-      setLoans(res.data.loans);
-      if (Array.isArray(res.data.digitalResources) && res.data.digitalResources.length > 0) {
-        setResources(res.data.digitalResources);
-      }
+      setBooks(Array.isArray(res.data.books) ? res.data.books : []);
+      setLoans(Array.isArray(res.data.loans) ? res.data.loans : []);
+      setResources(Array.isArray(res.data.digitalResources) ? res.data.digitalResources : []);
+      setLoading(false);
       return true;
     }
+    setLoading(false);
     return false;
   };
 
@@ -64,77 +57,59 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
       loans: BookLoan[];
       digitalResources?: DigitalResource[];
     }>("/api/library/state").then((res) => {
-      if (!active || !res.ok || !res.data) return;
-      setServerConnected(true);
-      setBooks(res.data.books);
-      setLoans(res.data.loans);
-      if (Array.isArray(res.data.digitalResources) && res.data.digitalResources.length > 0) {
-        setResources(res.data.digitalResources);
+      if (!active) return;
+      if (res.ok && res.data) {
+        setBooks(Array.isArray(res.data.books) ? res.data.books : []);
+        setLoans(Array.isArray(res.data.loans) ? res.data.loans : []);
+        setResources(Array.isArray(res.data.digitalResources) ? res.data.digitalResources : []);
+      } else if (res.error) {
+        setLibraryBanner(res.error);
       }
-    });
-
-    const unsub = subscribeErpSync(() => {
-      if (serverConnected) return;
-      const st = collegeErpService.getState();
-      setBooks([...st.books]);
-      setLoans([...st.loans]);
+      setLoading(false);
     });
     return () => {
       active = false;
-      unsub();
     };
-  }, [serverConnected]);
+  }, []);
 
   // Issue modal / form state
   const [showIssueModal, setShowIssueModal] = useState(false);
-  const [issueBarcode, setIssueBarcode] = useState("BC-LIB-10029");
-  const [issueStudentReg, setIssueStudentReg] = useState("HCA/STU/2026/001");
-  const [issueStudentName, setIssueStudentName] = useState("Amina Wanjiku");
+  const [issueBarcode, setIssueBarcode] = useState("");
+  const [issueStudentReg, setIssueStudentReg] = useState("");
+  const [issueStudentName, setIssueStudentName] = useState("");
   const [issueSuccess, setIssueSuccess] = useState<string | null>(null);
 
   // Reader modal
   const [readingResource, setReadingResource] = useState<DigitalResource | null>(null);
 
+  const handleOpenIssueModal = () => {
+    if (!issueBarcode && books.length > 0) {
+      const firstAvail = books.find((b) => b.availableCopies > 0) ?? books[0];
+      setIssueBarcode(firstAvail.barcode);
+    }
+    setShowIssueModal(true);
+  };
+
   const handleIssueBook = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (serverConnected) {
-      const apiRes = await portalApiJson<BookLoan>("/api/library/loans", {
-        method: "POST",
-        body: {
-          barcode: issueBarcode,
-          borrowerRegNo: issueStudentReg,
-          borrowerName: issueStudentName,
-        },
-      });
-      if (!apiRes.ok || !apiRes.data) {
-        setLibraryBanner(apiRes.error ?? "Book copy is not currently available for checkout.");
-        return;
-      }
-      await syncLibraryFromServer();
-      setIssueSuccess(
-        `Successfully issued "${apiRes.data.bookTitle}" to ${issueStudentName} (${issueStudentReg}). Due in 14 days.`
-      );
-      setTimeout(() => {
-        setShowIssueModal(false);
-        setIssueSuccess(null);
-      }, 2000);
-      return;
-    }
-
-    const res = collegeErpService.issueOrReserveBook({
-      barcode: issueBarcode,
-      studentRegNo: issueStudentReg,
-      studentName: issueStudentName,
+    const apiRes = await portalApiJson<BookLoan>("/api/library/loans", {
+      method: "POST",
+      body: {
+        barcode: issueBarcode,
+        borrowerRegNo: issueStudentReg,
+        borrowerName: issueStudentName,
+      },
     });
-    if (!res.ok || !res.loan) {
-      setLibraryBanner(res.error ?? "Book copy is not currently available for checkout.");
+    if (!apiRes.ok || !apiRes.data) {
+      setLibraryBanner(apiRes.error ?? "Book copy is not currently available for checkout.");
       return;
     }
-
-    const st = collegeErpService.getState();
-    setLoans([...st.loans]);
-    setBooks([...st.books]);
-    setIssueSuccess(`Successfully issued "${res.loan.bookTitle}" to ${issueStudentName} (${issueStudentReg}). Due in 14 days.`);
+    await syncLibraryFromServer();
+    setIssueSuccess(
+      `Successfully issued "${apiRes.data.bookTitle}" to ${issueStudentName} (${issueStudentReg}). Due in 14 days.`
+    );
+    setIssueStudentReg("");
+    setIssueStudentName("");
     setTimeout(() => {
       setShowIssueModal(false);
       setIssueSuccess(null);
@@ -142,35 +117,28 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
   };
 
   const handleReturnBook = async (loanId: string) => {
-    if (serverConnected) {
-      const apiRes = await portalApiJson<BookLoan>(`/api/library/loans/${loanId}/return`, {
-        method: "POST",
-        body: {},
-      });
-      if (!apiRes.ok) {
-        setLibraryBanner(apiRes.error ?? "Unable to process book return.");
-        return;
-      }
-      await syncLibraryFromServer();
-      setLibraryBanner("Book returned cleanly and inventory updated on server.");
+    const apiRes = await portalApiJson<BookLoan>(`/api/library/loans/${loanId}/return`, {
+      method: "POST",
+      body: {},
+    });
+    if (!apiRes.ok) {
+      setLibraryBanner(apiRes.error ?? "Unable to process book return.");
       return;
     }
-
-    const res = collegeErpService.returnLibraryBook(loanId);
-    if (res.ok) {
-      const st = collegeErpService.getState();
-      setLoans([...st.loans]);
-      setBooks([...st.books]);
-      setLibraryBanner("Book returned cleanly and inventory updated across Student & Library portals.");
-    }
+    await syncLibraryFromServer();
+    setLibraryBanner("Book returned cleanly and inventory updated on server.");
   };
 
+  const categories = Array.from(new Set(books.map((b) => b.category).filter(Boolean)));
+
   const filteredBooks = books.filter((b) => {
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      b.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.author.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.barcode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.isbn.toLowerCase().includes(searchQuery.toLowerCase());
+      !q ||
+      b.title.toLowerCase().includes(q) ||
+      b.author.toLowerCase().includes(q) ||
+      b.barcode.toLowerCase().includes(q) ||
+      b.isbn.toLowerCase().includes(q);
     const matchesCategory = selectedCategory === "ALL" || b.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
@@ -202,7 +170,7 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
           )}
           <button
             type="button"
-            onClick={() => setShowIssueModal(true)}
+            onClick={handleOpenIssueModal}
             className="px-4 py-2 bg-[#ffc400] hover:bg-[#ffda54] text-[#092c60] text-xs font-bold rounded-xl flex items-center gap-2 shadow"
           >
             <Plus size={16} /> Quick Book Issue Desk
@@ -220,11 +188,11 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
       )}
 
       {/* TABS */}
-      <div className="flex items-center gap-2 border-b border-slate-200">
+      <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto">
         <button
           type="button"
           onClick={() => setActiveTab("catalogue")}
-          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeTab === "catalogue"
               ? "border-blue-600 text-blue-800"
               : "border-transparent text-slate-500 hover:text-slate-800"
@@ -235,18 +203,19 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
         <button
           type="button"
           onClick={() => setActiveTab("circulation")}
-          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeTab === "circulation"
               ? "border-blue-600 text-blue-800"
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
-          <Clock size={16} /> Borrowing &amp; Returns Circulation ({loans.filter((l) => l.status === "BORROWED").length} Active)
+          <Clock size={16} /> Borrowing &amp; Returns Circulation (
+          {loans.filter((l) => l.status === "BORROWED").length} Active)
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("digital")}
-          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 ${
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeTab === "digital"
               ? "border-blue-600 text-blue-800"
               : "border-transparent text-slate-500 hover:text-slate-800"
@@ -279,55 +248,69 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 className="text-xs p-2 border border-slate-300 rounded-lg bg-white"
               >
                 <option value="ALL">All Subject Categories</option>
-                <option value="Computer Science">Computer Science</option>
-                <option value="Software Engineering">Software Engineering</option>
-                <option value="Networking">Networking &amp; Security</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredBooks.map((book) => (
-              <div
-                key={book.id}
-                className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-blue-300 transition"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded flex items-center gap-1">
-                      <Barcode size={13} /> {book.barcode}
-                    </span>
-                    <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded ${
-                        book.availableCopies > 0
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-red-100 text-red-800"
-                      }`}
-                    >
-                      {book.availableCopies > 0 ? `${book.availableCopies} Available` : "Checked Out"}
-                    </span>
+          {loading ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-xs text-slate-500">
+              Loading library catalogue...
+            </div>
+          ) : filteredBooks.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-xs text-slate-500">
+              No physical library books have been catalogued yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredBooks.map((book) => (
+                <div
+                  key={book.id}
+                  className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-blue-300 transition"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded flex items-center gap-1">
+                        <Barcode size={13} /> {book.barcode}
+                      </span>
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded ${
+                          book.availableCopies > 0
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {book.availableCopies > 0 ? `${book.availableCopies} Available` : "Checked Out"}
+                      </span>
+                    </div>
+                    <h3 className="font-bold text-slate-900 text-sm mb-1">{book.title}</h3>
+                    <p className="text-xs text-slate-600 mb-3">
+                      {book.author} ({book.year})
+                    </p>
                   </div>
-                  <h3 className="font-bold text-slate-900 text-sm mb-1">{book.title}</h3>
-                  <p className="text-xs text-slate-600 mb-3">{book.author} ({book.year})</p>
-                </div>
 
-                <div className="pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-                  <div className="flex justify-between">
-                    <span>Dewey Class:</span>
-                    <strong className="font-mono text-slate-800">{book.classificationNumber}</strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Shelf Location:</span>
-                    <strong className="text-slate-800">{book.shelfLocation}</strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Total Copies:</span>
-                    <span>{book.totalCopies} copies</span>
+                  <div className="pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
+                    <div className="flex justify-between">
+                      <span>Dewey Class:</span>
+                      <strong className="font-mono text-slate-800">{book.classificationNumber}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Shelf Location:</span>
+                      <strong className="text-slate-800">{book.shelfLocation}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Total Copies:</span>
+                      <span>{book.totalCopies} copies</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -339,93 +322,109 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
             <span className="text-xs text-slate-500 font-mono">14-Day Lending Policy</span>
           </div>
 
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100 text-slate-700 text-xs uppercase font-semibold">
-              <tr>
-                <th className="p-4">Barcode</th>
-                <th className="p-4">Book Title</th>
-                <th className="p-4">Borrower Name</th>
-                <th className="p-4">Reg No</th>
-                <th className="p-4">Borrow Date</th>
-                <th className="p-4">Due Date</th>
-                <th className="p-4">Status</th>
-                <th className="p-4 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
-              {loans.map((loan) => (
-                <tr key={loan.id} className="hover:bg-slate-50">
-                  <td className="p-4 font-mono font-bold text-slate-700">{loan.barcode}</td>
-                  <td className="p-4 font-semibold text-slate-900">{loan.bookTitle}</td>
-                  <td className="p-4 text-slate-800">{loan.borrowerName}</td>
-                  <td className="p-4 font-mono text-blue-700">{loan.borrowerRegNo}</td>
-                  <td className="p-4 text-slate-500">{loan.borrowDate}</td>
-                  <td className="p-4 font-semibold text-slate-800">{loan.dueDate}</td>
-                  <td className="p-4">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        loan.status === "BORROWED"
-                          ? "bg-blue-100 text-blue-800"
-                          : loan.status === "OVERDUE"
-                          ? "bg-red-100 text-red-800"
-                          : "bg-emerald-100 text-emerald-800"
-                      }`}
-                    >
-                      {loan.status}
-                    </span>
-                  </td>
-                  <td className="p-4 text-right">
-                    {loan.status === "BORROWED" && (
-                      <button
-                        type="button"
-                        onClick={() => handleReturnBook(loan.id)}
-                        className="px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded"
-                      >
-                        Return Copy
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {loans.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-500">
+              No active or historical library book loans recorded yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-100 text-slate-700 text-xs uppercase font-semibold">
+                  <tr>
+                    <th className="p-4">Barcode</th>
+                    <th className="p-4">Book Title</th>
+                    <th className="p-4">Borrower Name</th>
+                    <th className="p-4">Reg No</th>
+                    <th className="p-4">Borrow Date</th>
+                    <th className="p-4">Due Date</th>
+                    <th className="p-4">Status</th>
+                    <th className="p-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {loans.map((loan) => (
+                    <tr key={loan.id} className="hover:bg-slate-50">
+                      <td className="p-4 font-mono font-bold text-slate-700">{loan.barcode}</td>
+                      <td className="p-4 font-semibold text-slate-900">{loan.bookTitle}</td>
+                      <td className="p-4 text-slate-800">{loan.borrowerName}</td>
+                      <td className="p-4 font-mono text-blue-700">{loan.borrowerRegNo}</td>
+                      <td className="p-4 text-slate-500">{loan.borrowDate}</td>
+                      <td className="p-4 font-semibold text-slate-800">{loan.dueDate}</td>
+                      <td className="p-4">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            loan.status === "BORROWED"
+                              ? "bg-blue-100 text-blue-800"
+                              : loan.status === "OVERDUE"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {loan.status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-right">
+                        {loan.status === "BORROWED" && (
+                          <button
+                            type="button"
+                            onClick={() => handleReturnBook(loan.id)}
+                            className="px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded"
+                          >
+                            Return Copy
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
       {/* DIGITAL LIBRARY TAB */}
       {activeTab === "digital" && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {resources.map((res) => (
-              <div
-                key={res.id}
-                className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800">
-                      {res.type}
-                    </span>
-                    <span className="text-xs font-mono text-slate-400">{res.fileSize}</span>
+          {resources.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+              No curated digital e-books published yet. Upload licensed reading resources below.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {resources.map((res) => (
+                <div
+                  key={res.id}
+                  className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800">
+                        {res.type}
+                      </span>
+                      <span className="text-xs font-mono text-slate-400">{res.fileSize}</span>
+                    </div>
+                    <h4 className="font-bold text-slate-900 text-sm mb-1">{res.title}</h4>
+                    <p className="text-xs text-slate-500 mb-2">
+                      By {res.author} ({res.publishYear})
+                    </p>
+                    <p className="text-xs text-slate-600 line-clamp-2">{res.description}</p>
                   </div>
-                  <h4 className="font-bold text-slate-900 text-sm mb-1">{res.title}</h4>
-                  <p className="text-xs text-slate-500 mb-2">By {res.author} ({res.publishYear})</p>
-                  <p className="text-xs text-slate-600 line-clamp-2">{res.description}</p>
-                </div>
 
-                <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-500">{res.downloadsCount} reads</span>
-                  <button
-                    type="button"
-                    onClick={() => setReadingResource(res)}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
-                  >
-                    <Eye size={14} /> Open Reader
-                  </button>
+                  <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-between">
+                    <span className="text-[11px] text-slate-500">{res.downloadsCount} reads</span>
+                    <button
+                      type="button"
+                      onClick={() => setReadingResource(res)}
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <Eye size={14} /> Open Reader
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           <ModuleDocumentRepository
             moduleKey="LIBRARY"
@@ -446,7 +445,12 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 <Barcode size={20} className="text-blue-600" />
                 Issue Book at Circulation Desk
               </h3>
-              <button type="button" aria-label="Close modal" onClick={() => setShowIssueModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowIssueModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
                 ✕
               </button>
             </div>
@@ -456,15 +460,23 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
                 <span>{issueSuccess}</span>
               </div>
+            ) : books.length === 0 ? (
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-slate-600 text-xs">
+                Catalogue physical books first before issuing loans at the circulation desk.
+              </div>
             ) : (
               <form onSubmit={handleIssueBook} className="space-y-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Select Book Copy Barcode</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    Select Book Copy Barcode
+                  </label>
                   <select
                     value={issueBarcode}
                     onChange={(e) => setIssueBarcode(e.target.value)}
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-lg"
+                    required
                   >
+                    <option value="">-- Select book barcode --</option>
                     {books.map((b) => (
                       <option key={b.barcode} value={b.barcode}>
                         {b.barcode} — {b.title} ({b.availableCopies} avail)
@@ -474,23 +486,28 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Student Registration Number</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    Student Registration Number
+                  </label>
                   <input
                     type="text"
                     value={issueStudentReg}
                     onChange={(e) => setIssueStudentReg(e.target.value.toUpperCase())}
-                    placeholder="e.g. HCA/STU/2026/001"
+                    placeholder="HCA/STU/2026/..."
                     className="w-full text-xs font-mono font-bold p-2.5 border border-slate-300 rounded-lg"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Student Full Name</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    Student Full Name
+                  </label>
                   <input
                     type="text"
                     value={issueStudentName}
                     onChange={(e) => setIssueStudentName(e.target.value)}
+                    placeholder="Borrower full legal name"
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-lg"
                     required
                   />
@@ -527,7 +544,12 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
                 <h3 className="text-base font-bold text-slate-900">{readingResource.title}</h3>
                 <p className="text-xs text-slate-500">Author: {readingResource.author}</p>
               </div>
-              <button type="button" aria-label="Close reader" onClick={() => setReadingResource(null)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                aria-label="Close reader"
+                onClick={() => setReadingResource(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
                 ✕
               </button>
             </div>
@@ -535,13 +557,8 @@ export default function LibraryPortal({ onSwitchPortal }: LibraryPortalProps) {
             <div className="flex-1 overflow-y-auto p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3 text-xs text-slate-700 leading-relaxed font-serif">
               <p className="font-bold text-slate-900 text-sm">Abstract &amp; Executive Summary</p>
               <p>{readingResource.description}</p>
-              <p>
-                In compliance with the Kenya Data Protection Act (2019) and Commission for University Education standards,
-                HI-TECH College maintains high-fidelity cryptographic access controls for digital library repositories.
-                This authenticated viewer records reading telemetry and safeguards licensed scholarly works.
-              </p>
               <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-900 font-sans text-xs">
-                <strong>Certified Digital Library Access</strong> · Viewing under authorized student ID token. Watermark applied.
+                <strong>Certified Digital Library Access</strong> · Viewing under authorized portal session.
               </div>
             </div>
 

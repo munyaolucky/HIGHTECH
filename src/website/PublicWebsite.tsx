@@ -17,6 +17,8 @@ import PublicGovernancePages from "./pages/PublicGovernancePages";
 import CollegeChatbot from "./components/CollegeChatbot";
 import CookieConsentBanner from "./components/CookieConsentBanner";
 import PublicVerifyEnquireModals from "./components/PublicVerifyEnquireModals";
+import PublicSearchModal from "./components/PublicSearchModal";
+import { usePageSeo } from "./lib/usePageSeo";
 import { StaffDirectoryPage } from "../modules/website/staff/StaffDirectoryPage";
 import { StaffProfilePage } from "../modules/website/staff/StaffProfilePage";
 import { DepartmentsPage } from "../modules/website/departments/DepartmentsPage";
@@ -70,6 +72,13 @@ export default function PublicWebsite({
   const [cookieSettingsOpen, setCookieSettingsOpen] = useState(false);
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [enquireModalOpen, setEnquireModalOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  usePageSeo(
+    currentPage,
+    currentPage === "course-details" ? selectedCourse?.title : undefined,
+    selectedSlug
+  );
 
   React.useEffect(() => {
     setCurrentPage(initialPage);
@@ -153,6 +162,7 @@ export default function PublicWebsite({
         currentPage={currentPage}
         onNavigate={(page, options) => handleNavigate(page, options)}
         onOpenPortalModal={() => setIsPortalModalOpen(true)}
+        onOpenSearch={() => setSearchOpen(true)}
         onSwitchToERP={onSwitchToERP}
       />
 
@@ -160,7 +170,7 @@ export default function PublicWebsite({
       <main className="flex-1">
         {currentPage === "home" && (
           <Home
-            onNavigate={(page) => handleNavigate(page)}
+            onNavigate={(page, slug) => handleNavigate(page, slug)}
             onSelectCourse={handleSelectCourse}
             onOpenPortalModal={() => setIsPortalModalOpen(true)}
           />
@@ -395,6 +405,15 @@ export default function PublicWebsite({
         onCloseVerify={() => setVerifyModalOpen(false)}
         enquireModalOpen={enquireModalOpen}
         onCloseEnquire={() => setEnquireModalOpen(false)}
+      />
+
+      {/* Global Public Search Overlay */}
+      <PublicSearchModal
+        isOpen={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        courses={COURSES_CATALOGUE}
+        onSelectCourse={handleSelectCourse}
+        onNavigate={(page, slug) => handleNavigate(page, slug)}
       />
     </div>
   );

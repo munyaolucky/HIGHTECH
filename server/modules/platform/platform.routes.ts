@@ -1283,6 +1283,73 @@ router.get('/verify/:code', async (req: Request, res: Response) => {
       return;
     }
 
+    // 4. Check Transcript Requests & Issued Transcripts
+    const matchedTranscript = (docStore.sisTranscriptRequests ?? []).find(
+      (t) =>
+        t.id.toLowerCase() === rawCode.toLowerCase() ||
+        (t.verificationCode && t.verificationCode.toLowerCase() === rawCode.toLowerCase())
+    );
+    if (matchedTranscript && (matchedTranscript.status === 'APPROVED' || matchedTranscript.status === 'ISSUED')) {
+      res.json({
+        success: true,
+        data: {
+          verified: true,
+          sourceType: 'ACADEMIC_TRANSCRIPT',
+          code: matchedTranscript.verificationCode || matchedTranscript.id,
+          title: `Academic Transcript (${matchedTranscript.purpose})`,
+          reference: matchedTranscript.studentRegNo,
+          status: matchedTranscript.status,
+          issuedAt: matchedTranscript.reviewedAt || matchedTranscript.createdAt,
+          holderMasked: maskHolderName(matchedTranscript.studentName),
+        },
+      });
+      return;
+    }
+
+    // 5. Check Certification Serial & Verification Codes
+    const matchedCert = (docStore.certificationState?.certificates ?? []).find(
+      (c) =>
+        c.serialNumber.toLowerCase() === rawCode.toLowerCase() ||
+        c.verificationCode.toLowerCase() === rawCode.toLowerCase()
+    );
+    if (matchedCert) {
+      res.json({
+        success: true,
+        data: {
+          verified: true,
+          sourceType: 'DIGITAL_CERTIFICATE',
+          code: matchedCert.serialNumber,
+          title: matchedCert.qualificationTitle || matchedCert.programmeName,
+          reference: matchedCert.studentRegNo,
+          status: matchedCert.status,
+          issuedAt: matchedCert.issuedAt,
+          holderMasked: maskHolderName(matchedCert.studentName),
+        },
+      });
+      return;
+    }
+
+    // 6. Check Central Registration Issuance Register
+    const matchedIssuance = (docStore.registrationIssuances ?? []).find(
+      (r) => r.registrationNumber.toLowerCase() === rawCode.toLowerCase()
+    );
+    if (matchedIssuance) {
+      res.json({
+        success: true,
+        data: {
+          verified: true,
+          sourceType: `REGISTRY_${matchedIssuance.recordType}`,
+          code: matchedIssuance.registrationNumber,
+          title: matchedIssuance.programmeOrRole || `${matchedIssuance.recordType} Record`,
+          reference: matchedIssuance.department || matchedIssuance.campus || 'HI-TECH College',
+          status: matchedIssuance.status,
+          issuedAt: matchedIssuance.issuedAt,
+          holderMasked: maskHolderName(matchedIssuance.recipientName),
+        },
+      });
+      return;
+    }
+
     res.status(404).json({
       success: false,
       error: `No verified institutional credential, digital signature, or active record matched "${rawCode}".`,

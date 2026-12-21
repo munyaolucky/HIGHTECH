@@ -13,9 +13,11 @@ import {
   X,
 } from 'lucide-react';
 import type { StudentPortalSection } from '../../../services/studentPortalService';
+import { downloadPdfBlob, parseContentDispositionFilename } from '../../../lib/download';
 import { downloadFeeStatementPdf } from '../fees/feeDocumentsPdf';
 import { studentFeesApi } from '../fees/feesApi';
 import { downloadOfficialRegistrationPdf } from '../services/registrationPdf';
+import { buildAcademicTranscriptFilename } from '../services/transcriptPdf';
 import {
   getMyRegisteredUnits,
   type StudentAcademicUnitsResponse,
@@ -64,9 +66,42 @@ export default function StudentQuickActionToolbar({
   onNotify,
 }: StudentQuickActionToolbarProps) {
   const [downloadingStatement, setDownloadingStatement] = useState(false);
+  const [downloadingTranscript, setDownloadingTranscript] = useState(false);
   const [verifyingRegistration, setVerifyingRegistration] = useState(false);
   const [verification, setVerification] =
     useState<RegistrationVerificationSnapshot | null>(null);
+
+  const handleDownloadTranscriptPdf = async () => {
+    if (downloadingTranscript) return;
+    setDownloadingTranscript(true);
+    try {
+      const res = await fetch('/api/student/academic/transcript/pdf', {
+        method: 'GET',
+        credentials: 'include',
+        headers: { Accept: 'application/pdf' },
+      });
+      if (!res.ok || !(res.headers.get('content-type') || '').includes('application/pdf')) {
+        const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(errJson?.error || 'Unable to export your academic transcript PDF.');
+      }
+      const blob = await res.blob();
+      const filename = parseContentDispositionFilename(
+        res.headers.get('content-disposition'),
+        buildAcademicTranscriptFilename(registrationNumber)
+      );
+      downloadPdfBlob(filename, blob);
+      onNotify('ok', `Academic transcript PDF downloaded (${filename}).`);
+    } catch (err) {
+      onNotify(
+        'err',
+        err instanceof Error
+          ? err.message
+          : 'Unable to download your academic transcript PDF.'
+      );
+    } finally {
+      setDownloadingTranscript(false);
+    }
+  };
 
   const handleDownloadFeeStatement = async () => {
     if (downloadingStatement) return;
@@ -238,6 +273,20 @@ export default function StudentQuickActionToolbar({
               <Download size={14} aria-hidden="true" />
             )}
             <span>{downloadingStatement ? 'Preparing Statement...' : 'Download Fee Statement'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleDownloadTranscriptPdf()}
+            disabled={downloadingTranscript}
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#102D50] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-[#1769AA]/60 text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors duration-150 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/40"
+          >
+            {downloadingTranscript ? (
+              <Loader2 size={14} className="animate-spin text-[#1769AA]" aria-hidden="true" />
+            ) : (
+              <FileText size={14} className="text-[#1769AA] dark:text-blue-400" aria-hidden="true" />
+            )}
+            <span>{downloadingTranscript ? 'Exporting PDF...' : 'Transcript PDF'}</span>
           </button>
 
           <button

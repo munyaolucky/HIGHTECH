@@ -41,21 +41,21 @@ export default function InvigilatorPortalWorkspace({ onBack }: InvigilatorPortal
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [dashboard, setDashboard] = useState<any>(null);
-  const [selectedSessionId, setSelectedSessionId] = useState<string>('isess-001');
+  const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [monitorData, setMonitorData] = useState<any>(null);
   const [terminateForm, setTerminateForm] = useState({
-    studentRegNo: 'HCA/STU/2026/025',
+    studentRegNo: '',
     reason: '',
   });
 
   const [checkInForm, setCheckInForm] = useState({
-    studentRegNo: 'HCA/STU/2026/025',
-    workstation: 'PC-03',
+    studentRegNo: '',
+    workstation: '',
     attendanceStatus: 'PRESENT' as 'PRESENT' | 'LATE' | 'ABSENT',
   });
   const [closureForm, setClosureForm] = useState({
     finalOutcome: 'CONCLUDED_NORMALLY',
-    notes: 'All candidates verified, temporary disconnections recovered cleanly without answer loss.',
+    notes: '',
   });
 
   const loadMonitor = useCallback(async (sessionId: string) => {

@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "HI-TECH Student",
+    "slug": "hitech-student",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "ke.ac.hitech.student" },
+    "android": { "package": "ke.ac.hitech.student" },
+    "extra": { "apiBaseUrl": "https://portal.hitech.ac.ke" }
+  }
+}

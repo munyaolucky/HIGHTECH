@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ArrowLeft, Plus, Trash2, Send, CheckCircle2, AlertCircle } from "lucide-react";
-import { lecturerApi } from "../services/lecturerApi";
+import { lecturerApi, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 interface QuestionEditorProps {
   onBack: () => void;
@@ -8,10 +8,11 @@ interface QuestionEditorProps {
 }
 
 export default function QuestionEditor({ onBack, onQuestionSaved }: QuestionEditorProps) {
+  useLecturerWorkspaceSync();
   const assignments = lecturerApi.getAssignments();
 
   const [assignmentId, setAssignmentId] = useState(assignments[0]?.id || "");
-  const [unitCode, setUnitCode] = useState(assignments[0]?.unitId || "CSC 301");
+  const [unitCode, setUnitCode] = useState(assignments[0]?.unitId || "");
   const [type, setType] = useState("MCQ_SINGLE");
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -96,9 +97,10 @@ export default function QuestionEditor({ onBack, onQuestionSaved }: QuestionEdit
         answerConfig = { acceptedAnswers: [expectedAnswer] };
       }
 
+      const selected = assignments.find((a) => a.id === assignmentId) || assignments[0];
       lecturerApi.createQuestion({
-        assignmentId,
-        unitCode,
+        assignmentId: assignmentId || selected?.id || "",
+        unitCode: unitCode || selected?.unitId || "GENERAL",
         title: title.trim(),
         prompt: prompt.trim(),
         instructions: instructions.trim(),
@@ -302,6 +304,7 @@ export default function QuestionEditor({ onBack, onQuestionSaved }: QuestionEdit
                 if (sel) setUnitCode(sel.unitId);
               }}
             >
+              {assignments.length === 0 && <option value="">General / Unassigned Unit</option>}
               {assignments.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.unitId}: {a.unitName}

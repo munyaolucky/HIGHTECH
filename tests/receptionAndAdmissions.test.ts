@@ -61,6 +61,7 @@ const {
 } = await import('../server/modules/admissions/admissions.routes.ts');
 const { default: receptionRoutes } = await import('../server/modules/reception/reception.routes.ts');
 const { default: AdmissionsPortal } = await import('../src/modules/admissions/AdmissionsPortal.tsx');
+const { AuthContext } = await import('../src/auth/AuthProvider.tsx');
 const { default: ReceptionOfficePortal } = await import(
   '../src/modules/reception/ReceptionOfficePortal.tsx'
 );
@@ -296,7 +297,13 @@ test('Admissions draft save/resume, public tracker, offer verifier, non-blocking
 });
 
 test('AdmissionsPortal and AdmissionOfferLetterModal render clean enterprise markup without anti-patterns', () => {
-  const portalHtml = renderToStaticMarkup(React.createElement(AdmissionsPortal));
+  const portalHtml = renderToStaticMarkup(
+    React.createElement(
+      AuthContext.Provider,
+      { value: { user: null } as unknown as NonNullable<React.ContextType<typeof AuthContext>> },
+      React.createElement(AdmissionsPortal)
+    )
+  );
   assertCleanMarkup('AdmissionsPortal', portalHtml);
   assert.ok(portalHtml.includes('Admissions'));
 

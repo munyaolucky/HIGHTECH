@@ -23,7 +23,8 @@ import {
   Moon,
   ArrowRight,
   Bell,
-  MessageCircle,
+MessageCircle,
+  MessageSquare,
 } from "lucide-react";
 import { PortalRole } from "../../types";
 import { usePortalShellContext } from "../../context/PortalShellContext";
@@ -65,9 +66,11 @@ import SchemeCoveragePage from "./components/SchemeCoveragePage";
 import TeachingReportsPage from "./components/TeachingReportsPage";
 import { teachingModuleApi } from "../../services/teachingModuleApi";
 import ExaminationStudioWorkspace from "../examination/components/ExaminationStudioWorkspace";
+import LearningCommunicationHub from "../learning-communication/LearningCommunicationHub";
 
 export type LecturerTab =
   | "dashboard"
+  | "learning_communication"
   | "profile"
   | "courses"
   | "classes"
@@ -102,6 +105,7 @@ interface LecturerPortalProps {
 
 const LECTURER_SEARCH_ITEMS: { id: LecturerTab; label: string; group: string }[] = [
   { id: "dashboard", label: "My Teaching & Documents", group: "Overview" },
+  { id: "learning_communication", label: "Learning & Communication", group: "Overview" },
   { id: "record_lesson", label: "Record Today's Lesson & History", group: "Teaching Operations" },
   { id: "teaching_documents", label: "Upload Teaching Documents (17 Categories)", group: "Teaching Operations" },
   { id: "absence_review", label: "Student Absence Reasons & Explanations", group: "Classroom & Academic" },
@@ -262,6 +266,15 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           >
             <LayoutDashboard size={16} />
             <span>Dashboard</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("learning_communication")}
+            aria-current={activeTab === "learning_communication" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "learning_communication" ? "active" : ""}`}
+          >
+            <MessageSquare size={16} />
+            <span>Learning &amp; Communication</span>
           </button>
           <button
             type="button"
@@ -739,6 +752,10 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
         <div className="lecturer-content">
           {activeTab === "dashboard" && (
             <LecturerDashboard onNavigate={handleNavigate} />
+          )}
+
+          {activeTab === "learning_communication" && (
+            <LearningCommunicationHub initialTab="learning" />
           )}
 
           {activeTab === "profile" && <LecturerProfile />}

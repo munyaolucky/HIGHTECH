@@ -8,6 +8,12 @@ import type {
   PublicStaffSummary,
   WebsiteStaffCategory,
 } from './website-types';
+import type {
+  HomepageCmsConfig,
+  HomepageSeasonalBanner,
+  HomepageTestimonial,
+  PublicHomepagePayload,
+} from '../../../shared/homepageCms';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -193,5 +199,116 @@ export const websiteApi = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  },
+
+  // Public & CMS Homepage endpoints
+  getPublicHomepage() {
+    return requestJson<PublicHomepagePayload>('/api/public/homepage');
+  },
+
+  getCmsHomepage() {
+    return requestJson<HomepageCmsConfig>('/api/website/homepage');
+  },
+
+  saveCmsHomepage(payload: Partial<HomepageCmsConfig>) {
+    return requestJson<HomepageCmsConfig>('/api/website/homepage', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateHomepageCmsSettings(payload: Partial<HomepageCmsConfig>) {
+    return requestJson<HomepageCmsConfig>('/api/website/homepage', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  saveHomepageBanner(payload: Partial<HomepageSeasonalBanner>) {
+    return requestJson<HomepageSeasonalBanner>('/api/website/homepage/banners', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  transitionHomepageBanner(
+    id: string,
+    action: 'submit' | 'approve' | 'publish' | 'archive'
+  ) {
+    return requestJson<HomepageSeasonalBanner>(
+      `/api/website/homepage/banners/${encodeURIComponent(id)}/${action}`,
+      { method: 'POST' }
+    );
+  },
+
+  createTestimonial(payload: {
+    name: string;
+    roleOrProgramme: string;
+    cohort: string;
+    quote: string;
+    approved: boolean;
+  }) {
+    return requestJson<HomepageTestimonial>('/api/website/homepage/testimonials', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateTestimonial(id: string, payload: Partial<HomepageTestimonial>) {
+    return requestJson<HomepageTestimonial>(
+      `/api/website/homepage/testimonials/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  deleteTestimonial(id: string) {
+    return requestJson<{ deleted: boolean }>(
+      `/api/website/homepage/testimonials/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  // Newsletter subscriber management endpoints
+  listNewsletterSubscribers(q?: string) {
+    const qs = new URLSearchParams();
+    if (q) qs.set('q', q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return requestJson<{
+      items: {
+        id: string;
+        email: string;
+        source: string;
+        status: 'ACTIVE';
+        subscribedAt: string;
+      }[];
+      total: number;
+    }>(`/api/website/newsletter${suffix}`);
+  },
+
+  async exportNewsletterCsv(): Promise<void> {
+    const res = await fetch('/api/website/newsletter/export/csv', { credentials: 'include' });
+    if (!res.ok) {
+      const json = await res.json().catch(() => null);
+      throw new Error(json?.error || 'Unable to export newsletter subscribers CSV.');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'hitech-newsletter-subscribers.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
+  deleteNewsletterSubscriber(id: string) {
+    return requestJson<{ deleted: boolean }>(
+      `/api/website/newsletter/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    );
   },
 };

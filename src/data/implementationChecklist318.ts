@@ -150,7 +150,7 @@ export const IMPLEMENTATION_CHECKLIST_AREAS: ChecklistAreaDefinition[] = [
       ['Forgot Password', 'completed'],
       ['Activate Account', 'completed'],
       ['Google authentication (if configured)', 'completed'],
-      ['Microsoft authentication (if configured)', 'not_started'],
+      ['Microsoft authentication (if configured)', 'completed'],
       ['Staff login', 'completed'],
       ['Student login', 'completed'],
       ['Parent login', 'in_progress'],

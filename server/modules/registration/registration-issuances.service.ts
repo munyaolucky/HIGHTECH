@@ -333,9 +333,22 @@ export const registrationIssuancesService = {
     year: number,
     institutionCode: string
   ) {
-    requireSuperAdmin(actor);
+    const fullAdmin = canManageFullLedger(actor);
+    const studentView = canViewStudentLedger(actor);
+    const certIssue = canIssueCertificate(actor);
+    if (!fullAdmin && !studentView && !certIssue) {
+      throw new RegistrationHttpError(
+        403,
+        'Access denied to the central issuance register sequence summary.'
+      );
+    }
+    const allowedTypes = Array.from(VALID_RECORD_TYPES).filter((type) => {
+      if (fullAdmin) return true;
+      if (studentView && (type === 'STU' || type === 'CERT' || type === 'EXAM')) return true;
+      return certIssue && type === 'CERT';
+    });
     const records = await hydrateIssuancesFromAccounts();
-    return Array.from(VALID_RECORD_TYPES, (type) => {
+    return allowedTypes.map((type) => {
       const currentSequence = records
         .filter(
           (record) =>
@@ -446,14 +459,17 @@ export const registrationIssuancesService = {
 
   async verify(actor: AuthenticatedSessionUser, registrationNumber: string) {
     const parsed = parseRegistrationNumber(registrationNumber);
-    const record = (await this.list(actor)).find(
-      (item) => item.registrationNumber.toUpperCase() === registrationNumber.trim().toUpperCase()
+    const records = await hydrateIssuancesFromAccounts();
+    const record = records.find(
+      (item) =>
+        item.registrationNumber.toUpperCase() === registrationNumber.trim().toUpperCase() &&
+        recordVisibleToActor(actor, item)
     );
     return {
       isValid: Boolean(parsed),
       foundInLedger: Boolean(record),
       parsed,
-      record: record ?? null,
+      record: record ? redactIdentifier(actor, record) : null,
       error: parsed ? undefined : 'Registration number does not match the official format.',
     };
   },

@@ -96,7 +96,7 @@ export const loginEvents = pgTable('login_events', {
   id: serial('id').primaryKey(),
   userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
   identifier: text('identifier').notNull(),
-  authMethod: text('auth_method').notNull().default('PASSWORD'), // PASSWORD | GOOGLE | MFA_TOTP | MFA_BACKUP
+  authMethod: text('auth_method').notNull().default('PASSWORD'), // PASSWORD | GOOGLE | MICROSOFT | MFA_TOTP | MFA_BACKUP
   outcome: text('outcome').notNull(), // SUCCESS | MFA_CHALLENGE | FAILED | BLOCKED
   failureReason: text('failure_reason'),
   ipAddress: text('ip_address').notNull().default('127.0.0.1'),
@@ -3231,5 +3231,541 @@ export const securityConfigurations = pgTable('security_configurations', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+// 24. INTEGRATED LEARNING, DISCUSSION, EXAMINATION, CHAT & ALERTS SYSTEM
+// ============================================================================
+
+export const learningCourses = pgTable(
+  'learning_courses',
+  {
+    id: text('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    departmentId: text('department_id'),
+    campusId: text('campus_id'),
+    programmeName: text('programme_name').notNull().default(''),
+    lecturerUserId: text('lecturer_user_id').notNull(),
+    lecturerName: text('lecturer_name').notNull(),
+    deliveryMode: text('delivery_mode').notNull().default('HYBRID'), // ONLINE | PHYSICAL | HYBRID
+    academicTerm: text('academic_term').notNull().default('2026/2027 Trimester 1'),
+    status: text('status').notNull().default('ACTIVE'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('lc_courses_dept_idx').on(table.departmentId),
+    index('lc_courses_lecturer_idx').on(table.lecturerUserId),
+  ]
+);
+
+export const learningCourseLessons = pgTable(
+  'learning_course_lessons',
+  {
+    id: text('id').primaryKey(),
+    courseId: text('course_id')
+      .notNull()
+      .references(() => learningCourses.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    deliveryMode: text('delivery_mode').notNull().default('HYBRID'),
+    lessonDate: text('lesson_date').notNull().default(''),
+    durationMinutes: integer('duration_minutes').notNull().default(60),
+    meetingUrl: text('meeting_url'),
+    recordedVideoUrl: text('recorded_video_url'),
+    roomName: text('room_name'),
+    topicCovered: text('topic_covered').notNull().default(''),
+    sortOrder: integer('sort_order').notNull().default(1),
+    isPublished: boolean('is_published').notNull().default(false),
+    createdByUserId: text('created_by_user_id').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_course_lessons_course_idx').on(table.courseId)]
+);
+
+export const learningMaterials = pgTable(
+  'learning_materials',
+  {
+    id: text('id').primaryKey(),
+    courseId: text('course_id')
+      .notNull()
+      .references(() => learningCourses.id, { onDelete: 'cascade' }),
+    lessonId: text('lesson_id').references(() => learningCourseLessons.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    materialType: text('material_type').notNull().default('PDF'), // PDF | DOCX | VIDEO | SLIDES | LINK | NOTE
+    fileUrl: text('file_url').notNull(),
+    fileSizeBytes: integer('file_size_bytes'),
+    downloadCount: integer('download_count').notNull().default(0),
+    uploadedByUserId: text('uploaded_by_user_id').notNull(),
+    uploadedByName: text('uploaded_by_name').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_materials_course_idx').on(table.courseId)]
+);
+
+export const virtualClassSessions = pgTable(
+  'virtual_class_sessions',
+  {
+    id: text('id').primaryKey(),
+    courseId: text('course_id')
+      .notNull()
+      .references(() => learningCourses.id, { onDelete: 'cascade' }),
+    lessonId: text('lesson_id').references(() => learningCourseLessons.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    hostUserId: text('host_user_id').notNull(),
+    hostName: text('host_name').notNull(),
+    meetingProvider: text('meeting_provider').notNull().default('INTERNAL'),
+    meetingUrl: text('meeting_url').notNull(),
+    recordedUrl: text('recorded_url'),
+    whiteboardUrl: text('whiteboard_url'),
+    screenShareEnabled: boolean('screen_share_enabled').notNull().default(true),
+    startsAt: timestamp('starts_at').notNull(),
+    endsAt: timestamp('ends_at').notNull(),
+    status: text('status').notNull().default('SCHEDULED'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_virtual_sessions_course_idx').on(table.courseId)]
+);
+
+export const virtualClassParticipants = pgTable(
+  'virtual_class_participants',
+  {
+    id: text('id').primaryKey(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => virtualClassSessions.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    userName: text('user_name').notNull(),
+    userRole: text('user_role').notNull(),
+    joinedAt: timestamp('joined_at').defaultNow().notNull(),
+    leftAt: timestamp('left_at'),
+    durationMinutes: integer('duration_minutes').notNull().default(0),
+    participated: boolean('participated').notNull().default(true),
+  },
+  (table) => [index('lc_virtual_participants_session_idx').on(table.sessionId)]
+);
+
+export const physicalClassrooms = pgTable('physical_classrooms', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  campusId: text('campus_id').notNull().default('cmp-nairobi'),
+  roomType: text('room_type').notNull().default('LECTURE_HALL'),
+  capacity: integer('capacity').notNull().default(40),
+  equipmentSummary: text('equipment_summary').notNull().default(''),
+  status: text('status').notNull().default('AVAILABLE'),
+});
+
+export const physicalClassSessions = pgTable(
+  'physical_class_sessions',
+  {
+    id: text('id').primaryKey(),
+    courseId: text('course_id')
+      .notNull()
+      .references(() => learningCourses.id, { onDelete: 'cascade' }),
+    classroomId: text('classroom_id')
+      .notNull()
+      .references(() => physicalClassrooms.id),
+    lecturerUserId: text('lecturer_user_id').notNull(),
+    lecturerName: text('lecturer_name').notNull(),
+    title: text('title').notNull(),
+    sessionDate: text('session_date').notNull(),
+    startTime: text('start_time').notNull(),
+    endTime: text('end_time').notNull(),
+    topicCovered: text('topic_covered').notNull().default(''),
+    qrCheckinCode: text('qr_checkin_code').notNull(),
+    status: text('status').notNull().default('SCHEDULED'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('lc_physical_sessions_course_idx').on(table.courseId),
+    index('lc_physical_sessions_room_idx').on(table.classroomId),
+  ]
+);
+
+export const learningAttendance = pgTable(
+  'learning_attendance',
+  {
+    id: text('id').primaryKey(),
+    courseId: text('course_id')
+      .notNull()
+      .references(() => learningCourses.id, { onDelete: 'cascade' }),
+    lessonId: text('lesson_id'),
+    virtualSessionId: text('virtual_session_id'),
+    physicalSessionId: text('physical_session_id'),
+    studentUserId: text('student_user_id').notNull(),
+    studentName: text('student_name').notNull(),
+    studentRegNo: text('student_reg_no').notNull().default(''),
+    deliveryMode: text('delivery_mode').notNull().default('PHYSICAL'),
+    attendanceMethod: text('attendance_method').notNull().default('LECTURER_ROLL'),
+    status: text('status').notNull().default('PRESENT'),
+    durationMinutes: integer('duration_minutes').notNull().default(60),
+    markedByUserId: text('marked_by_user_id').notNull(),
+    markedAt: timestamp('marked_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('lc_attendance_course_idx').on(table.courseId),
+    index('lc_attendance_student_idx').on(table.studentUserId),
+  ]
+);
+
+export const academicDiscussions = pgTable(
+  'academic_discussions',
+  {
+    id: text('id').primaryKey(),
+    courseId: text('course_id').references(() => learningCourses.id, { onDelete: 'set null' }),
+    departmentId: text('department_id'),
+    authorUserId: text('author_user_id').notNull(),
+    authorName: text('author_name').notNull(),
+    authorRole: text('author_role').notNull(),
+    title: text('title').notNull(),
+    content: text('content').notNull(),
+    category: text('category').notNull().default('COURSE'),
+    isAnonymous: boolean('is_anonymous').notNull().default(false),
+    isPinned: boolean('is_pinned').notNull().default(false),
+    isClosed: boolean('is_closed').notNull().default(false),
+    isHidden: boolean('is_hidden').notNull().default(false),
+    isReported: boolean('is_reported').notNull().default(false),
+    reportCount: integer('report_count').notNull().default(0),
+    pollQuestion: text('poll_question'),
+    pollOptions: jsonb('poll_options').notNull().default([]),
+    attachments: jsonb('attachments').notNull().default([]),
+    participationMarks: integer('participation_marks').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('lc_discussions_course_idx').on(table.courseId),
+    index('lc_discussions_pinned_idx').on(table.isPinned),
+  ]
+);
+
+export const academicDiscussionReplies = pgTable(
+  'academic_discussion_replies',
+  {
+    id: text('id').primaryKey(),
+    discussionId: text('discussion_id')
+      .notNull()
+      .references(() => academicDiscussions.id, { onDelete: 'cascade' }),
+    parentReplyId: text('parent_reply_id'),
+    authorUserId: text('author_user_id').notNull(),
+    authorName: text('author_name').notNull(),
+    authorRole: text('author_role').notNull(),
+    content: text('content').notNull(),
+    isAnonymous: boolean('is_anonymous').notNull().default(false),
+    isVerifiedAnswer: boolean('is_verified_answer').notNull().default(false),
+    verifiedByUserId: text('verified_by_user_id'),
+    verifiedByName: text('verified_by_name'),
+    attachments: jsonb('attachments').notNull().default([]),
+    isHidden: boolean('is_hidden').notNull().default(false),
+    isReported: boolean('is_reported').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_replies_discussion_idx').on(table.discussionId)]
+);
+
+export const academicDiscussionReactions = pgTable(
+  'academic_discussion_reactions',
+  {
+    id: text('id').primaryKey(),
+    discussionId: text('discussion_id').references(() => academicDiscussions.id, { onDelete: 'cascade' }),
+    replyId: text('reply_id').references(() => academicDiscussionReplies.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    reactionType: text('reaction_type').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_discussion_reactions_disc_idx').on(table.discussionId)]
+);
+
+export const academicDiscussionPollVotes = pgTable(
+  'academic_discussion_poll_votes',
+  {
+    id: text('id').primaryKey(),
+    discussionId: text('discussion_id')
+      .notNull()
+      .references(() => academicDiscussions.id, { onDelete: 'cascade' }),
+    optionId: text('option_id').notNull(),
+    userId: text('user_id').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('lc_poll_vote_unique').on(table.discussionId, table.userId)]
+);
+
+export const learningAssessments = pgTable(
+  'learning_assessments',
+  {
+    id: text('id').primaryKey(),
+    courseId: text('course_id')
+      .notNull()
+      .references(() => learningCourses.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    assessmentType: text('assessment_type').notNull().default('CAT'),
+    deliveryMode: text('delivery_mode').notNull().default('ONLINE'),
+    durationMinutes: integer('duration_minutes').notNull().default(60),
+    totalMarks: integer('total_marks').notNull().default(30),
+    passMarks: integer('pass_marks').notNull().default(15),
+    randomizeQuestions: boolean('randomize_questions').notNull().default(true),
+    randomizeOptions: boolean('randomize_options').notNull().default(true),
+    startsAt: timestamp('starts_at').notNull(),
+    endsAt: timestamp('ends_at').notNull(),
+    venueName: text('venue_name'),
+    invigilatorNames: text('invigilator_names'),
+    status: text('status').notNull().default('DRAFT'),
+    requireHumanApproval: boolean('require_human_approval').notNull().default(true),
+    moderatedByUserId: text('moderated_by_user_id'),
+    moderatedByName: text('moderated_by_name'),
+    moderatedAt: timestamp('moderated_at'),
+    createdByUserId: text('created_by_user_id').notNull(),
+    createdByName: text('created_by_name').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_assessments_course_idx').on(table.courseId)]
+);
+
+export const learningAssessmentQuestions = pgTable(
+  'learning_assessment_questions',
+  {
+    id: text('id').primaryKey(),
+    assessmentId: text('assessment_id')
+      .notNull()
+      .references(() => learningAssessments.id, { onDelete: 'cascade' }),
+    questionType: text('question_type').notNull().default('MCQ'),
+    prompt: text('prompt').notNull(),
+    options: jsonb('options').notNull().default([]),
+    correctAnswer: text('correct_answer'),
+    mediaUrl: text('media_url'),
+    marks: integer('marks').notNull().default(1),
+    sortOrder: integer('sort_order').notNull().default(1),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_questions_assessment_idx').on(table.assessmentId)]
+);
+
+export const learningAssessmentAttempts = pgTable(
+  'learning_assessment_attempts',
+  {
+    id: text('id').primaryKey(),
+    assessmentId: text('assessment_id')
+      .notNull()
+      .references(() => learningAssessments.id, { onDelete: 'cascade' }),
+    studentUserId: text('student_user_id').notNull(),
+    studentName: text('student_name').notNull(),
+    studentRegNo: text('student_reg_no').notNull().default(''),
+    startedAt: timestamp('started_at').defaultNow().notNull(),
+    submittedAt: timestamp('submitted_at'),
+    autoSubmitted: boolean('auto_submitted').notNull().default(false),
+    lastHeartbeatAt: timestamp('last_heartbeat_at').defaultNow().notNull(),
+    recoveryCount: integer('recovery_count').notNull().default(0),
+    activityLogs: jsonb('activity_logs').notNull().default([]),
+    objectiveScore: integer('objective_score'),
+    manualScore: integer('manual_score'),
+    totalScore: integer('total_score'),
+    status: text('status').notNull().default('IN_PROGRESS'),
+    markedByUserId: text('marked_by_user_id'),
+    approvedByUserId: text('approved_by_user_id'),
+    appealStatus: text('appeal_status').notNull().default('NONE'),
+    appealReason: text('appeal_reason'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('lc_attempts_assessment_idx').on(table.assessmentId),
+    index('lc_attempts_student_idx').on(table.studentUserId),
+  ]
+);
+
+export const learningAssessmentAnswers = pgTable(
+  'learning_assessment_answers',
+  {
+    id: text('id').primaryKey(),
+    attemptId: text('attempt_id')
+      .notNull()
+      .references(() => learningAssessmentAttempts.id, { onDelete: 'cascade' }),
+    questionId: text('question_id')
+      .notNull()
+      .references(() => learningAssessmentQuestions.id, { onDelete: 'cascade' }),
+    responseText: text('response_text'),
+    selectedOption: text('selected_option'),
+    marksAwarded: integer('marks_awarded'),
+    lecturerFeedback: text('lecturer_feedback'),
+    aiSuggestedMarks: integer('ai_suggested_marks'),
+    aiDraftFeedback: text('ai_draft_feedback'),
+    humanReviewed: boolean('human_reviewed').notNull().default(false),
+  },
+  (table) => [index('lc_answers_attempt_idx').on(table.attemptId)]
+);
+
+export const physicalExamVenues = pgTable('physical_exam_venues', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  campusId: text('campus_id').notNull().default('cmp-nairobi'),
+  capacity: integer('capacity').notNull().default(60),
+  invigilatorUserId: text('invigilator_user_id'),
+  invigilatorName: text('invigilator_name'),
+  paperTrackingCode: text('paper_tracking_code'),
+  bookletCountIssued: integer('booklet_count_issued').notNull().default(0),
+  bookletCountReturned: integer('booklet_count_returned').notNull().default(0),
+});
+
+export const physicalExamSeating = pgTable(
+  'physical_exam_seating',
+  {
+    id: text('id').primaryKey(),
+    assessmentId: text('assessment_id')
+      .notNull()
+      .references(() => learningAssessments.id, { onDelete: 'cascade' }),
+    venueId: text('venue_id')
+      .notNull()
+      .references(() => physicalExamVenues.id, { onDelete: 'cascade' }),
+    studentUserId: text('student_user_id').notNull(),
+    studentName: text('student_name').notNull(),
+    studentRegNo: text('student_reg_no').notNull().default(''),
+    seatNumber: text('seat_number').notNull(),
+    attendanceStatus: text('attendance_status').notNull().default('REGISTERED'),
+    bookletSerial: text('booklet_serial'),
+    specialArrangementNote: text('special_arrangement_note'),
+    incidentNote: text('incident_note'),
+  },
+  (table) => [index('lc_seating_assessment_idx').on(table.assessmentId)]
+);
+
+export const lcChatConversations = pgTable(
+  'lc_chat_conversations',
+  {
+    id: text('id').primaryKey(),
+    type: text('type').notNull().default('DIRECT'),
+    title: text('title'),
+    courseId: text('course_id').references(() => learningCourses.id, { onDelete: 'set null' }),
+    departmentId: text('department_id'),
+    campusId: text('campus_id'),
+    retentionDays: integer('retention_days').notNull().default(365),
+    isArchived: boolean('is_archived').notNull().default(false),
+    createdByUserId: text('created_by_user_id').notNull(),
+    lastMessageAt: timestamp('last_message_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_chat_conversations_last_msg_idx').on(table.lastMessageAt)]
+);
+
+export const lcChatConversationMembers = pgTable(
+  'lc_chat_conversation_members',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => lcChatConversations.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    userName: text('user_name').notNull(),
+    userRole: text('user_role').notNull(),
+    memberRole: text('member_role').notNull().default('MEMBER'),
+    isMuted: boolean('is_muted').notNull().default(false),
+    isBlocked: boolean('is_blocked').notNull().default(false),
+    isArchived: boolean('is_archived').notNull().default(false),
+    lastReadAt: timestamp('last_read_at'),
+    joinedAt: timestamp('joined_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('lc_chat_member_unique').on(table.conversationId, table.userId),
+    index('lc_chat_member_user_idx').on(table.userId),
+  ]
+);
+
+export const lcChatMessages = pgTable(
+  'lc_chat_messages',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => lcChatConversations.id, { onDelete: 'cascade' }),
+    senderUserId: text('sender_user_id').notNull(),
+    senderName: text('sender_name').notNull(),
+    senderRole: text('sender_role').notNull(),
+    messageType: text('message_type').notNull().default('TEXT'),
+    content: text('content').notNull(),
+    attachments: jsonb('attachments').notNull().default([]),
+    replyToMessageId: text('reply_to_message_id'),
+    forwardedFromId: text('forwarded_from_id'),
+    isEdited: boolean('is_edited').notNull().default(false),
+    editedAt: timestamp('edited_at'),
+    isDeleted: boolean('is_deleted').notNull().default(false),
+    deletedAt: timestamp('deleted_at'),
+    isReported: boolean('is_reported').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_chat_messages_conv_idx').on(table.conversationId, table.createdAt)]
+);
+
+export const lcChatMessageReactions = pgTable(
+  'lc_chat_message_reactions',
+  {
+    id: text('id').primaryKey(),
+    messageId: text('message_id')
+      .notNull()
+      .references(() => lcChatMessages.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    reaction: text('reaction').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('lc_chat_reaction_unique').on(table.messageId, table.userId, table.reaction)]
+);
+
+export const institutionalAlerts = pgTable(
+  'institutional_alerts',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    severity: text('severity').notNull().default('NORMAL'), // NORMAL | MEDIUM | HIGH | CRITICAL
+    category: text('category').notNull().default('ACADEMIC'), // EMERGENCY | EXAM | FINANCE | SAFETY | SYSTEM | ACADEMIC
+    targetScope: text('target_scope').notNull().default('ALL'), // ALL | ROLE | COURSE | DEPARTMENT | USER
+    targetValue: text('target_value'),
+    campusId: text('campus_id'),
+    isEmergency: boolean('is_emergency').notNull().default(false),
+    requiresAcknowledgement: boolean('requires_acknowledgement').notNull().default(false),
+    status: text('status').notNull().default('DRAFT'), // DRAFT | PUBLISHED | EXPIRED | ARCHIVED
+    publishedAt: timestamp('published_at'),
+    expiresAt: timestamp('expires_at'),
+    createdByUserId: text('created_by_user_id').notNull(),
+    createdByName: text('created_by_name').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_alerts_status_severity_idx').on(table.status, table.severity)]
+);
+
+export const institutionalAlertAcknowledgements = pgTable(
+  'institutional_alert_acknowledgements',
+  {
+    id: text('id').primaryKey(),
+    alertId: text('alert_id')
+      .notNull()
+      .references(() => institutionalAlerts.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    userName: text('user_name').notNull(),
+    userRole: text('user_role').notNull(),
+    acknowledgedAt: timestamp('acknowledged_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('lc_alert_ack_unique').on(table.alertId, table.userId)]
+);
+
+export const learningCommunicationAuditLogs = pgTable(
+  'learning_communication_audit_logs',
+  {
+    id: text('id').primaryKey(),
+    actorUserId: text('actor_user_id').notNull(),
+    actorName: text('actor_name').notNull(),
+    actorRole: text('actor_role').notNull(),
+    module: text('module').notNull(), // DISCUSSION | LEARNING | EXAMINATION | CHAT | NOTIFICATION | ALERT
+    action: text('action').notNull(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    details: jsonb('details').notNull().default({}),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('lc_audit_module_idx').on(table.module, table.createdAt)]
+);
+
 
 

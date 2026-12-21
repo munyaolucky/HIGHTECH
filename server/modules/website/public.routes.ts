@@ -11,6 +11,7 @@ import {
 } from '../../../src/db/schema.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
 import { getDb, saveDb } from '../../data/store.ts';
+import { cleanOperationalSliceIfNoDemo } from '../../lib/productionDataPolicy.ts';
 import { createDefaultReceptionState } from '../reception/reception.state.ts';
 import type {
   ReceptionDepartment,
@@ -19,6 +20,7 @@ import type {
 import { createCampusServicesModuleSeed } from '../operations/operationalDomains.state.ts';
 import type { AdmissionsEnquiry } from '../../../src/types/campusServices.ts';
 import { websiteService } from './website.service.ts';
+import { getStoreLiveStats, homepageCmsService } from './homepageCms.service.ts';
 import { buildPublicCampuses, buildPublicProgrammes } from './publicCatalogue.ts';
 
 const router = Router();
@@ -254,7 +256,10 @@ router.post('/enquiries', (req, res) => {
     db.receptionState = createDefaultReceptionState();
   }
   if (!db.campusServicesState) {
-    db.campusServicesState = createCampusServicesModuleSeed();
+    db.campusServicesState = cleanOperationalSliceIfNoDemo(
+      'campusServicesState',
+      createCampusServicesModuleSeed()
+    );
   }
 
   const nowIso = new Date().toISOString();
@@ -477,6 +482,50 @@ router.post('/cookie-consent', (req, res) => {
       recordedAt: record.recordedAt,
     },
   });
+});
+
+router.get('/homepage', async (_req, res) => {
+  try {
+    let liveStats = getStoreLiveStats();
+    if (isPostgresConfigured()) {
+      try {
+        await ensurePostgresSeeded();
+      } catch {
+        // Proceed cleanly even if initial lazy seed skipped
+      }
+      try {
+        const [studentCountRows, progCountRows, campusCountRows, deptCountRows] = await Promise.all([
+          pgDb.select({ count: sql<number>`count(*)::int` }).from(pgStudentProfiles),
+          pgDb
+            .select({ count: sql<number>`count(*)::int` })
+            .from(pgProgrammes)
+            .where(eq(pgProgrammes.active, true)),
+          pgDb
+            .select({ count: sql<number>`count(*)::int` })
+            .from(pgCampuses)
+            .where(eq(pgCampuses.active, true)),
+          pgDb
+            .select({ count: sql<number>`count(*)::int` })
+            .from(pgDepartments)
+            .where(eq(pgDepartments.active, true)),
+        ]);
+        liveStats = {
+          studentsEnrolled: Number(studentCountRows[0]?.count ?? 0),
+          academicProgrammes: Number(progCountRows[0]?.count ?? 0),
+          activeCampuses: Number(campusCountRows[0]?.count ?? 0),
+          departmentsCount: Number(deptCountRows[0]?.count ?? 0),
+        };
+      } catch {
+        // Fall back to store counts if transient DB error occurs
+      }
+    }
+    res.json({ success: true, data: homepageCmsService.getPublicPayload(liveStats) });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to load public homepage settings.',
+    });
+  }
 });
 
 export default router;

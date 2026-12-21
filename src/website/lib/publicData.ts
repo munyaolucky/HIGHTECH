@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { COURSES_CATALOGUE } from '../../data/college';
 import type { CourseProgramme, NewsArticle } from '../../types';
 import { publicEventsApi } from '../events/eventsApi';
+import {
+  createDefaultHomepageCmsConfig,
+  type PublicHomepagePayload,
+} from '../../../shared/homepageCms';
 
 /**
  * Live data for the public website. Everything here comes from the portal's own
@@ -119,4 +123,45 @@ export function usePublicLeadership(limit = 8) {
     return () => { cancelled = true; };
   }, [limit]);
   return leaders;
+}
+
+export function usePublicHomepage() {
+  const defaults = createDefaultHomepageCmsConfig();
+  const [data, setData] = useState<PublicHomepagePayload>({
+    hero: defaults.hero,
+    activeIntakeBanner: null,
+    activeSeasonalBanners: [],
+    greeting: defaults.greeting,
+    eventHighlights: defaults.eventHighlights,
+    graduation: null,
+    approvedTestimonials: [],
+    stats: defaults.stats,
+    liveStats: {
+      studentsEnrolled: 0,
+      academicProgrammes: 0,
+      activeCampuses: 0,
+      departmentsCount: 0,
+    },
+    updatedAt: defaults.updatedAt,
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    getJson<PublicHomepagePayload>('/api/public/homepage')
+      .then((payload) => {
+        if (!cancelled && payload) setData(payload);
+      })
+      .catch(() => {
+        // Keep clean default hero configuration if endpoint is unavailable
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { homepage: data, loading };
 }

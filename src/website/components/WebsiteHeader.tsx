@@ -14,12 +14,14 @@ import {
   KeyRound,
   LogOut,
   UserCheck,
+  Search,
 } from "lucide-react";
 import { COLLEGE_INFO } from "../../data/college";
 import { AuthContext } from "../../auth/AuthProvider";
 import { getUserDashboardPath } from "../../auth/auth-utils";
 import { BrandingContext } from "../../modules/college-events/branding/BrandingProvider";
 import { SANTA_HAT_SRC } from "../../modules/college-events/branding/branding.constants";
+import { PWAInstallButton } from "../../components/PWAInstallButton";
 
 export interface WebsiteHeaderNavTarget {
   page: string;
@@ -52,6 +54,7 @@ interface WebsiteHeaderProps {
   currentPage: string;
   onNavigate: (page: string, options?: Omit<WebsiteHeaderNavTarget, "page" | "action">) => void;
   onOpenPortalModal: () => void;
+  onOpenSearch?: () => void;
   onSwitchToERP: (role: string) => void;
 }
 
@@ -275,6 +278,7 @@ export default function WebsiteHeader({
   currentPage,
   onNavigate,
   onOpenPortalModal,
+  onOpenSearch,
   onSwitchToERP,
 }: WebsiteHeaderProps) {
   const authCtx = useContext(AuthContext);
@@ -351,6 +355,7 @@ export default function WebsiteHeader({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
+            <PWAInstallButton compact />
             <button
               type="button"
               onClick={() => navigateTarget({ page: "verify" })}
@@ -516,7 +521,17 @@ export default function WebsiteHeader({
         </nav>
 
         {/* Primary CTA Button */}
-        <div className="hidden sm:flex items-center gap-3 shrink-0">
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label="Search programmes, events, departments, and staff"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#f5f7fb] dark:bg-slate-800 text-[#193968] dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            >
+              <Search size={17} />
+            </button>
+          )}
           <a
             href="/apply"
             onClick={(e) => navigateTarget({ page: "apply" }, e)}
@@ -529,6 +544,16 @@ export default function WebsiteHeader({
 
         {/* Mobile Controls */}
         <div className="xl:hidden flex items-center gap-2">
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label="Search website"
+              className="sm:hidden min-w-[40px] min-h-[40px] rounded-lg bg-[#f0f3f8] dark:bg-slate-800 text-[#193968] dark:text-slate-100 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            >
+              <Search size={19} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenPortalModal}

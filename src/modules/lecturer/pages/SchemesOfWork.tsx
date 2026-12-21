@@ -1,41 +1,33 @@
 import React, { useState } from "react";
 import { Plus, FileText, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, X, Send } from "lucide-react";
-import { lecturerApi, SchemeOfWorkItem, SchemeWeek } from "../services/lecturerApi";
+import { lecturerApi, SchemeWeek, useLecturerWorkspaceSync } from "../services/lecturerApi";
 
 export default function SchemesOfWork() {
-  const [schemes, setSchemes] = useState<SchemeOfWorkItem[]>(lecturerApi.getSchemes());
+  useLecturerWorkspaceSync();
+  const schemes = lecturerApi.getSchemes();
   const assignments = lecturerApi.getAssignments();
   const [showForm, setShowForm] = useState(false);
   const [expandedScheme, setExpandedScheme] = useState<string | null>(schemes[0]?.id || null);
   const [successMsg, setSuccessMsg] = useState("");
 
+  const currentYear = new Date().getFullYear();
   const [form, setForm] = useState({
     assignmentId: assignments[0]?.id || "",
-    unitCode: assignments[0]?.unitId || "CSC 301",
-    unitTitle: assignments[0]?.unitName || "Advanced Data Structures & Algorithms",
-    title: "CSC 301 Scheme of Work - Semester 1 2026",
-    academicYear: "2025/2026",
+    unitCode: assignments[0]?.unitId || "",
+    unitTitle: assignments[0]?.unitName || "",
+    title: "",
+    academicYear: `${currentYear}/${currentYear + 1}`,
     semester: "Semester 1",
     weeks: [
       {
         weekNumber: 1,
-        topic: "Asymptotic Complexity & Algorithm Analysis",
-        subtopic: "Big-O, Omega, Theta, Master Theorem",
-        learningOutcome: "Derive asymptotic bounds for divide-and-conquer algorithms",
-        activities: "Lecture & problem set walkthrough",
-        resources: "CLRS Textbook Ch. 3",
-        assessment: "Problem Set 1",
-        completed: true,
-      },
-      {
-        weekNumber: 2,
-        topic: "Advanced Heaps & Priority Queues",
-        subtopic: "Binomial & Fibonacci Heaps",
-        learningOutcome: "Implement decrease-key and extract-min routines",
-        activities: "Interactive visualization & C++ code walkthrough",
-        resources: "Heap Visualizer Tool",
-        assessment: "Lab Practical 1",
-        completed: true,
+        topic: "",
+        subtopic: "",
+        learningOutcome: "",
+        activities: "",
+        resources: "",
+        assessment: "",
+        completed: false,
       },
     ] as SchemeWeek[],
   });
@@ -71,17 +63,17 @@ export default function SchemesOfWork() {
     e.preventDefault();
     if (!form.title.trim() || form.weeks.length === 0) return;
 
+    const selectedAssignment = assignments.find((a) => a.id === form.assignmentId) || assignments[0];
     const newScheme = lecturerApi.createScheme({
-      assignmentId: form.assignmentId,
-      unitCode: form.unitCode,
-      unitTitle: form.unitTitle,
+      assignmentId: form.assignmentId || selectedAssignment?.id || "",
+      unitCode: form.unitCode || selectedAssignment?.unitId || "GENERAL",
+      unitTitle: form.unitTitle || selectedAssignment?.unitName || "Academic Unit",
       title: form.title.trim(),
       academicYear: form.academicYear,
       semester: form.semester,
       weeks: form.weeks,
     });
 
-    setSchemes([newScheme, ...schemes]);
     setShowForm(false);
     setExpandedScheme(newScheme.id);
     setSuccessMsg("Scheme of Work successfully logged and queued for departmental academic audit.");
@@ -137,6 +129,7 @@ export default function SchemesOfWork() {
                     });
                   }}
                 >
+                  {assignments.length === 0 && <option value="">No allocated units</option>}
                   {assignments.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.unitId}: {a.unitName}
@@ -278,6 +271,11 @@ export default function SchemesOfWork() {
 
       {/* SCHEMES ACCORDION LIST */}
       <div className="space-y-4">
+        {schemes.length === 0 && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+            No schemes of work logged yet. Click &ldquo;Create Scheme of Work&rdquo; to submit a term syllabus plan.
+          </div>
+        )}
         {schemes.map((scheme) => {
           const completedCount = scheme.weeks.filter((w: SchemeWeek) => w.completed).length;
           const progressPercent = Math.round((completedCount / (scheme.weeks.length || 1)) * 100);

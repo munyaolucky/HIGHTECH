@@ -2,6 +2,7 @@ import 'dotenv/config';
 import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { uploadMalwareGuard } from './server/lib/malwareScan.ts';
 import { createServer as createViteServer } from 'vite';
 import staffRoutes from './server/modules/staff/staff.routes.ts';
 import usersRoutes from './server/modules/users/users.routes.ts';
@@ -13,6 +14,8 @@ import accountRoutes from './server/modules/account/account.routes.ts';
 import notificationsRoutes from './server/modules/notifications/notifications.routes.ts';
 import collegeConnectRoutes from './server/modules/college-connect/collegeConnect.routes.ts';
 import { attachCollegeConnectWebSocket } from './server/modules/college-connect/collegeConnect.ws.ts';
+import learningCommunicationRoutes from './server/modules/learning-communication/learningCommunication.routes.ts';
+import { attachLearningCommunicationWebSocket } from './server/modules/learning-communication/learningCommunication.socket.ts';
 import signaturesRoutes from './server/modules/signatures/signatures.routes.ts';
 import sisRoutes from './server/modules/sis/sis.routes.ts';
 import platformRoutes, {
@@ -91,6 +94,7 @@ import qualityRoutes from './server/modules/quality/quality.routes.ts';
 import supportRoutes from './server/modules/support/support.routes.ts';
 import operationsRoutes from './server/modules/operations/operations.routes.ts';
 import workflowRoutes from './server/modules/workflows/workflow.routes.ts';
+import { startBackupScheduler } from './server/modules/backup/backup.service.ts';
 import { startWorkflowScheduler } from './server/modules/workflows/workflow.scheduler.ts';
 import { checkProductionConfig, publicErrorMessage, resolveTrustProxy, securityHeaders } from './server/lib/productionGuards.ts';
 import { saveDb, getDb } from './server/data/store.ts';
@@ -142,6 +146,7 @@ async function startServer() {
 
   // Base64 document uploads need a large body; tune with JSON_BODY_LIMIT (e.g. 12mb) once upload sizes are known.
   app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '35mb' }));
+  app.use('/api', uploadMalwareGuard());
 
   // Healthcheck
   app.get('/api/health', (_req, res) => {
@@ -215,6 +220,7 @@ async function startServer() {
   app.use('/api/account', accountRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/college-connect', collegeConnectRoutes);
+  app.use('/api/learning-communication', learningCommunicationRoutes);
   app.use('/api/staff', staffRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/portal/navigation', portalNavigationRoutes);
@@ -305,10 +311,28 @@ async function startServer() {
   });
 
   if (!isProd) {
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+    if (hmrDisabled) {
+      app.use((req, res, next) => {
+        if (req.path === '/@vite/client') {
+          const noopTransport =
+            'export const createHotContext = () => ({ data: {}, accept() {}, acceptExports() {}, dispose() {}, prune() {}, invalidate() {}, on() {}, off() {}, send() {} });\n' +
+            'export const updateStyle = () => {};\n' +
+            'export const removeStyle = () => {};\n' +
+            'export const injectQuery = (url) => url;\n';
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          res.status(200).send(noopTransport);
+          return;
+        }
+        next();
+      });
+    }
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true',
+        hmr: hmrDisabled ? false : true,
+        ws: hmrDisabled ? false : undefined,
       },
       appType: 'spa',
     });
@@ -334,9 +358,11 @@ async function startServer() {
 
   taskBackgroundJobsService.startTaskBackgroundJobs();
   startWorkflowScheduler();
+  startBackupScheduler();
 
   attachExamMessagingWebSocket(server);
   attachCollegeConnectWebSocket(server);
+  attachLearningCommunicationWebSocket(server);
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`HI-TECH College full-stack portal listening on http://0.0.0.0:${PORT}`);
