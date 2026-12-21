@@ -26,6 +26,9 @@ import ScrollView from './ScrollView';
 import StaffEventFeedPane from './StaffEventFeedPane';
 import StaffIdentityDrawer from './StaffIdentityDrawer';
 import AccountRoleWorkspace from './portal/AccountRoleWorkspace';
+import { PortalConfirmDialog } from './portal/PortalConfirmDialog';
+import { PortalMobileBottomNav } from './portal/PortalMobileBottomNav';
+import { PWAInstallButton } from './pwa/PWAInstallButton';
 import { resolveCatalogRoleForPortalShell } from '../config/roleDutyCatalog';
 import { usePortalShellContext } from '../context/PortalShellContext';
 import { AuthContext } from '../auth/AuthProvider';
@@ -153,6 +156,15 @@ export default function UserPortalShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (!sidebarOpen || typeof window === 'undefined') return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [sidebarOpen]);
+
   const openOverview = () => {
     ctx?.setOverviewOpen(config.role, true);
     setSidebarOpen(false);
@@ -258,8 +270,12 @@ export default function UserPortalShell({
 
   return (
     <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] font-sans flex flex-col transition-colors">
+      <a href="#portal-main-content" className="ht-skip-link">
+        Skip to main content
+      </a>
+
       {/* TOP USER WORKSPACE BAR */}
-      <header aria-label="Workspace top navigation" className="sticky top-0 z-30 h-15 px-4 sm:px-6 bg-[var(--ht-topbar-bg)] backdrop-blur-md border-b border-[var(--ht-border)] flex items-center justify-between gap-4">
+      <header aria-label="Workspace top navigation" className="sticky top-0 z-30 min-h-14 sm:min-h-15 h-14 sm:h-15 px-3 sm:px-6 ht-pt-safe bg-[var(--ht-topbar-bg)] backdrop-blur-md border-b border-[var(--ht-border)] flex items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -490,10 +506,10 @@ export default function UserPortalShell({
       <div className="flex flex-1 min-h-0">
         {/* DARK NAVY SIDEBAR MENU */}
         <aside
-          className={`fixed lg:sticky top-15 left-0 z-30 bg-[var(--ht-sidebar-bg)] border-r border-white/10 text-white p-3 pt-4 flex flex-col scrollview-dark transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
+          className={`fixed lg:sticky top-14 sm:top-15 left-0 z-30 bg-[var(--ht-sidebar-bg)] border-r border-white/10 text-white p-3 pt-4 pb-20 lg:pb-4 flex flex-col scrollview-dark transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
             sidebarCollapsed
-              ? 'lg:w-[72px] lg:overflow-visible lg:min-h-[calc(100vh-3.75rem)] lg:h-auto w-64 h-[calc(100vh-3.75rem)] overflow-y-auto'
-              : 'w-64 h-[calc(100vh-3.75rem)] overflow-y-auto'
+              ? 'lg:w-[72px] lg:overflow-visible lg:min-h-[calc(100vh-3.75rem)] lg:h-auto w-64 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-3.75rem)] overflow-y-auto'
+              : 'w-64 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-3.75rem)] overflow-y-auto'
           } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         >
           {!sidebarCollapsed && (
@@ -736,6 +752,12 @@ export default function UserPortalShell({
               </div>
             )}
 
+            <PWAInstallButton
+              variant="sidebar"
+              compact={sidebarCollapsed}
+              className={sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}
+            />
+
             <button
               type="button"
               onClick={() => {
@@ -781,13 +803,17 @@ export default function UserPortalShell({
             type="button"
             aria-label="Close menu"
             onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 top-15 bg-slate-950/50 z-20 lg:hidden"
+            className="fixed inset-0 top-14 sm:top-15 bg-slate-950/50 z-20 lg:hidden"
           />
         )}
 
         {/* USER PORTAL CONTENT AREA */}
-        <main className="flex-1 min-w-0 p-4 sm:p-6">
-          <div className="max-w-7xl mx-auto space-y-5">
+        <main
+          id="portal-main-content"
+          tabIndex={-1}
+          className="flex-1 min-w-0 p-4 sm:p-6 ht-bottom-nav-offset md:pb-6 outline-none"
+        >
+          <div className="max-w-[1600px] mx-auto space-y-5">
             {isOverview ? (
               <div className="space-y-5">
                 {/* PERSONALIZED USER DASHBOARD HERO */}
@@ -965,61 +991,43 @@ export default function UserPortalShell({
         title={`${config.portalTitle} Quick Jump`}
       />
 
-      {/* LOGOUT MODAL */}
-      {logoutModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setLogoutModalOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="portal-logout-dialog-title"
-            className="bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3
-                id="portal-logout-dialog-title"
-                className="font-display text-base font-bold text-[var(--ht-text)]"
-              >
-                Sign Out of {config.portalTitle}
-              </h3>
-              <button
-                type="button"
-                aria-label="Close dialog"
-                onClick={() => setLogoutModalOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--ht-text-subtle)] hover:text-[var(--ht-text)] hover:bg-[var(--ht-surface-subtle)] transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <p className="text-xs text-[var(--ht-text-muted)] leading-relaxed">
-              Return from {displayName}&apos;s workspace ({displayRegistrationNumber}) back to the HIGHTECH COLLEGE Public Website? All changes remain saved.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setLogoutModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-[var(--ht-text)] border border-[var(--ht-border)] rounded-lg hover:bg-[var(--ht-surface-subtle)] transition-colors whitespace-nowrap"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLogoutModalOpen(false);
-                  onLogout();
-                }}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#b82933] hover:bg-[#991f28] rounded-lg transition-colors whitespace-nowrap"
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PortalMobileBottomNav
+        ariaLabel={`${config.portalTitle} mobile navigation`}
+        items={[
+          {
+            id: 'overview',
+            label: 'Home',
+            icon: Home,
+            active: isOverview,
+            onSelect: openOverview,
+          },
+          ...config.navItems.slice(0, 3).map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            active: !isOverview && activeTab === item.id,
+            onSelect: () => selectTab(item.id),
+          })),
+        ]}
+        onOpenMore={() => setSidebarOpen(true)}
+        moreOpen={sidebarOpen}
+        moreLabel="Menu"
+      />
+
+      {/* LOGOUT CONFIRMATION DIALOG */}
+      <PortalConfirmDialog
+        open={logoutModalOpen}
+        title={`Sign Out of ${config.portalTitle}`}
+        message={`Return from ${displayName}'s workspace (${displayRegistrationNumber}) back to the HIGHTECH COLLEGE Public Website? All changes remain saved.`}
+        confirmLabel="Sign Out"
+        cancelLabel="Cancel"
+        destructive
+        onCancel={() => setLogoutModalOpen(false)}
+        onConfirm={() => {
+          setLogoutModalOpen(false);
+          onLogout();
+        }}
+      />
       <StaffEventFeedPane
         isOpen={eventFeedOpen}
         onClose={() => setEventFeedOpen(false)}

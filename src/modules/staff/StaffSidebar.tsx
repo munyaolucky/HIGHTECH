@@ -1,5 +1,6 @@
 import type { ElementType } from 'react';
 import { useMemo, useRef, useState } from 'react';
+import { PWAInstallButton } from '../../components/pwa/PWAInstallButton';
 import {
   AlertTriangle,
   Award,
@@ -576,12 +577,15 @@ export default function StaffSidebar({
           )}
         </nav>
 
-        {!collapsed && (
-          <div className="border-t border-white/10 px-4 py-2.5 text-[11px] text-slate-400 flex items-center justify-between shrink-0">
-            <span>HIGHTECH COLLEGE ERP</span>
-            <span className="font-mono text-[10px] text-slate-300 tabular-nums">{computedTree.items.length} links</span>
-          </div>
-        )}
+        <div className={`border-t border-white/10 shrink-0 ${collapsed ? 'p-2 empty:hidden' : 'px-3 py-2.5 space-y-2'}`}>
+          <PWAInstallButton variant="sidebar" compact={collapsed} />
+          {!collapsed && (
+            <div className="px-1 text-[11px] text-slate-400 flex items-center justify-between">
+              <span>HIGHTECH COLLEGE ERP</span>
+              <span className="font-mono text-[10px] text-slate-300 tabular-nums">{computedTree.items.length} links</span>
+            </div>
+          )}
+        </div>
       </aside>
     </>
   );

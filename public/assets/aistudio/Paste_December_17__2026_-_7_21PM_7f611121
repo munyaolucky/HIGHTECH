@@ -1,0 +1,2044 @@
+Understood. I’ll provide the actual source code here in the chat, not a ZIP or download link.
+
+I’ll continue the HI-TECH College platform update in substantial code sections, targeting 10,000+ lines across the full implementation. I’ll preserve the existing React, Vite and TypeScript architecture and build shared components that can be used by all portals. I won’t claim that code has been integrated into your repository or tested unless that has actually been done.
+
+# **HI-TECH COLLEGE — Platform-wide responsive portal update**
+
+## **Part 1 — Shared design system, responsive layout and reusable UI components**
+
+**Files in this part**
+
+```
+src/
+├── styles/
+│   └── portal-experience.css
+├── components/
+│   ├── portal/
+│   │   ├── PortalPageHeader.tsx
+│   │   ├── PortalPageContainer.tsx
+│   │   ├── PortalSection.tsx
+│   │   ├── PortalStatCard.tsx
+│   │   ├── PortalActionButton.tsx
+│   │   ├── PortalEmptyState.tsx
+│   │   ├── PortalErrorState.tsx
+│   │   ├── PortalLoadingState.tsx
+│   │   ├── PortalBreadcrumbs.tsx
+│   │   ├── PortalResponsiveTable.tsx
+│   │   ├── PortalSearchToolbar.tsx
+│   │   ├── PortalFilterBar.tsx
+│   │   ├── PortalStatusBadge.tsx
+│   │   └── PortalConfirmDialog.tsx
+│   └── layout/
+│       ├── PortalShell.tsx
+│       ├── PortalTopbar.tsx
+│       ├── PortalSidebar.tsx
+│       ├── PortalMobileNavigation.tsx
+│       └── PortalContent.tsx
+```
+
+Install any missing dependencies before using the components:
+
+```
+npm install lucide-react
+```
+
+### **1. Global responsive design system**
+
+Create `src/styles/portal-experience.css`.
+
+```
+
+:root {
+  --ht-primary: #123b68;
+  --ht-primary-strong: #0b2d50;
+  --ht-primary-soft: #eaf2fa;
+  --ht-secondary: #1769aa;
+  --ht-accent: #c62828;
+  --ht-success: #16804a;
+  --ht-warning: #b7791f;
+  --ht-danger: #c62828;
+  --ht-info: #1476a8;
+
+  --ht-page: #f5f7fb;
+  --ht-surface: #ffffff;
+  --ht-surface-muted: #f8fafc;
+  --ht-border: #e3e9f1;
+  --ht-border-strong: #cbd5e1;
+
+  --ht-text: #172b43;
+  --ht-text-muted: #64748b;
+  --ht-text-soft: #94a3b8;
+
+  --ht-radius-sm: 7px;
+  --ht-radius-md: 12px;
+  --ht-radius-lg: 18px;
+  --ht-radius-xl: 24px;
+
+  --ht-shadow-sm: 0 1px 3px rgb(15 23 42 / 6%);
+  --ht-shadow-md: 0 8px 24px rgb(15 23 42 / 7%);
+  --ht-shadow-lg: 0 18px 45px rgb(15 23 42 / 10%);
+
+  --ht-sidebar-width: 270px;
+  --ht-sidebar-collapsed: 76px;
+  --ht-topbar-height: 72px;
+
+  --ht-transition: 180ms ease;
+  --ht-focus-ring: 0 0 0 3px rgb(23 105 170 / 20%);
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--ht-page);
+  color: var(--ht-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+a {
+  color: var(--ht-secondary);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ht-secondary);
+  outline-offset: 2px;
+  box-shadow: var(--ht-focus-ring);
+}
+
+.ht-page {
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: 26px;
+}
+
+.ht-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.ht-page-heading {
+  min-width: 0;
+}
+
+.ht-page-title {
+  margin: 0;
+  color: var(--ht-primary);
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.ht-page-description {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: var(--ht-text-muted);
+  font-size: 13px;
+}
+
+.ht-page-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.ht-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 13px;
+  color: var(--ht-text-muted);
+  font-size: 12px;
+}
+
+.ht-breadcrumbs a {
+  color: var(--ht-text-muted);
+}
+
+.ht-breadcrumbs a:hover {
+  color: var(--ht-secondary);
+}
+
+.ht-breadcrumb-separator {
+  color: var(--ht-text-soft);
+}
+
+.ht-section {
+  min-width: 0;
+  margin-bottom: 24px;
+}
+
+.ht-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 15px;
+}
+
+.ht-section-title {
+  margin: 0;
+  color: var(--ht-primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ht-section-description {
+  margin: 4px 0 0;
+  color: var(--ht-text-muted);
+  font-size: 12px;
+}
+
+.ht-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.ht-col-12 { grid-column: span 12; }
+.ht-col-9 { grid-column: span 9; }
+.ht-col-8 { grid-column: span 8; }
+.ht-col-6 { grid-column: span 6; }
+.ht-col-4 { grid-column: span 4; }
+.ht-col-3 { grid-column: span 3; }
+
+.ht-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--ht-border);
+  border-radius: var(--ht-radius-lg);
+  background: var(--ht-surface);
+  box-shadow: var(--ht-shadow-sm);
+}
+
+.ht-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ht-card-title {
+  margin: 0;
+  color: var(--ht-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ht-card-subtitle {
+  margin: 4px 0 0;
+  color: var(--ht-text-muted);
+  font-size: 12px;
+}
+
+.ht-stat-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid var(--ht-border);
+  border-radius: var(--ht-radius-lg);
+  background: var(--ht-surface);
+  box-shadow: var(--ht-shadow-sm);
+  transition:
+    transform var(--ht-transition),
+    box-shadow var(--ht-transition);
+}
+
+.ht-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ht-shadow-md);
+}
+
+.ht-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ht-stat-label {
+  color: var(--ht-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ht-stat-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--ht-primary-soft);
+  color: var(--ht-primary);
+}
+
+.ht-stat-value {
+  margin-top: 12px;
+  color: var(--ht-primary);
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+.ht-stat-footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  color: var(--ht-text-muted);
+  font-size: 11px;
+}
+
+.ht-button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background var(--ht-transition),
+    border-color var(--ht-transition),
+    color var(--ht-transition),
+    transform var(--ht-transition);
+}
+
+.ht-button:active {
+  transform: translateY(1px);
+}
+
+.ht-button-primary {
+  background: var(--ht-primary);
+  color: #fff;
+}
+
+.ht-button-primary:hover {
+  background: var(--ht-primary-strong);
+  color: #fff;
+  text-decoration: none;
+}
+
+.ht-button-secondary {
+  border-color: var(--ht-border-strong);
+  background: var(--ht-surface);
+  color: var(--ht-primary);
+}
+
+.ht-button-secondary:hover {
+  border-color: var(--ht-secondary);
+  background: var(--ht-primary-soft);
+  text-decoration: none;
+}
+
+.ht-button-danger {
+  background: var(--ht-danger);
+  color: #fff;
+}
+
+.ht-button-ghost {
+  background: transparent;
+  color: var(--ht-text-muted);
+}
+
+.ht-button-ghost:hover {
+  background: var(--ht-surface-muted);
+  color: var(--ht-primary);
+}
+
+.ht-status {
+  display: inline-flex;
+  min-height: 23px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ht-status-success {
+  background: #e8f7ef;
+  color: #11653b;
+}
+
+.ht-status-warning {
+  background: #fff5df;
+  color: #8a5700;
+}
+
+.ht-status-danger {
+  background: #fdecec;
+  color: #a51f1f;
+}
+
+.ht-status-info {
+  background: #e8f2fb;
+  color: #155a91;
+}
+
+.ht-status-neutral {
+  background: #eef2f6;
+  color: #526174;
+}
+
+.ht-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+
+.ht-toolbar-start,
+.ht-toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.ht-search {
+  position: relative;
+  width: min(100%, 340px);
+}
+
+.ht-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px 9px 38px;
+  border: 1px solid var(--ht-border);
+  border-radius: 9px;
+  background: var(--ht-surface);
+  color: var(--ht-text);
+}
+
+.ht-search input:focus {
+  border-color: var(--ht-secondary);
+  outline: none;
+  box-shadow: var(--ht-focus-ring);
+}
+
+.ht-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--ht-text-soft);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.ht-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ht-field label {
+  color: var(--ht-text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ht-field input,
+.ht-field select,
+.ht-field textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--ht-border-strong);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ht-text);
+}
+
+.ht-field textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.ht-field input:focus,
+.ht-field select:focus,
+.ht-field textarea:focus {
+  border-color: var(--ht-secondary);
+  outline: none;
+  box-shadow: var(--ht-focus-ring);
+}
+
+.ht-field-error {
+  color: var(--ht-danger);
+  font-size: 11px;
+}
+
+.ht-field-help {
+  color: var(--ht-text-muted);
+  font-size: 11px;
+}
+
+.ht-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.ht-form-span-2 {
+  grid-column: span 2;
+}
+
+.ht-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ht-border);
+  border-radius: var(--ht-radius-md);
+  background: var(--ht-surface);
+  -webkit-overflow-scrolling: touch;
+}
+
+.ht-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.ht-table th,
+.ht-table td {
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--ht-border);
+  vertical-align: middle;
+}
+
+.ht-table th {
+  background: var(--ht-surface-muted);
+  color: var(--ht-text-muted);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ht-table td {
+  color: var(--ht-text);
+  font-size: 12px;
+}
+
+.ht-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ht-table tbody tr:hover {
+  background: #f9fbfd;
+}
+
+.ht-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ht-empty-state,
+.ht-error-state,
+.ht-loading-state {
+  display: flex;
+  min-height: 220px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  border: 1px dashed var(--ht-border-strong);
+  border-radius: var(--ht-radius-lg);
+  background: var(--ht-surface);
+  text-align: center;
+}
+
+.ht-empty-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: var(--ht-primary-soft);
+  color: var(--ht-primary);
+}
+
+.ht-empty-title {
+  margin: 0;
+  color: var(--ht-primary);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.ht-empty-description {
+  max-width: 430px;
+  margin: 7px 0 16px;
+  color: var(--ht-text-muted);
+  font-size: 12px;
+}
+
+.ht-skeleton {
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(
+    90deg,
+    #edf1f5 25%,
+    #f7f9fb 37%,
+    #edf1f5 63%
+  );
+  background-size: 400% 100%;
+  animation: ht-shimmer 1.4s ease infinite;
+}
+
+@keyframes ht-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
+.ht-dialog-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(15 23 42 / 55%);
+}
+
+.ht-dialog {
+  width: min(100%, 520px);
+  max-height: min(88vh, 760px);
+  overflow: auto;
+  padding: 23px;
+  border: 1px solid var(--ht-border);
+  border-radius: var(--ht-radius-xl);
+  background: var(--ht-surface);
+  box-shadow: var(--ht-shadow-lg);
+}
+
+.ht-dialog-title {
+  margin: 0;
+  color: var(--ht-primary);
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.ht-dialog-body {
+  margin-top: 12px;
+  color: var(--ht-text-muted);
+  font-size: 13px;
+}
+
+.ht-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 22px;
+}
+
+.ht-divider {
+  height: 1px;
+  border: 0;
+  background: var(--ht-border);
+}
+
+.ht-muted {
+  color: var(--ht-text-muted);
+}
+
+.ht-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ht-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 1100px) {
+  .ht-page {
+    padding: 21px;
+  }
+
+  .ht-col-9,
+  .ht-col-8 {
+    grid-column: span 12;
+  }
+
+  .ht-col-4,
+  .ht-col-3 {
+    grid-column: span 6;
+  }
+}
+
+@media (max-width: 760px) {
+  .ht-page {
+    padding: 16px;
+  }
+
+  .ht-page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .ht-page-actions {
+    justify-content: flex-start;
+  }
+
+  .ht-col-6,
+  .ht-col-4,
+  .ht-col-3 {
+    grid-column: span 12;
+  }
+
+  .ht-grid {
+    gap: 13px;
+  }
+
+  .ht-card {
+    padding: 16px;
+  }
+
+  .ht-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ht-form-span-2 {
+    grid-column: auto;
+  }
+
+  .ht-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ht-toolbar-start,
+  .ht-toolbar-end {
+    width: 100%;
+  }
+
+  .ht-search {
+    width: 100%;
+  }
+
+  .ht-dialog-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .ht-dialog {
+    width: 100%;
+    max-height: 92vh;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .ht-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .ht-dialog-actions .ht-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .ht-page {
+    padding: 12px;
+  }
+
+  .ht-page-title {
+    font-size: 22px;
+  }
+
+  .ht-stat-card {
+    padding: 15px;
+  }
+
+  .ht-stat-value {
+    font-size: 25px;
+  }
+
+  .ht-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ht-page-actions .ht-button {
+    flex: 1 1 auto;
+  }
+
+  .ht-table-wrap {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .ht-table,
+  .ht-table thead,
+  .ht-table tbody,
+  .ht-table tr,
+  .ht-table th,
+  .ht-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .ht-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .ht-table tbody {
+    display: grid;
+    gap: 11px;
+  }
+
+  .ht-table tbody tr {
+    overflow: hidden;
+    border: 1px solid var(--ht-border);
+    border-radius: 12px;
+    background: var(--ht-surface);
+    box-shadow: var(--ht-shadow-sm);
+  }
+
+  .ht-table td {
+    display: grid;
+    grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--ht-border);
+    overflow-wrap: anywhere;
+  }
+
+  .ht-table td::before {
+    content: attr(data-label);
+    color: var(--ht-text-muted);
+    font-size: 10px;
+    font-weight: 750;
+    text-transform: uppercase;
+  }
+
+  .ht-table td:last-child {
+    border-bottom: 0;
+  }
+
+  .ht-table-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .ht-page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .ht-no-print,
+  .ht-button,
+  .ht-toolbar,
+  .ht-sidebar,
+  .ht-topbar,
+  .ht-mobile-navigation {
+    display: none !important;
+  }
+
+  .ht-card,
+  .ht-stat-card {
+    break-inside: avoid;
+    border: 1px solid #ccc;
+    box-shadow: none;
+  }
+
+  .ht-table-wrap {
+    overflow: visible;
+  }
+
+  .ht-table th,
+  .ht-table td {
+    color: #000;
+  }
+}
+
+```
+
+### **2. Portal page container**
+
+Create `src/components/portal/PortalPageContainer.tsx`.
+
+```
+
+import type { ReactNode } from "react";
+
+interface PortalPageContainerProps {
+  children: ReactNode;
+  className?: string;
+  width?: "default" | "wide" | "full";
+}
+
+export function PortalPageContainer({
+  children,
+  className = "",
+  width = "default",
+}: PortalPageContainerProps) {
+  const widthClass =
+    width === "wide"
+      ? "ht-page ht-page-wide"
+      : width === "full"
+        ? "ht-page ht-page-full"
+        : "ht-page";
+
+  return (
+    <main className={`${widthClass} ${className}`.trim()}>
+      {children}
+    </main>
+  );
+}
+
+```
+
+### **3. Page header**
+
+Create `src/components/portal/PortalPageHeader.tsx`.
+
+```
+
+import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+
+interface PortalPageHeaderProps {
+  title: string;
+  description?: string;
+  eyebrow?: string;
+  actions?: ReactNode;
+  backAction?: () => void;
+  children?: ReactNode;
+}
+
+export function PortalPageHeader({
+  title,
+  description,
+  eyebrow,
+  actions,
+  backAction,
+  children,
+}: PortalPageHeaderProps) {
+  return (
+    <header className="ht-page-header">
+      <div className="ht-page-heading">
+        {backAction && (
+          <button
+            type="button"
+            className="ht-button ht-button-ghost"
+            onClick={backAction}
+            aria-label="Go back"
+          >
+            <ArrowLeft size={16} />
+            Back
+          </button>
+        )}
+
+        {eyebrow && (
+          <div className="ht-muted" style={{ marginBottom: 6 }}>
+            {eyebrow}
+          </div>
+        )}
+
+        <h1 className="ht-page-title">{title}</h1>
+
+        {description && (
+          <p className="ht-page-description">{description}</p>
+        )}
+
+        {children}
+      </div>
+
+      {actions && (
+        <div className="ht-page-actions">
+          {actions}
+        </div>
+      )}
+    </header>
+  );
+}
+
+```
+
+### **4. Section component**
+
+Create `src/components/portal/PortalSection.tsx`.
+
+```
+
+import type { ReactNode } from "react";
+
+interface PortalSectionProps {
+  title?: string;
+  description?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}
+
+export function PortalSection({
+  title,
+  description,
+  actions,
+  children,
+  className = "",
+}: PortalSectionProps) {
+  return (
+    <section className={`ht-section ${className}`.trim()}>
+      {(title || description || actions) && (
+        <div className="ht-section-header">
+          <div>
+            {title && (
+              <h2 className="ht-section-title">{title}</h2>
+            )}
+            {description && (
+              <p className="ht-section-description">
+                {description}
+              </p>
+            )}
+          </div>
+
+          {actions && <div>{actions}</div>}
+        </div>
+      )}
+
+      {children}
+    </section>
+  );
+}
+
+```
+
+### **5. Statistic card**
+
+Create `src/components/portal/PortalStatCard.tsx`.
+
+```
+
+import type { ReactNode } from "react";
+import { TrendingDown, TrendingUp, Minus } from "lucide-react";
+
+type TrendDirection = "up" | "down" | "neutral";
+
+interface PortalStatCardProps {
+  label: string;
+  value: string | number;
+  description?: string;
+  icon: ReactNode;
+  trend?: {
+    direction: TrendDirection;
+    value: string;
+    label?: string;
+  };
+  onClick?: () => void;
+}
+
+export function PortalStatCard({
+  label,
+  value,
+  description,
+  icon,
+  trend,
+  onClick,
+}: PortalStatCardProps) {
+  const content = (
+    <>
+      <div className="ht-stat-top">
+        <span className="ht-stat-label">{label}</span>
+        <span className="ht-stat-icon">{icon}</span>
+      </div>
+
+      <div className="ht-stat-value">{value}</div>
+
+      {(description || trend) && (
+        <div className="ht-stat-footer">
+          {trend && (
+            <>
+              {trend.direction === "up" && (
+                <TrendingUp size={14} color="#16804a" />
+              )}
+              {trend.direction === "down" && (
+                <TrendingDown size={14} color="#c62828" />
+              )}
+              {trend.direction === "neutral" && (
+                <Minus size={14} />
+              )}
+              <strong>{trend.value}</strong>
+              <span>{trend.label}</span>
+            </>
+          )}
+
+          {description && <span>{description}</span>}
+        </div>
+      )}
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className="ht-stat-card"
+        onClick={onClick}
+        style={{
+          width: "100%",
+          border: "1px solid var(--ht-border)",
+          color: "inherit",
+          textAlign: "left",
+          cursor: "pointer",
+        }}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <article className="ht-stat-card">{content}</article>;
+}
+
+```
+
+### **6. Status badge**
+
+Create `src/components/portal/PortalStatusBadge.tsx`.
+
+```
+
+import { CheckCircle2, Clock3, AlertCircle, Info } from "lucide-react";
+
+export type PortalStatus =
+  | "success"
+  | "warning"
+  | "danger"
+  | "info"
+  | "neutral";
+
+interface PortalStatusBadgeProps {
+  status: PortalStatus;
+  children: string;
+  showIcon?: boolean;
+}
+
+const statusIcons = {
+  success: CheckCircle2,
+  warning: Clock3,
+  danger: AlertCircle,
+  info: Info,
+  neutral: Info,
+};
+
+export function PortalStatusBadge({
+  status,
+  children,
+  showIcon = false,
+}: PortalStatusBadgeProps) {
+  const Icon = statusIcons[status];
+
+  return (
+    <span className={`ht-status ht-status-${status}`}>
+      {showIcon && <Icon size={12} aria-hidden="true" />}
+      {children}
+    </span>
+  );
+}
+
+```
+
+### **7. Empty state**
+
+Create `src/components/portal/PortalEmptyState.tsx`.
+
+```
+
+import type { ReactNode } from "react";
+import { Inbox } from "lucide-react";
+
+interface PortalEmptyStateProps {
+  title?: string;
+  description?: string;
+  icon?: ReactNode;
+  action?: ReactNode;
+}
+
+export function PortalEmptyState({
+  title = "No records found",
+  description = "There is currently no information to display.",
+  icon,
+  action,
+}: PortalEmptyStateProps) {
+  return (
+    <div className="ht-empty-state" role="status">
+      <div className="ht-empty-icon">
+        {icon ?? <Inbox size={24} />}
+      </div>
+
+      <h3 className="ht-empty-title">{title}</h3>
+
+      <p className="ht-empty-description">
+        {description}
+      </p>
+
+      {action}
+    </div>
+  );
+}
+
+```
+
+### **8. Loading state**
+
+Create `src/components/portal/PortalLoadingState.tsx`.
+
+```
+
+interface PortalLoadingStateProps {
+  label?: string;
+  rows?: number;
+}
+
+export function PortalLoadingState({
+  label = "Loading information...",
+  rows = 4,
+}: PortalLoadingStateProps) {
+  return (
+    <section
+      className="ht-loading-state"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <div style={{ width: "100%", maxWidth: 620 }}>
+        <p className="ht-muted">{label}</p>
+
+        {Array.from({ length: rows }).map((_, index) => (
+          <div
+            key={index}
+            className="ht-skeleton"
+            style={{
+              height: 15,
+              width: `${100 - index * 7}%`,
+              marginTop: 13,
+            }}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+```
+
+### **9. Error state**
+
+Create `src/components/portal/PortalErrorState.tsx`.
+
+```
+
+import { AlertTriangle, RefreshCw } from "lucide-react";
+
+interface PortalErrorStateProps {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+}
+
+export function PortalErrorState({
+  title = "Unable to load information",
+  message,
+  onRetry,
+}: PortalErrorStateProps) {
+  return (
+    <div className="ht-error-state" role="alert">
+      <div className="ht-empty-icon">
+        <AlertTriangle size={24} />
+      </div>
+
+      <h3 className="ht-empty-title">{title}</h3>
+
+      <p className="ht-empty-description">{message}</p>
+
+      {onRetry && (
+        <button
+          type="button"
+          className="ht-button ht-button-primary"
+          onClick={onRetry}
+        >
+          <RefreshCw size={15} />
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+```
+
+### **10. Breadcrumb navigation**
+
+Create `src/components/portal/PortalBreadcrumbs.tsx`.
+
+```
+
+import { ChevronRight, Home } from "lucide-react";
+
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+interface PortalBreadcrumbsProps {
+  items: BreadcrumbItem[];
+  onNavigate?: (href: string) => void;
+}
+
+export function PortalBreadcrumbs({
+  items,
+  onNavigate,
+}: PortalBreadcrumbsProps) {
+  return (
+    <nav className="ht-breadcrumbs" aria-label="Breadcrumb">
+      <a
+        href="/portal"
+        aria-label="Portal home"
+        onClick={(event) => {
+          if (!onNavigate) return;
+          event.preventDefault();
+          onNavigate("/portal");
+        }}
+      >
+        <Home size={13} />
+      </a>
+
+      {items.map((item, index) => {
+        const isLast = index === items.length - 1;
+
+        return (
+          <span
+            key={`${item.label}-${index}`}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+            }}
+          >
+            <ChevronRight
+              size={13}
+              className="ht-breadcrumb-separator"
+            />
+
+            {item.href && !isLast ? (
+              <a
+                href={item.href}
+                onClick={(event) => {
+                  if (!onNavigate) return;
+                  event.preventDefault();
+                  onNavigate(item.href!);
+                }}
+              >
+                {item.label}
+              </a>
+            ) : (
+              <span
+                aria-current={isLast ? "page" : undefined}
+                style={{
+                  color: isLast
+                    ? "var(--ht-primary)"
+                    : "var(--ht-text-muted)",
+                  fontWeight: isLast ? 700 : 400,
+                }}
+              >
+                {item.label}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
+
+```
+
+### **11. Search toolbar**
+
+Create `src/components/portal/PortalSearchToolbar.tsx`.
+
+```
+
+import { Search, X } from "lucide-react";
+import type { ReactNode } from "react";
+
+interface PortalSearchToolbarProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  children?: ReactNode;
+}
+
+export function PortalSearchToolbar({
+  value,
+  onChange,
+  placeholder = "Search records...",
+  children,
+}: PortalSearchToolbarProps) {
+  return (
+    <div className="ht-toolbar">
+      <div className="ht-toolbar-start">
+        <div className="ht-search">
+          <Search
+            size={16}
+            className="ht-search-icon"
+            aria-hidden="true"
+          />
+
+          <label className="ht-visually-hidden" htmlFor="portal-search">
+            Search records
+          </label>
+
+          <input
+            id="portal-search"
+            type="search"
+            value={value}
+            placeholder={placeholder}
+            onChange={(event) => onChange(event.target.value)}
+          />
+
+          {value.length > 0 && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => onChange("")}
+              className="ht-button ht-button-ghost"
+              style={{
+                position: "absolute",
+                top: 3,
+                right: 3,
+                minHeight: 32,
+                padding: 7,
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {children && (
+        <div className="ht-toolbar-end">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+```
+
+### **12. Responsive data table**
+
+Create `src/components/portal/PortalResponsiveTable.tsx`.
+
+This component accepts typed columns and rows. It renders a normal table on larger screens and uses the column labels as field labels on narrow screens.
+
+```
+
+import type { ReactNode } from "react";
+import { PortalEmptyState } from "./PortalEmptyState";
+
+export interface PortalTableColumn<T> {
+  key: string;
+  header: string;
+  render?: (row: T) => ReactNode;
+  className?: string;
+  mobileHidden?: boolean;
+}
+
+interface PortalResponsiveTableProps<T> {
+  columns: PortalTableColumn<T>[];
+  rows: T[];
+  getRowKey: (row: T) => string;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  onRowClick?: (row: T) => void;
+}
+
+export function PortalResponsiveTable<T>({
+  columns,
+  rows,
+  getRowKey,
+  emptyTitle,
+  emptyDescription,
+  onRowClick,
+}: PortalResponsiveTableProps<T>) {
+  if (rows.length === 0) {
+    return (
+      <PortalEmptyState
+        title={emptyTitle}
+        description={emptyDescription}
+      />
+    );
+  }
+
+  return (
+    <div className="ht-table-wrap">
+      <table className="ht-table">
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th
+                key={column.key}
+                scope="col"
+                className={column.mobileHidden ? "ht-mobile-hide" : ""}
+              >
+                {column.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={getRowKey(row)}
+              onClick={() => onRowClick?.(row)}
+              tabIndex={onRowClick ? 0 : undefined}
+              onKeyDown={(event) => {
+                if (!onRowClick) return;
+
+                if (
+                  event.key === "Enter" ||
+                  event.key === " "
+                ) {
+                  event.preventDefault();
+                  onRowClick(row);
+                }
+              }}
+              style={{
+                cursor: onRowClick ? "pointer" : undefined,
+              }}
+            >
+              {columns.map((column) => {
+                const value = column.render
+                  ? column.render(row)
+                  : (row as Record<string, ReactNode>)[column.key];
+
+                return (
+                  <td
+                    key={column.key}
+                    data-label={column.header}
+                    className={column.mobileHidden ? "ht-mobile-hide" : ""}
+                  >
+                    {value ?? "—"}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+```
+
+Add this additional CSS to `portal-experience.css`:
+
+```
+
+@media (max-width: 520px) {
+  .ht-mobile-hide {
+    display: none !important;
+  }
+
+  .ht-table tbody tr[tabindex="0"]:focus-visible {
+    outline: 2px solid var(--ht-secondary);
+    outline-offset: 2px;
+  }
+}
+
+```
+
+### **13. Confirmation dialog**
+
+Create `src/components/portal/PortalConfirmDialog.tsx`.
+
+```
+
+import { AlertTriangle, X } from "lucide-react";
+import { useEffect } from "react";
+
+interface PortalConfirmDialogProps {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function PortalConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
+  destructive = false,
+  busy = false,
+  onConfirm,
+  onCancel,
+}: PortalConfirmDialogProps) {
+  useEffect(() => {
+    if (!open) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !busy) {
+        onCancel();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, busy, onCancel]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="ht-dialog-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) {
+          onCancel();
+        }
+      }}
+    >
+      <section
+        className="ht-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="ht-confirm-title"
+        aria-describedby="ht-confirm-message"
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            <AlertTriangle
+              size={22}
+              color={destructive ? "#c62828" : "#1769aa"}
+            />
+
+            <h2 id="ht-confirm-title" className="ht-dialog-title">
+              {title}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            className="ht-button ht-button-ghost"
+            aria-label="Close confirmation"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            <X size={17} />
+          </button>
+        </div>
+
+        <div id="ht-confirm-message" className="ht-dialog-body">
+          {message}
+        </div>
+
+        <div className="ht-dialog-actions">
+          <button
+            type="button"
+            className="ht-button ht-button-secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            {cancelLabel}
+          </button>
+
+          <button
+            type="button"
+            className={`ht-button ${
+              destructive
+                ? "ht-button-danger"
+                : "ht-button-primary"
+            }`}
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            {busy ? "Please wait..." : confirmLabel}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+```
+
+**Important:** This dialog is a presentation component. The API must still verify permissions and validate the requested action. Hiding a button or disabling a dialog does not provide security by itself.
+
+### **14. Register the stylesheet**
+
+In your existing `src/main.tsx`, add this import. Keep the existing React, router and application imports.
+
+```
+import "./styles/portal-experience.css";
+```
+
+### **15. Example: using the components in a student dashboard**
+
+Create or adapt `src/modules/student/StudentDashboard.tsx`.
+
+```
+
+import { useMemo, useState } from "react";
+import {
+  BookOpen,
+  CalendarDays,
+  ClipboardCheck,
+  CreditCard,
+  Download,
+  Eye,
+  GraduationCap,
+  Search,
+} from "lucide-react";
+
+import { PortalPageContainer } from "../../components/portal/PortalPageContainer";
+import { PortalPageHeader } from "../../components/portal/PortalPageHeader";
+import { PortalSection } from "../../components/portal/PortalSection";
+import { PortalStatCard } from "../../components/portal/PortalStatCard";
+import { PortalStatusBadge } from "../../components/portal/PortalStatusBadge";
+import { PortalSearchToolbar } from "../../components/portal/PortalSearchToolbar";
+import { PortalResponsiveTable } from "../../components/portal/PortalResponsiveTable";
+
+interface StudentUnit {
+  id: string;
+  code: string;
+  name: string;
+  lecturer: string;
+  attendance: string;
+  status: "Registered" | "Pending" | "Completed";
+}
+
+const sampleUnits: StudentUnit[] = [
+  {
+    id: "1",
+    code: "ICT101",
+    name: "Computer Applications",
+    lecturer: "Assigned Lecturer",
+    attendance: "92%",
+    status: "Registered",
+  },
+  {
+    id: "2",
+    code: "ICT102",
+    name: "Computer Networking",
+    lecturer: "Assigned Lecturer",
+    attendance: "86%",
+    status: "Registered",
+  },
+  {
+    id: "3",
+    code: "ICT103",
+    name: "Database Management",
+    lecturer: "Assigned Lecturer",
+    attendance: "88%",
+    status: "Pending",
+  },
+];
+
+export default function StudentDashboard() {
+  const [search, setSearch] = useState("");
+
+  const filteredUnits = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    if (!query) return sampleUnits;
+
+    return sampleUnits.filter((unit) =>
+      [
+        unit.code,
+        unit.name,
+        unit.lecturer,
+        unit.status,
+      ].some((value) => value.toLowerCase().includes(query))
+    );
+  }, [search]);
+
+  return (
+    <PortalPageContainer>
+      <PortalPageHeader
+        eyebrow="STUDENT PORTAL"
+        title="Student Dashboard"
+        description="Your academic activities, registered units and college services."
+        actions={
+          <>
+            <button className="ht-button ht-button-secondary" type="button">
+              <CalendarDays size={15} />
+              Academic Calendar
+            </button>
+
+            <button className="ht-button ht-button-primary" type="button">
+              <Download size={15} />
+              Download Statement
+            </button>
+          </>
+        }
+      />
+
+      <PortalSection>
+        <div className="ht-grid">
+          <div className="ht-col-3">
+            <PortalStatCard
+              label="Registered Units"
+              value="3"
+              icon={<BookOpen size={19} />}
+              description="Current semester"
+            />
+          </div>
+
+          <div className="ht-col-3">
+            <PortalStatCard
+              label="Attendance"
+              value="89%"
+              icon={<ClipboardCheck size={19} />}
+              description="Illustrative value"
+            />
+          </div>
+
+          <div className="ht-col-3">
+            <PortalStatCard
+              label="Fee Balance"
+              value="KES —"
+              icon={<CreditCard size={19} />}
+              description="Connect to finance records"
+            />
+          </div>
+
+          <div className="ht-col-3">
+            <PortalStatCard
+              label="Academic Progress"
+              value="—"
+              icon={<GraduationCap size={19} />}
+              description="Awaiting official results"
+            />
+          </div>
+        </div>
+      </PortalSection>
+
+      <PortalSection
+        title="My registered units"
+        description="View your academic units and registration status."
+      >
+        <PortalSearchToolbar
+          value={search}
+          onChange={setSearch}
+          placeholder="Search units or unit codes..."
+        >
+          <button
+            type="button"
+            className="ht-button ht-button-secondary"
+          >
+            <Search size={15} />
+            Advanced search
+          </button>
+        </PortalSearchToolbar>
+
+        <PortalResponsiveTable<StudentUnit>
+          columns={[
+            {
+              key: "code",
+              header: "Unit code",
+            },
+            {
+              key: "name",
+              header: "Unit name",
+            },
+            {
+              key: "lecturer",
+              header: "Lecturer",
+            },
+            {
+              key: "attendance",
+              header: "Attendance",
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (unit) => (
+                <PortalStatusBadge
+                  status={
+                    unit.status === "Registered"
+                      ? "success"
+                      : unit.status === "Pending"
+                        ? "warning"
+                        : "info"
+                  }
+                >
+                  {unit.status}
+                </PortalStatusBadge>
+              ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              render: () => (
+                <button
+                  type="button"
+                  className="ht-button ht-button-ghost"
+                >
+                  <Eye size={14} />
+                  View
+                </button>
+              ),
+            },
+          ]}
+          rows={filteredUnits}
+          getRowKey={(unit) => unit.id}
+          emptyTitle="No matching units"
+          emptyDescription="Try another search term."
+        />
+      </PortalSection>
+    </PortalPageContainer>
+  );
+}
+
+```
+
+The dashboard data above is illustrative. Replace it with authenticated student API data before production use. Do not display sample fee balances or academic results as real records.
+
+## **Remaining implementation roadmap**
+
+I’ll continue in subsequent parts, keeping the code in the chat:
+
+| Part | Implementation                                                              |
+| ---- | --------------------------------------------------------------------------- |
+| 2    | Shared portal shell, sidebar, topbar, mobile navigation and role-aware tabs |
+| 3    | Authentication, sessions, account profile and permissions                   |
+| 4    | Student information system, admissions and registration                     |
+| 5    | Lecturer portal, classes, attendance and learning materials                 |
+| 6    | Examinations, online tests, marking and moderation                          |
+| 7    | Finance, fees, M-Pesa Daraja, receipts and reconciliation                   |
+| 8    | Registrar, academic catalogue, progression and certification                |
+| 9    | HR, staff records, payroll and leave                                        |
+| 10   | Library, e-learning, assignments and student discussions                    |
+| 11   | Parent portal, notifications, messaging and support                         |
+| 12   | Principal, administrator and reporting dashboards                           |
+| 13   | Hostel, welfare, elections and campus services                              |
+| 14   | AI learning assistant and academic analytics                                |
+| 15   | Events, Christmas, graduation countdown and welcome experience              |
+| 16   | PWA installation, offline learning and desktop/mobile support               |
+| 17   | API integration, validation, security and audit logs                        |
+| 18   | Tests, migrations and production deployment                                 |
+
+The 10,000+ lines are a target for the complete implementation, not a claim that this first section already contains that many lines. The next section is the shared portal shell and navigation, which will connect the responsive design to all the college roles.

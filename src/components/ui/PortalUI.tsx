@@ -373,12 +373,12 @@ export function PortalConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#09111f]/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#09111f]/60 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="portal-confirm-dialog-title"
     >
-      <div className="bg-[var(--ht-surface)] border border-[var(--ht-border)] rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <div className="bg-[var(--ht-surface)] border-t md:border border-[var(--ht-border)] rounded-t-2xl md:rounded-xl md:max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl ht-pb-safe">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div

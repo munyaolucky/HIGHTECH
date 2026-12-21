@@ -216,11 +216,22 @@ export default function StaffLayout({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandOpen((open) => !open);
+      } else if (e.key === 'Escape') {
+        setMobileOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (!mobileOpen || typeof window === 'undefined') return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileOpen]);
 
   const persistPreferences = useCallback(
     async (patch: Partial<UserUiPreferences>) => {
@@ -360,6 +371,9 @@ export default function StaffLayout({
 
   return (
     <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] flex">
+      <a href="#staff-main-content" className="ht-skip-link">
+        Skip to main content
+      </a>
       <StaffSidebar
         role={role}
         actualRole={actualRole}
@@ -411,7 +425,9 @@ export default function StaffLayout({
         />
 
         <main
-          className={`mx-auto w-full max-w-[1600px] flex-1 ${
+          id="staff-main-content"
+          tabIndex={-1}
+          className={`mx-auto w-full max-w-[1600px] flex-1 outline-none ${
             preferences.density === 'compact' ? 'p-3 md:p-4' : 'p-4 md:p-7'
           }`}
         >
@@ -442,7 +458,7 @@ export default function StaffLayout({
       {/* MOBILE STAFF BOTTOM NAVIGATION BAR */}
       <nav
         aria-label="Mobile staff quick navigation"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-30 h-14 bg-[var(--ht-topbar-bg)] backdrop-blur-md border-t border-[var(--ht-border)] px-2 grid grid-cols-5 items-center gap-1"
+        className="ht-bottom-nav no-print lg:hidden fixed inset-x-0 bottom-0 z-30 min-h-14 bg-[var(--ht-topbar-bg)] backdrop-blur-md border-t border-[var(--ht-border)] px-2 pt-0 ht-pb-safe grid grid-cols-5 items-center gap-1"
       >
         <button
           type="button"

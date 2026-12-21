@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PWAInstallButton } from '../../../components/pwa/PWAInstallButton';
 import {
   Award,
   BarChart3,
@@ -719,6 +720,8 @@ export default function StudentSidebar({
               </div>
             </div>
           )}
+
+          <PWAInstallButton variant="sidebar" compact={sidebarCollapsed} />
 
           <div className="group/slogout relative">
             <button

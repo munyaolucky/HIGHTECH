@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { PortalNavGroup, filterNavByPermissions } from '../config/portal-ui-navigation';
 import { FestiveLogo } from '../modules/college-events';
+import { PortalMobileBottomNav } from './portal/PortalMobileBottomNav';
+import { PWAInstallButton } from './pwa/PWAInstallButton';
 
 export interface PortalShellProps {
   brandTitle?: string;
@@ -72,6 +74,22 @@ export function PortalShell({
     setMobileMenuOpen(false);
   }, [activePath]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen || typeof window === 'undefined') return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileMenuOpen]);
+
+  const flatNavItems = visibleGroups.flatMap((group) => group.items);
+
   const initials =
     userName
       .split(' ')
@@ -82,6 +100,10 @@ export function PortalShell({
 
   return (
     <div className={`portal-shell ${sidebarCollapsed ? 'portal-shell--collapsed' : ''}`}>
+      <a href="#portal-shell-main" className="ht-skip-link">
+        Skip to main content
+      </a>
+
       {mobileMenuOpen && (
         <button
           type="button"
@@ -98,7 +120,7 @@ export function PortalShell({
         <div className="portal-sidebar__brand">
           <FestiveLogo variant="sidebar" size="sm" compact={sidebarCollapsed} />
           {!sidebarCollapsed && (
-            <div className="min-w-0 flex-1">
+            <div className="portal-sidebar__brand-text min-w-0 flex-1">
               <div className="portal-sidebar__brand-title truncate">{brandTitle}</div>
               <div className="portal-sidebar__brand-subtitle truncate">{brandSubtitle}</div>
             </div>
@@ -136,7 +158,9 @@ export function PortalShell({
                         className={`portal-sidebar__item ${isActive ? 'is-active' : ''}`}
                       >
                         <Icon size={18} aria-hidden />
-                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                        {!sidebarCollapsed && (
+                          <span className="portal-sidebar__label truncate">{item.label}</span>
+                        )}
                         {!sidebarCollapsed && item.badge !== undefined && (
                           <span className="portal-sidebar__badge">{item.badge}</span>
                         )}
@@ -149,15 +173,17 @@ export function PortalShell({
           ))}
         </nav>
 
-        <div className="portal-sidebar__footer">
+        <div className="portal-sidebar__footer space-y-1.5">
+          <PWAInstallButton variant="sidebar" compact={sidebarCollapsed} />
           <button
             type="button"
             onClick={onSignOut}
             className="portal-sidebar__item"
-            title={sidebarCollapsed ? 'Sign out' : undefined}
+            title="Sign out"
+            aria-label="Sign out"
           >
             <LogOut size={18} aria-hidden />
-            {!sidebarCollapsed && <span>Sign out</span>}
+            {!sidebarCollapsed && <span className="portal-sidebar__label">Sign out</span>}
           </button>
         </div>
       </aside>
@@ -168,10 +194,11 @@ export function PortalShell({
             <button
               type="button"
               className="portal-icon-btn lg:hidden"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             >
-              <Menu size={18} />
+              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
             <button
               type="button"
@@ -252,8 +279,23 @@ export function PortalShell({
           </div>
         </header>
 
-        <main className="portal-content">{children}</main>
+        <main id="portal-shell-main" tabIndex={-1} className="portal-content outline-none">
+          {children}
+        </main>
       </div>
+
+      <PortalMobileBottomNav
+        ariaLabel="Mobile portal navigation"
+        items={flatNavItems.slice(0, 4).map((item) => ({
+          id: item.id,
+          label: item.label,
+          icon: item.icon,
+          active: activePath === item.path || activePath.startsWith(`${item.path}/`),
+          onSelect: () => onNavigate(item.path),
+        }))}
+        onOpenMore={flatNavItems.length > 0 ? () => setMobileMenuOpen(true) : undefined}
+        moreOpen={mobileMenuOpen}
+      />
     </div>
   );
 }

@@ -32,6 +32,7 @@ import {
 } from "../../config/branding";
 import { COLLEGE_INFO } from "../../data/college";
 import { websiteApi } from "../../modules/website/website-api";
+import { PWAInstallButton } from "../../components/pwa/PWAInstallButton";
 const hitechCampusImg = new URL(
   "../../assets/images/hitech_innovation_campus_1794981896251.jpg",
   import.meta.url
@@ -593,6 +594,7 @@ export default function WebsiteFooter({
                 <span>Verify Certificate</span>
                 <ArrowRight size={15} />
               </button>
+              <PWAInstallButton variant="footer" label="Install Portal App" />
             </div>
           </div>
 

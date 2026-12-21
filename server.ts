@@ -290,19 +290,62 @@ async function startServer() {
   });
 
   if (!isProd) {
+    const hmrEnabled = process.env.DISABLE_HMR !== 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true',
+        hmr: hmrEnabled,
+        ws: hmrEnabled ? { server } : false,
+        watch: hmrEnabled ? {} : null,
       },
       appType: 'spa',
     });
+
+    if (!hmrEnabled) {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const transformed = await vite.transformRequest('/@vite/client');
+          if (!transformed?.code) return next();
+          const startMarker = 'const transport = normalizeModuleRunnerTransport((() => {';
+          const endMarker = '})());';
+          const startIdx = transformed.code.indexOf(startMarker);
+          const endIdx =
+            startIdx !== -1 ? transformed.code.indexOf(endMarker, startIdx) : -1;
+          const noopTransport =
+            '/* HMR WebSocket disabled while DISABLE_HMR=true */\nconst transport = { async connect() {}, async disconnect() {}, async send() {}, async invoke() {} };';
+          const code =
+            startIdx !== -1 && endIdx !== -1
+              ? `${transformed.code.slice(0, startIdx)}${noopTransport}${transformed.code.slice(endIdx + endMarker.length)}`
+              : transformed.code.replace(
+                  /const transport = normalizeModuleRunnerTransport\([\s\S]*?\}\)\(\)\);/,
+                  noopTransport
+                );
+          res.setHeader('Cache-Control', 'no-cache');
+          res.type('application/javascript; charset=utf-8').send(code);
+        } catch (err) {
+          next(err);
+        }
+      });
+    }
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    // Hashed build assets can be cached for a year; index.html must always revalidate.
+    // Hashed build assets can be cached for a year; SW/manifest/index.html must always revalidate.
     app.use('/assets', express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '365d' }));
-    app.use(express.static(distDir, { maxAge: 0 }));
+    app.use(
+      express.static(distDir, {
+        maxAge: 0,
+        setHeaders(res, filePath) {
+          if (/(?:sw\.js|registerSW\.js|manifest\.webmanifest)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+          if (filePath.endsWith('.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
