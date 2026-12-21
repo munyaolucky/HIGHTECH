@@ -996,6 +996,252 @@ export default function StaffEventsWorkspace({
       </div>
 
       {/* ========================================================== */}
+      {/* TAB: CELEBRATION PLANNER                                   */}
+      {/* ========================================================== */}
+
+      {activeTab === 'celebrations' && (
+        <div className="space-y-6">
+
+          <StaffCard
+            title="HI-TECH College Celebration Planner"
+            subtitle="Manage college celebrations through the existing event creation, approval and publication workflow."
+            actions={
+              <div className="flex flex-wrap gap-2">
+                <StaffButton
+                  variant="secondary"
+                  onClick={() => void loadDashboard()}
+                >
+                  <RefreshCw size={14} />
+                  Refresh
+                </StaffButton>
+
+                {canCreate && (
+                  <StaffButton onClick={openNewCelebrationWizard}>
+                    <Plus size={14} />
+                    Create Celebration
+                  </StaffButton>
+                )}
+              </div>
+            }
+          >
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+              <StaffStatCard
+                label="Total Celebrations"
+                value={events.filter(isCollegeCelebration).length}
+                description="Events marked for celebration"
+                icon={Sparkles}
+              />
+
+              <StaffStatCard
+                label="Published"
+                value={
+                  events.filter(
+                    (event) =>
+                      isCollegeCelebration(event) &&
+                      event.isPublished &&
+                      ['PUBLISHED', 'ONGOING'].includes(event.status),
+                  ).length
+                }
+                description="Visible on the public website"
+                icon={CheckCircle2}
+              />
+
+              <StaffStatCard
+                label="Awaiting Approval"
+                value={
+                  events.filter(
+                    (event) =>
+                      isCollegeCelebration(event) &&
+                      event.status === 'PENDING_APPROVAL',
+                  ).length
+                }
+                description="Waiting for authorised review"
+                icon={ShieldCheck}
+              />
+
+              <StaffStatCard
+                label="Drafts"
+                value={
+                  events.filter(
+                    (event) =>
+                      isCollegeCelebration(event) &&
+                      event.status === 'DRAFT',
+                  ).length
+                }
+                description="Not publicly visible"
+                icon={Layers}
+              />
+
+            </div>
+
+            <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100">
+              <div className="flex items-start gap-3">
+                <Sparkles size={19} className="mt-0.5 shrink-0" />
+
+                <div>
+                  <p className="font-bold">How the celebration system works</p>
+
+                  <p className="mt-1 leading-relaxed">
+                    Create a celebration, enter its official dates and times,
+                    choose its theme tags, submit it for approval and publish
+                    it. Only published public events should be displayed to
+                    visitors.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </StaffCard>
+
+          <StaffCard
+            title="Scheduled Celebrations"
+            subtitle="The list below includes drafts, pending approvals, published celebrations and archived records."
+          >
+            {loading ? (
+              <div className="py-10 text-center text-sm text-slate-500">
+                Loading celebrations...
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {events
+                  .filter(isCollegeCelebration)
+                  .sort((a, b) =>
+                    `${a.eventDate} ${a.startTime}`.localeCompare(
+                      `${b.eventDate} ${b.startTime}`,
+                    ),
+                  )
+                  .map((event) => {
+                    const emoji = getCelebrationEmoji(event);
+                    const theme = getCelebrationTheme(event);
+
+                    return (
+                      <article
+                        key={event.id}
+                        className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                      >
+                        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+
+                          <div className="flex min-w-0 items-start gap-3">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-2xl dark:bg-amber-950/40">
+                              {emoji}
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="font-bold text-slate-900 dark:text-white">
+                                  {event.title}
+                                </h3>
+
+                                <span className="rounded-lg bg-purple-50 px-2 py-1 text-[10px] font-bold text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
+                                  {theme}
+                                </span>
+
+                                <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                  {event.status}
+                                </span>
+                              </div>
+
+                              <p className="mt-1 text-xs text-slate-500">
+                                {event.eventCode} · {event.category}
+                              </p>
+
+                              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                                {event.shortDescription}
+                              </p>
+
+                              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <CalendarDays size={13} />
+                                  {event.eventDate}
+                                  {event.endDate !== event.eventDate
+                                    ? ` – ${event.endDate}`
+                                    : ''}
+                                </span>
+
+                                <span>
+                                  {event.startTime} – {event.endTime}
+                                </span>
+
+                                <span>
+                                  {event.timezone || 'Africa/Nairobi'}
+                                </span>
+                              </div>
+
+                              <p className="mt-2 text-[11px] text-slate-500">
+                                {event.venue || event.campus}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {event.isPublished && (
+                              <span className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                Public
+                              </span>
+                            )}
+
+                            {canEdit && (
+                              <StaffButton
+                                variant="secondary"
+                                onClick={() => void openEditEvent(event)}
+                              >
+                                <Edit3 size={13} />
+                                Edit
+                              </StaffButton>
+                            )}
+
+                            {canViewRegs && (
+                              <StaffButton
+                                variant="secondary"
+                                onClick={() => {
+                                  setSelectedEventId(event.id);
+                                  setActiveTab('registrations');
+                                }}
+                              >
+                                <Users size={13} />
+                                Registrations
+                              </StaffButton>
+                            )}
+                          </div>
+
+                        </div>
+                      </article>
+                    );
+                  })}
+
+                {events.filter(isCollegeCelebration).length === 0 && (
+                  <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
+                    <Sparkles
+                      size={34}
+                      className="mx-auto mb-3 text-slate-400"
+                    />
+
+                    <h3 className="font-bold text-slate-800 dark:text-white">
+                      No celebrations scheduled
+                    </h3>
+
+                    <p className="mt-2 text-sm text-slate-500">
+                      Create a celebration to begin building the college
+                      celebration calendar.
+                    </p>
+
+                    {canCreate && (
+                      <div className="mt-4">
+                        <StaffButton onClick={openNewCelebrationWizard}>
+                          <Plus size={14} />
+                          Create First Celebration
+                        </StaffButton>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </StaffCard>
+        </div>
+      )}
+
+      {/* ========================================================== */}
       {/* TAB: OVERVIEW & 18 KPIs                                    */}
       {/* ========================================================== */}
       {activeTab === 'overview' && (

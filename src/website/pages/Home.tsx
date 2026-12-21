@@ -2,8 +2,11 @@ import React, { useMemo, useState } from "react";
 import Hero from "../components/Hero";
 import CourseCard from "../components/CourseCard";
 import SeasonalBannerBar from "../components/SeasonalBannerBar";
+import CelebrationBanner from "../components/CelebrationBanner";
+import CollegeWelcomeGreeting from "../components/CollegeWelcomeGreeting";
 import HomepageMoments from "../components/HomepageMoments";
 import ScrollView from "../../components/ScrollView";
+import { useCollegeCelebration } from "../lib/useCollegeCelebration";
 import { COLLEGE_INFO, FAQS_LIST } from "../../data/college";
 import { usePublicHomepage, usePublicNews, usePublicProgrammes } from "../lib/publicData";
 import type { CourseProgramme } from "../../types";
@@ -301,6 +304,7 @@ export default function Home({
     error: coursesError,
   } = usePublicProgrammes();
   const { news, loading: newsLoading } = usePublicNews();
+  const { celebration, greeting, todayEvents } = useCollegeCelebration();
   const { homepage } = usePublicHomepage();
 
   const featuredCourses = useMemo(() => {
@@ -346,6 +350,74 @@ export default function Home({
         statsConfig={homepage.stats}
         liveStats={homepage.liveStats}
       />
+
+      {/* Time-based welcome */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+          <CollegeWelcomeGreeting greeting={greeting} />
+        </div>
+      </section>
+
+      {/* Automatic national, seasonal and college celebrations */}
+      {celebration && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6">
+          <CelebrationBanner celebration={celebration} />
+        </section>
+      )}
+
+      {/* Today's published college events */}
+      {todayEvents.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="mb-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#d92332]">
+              Happening Today
+            </p>
+
+            <h2 className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">
+              College Events
+            </h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {todayEvents.map((event) => (
+              <article
+                key={event.id}
+                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-slate-900 dark:text-white">
+                      {event.title}
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                      {event.shortDescription}
+                    </p>
+                  </div>
+
+                  <span className="shrink-0 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    Today
+                  </span>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {event.startTime} · {event.venue || event.campus}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('events')}
+                    className="text-xs font-bold text-[#1769AA] hover:underline dark:text-blue-300"
+                  >
+                    View event details →
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 01b. Seasonal Greetings, Graduation Countdown & Live Upcoming Events */}
       <HomepageMoments
