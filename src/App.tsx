@@ -123,6 +123,7 @@ const PORTAL_ROLES = new Set<PortalRole>([
 ]);
 
 interface RouteState {
+  loginAudience?: "parent";
   mode:
     | "website"
     | "portal"
@@ -179,6 +180,17 @@ function parseLocationToRoute(): RouteState {
   if (pathname === "/portal/student/login") {
     return {
       mode: "student-login",
+      role: "website",
+      websitePage: "home",
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+    };
+  }
+
+  if (pathname === "/portal/parent/login") {
+    return {
+      mode: "login",
+      loginAudience: "parent",
       role: "website",
       websitePage: "home",
       staffInitialPath: "/staff/dashboard",
@@ -628,6 +640,17 @@ export default function App() {
         });
         return;
       }
+      if (target === "/portal/parent/login") {
+        pushUrl("/portal/parent/login", {
+          mode: "login",
+          loginAudience: "parent",
+          role: "website",
+          websitePage: "home",
+          staffInitialPath: "/staff/dashboard",
+          openLoginModal: false,
+        });
+        return;
+      }
       if (target === "portal-login" || target === "/portal/login") {
         pushUrl("/portal/login", {
           mode: "login",
@@ -866,6 +889,8 @@ export default function App() {
                 />
               ) : route.mode === "login" ? (
                 <PortalLoginPage
+                  audience={route.loginAudience === "parent" ? "parent" : "staff"}
+                  onNavigateParentLogin={() => navigateToPortal("/portal/parent/login")}
                   onSuccessRedirect={(dest, userRole) => {
                     const upperRole = userRole.toUpperCase() as StaffRole;
                     const staffRole = STAFF_ACCOUNTS[upperRole] ? upperRole : undefined;

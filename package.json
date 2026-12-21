@@ -16,6 +16,7 @@
     "db:migrate": "drizzle-kit migrate --config=src/db/drizzle.config.ts",
     "db:studio": "drizzle-kit studio --config=src/db/drizzle.config.ts",
     "db:check": "tsx scripts/database/check.ts",
+    "preflight": "tsx scripts/preflight.ts",
     "db:seed": "tsx scripts/seed.ts",
     "cloudsql:setup": "bash scripts/setup-cloudsql.sh"
   },

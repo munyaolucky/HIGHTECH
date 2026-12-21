@@ -1,3 +1,4 @@
+import { toE164Kenya } from '../../lib/sms.ts';
 import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { getDb, saveDb } from '../../data/store.ts';
@@ -273,7 +274,7 @@ router.get('/workspace', requirePortalAuth, (req: Request, res: Response) => {
 
   if (requestedRole === 'PARENT') {
     const links = state.parentLinks
-      .filter((l) => l.guardianUserId === userKey || l.guardianUserId === 'default-parent')
+      .filter((l) => l.guardianUserId === userKey)
       .map((l) => {
         if (l.consentStatus !== 'GRANTED' || l.revokedAt) {
           return {
@@ -358,21 +359,51 @@ router.post('/parent/link-request', requirePortalAuth, (req: Request, res: Respo
     return;
   }
   const studentRegNo = String(req.body?.studentRegNo ?? '').trim().toUpperCase();
-  const relationship = String(req.body?.relationship ?? 'Parent / Guardian').trim();
-  if (!studentRegNo) {
-    res.status(400).json({ success: false, error: 'Student registration number is required.' });
+  const relationship = String(req.body?.relationship ?? 'Parent / Guardian').trim().slice(0, 60);
+  const guardianPhone = toE164Kenya(String(req.body?.guardianPhone ?? ''));
+  if (!studentRegNo || !guardianPhone) {
+    res.status(400).json({
+      success: false,
+      error: 'Student registration number and the guardian phone number registered with the college are required.',
+    });
     return;
   }
 
+  const db = getDb();
   const state = getStakeholderState();
+  const userKey = resolveUserKey(req);
+
+  // The guardian phone must match the one the student declared at registration. The same
+  // generic message is returned for unknown students and mismatches so numbers cannot be probed.
+  const reg = db.registrations.find(
+    (r) => r.category === 'STUDENT' && String(r.registrationNumber ?? '').toUpperCase() === studentRegNo
+  );
+  const registeredPhone = toE164Kenya(reg?.studentDetails?.guardianPhone);
+  if (!reg || !registeredPhone || registeredPhone !== guardianPhone) {
+    res.status(422).json({
+      success: false,
+      error: 'We could not verify this student and guardian phone combination. Check the details or contact the Registry.',
+    });
+    return;
+  }
+
+  const existing = state.parentLinks.find(
+    (l) => l.guardianUserId === userKey && l.studentRegNo.toUpperCase() === studentRegNo && !l.revokedAt
+  );
+  if (existing) {
+    res.status(200).json({ success: true, data: existing });
+    return;
+  }
+
+  const account = db.studentAccounts.find((a) => a.admissionNumber.toUpperCase() === studentRegNo);
   const newLink: ParentGuardianLinkRecord = {
     id: `plink-${crypto.randomUUID().slice(0, 8)}`,
-    guardianUserId: resolveUserKey(req),
-    guardianName: req.portalUser?.fullName ?? 'Verified Guardian',
+    guardianUserId: userKey,
+    guardianName: req.portalUser?.fullName ?? reg.studentDetails?.guardianName ?? 'Guardian',
     studentRegNo,
-    studentName: 'Pending Student Verification',
-    programme: 'Pending Consent Verification',
-    campus: 'Pending',
+    studentName: reg.fullName,
+    programme: reg.studentDetails?.programme ?? account?.programme ?? 'Programme not recorded',
+    campus: account?.campusName ?? 'Campus not recorded',
     relationship,
     consentStatus: 'PENDING_STUDENT_CONSENT',
     consentGrantedAt: null,
@@ -381,7 +412,7 @@ router.post('/parent/link-request', requirePortalAuth, (req: Request, res: Respo
     academicStanding: null,
   };
   state.parentLinks.unshift(newLink);
-  saveDb(getDb());
+  saveDb(db);
   res.status(201).json({ success: true, data: newLink });
 });
 

@@ -199,7 +199,7 @@ export function clearSessionCookie(res: Response): void {
 export function resolveDestinationForRole(role: string): string {
   const upper = role.toUpperCase();
   if (upper === 'STUDENT') return '/portal/student';
-  if (upper === 'PARENT') return '/portal/engagement';
+  if (upper === 'PARENT') return '/portal/parent';
   if (upper === 'ALUMNI' || upper === 'CONTRACTOR' || upper === 'PARTNER' || upper === 'GUEST') {
     return '/portal/campus-services';
   }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -12,20 +12,23 @@ import {
   ClipboardCheck,
   ClipboardList,
   CreditCard,
-  Download,
   FileCheck,
   FileSpreadsheet,
   FileText,
   GraduationCap,
   History,
+  Info,
   Layers,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   MessageCircle,
   MessageSquare,
   Monitor,
   PanelLeftClose,
   PanelLeftOpen,
+  Pin,
+  PinOff,
   Receipt,
   RotateCcw,
   Search,
@@ -34,226 +37,172 @@ import {
   Smartphone,
   UserCheck,
   UserRound,
+  Users,
   Vote,
   Wallet,
   X,
+  Download,
 } from 'lucide-react';
 import {
   STUDENT_SECTION_PATHS,
   StudentPortalSection,
 } from '../../../types/studentPortal';
 
+type IconType = React.ComponentType<{ size?: number; className?: string }>;
+
 export interface ExamSubmenuItem {
   label: string;
   page: StudentPortalSection;
   matchPages?: StudentPortalSection[];
   path: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
+  icon: IconType;
 }
 
-export const STUDENT_EXAM_SUBMENU_ITEMS: ExamSubmenuItem[] = [
-  {
-    label: 'Assessment Overview',
-    page: 'examinations',
-    path: '/portal/student/exams',
-    icon: LayoutDashboard,
-  },
-  {
-    label: 'My Assessments',
-    page: 'exams-assessments',
-    path: '/portal/student/exams/assessments',
-    icon: ClipboardList,
-  },
-  {
-    label: 'Assignments',
-    page: 'exams-assignments',
-    path: '/portal/student/exams/assignments',
-    icon: FileText,
-  },
-  {
-    label: 'Exam Timetable',
-    page: 'exams-timetable',
-    path: '/portal/student/exams/timetable',
-    icon: CalendarDays,
-  },
-  {
-    label: 'Online Exams',
-    page: 'exams-online',
-    path: '/portal/student/exams/online',
-    icon: Monitor,
-  },
-  {
-    label: 'Practical Assessments',
-    page: 'exams-practical',
-    path: '/portal/student/exams/practical',
-    icon: ClipboardCheck,
-  },
-  {
-    label: 'Results & Grades',
-    page: 'exams-results',
-    matchPages: ['exams-results', 'results'],
-    path: '/portal/student/exams/results',
-    icon: BarChart3,
-  },
-  {
-    label: 'Exam Clearance',
-    page: 'exams-clearance',
-    matchPages: ['exams-clearance', 'clearance'],
-    path: '/portal/student/exams/clearance',
-    icon: FileCheck,
-  },
-  {
-    label: 'Assessment History',
-    page: 'exams-history',
-    path: '/portal/student/exams/history',
-    icon: History,
-  },
-  {
-    label: 'Appeals & Remarking',
-    page: 'exams-appeals',
-    matchPages: ['exams-appeals', 'appeals'],
-    path: '/portal/student/exams/appeals',
-    icon: MessageSquare,
-  },
-  {
-    label: 'Certificates & Progress',
-    page: 'exams-progress',
-    matchPages: ['exams-progress', 'academic-progress'],
-    path: '/portal/student/exams/progress',
-    icon: Award,
-  },
-];
+/* ------------------------------------------------------------------ */
+/* Information architecture                                            */
+/* Seven task-based groups. Every StudentPortalSection stays reachable */
+/* and legacy aliases (results, finance, receipts...) still highlight  */
+/* the right entry via `matchPages`.                                   */
+/* ------------------------------------------------------------------ */
 
-const EXAM_SECTIONS = new Set<StudentPortalSection>([
-  'examinations',
-  'exams-assessments',
-  'exams-assignments',
-  'exams-timetable',
-  'exams-online',
-  'exams-practical',
-  'exams-results',
-  'exams-clearance',
-  'exams-history',
-  'exams-appeals',
-  'exams-progress',
-  'certification-hub',
-  'results',
-  'clearance',
-  'appeals',
-  'academic-progress',
-]);
+export const STUDENT_EXAM_SUBMENU_ITEMS: ExamSubmenuItem[] = [
+  { label: 'Assessment Overview', page: 'examinations', path: '/portal/student/exams', icon: LayoutDashboard },
+  { label: 'My Assessments', page: 'exams-assessments', path: '/portal/student/exams/assessments', icon: ClipboardList },
+  { label: 'Assignments', page: 'exams-assignments', path: '/portal/student/exams/assignments', icon: FileText },
+  { label: 'Exam Timetable', page: 'exams-timetable', path: '/portal/student/exams/timetable', icon: CalendarDays },
+  { label: 'Online Exams', page: 'exams-online', path: '/portal/student/exams/online', icon: Monitor },
+  { label: 'Practical Assessments', page: 'exams-practical', path: '/portal/student/exams/practical', icon: ClipboardCheck },
+  { label: 'Results & Grades', page: 'exams-results', matchPages: ['exams-results', 'results'], path: '/portal/student/exams/results', icon: BarChart3 },
+  { label: 'Exam Clearance', page: 'exams-clearance', matchPages: ['exams-clearance', 'clearance'], path: '/portal/student/exams/clearance', icon: FileCheck },
+  { label: 'Assessment History', page: 'exams-history', path: '/portal/student/exams/history', icon: History },
+  { label: 'Appeals & Remarking', page: 'exams-appeals', matchPages: ['exams-appeals', 'appeals'], path: '/portal/student/exams/appeals', icon: MessageSquare },
+  { label: 'Certificates & Progress', page: 'exams-progress', matchPages: ['exams-progress', 'academic-progress'], path: '/portal/student/exams/progress', icon: Award },
+];
 
 export const STUDENT_FEES_SUBMENU_ITEMS: ExamSubmenuItem[] = [
-  {
-    label: 'Fee Overview',
-    page: 'fees-overview',
-    matchPages: ['fees-overview', 'finance'],
-    path: '/portal/student/fees',
-    icon: LayoutDashboard,
-  },
-  {
-    label: 'Fee Statement',
-    page: 'fees-statement',
-    path: '/portal/student/fees/statement',
-    icon: FileSpreadsheet,
-  },
-  {
-    label: 'Pay Fees',
-    page: 'fees-pay',
-    path: '/portal/student/fees/pay',
-    icon: CreditCard,
-  },
-  {
-    label: 'Payment History',
-    page: 'fees-history',
-    path: '/portal/student/fees/history',
-    icon: History,
-  },
-  {
-    label: 'Receipts',
-    page: 'fees-receipts',
-    matchPages: ['fees-receipts', 'receipts'],
-    path: '/portal/student/fees/receipts',
-    icon: Receipt,
-  },
-  {
-    label: 'Fee Structure',
-    page: 'fees-structure',
-    path: '/portal/student/fees/structure',
-    icon: Layers,
-  },
-  {
-    label: 'Payment Plans',
-    page: 'fees-plans',
-    path: '/portal/student/fees/plans',
-    icon: CalendarCheck,
-  },
-  {
-    label: 'Financial Clearance',
-    page: 'fees-clearance',
-    path: '/portal/student/fees/clearance',
-    icon: ShieldCheck,
-  },
-  {
-    label: 'Refund Requests',
-    page: 'fees-refunds',
-    path: '/portal/student/fees/refunds',
-    icon: RotateCcw,
-  },
+  { label: 'Fee Overview', page: 'fees-overview', matchPages: ['fees-overview', 'finance'], path: '/portal/student/fees', icon: LayoutDashboard },
+  { label: 'Pay Fees', page: 'fees-pay', path: '/portal/student/fees/pay', icon: CreditCard },
+  { label: 'Fee Statement', page: 'fees-statement', path: '/portal/student/fees/statement', icon: FileSpreadsheet },
+  { label: 'Payment History', page: 'fees-history', path: '/portal/student/fees/history', icon: History },
+  { label: 'Receipts', page: 'fees-receipts', matchPages: ['fees-receipts', 'receipts'], path: '/portal/student/fees/receipts', icon: Receipt },
+  { label: 'Fee Structure', page: 'fees-structure', path: '/portal/student/fees/structure', icon: Layers },
+  { label: 'Payment Plans', page: 'fees-plans', path: '/portal/student/fees/plans', icon: CalendarCheck },
+  { label: 'Financial Clearance', page: 'fees-clearance', path: '/portal/student/fees/clearance', icon: ShieldCheck },
+  { label: 'Refund Requests', page: 'fees-refunds', path: '/portal/student/fees/refunds', icon: RotateCcw },
 ];
 
-const FEES_SECTIONS = new Set<StudentPortalSection>([
-  'finance',
-  'receipts',
-  'fees-overview',
-  'fees-statement',
-  'fees-pay',
-  'fees-history',
-  'fees-receipts',
-  'fees-structure',
-  'fees-plans',
-  'fees-clearance',
-  'fees-refunds',
-]);
-
-interface MainNavLink {
+interface NavLeaf {
   label: string;
   page: StudentPortalSection;
   path: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
+  icon: IconType;
+  matchPages?: StudentPortalSection[];
   badgeText?: string;
+  keywords?: string;
 }
 
-const PRIMARY_MAIN_LINKS: MainNavLink[] = [
-  { label: 'Dashboard', page: 'dashboard', path: '/portal/student', icon: LayoutDashboard },
-  { label: 'Learning & Communication', page: 'learning-communication', path: '/portal/student/learning-communication', icon: MessageSquare },
-  { label: 'College Connect', page: 'college-connect', path: '/portal/student/connect', icon: MessageSquare },
-  { label: 'My Learning', page: 'elearning', path: '/portal/student/learning', icon: BookOpen },
-  { label: 'Timetable', page: 'timetable', path: '/portal/student/timetable', icon: CalendarDays },
-  { label: 'Certification Hub', page: 'certification-hub', path: '/portal/student/certification', icon: GraduationCap, badgeText: 'ICDL' },
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: IconType;
+  items: NavLeaf[];
+}
+
+const fromSubmenu = (items: ExamSubmenuItem[]): NavLeaf[] =>
+  items.map((i) => ({ label: i.label, page: i.page, path: i.path, icon: i.icon, matchPages: i.matchPages }));
+
+const P = STUDENT_SECTION_PATHS;
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'learn',
+    label: 'Learn',
+    icon: BookOpen,
+    items: [
+      { label: 'My Learning', page: 'elearning', path: P.elearning, icon: BookOpen, keywords: 'courses lessons video notes e-learning' },
+      { label: 'Learning & Communication', page: 'learning-communication', path: P['learning-communication'], icon: MessageSquare, keywords: 'class chat discussion lecturer' },
+      { label: 'Timetable & Calendar', page: 'timetable', matchPages: ['timetable', 'calendar'], path: P.timetable, icon: CalendarDays, keywords: 'schedule classes calendar' },
+      { label: 'Class Attendance', page: 'attendance', path: P.attendance, icon: UserCheck },
+      { label: 'Digital Library', page: 'library', path: P.library, icon: BookMarked, keywords: 'books ebooks journals' },
+      { label: 'Certification Hub', page: 'certification-hub', path: P['certification-hub'], icon: GraduationCap, badgeText: 'ICDL', keywords: 'icdl cisco certificate' },
+    ],
+  },
+  { id: 'assess', label: 'Exams & Assessments', icon: ClipboardCheck, items: fromSubmenu(STUDENT_EXAM_SUBMENU_ITEMS) },
+  { id: 'pay', label: 'Fees & Payments', icon: Wallet, items: fromSubmenu(STUDENT_FEES_SUBMENU_ITEMS) },
+  {
+    id: 'academics',
+    label: 'My Academics',
+    icon: GraduationCap,
+    items: [
+      { label: 'My Programme', page: 'programme', path: P.programme, icon: GraduationCap, keywords: 'course department intake' },
+      { label: 'Academic Registration', page: 'course-registration', path: P['course-registration'], icon: ClipboardList, keywords: 'units semester register' },
+      { label: 'My Profile', page: 'profile', path: P.profile, icon: UserRound },
+      { label: 'Digital Student ID', page: 'student-id', path: P['student-id'], icon: CreditCard, keywords: 'id card qr' },
+      { label: 'My Documents', page: 'documents', path: P.documents, icon: Download, keywords: 'transcript letter download' },
+    ],
+  },
+  {
+    id: 'campus',
+    label: 'Campus Life',
+    icon: Users,
+    items: [
+      { label: 'College Connect', page: 'college-connect', path: P['college-connect'], icon: MessageCircle, keywords: 'chat groups messages' },
+      { label: 'Events & Passes', page: 'events', path: P.events, icon: CalendarCheck, keywords: 'tickets graduation' },
+      { label: 'Clubs & SRC Voting', page: 'campus-life', path: P['campus-life'], icon: Vote, keywords: 'elections clubs src' },
+      { label: 'Attachment & Careers', page: 'attachment', path: P.attachment, icon: Briefcase, keywords: 'internship placement jobs' },
+      { label: 'Mobile Companion', page: 'mobile-companion', path: P['mobile-companion'], icon: Smartphone, badgeText: 'App' },
+    ],
+  },
+  {
+    id: 'help',
+    label: 'Help & Account',
+    icon: LifeBuoy,
+    items: [
+      { label: 'Support Centre', page: 'support', path: P.support, icon: LifeBuoy, keywords: 'help ticket' },
+      { label: 'College Information', page: 'college-information', path: P['college-information'], icon: Info },
+      { label: 'My Duties & Access', page: 'role-capabilities', path: P['role-capabilities'], icon: ShieldCheck },
+      { label: 'Settings & Security', page: 'settings', path: P.settings, icon: Settings, keywords: 'password mfa theme' },
+    ],
+  },
 ];
 
-const SECONDARY_MAIN_LINKS: MainNavLink[] = [
-  { label: 'Digital Library', page: 'library', path: '/portal/student/library', icon: BookMarked },
-  { label: 'Support Centre', page: 'support', path: '/portal/student/support', icon: MessageCircle },
-];
+const HOME_LINK: NavLeaf = { label: 'Dashboard', page: 'dashboard', path: P.dashboard, icon: LayoutDashboard };
+const ALERTS_LINK: NavLeaf = { label: 'Notifications', page: 'notifications', path: P.notifications, icon: Bell };
 
-const CAMPUS_SERVICE_LINKS: MainNavLink[] = [
-  { label: 'Mobile Companion', page: 'mobile-companion', path: STUDENT_SECTION_PATHS['mobile-companion'], icon: Smartphone, badgeText: 'App' },
-  { label: 'My Profile', page: 'profile', path: STUDENT_SECTION_PATHS.profile, icon: UserRound },
-  { label: 'My Programme', page: 'programme', path: STUDENT_SECTION_PATHS.programme, icon: GraduationCap },
-  { label: 'Academic Registration', page: 'course-registration', path: STUDENT_SECTION_PATHS['course-registration'], icon: ClipboardList },
-  { label: 'Class Attendance', page: 'attendance', path: STUDENT_SECTION_PATHS.attendance, icon: UserCheck },
-  { label: 'Payment Receipts', page: 'receipts', path: STUDENT_SECTION_PATHS.receipts, icon: Receipt },
-  { label: 'Attachment & Careers', page: 'attachment', path: STUDENT_SECTION_PATHS.attachment, icon: Briefcase },
-  { label: 'Campus Events & Passes', page: 'events', path: STUDENT_SECTION_PATHS.events, icon: CalendarCheck },
-  { label: 'Clubs & SRC Voting', page: 'campus-life', path: STUDENT_SECTION_PATHS['campus-life'], icon: Vote },
-  { label: 'Digital Student ID', page: 'student-id', path: STUDENT_SECTION_PATHS['student-id'], icon: CreditCard },
-  { label: 'My Documents', page: 'documents', path: STUDENT_SECTION_PATHS.documents, icon: Download },
-  { label: 'Notifications', page: 'notifications', path: STUDENT_SECTION_PATHS.notifications, icon: Bell },
-  { label: 'My Duties & Access', page: 'role-capabilities', path: STUDENT_SECTION_PATHS['role-capabilities'], icon: ShieldCheck },
-  { label: 'Settings', page: 'settings', path: STUDENT_SECTION_PATHS.settings, icon: Settings },
-];
+const ALL_LEAVES: NavLeaf[] = [HOME_LINK, ALERTS_LINK, ...NAV_GROUPS.flatMap((g) => g.items)];
+const GROUP_OF = new Map<StudentPortalSection, string>();
+NAV_GROUPS.forEach((g) => g.items.forEach((i) => (i.matchPages ?? [i.page]).forEach((p) => GROUP_OF.set(p, g.id))));
+if (!GROUP_OF.has('examinations')) GROUP_OF.set('examinations', 'assess');
+
+const isLeafActive = (leaf: NavLeaf, active: StudentPortalSection) =>
+  leaf.matchPages ? leaf.matchPages.includes(active) : leaf.page === active;
+
+/* ------------------------------------------------------------------ */
+/* Tiny persisted-state helper (never throws if storage is blocked)    */
+/* ------------------------------------------------------------------ */
+function usePersistentList(key: string, initial: string[]): [string[], (next: string[]) => void] {
+  const [value, setValue] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string') : initial;
+    } catch {
+      return initial;
+    }
+  });
+  const update = useCallback(
+    (next: string[]) => {
+      setValue(next);
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        /* storage unavailable: keep in-memory state only */
+      }
+    },
+    [key]
+  );
+  return [value, update];
+}
 
 export interface StudentSidebarProps {
   activePage: StudentPortalSection;
@@ -269,6 +218,9 @@ export interface StudentSidebarProps {
   onLogoutClick: () => void;
 }
 
+const FOCUS =
+  'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2';
+
 export default function StudentSidebar({
   activePage,
   studentName,
@@ -282,32 +234,71 @@ export default function StudentSidebar({
   onNavigate,
   onLogoutClick,
 }: StudentSidebarProps) {
-  const [examOpen, setExamOpen] = useState(true);
-  const [feesOpen, setFeesOpen] = useState(true);
-  const [servicesOpen, setServicesOpen] = useState(() =>
-    CAMPUS_SERVICE_LINKS.some((item) => item.page === activePage)
-  );
   const [menuQuery, setMenuQuery] = useState('');
+  const [pins, setPins] = usePersistentList('ht.student.nav.pins', []);
+  const [recents, setRecents] = usePersistentList('ht.student.nav.recent', []);
+  const activeGroupId = GROUP_OF.get(activePage);
+  // The group holding the current page is open from the very first render.
+  const [openGroups, setOpenGroups] = usePersistentList(
+    'ht.student.nav.open',
+    activeGroupId && activeGroupId !== 'learn' ? ['learn', activeGroupId] : ['learn']
+  );
 
+  // Auto-open the group that holds the current page.
   useEffect(() => {
-    if (EXAM_SECTIONS.has(activePage)) {
-      setExamOpen(true);
-    } else if (FEES_SECTIONS.has(activePage)) {
-      setFeesOpen(true);
-    } else if (CAMPUS_SERVICE_LINKS.some((item) => item.page === activePage)) {
-      setServicesOpen(true);
+    if (activeGroupId && !openGroups.includes(activeGroupId)) {
+      setOpenGroups([...openGroups, activeGroupId]);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeGroupId]);
+
+  // Track recently visited pages (most recent first, max 5).
+  useEffect(() => {
+    const leaf = ALL_LEAVES.find((l) => isLeafActive(l, activePage));
+    if (!leaf || leaf.page === 'dashboard') return;
+    if (recents[0] === leaf.page) return;
+    setRecents([leaf.page, ...recents.filter((r) => r !== leaf.page)].slice(0, 5));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePage]);
 
   const q = menuQuery.trim().toLowerCase();
-  const filterByQuery = <T extends { label: string }>(items: T[]) =>
-    !q ? items : items.filter((item) => item.label.toLowerCase().includes(q));
+  const searching = q.length > 0;
 
-  const visiblePrimary = filterByQuery(PRIMARY_MAIN_LINKS);
-  const visibleExams = filterByQuery(STUDENT_EXAM_SUBMENU_ITEMS);
-  const visibleFees = filterByQuery(STUDENT_FEES_SUBMENU_ITEMS);
-  const visibleSecondary = filterByQuery(SECONDARY_MAIN_LINKS);
-  const visibleCampusServices = filterByQuery(CAMPUS_SERVICE_LINKS);
+  const badgeFor = (leaf: NavLeaf): number => {
+    if (leaf.page === 'notifications') return unreadNotificationsCount;
+    return 0;
+  };
+  const groupBadge = (id: string): number => (id === 'assess' ? pendingAssessmentsCount : 0);
+
+  const matches = useMemo(() => {
+    if (!searching) return [];
+    return NAV_GROUPS.flatMap((g) =>
+      g.items
+        .filter((i) => `${i.label} ${i.keywords ?? ''} ${g.label}`.toLowerCase().includes(q))
+        .map((i) => ({ leaf: i, group: g.label }))
+    );
+  }, [q, searching]);
+
+  const byPage = useMemo(() => new Map(ALL_LEAVES.map((l) => [l.page, l])), []);
+  const pinned = pins.map((p) => byPage.get(p as StudentPortalSection)).filter((l): l is NavLeaf => Boolean(l));
+  const recent = recents
+    .filter((r) => !pins.includes(r))
+    .map((p) => byPage.get(p as StudentPortalSection))
+    .filter((l): l is NavLeaf => Boolean(l) && !isLeafActive(l as NavLeaf, activePage))
+    .slice(0, 3);
+
+  const togglePin = (page: string) =>
+    setPins(pins.includes(page) ? pins.filter((p) => p !== page) : [...pins, page].slice(0, 6));
+
+  const toggleGroup = (id: string) =>
+    setOpenGroups(openGroups.includes(id) ? openGroups.filter((g) => g !== id) : [...openGroups, id]);
+
+  const go = (e: React.MouseEvent<HTMLAnchorElement>, page: StudentPortalSection) => {
+    e.preventDefault();
+    onNavigate(page);
+    onCloseMobile();
+    setMenuQuery('');
+  };
 
   const initials =
     studentName
@@ -317,68 +308,86 @@ export default function StudentSidebar({
       .map((p) => p[0]?.toUpperCase() ?? '')
       .join('') || 'ST';
 
-  const handleNavClick = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    page: StudentPortalSection
-  ) => {
-    e.preventDefault();
-    onNavigate(page);
-    onCloseMobile();
-  };
+  const tooltip = (label: string, extra?: string) => (
+    <div
+      role="tooltip"
+      className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/tip:opacity-100 group-hover/tip:scale-100 group-focus-within/tip:opacity-100 group-focus-within/tip:scale-100"
+    >
+      {label}
+      {extra ? <span className="ml-1.5 font-mono text-[10px] text-[#f2b84b]">({extra})</span> : null}
+    </div>
+  );
 
-  const renderTopLink = (item: MainNavLink) => {
-    const Icon = item.icon;
-    const isActive = activePage === item.page;
-    const unread = item.page === 'notifications' ? unreadNotificationsCount : 0;
+  /** One navigable row (used in groups, pinned, recent and search results). */
+  const renderLeaf = (leaf: NavLeaf, opts?: { sub?: boolean; groupLabel?: string; showPin?: boolean }) => {
+    const Icon = leaf.icon;
+    const active = isLeafActive(leaf, activePage);
+    const unread = badgeFor(leaf);
+    const isPinned = pins.includes(leaf.page);
+    const sub = opts?.sub;
 
     return (
-      <div key={item.page} className="group/snav relative">
+      <div key={`${opts?.groupLabel ?? ''}-${leaf.page}`} className="group/row relative flex items-center">
         <a
-          href={item.path}
-          aria-current={isActive ? 'page' : undefined}
-          title={sidebarCollapsed ? item.label : undefined}
-          onClick={(e) => handleNavClick(e, item.page)}
-          className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-all duration-150 motion-reduce:transition-none whitespace-nowrap focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
-            isActive
+          href={leaf.path}
+          aria-current={active ? 'page' : undefined}
+          onClick={(e) => go(e, leaf.page)}
+          className={`flex flex-1 min-w-0 items-center gap-2.5 rounded-lg whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none ${FOCUS} ${
+            sub ? 'min-h-[36px] px-2.5 py-1.5 text-[12.5px]' : 'min-h-[40px] px-3 py-2 text-[13px]'
+          } ${
+            active
               ? 'bg-[#1769aa] text-white font-semibold'
               : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white font-medium'
-          } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
+          }`}
         >
-          <Icon size={17} className="shrink-0 opacity-90" />
-          {!sidebarCollapsed && (
-            <>
-              <span className="flex-1 truncate">{item.label}</span>
-              {unread > 0 ? (
-                <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">
-                  {unread}
-                </span>
-              ) : (
-                item.badgeText && (
-                  <span className="text-[11px] font-medium text-[#9ec0e6]">{item.badgeText}</span>
-                )
-              )}
-            </>
+          <Icon size={sub ? 15 : 17} className="shrink-0 opacity-90" />
+          <span className="flex-1 truncate">{leaf.label}</span>
+          {opts?.groupLabel && <span className="text-[10px] text-[#9ec0e6] shrink-0">{opts.groupLabel}</span>}
+          {unread > 0 ? (
+            <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">{unread}</span>
+          ) : (
+            leaf.badgeText && <span className="text-[11px] font-medium text-[#9ec0e6]">{leaf.badgeText}</span>
           )}
         </a>
-        {sidebarCollapsed && (
-          <div
-            role="tooltip"
-            className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/snav:opacity-100 group-hover/snav:scale-100 group-focus-within/snav:opacity-100 group-focus-within/snav:scale-100"
+        {opts?.showPin !== false && (
+          <button
+            type="button"
+            onClick={() => togglePin(leaf.page)}
+            aria-label={isPinned ? `Unpin ${leaf.label}` : `Pin ${leaf.label} to top`}
+            aria-pressed={isPinned}
+            className={`absolute right-1 grid place-items-center w-7 h-7 rounded-md text-[#cbd9e8] hover:text-white hover:bg-white/15 ${FOCUS} ${
+              isPinned ? 'opacity-100 text-[#f2b84b]' : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'
+            } ${unread > 0 || leaf.badgeText ? 'hidden' : ''}`}
           >
-            <span>{item.label}</span>
-            {unread > 0 && (
-              <span className="ml-1.5 font-mono text-[10px] text-[#f2b84b]">({unread})</span>
-            )}
-          </div>
+            {isPinned ? <PinOff size={13} /> : <Pin size={13} />}
+          </button>
         )}
       </div>
     );
   };
 
-  const isExamGroupActive = EXAM_SECTIONS.has(activePage);
-  const showExamSubmenu = (examOpen || Boolean(q)) && visibleExams.length > 0;
-  const isFeesGroupActive = FEES_SECTIONS.has(activePage);
-  const showFeesSubmenu = (feesOpen || Boolean(q)) && visibleFees.length > 0;
+  /** Icon-only rail entry (collapsed desktop sidebar). */
+  const renderRail = (key: string, label: string, Icon: IconType, page: StudentPortalSection, path: string, active: boolean, count = 0) => (
+    <div key={key} className="group/tip relative">
+      <a
+        href={path}
+        aria-current={active ? 'page' : undefined}
+        aria-label={label}
+        onClick={(e) => go(e, page)}
+        className={`relative flex w-full min-h-[40px] items-center justify-center rounded-lg transition-colors motion-reduce:transition-none ${FOCUS} ${
+          active ? 'bg-[#1769aa] text-white' : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white'
+        }`}
+      >
+        <Icon size={18} className="opacity-90" />
+        {count > 0 && (
+          <span className="absolute top-1 right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#f2b84b] text-[#102d50] text-[9px] font-bold grid place-items-center tabular-nums">
+            {count}
+          </span>
+        )}
+      </a>
+      {tooltip(label, count > 0 ? String(count) : undefined)}
+    </div>
+  );
 
   return (
     <>
@@ -396,58 +405,44 @@ export default function StudentSidebar({
         className={`fixed lg:sticky top-[64px] left-0 z-30 bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
           sidebarCollapsed
             ? 'lg:w-[74px] lg:min-h-[calc(100vh-64px)] lg:h-auto h-[calc(100vh-64px)]'
-            : 'w-[264px] min-w-[264px] h-[calc(100vh-64px)]'
+            : 'w-[272px] min-w-[272px] h-[calc(100vh-64px)]'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
-        {/* Brand Anchor & Collapse Control */}
+        {/* Brand & collapse */}
         <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10">
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 text-white grid place-items-center shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 grid place-items-center shrink-0">
                 <GraduationCap size={18} />
               </div>
               <div className="min-w-0">
-                <strong className="block text-xs font-bold tracking-tight text-white truncate">
-                  HI-TECH COLLEGE
-                </strong>
-                <small className="block text-[11px] text-[#b8cde3] truncate">
-                  Student Portal
-                </small>
+                <strong className="block text-xs font-bold tracking-tight truncate">HI-TECH COLLEGE</strong>
+                <small className="block text-[11px] text-[#b8cde3] truncate">Student Portal</small>
               </div>
             </div>
           )}
-
-          <div className="group/stoggle relative hidden lg:block ml-auto">
+          <div className="group/tip relative hidden lg:block ml-auto">
             <button
               type="button"
               onClick={onToggleCollapse}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="grid place-items-center w-8 h-8 rounded-lg hover:bg-white/10 text-[#cbd9e8] hover:text-white transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b]"
+              className={`grid place-items-center w-8 h-8 rounded-lg hover:bg-white/10 text-[#cbd9e8] hover:text-white transition-colors motion-reduce:transition-none ${FOCUS}`}
             >
               {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>
-            {sidebarCollapsed && (
-              <div
-                role="tooltip"
-                className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/stoggle:opacity-100 group-hover/stoggle:scale-100 group-focus-within/stoggle:opacity-100 group-focus-within/stoggle:scale-100"
-              >
-                Expand sidebar
-              </div>
-            )}
+            {sidebarCollapsed && tooltip('Expand sidebar')}
           </div>
-
           <button
             type="button"
             onClick={onCloseMobile}
             aria-label="Close student navigation"
-            className="lg:hidden grid place-items-center w-10 h-10 rounded-lg hover:bg-white/10 text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b]"
+            className={`lg:hidden grid place-items-center w-10 h-10 rounded-lg hover:bg-white/10 ${FOCUS}`}
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Minimal Quick Menu Filter */}
+        {/* Jump-to filter */}
         {!sidebarCollapsed && (
           <div className="px-3 pt-3">
             <div className="bg-white/7 border border-white/10 rounded-lg px-2.5 py-1.5 flex items-center gap-2 focus-within:border-[#f2b84b] focus-within:bg-white/10">
@@ -455,17 +450,19 @@ export default function StudentSidebar({
               <input
                 value={menuQuery}
                 onChange={(e) => setMenuQuery(e.target.value)}
-                placeholder="Jump to menu..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && matches[0]) {
+                    onNavigate(matches[0].leaf.page);
+                    onCloseMobile();
+                    setMenuQuery('');
+                  }
+                }}
+                placeholder="Find a page (fees, results, id...)"
                 aria-label="Filter student sidebar menu"
                 className="w-full bg-transparent text-xs text-white placeholder:text-[#a9bfd6] focus:outline-none"
               />
               {menuQuery && (
-                <button
-                  type="button"
-                  onClick={() => setMenuQuery('')}
-                  aria-label="Clear menu filter"
-                  className="text-[#cbd9e8] hover:text-white"
-                >
+                <button type="button" onClick={() => setMenuQuery('')} aria-label="Clear menu filter" className="text-[#cbd9e8] hover:text-white">
                   <X size={13} />
                 </button>
               )}
@@ -473,253 +470,115 @@ export default function StudentSidebar({
           </div>
         )}
 
-        {/* Navigation Links */}
         <nav
           aria-label="Student portal navigation"
-          className={`flex-1 scrollview-dark px-3 py-3.5 space-y-1 ${
+          className={`flex-1 scrollview-dark px-3 py-3 space-y-1 ${
             sidebarCollapsed ? 'lg:overflow-visible overflow-y-auto' : 'overflow-y-auto'
           }`}
         >
-          {!sidebarCollapsed && (
-            <div className="px-2.5 pb-1 text-[11px] font-medium text-[#95aec9]">
-              Main menu
+          {/* ---------- Collapsed rail: Home, Alerts, one icon per group ---------- */}
+          {sidebarCollapsed ? (
+            <div className="hidden lg:block space-y-1">
+              {renderRail('home', 'Dashboard', LayoutDashboard, 'dashboard', HOME_LINK.path, activePage === 'dashboard')}
+              {renderRail('alerts', 'Notifications', Bell, 'notifications', ALERTS_LINK.path, activePage === 'notifications', unreadNotificationsCount)}
+              <div className="my-2 border-t border-white/10" />
+              {NAV_GROUPS.map((g) =>
+                renderRail(g.id, g.label, g.icon, g.items[0].page, g.items[0].path, activeGroupId === g.id, groupBadge(g.id))
+              )}
             </div>
-          )}
+          ) : searching ? (
+            /* ---------- Search results ---------- */
+            <div className="space-y-0.5" role="list" aria-label="Search results">
+              {matches.length === 0 ? (
+                <p className="px-3 py-4 text-xs text-[#b8cde3]">No page matches “{menuQuery}”.</p>
+              ) : (
+                matches.map(({ leaf, group }) => renderLeaf(leaf, { groupLabel: group, showPin: false }))
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Always-visible essentials */}
+              {renderLeaf(HOME_LINK, { showPin: false })}
+              {renderLeaf(ALERTS_LINK, { showPin: false })}
 
-          {visiblePrimary.map(renderTopLink)}
-
-          {/* Collapsible Exams & Assessments Menu */}
-          {(!q || visibleExams.length > 0 || 'exams & assessments'.includes(q)) && (
-            <div className="pt-0.5 group/sexam relative">
-              <button
-                type="button"
-                onClick={() => {
-                  if (sidebarCollapsed) {
-                    onNavigate('examinations');
-                  } else {
-                    setExamOpen((prev) => !prev);
-                  }
-                }}
-                title={sidebarCollapsed ? 'Exams & Assessments' : undefined}
-                aria-expanded={showExamSubmenu}
-                aria-controls="student-exam-submenu"
-                className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
-                  isExamGroupActive && !showExamSubmenu
-                    ? 'bg-[#1769aa] text-white font-semibold'
-                    : isExamGroupActive
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white'
-                } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
-              >
-                <ClipboardCheck size={17} className="shrink-0 opacity-90" />
-                {!sidebarCollapsed && (
-                  <>
-                    <span className="flex-1 truncate">Exams &amp; Assessments</span>
-                    {pendingAssessmentsCount > 0 && (
-                      <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">
-                        {pendingAssessmentsCount}
-                      </span>
-                    )}
-                    <ChevronDown
-                      size={15}
-                      className={`shrink-0 opacity-75 transition-transform duration-150 ${
-                        showExamSubmenu ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </>
-                )}
-              </button>
-
-              {sidebarCollapsed && (
-                <div
-                  role="tooltip"
-                  className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/sexam:opacity-100 group-hover/sexam:scale-100 group-focus-within/sexam:opacity-100 group-focus-within/sexam:scale-100"
-                >
-                  Exams &amp; Assessments
+              {/* Pinned */}
+              {pinned.length > 0 && (
+                <div className="pt-3">
+                  <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[#f2b84b]/90">Pinned</div>
+                  <div className="space-y-0.5">{pinned.map((l) => renderLeaf(l))}</div>
                 </div>
               )}
 
-              {!sidebarCollapsed && showExamSubmenu && (
-                <div
-                  id="student-exam-submenu"
-                  className="mt-1 mb-2 ml-4 pl-2.5 border-l border-white/15 space-y-0.5"
-                >
-                  {visibleExams.map((sub) => {
-                    const Icon = sub.icon;
-                    const isSubActive = sub.matchPages
-                      ? sub.matchPages.includes(activePage)
-                      : activePage === sub.page;
+              {/* Recent */}
+              {recent.length > 0 && (
+                <div className="pt-3">
+                  <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[#95aec9]">Recent</div>
+                  <div className="space-y-0.5">{recent.map((l) => renderLeaf(l, { showPin: false }))}</div>
+                </div>
+              )}
 
-                    return (
-                      <a
-                        key={sub.path}
-                        href={sub.path}
-                        aria-current={isSubActive ? 'page' : undefined}
-                        onClick={(e) => handleNavClick(e, sub.page)}
-                        className={`flex items-center gap-2.5 min-h-[36px] px-2.5 py-1.5 rounded-md text-[12px] transition-colors duration-150 whitespace-nowrap focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
-                          isSubActive
-                            ? 'bg-[#e9f2fc] text-[#102d50] font-semibold'
-                            : 'text-[#c4d5e6] hover:bg-white/8 hover:text-white font-normal'
+              {/* Task groups */}
+              <div className="pt-3 space-y-1">
+                {NAV_GROUPS.map((g) => {
+                  const open = openGroups.includes(g.id);
+                  const GIcon = g.icon;
+                  const groupActive = activeGroupId === g.id;
+                  const count = groupBadge(g.id);
+                  const panelId = `student-nav-${g.id}`;
+                  return (
+                    <div key={g.id}>
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(g.id)}
+                        aria-expanded={open}
+                        aria-controls={panelId}
+                        className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-left transition-colors motion-reduce:transition-none ${FOCUS} ${
+                          groupActive && !open ? 'bg-[#1769aa] text-white font-semibold' : groupActive ? 'text-white font-semibold' : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white font-medium'
                         }`}
                       >
-                        <Icon size={15} className="shrink-0 opacity-85" />
-                        <span className="truncate">{sub.label}</span>
-                      </a>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Collapsible Fees & Payments Menu */}
-          {(!q || visibleFees.length > 0 || 'fees & payments'.includes(q)) && (
-            <div className="pt-0.5 group/sfees relative">
-              <button
-                type="button"
-                onClick={() => {
-                  if (sidebarCollapsed) {
-                    onNavigate('fees-overview');
-                  } else {
-                    setFeesOpen((prev) => !prev);
-                  }
-                }}
-                title={sidebarCollapsed ? 'Fees & Payments' : undefined}
-                aria-expanded={showFeesSubmenu}
-                aria-controls="student-fees-submenu"
-                className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
-                  isFeesGroupActive && !showFeesSubmenu
-                    ? 'bg-[#1769aa] text-white font-semibold'
-                    : isFeesGroupActive
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white'
-                } ${sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''}`}
-              >
-                <Wallet size={17} className="shrink-0 opacity-90" />
-                {!sidebarCollapsed && (
-                  <>
-                    <span className="flex-1 truncate">Fees &amp; Payments</span>
-                    <ChevronDown
-                      size={15}
-                      className={`shrink-0 opacity-75 transition-transform duration-150 ${
-                        showFeesSubmenu ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </>
-                )}
-              </button>
-
-              {sidebarCollapsed && (
-                <div
-                  role="tooltip"
-                  className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/sfees:opacity-100 group-hover/sfees:scale-100 group-focus-within/sfees:opacity-100 group-focus-within/sfees:scale-100"
-                >
-                  Fees &amp; Payments
-                </div>
-              )}
-
-              {!sidebarCollapsed && showFeesSubmenu && (
-                <div
-                  id="student-fees-submenu"
-                  className="mt-1 mb-2 ml-4 pl-2.5 border-l border-white/15 space-y-0.5"
-                >
-                  {visibleFees.map((sub) => {
-                    const Icon = sub.icon;
-                    const isSubActive = sub.matchPages
-                      ? sub.matchPages.includes(activePage)
-                      : activePage === sub.page;
-
-                    return (
-                      <a
-                        key={sub.path}
-                        href={sub.path}
-                        aria-current={isSubActive ? 'page' : undefined}
-                        onClick={(e) => handleNavClick(e, sub.page)}
-                        className={`flex items-center gap-2.5 min-h-[36px] px-2.5 py-1.5 rounded-md text-[12px] transition-colors duration-150 whitespace-nowrap focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] focus-visible:outline-offset-2 ${
-                          isSubActive
-                            ? 'bg-[#e9f2fc] text-[#102d50] font-semibold'
-                            : 'text-[#c4d5e6] hover:bg-white/8 hover:text-white font-normal'
-                        }`}
-                      >
-                        <Icon size={15} className="shrink-0 opacity-85" />
-                        <span className="truncate">{sub.label}</span>
-                      </a>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {visibleSecondary.map(renderTopLink)}
-
-          {/* Academic & Campus Services */}
-          {(!q || visibleCampusServices.length > 0) && (
-            <div className="pt-3 mt-3 border-t border-white/10">
-              {!sidebarCollapsed ? (
-                <button
-                  type="button"
-                  onClick={() => setServicesOpen((prev) => !prev)}
-                  aria-expanded={servicesOpen || Boolean(q)}
-                  className="w-full px-2.5 py-1.5 flex items-center justify-between text-[11px] font-medium text-[#95aec9] hover:text-white rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b]"
-                >
-                  <span>Campus services</span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-150 ${
-                      servicesOpen || Boolean(q) ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-              ) : null}
-
-              {(sidebarCollapsed || servicesOpen || Boolean(q)) && (
-                <div className="mt-1 space-y-0.5">
-                  {visibleCampusServices.map(renderTopLink)}
-                </div>
-              )}
-            </div>
+                        <GIcon size={17} className="shrink-0 opacity-90" />
+                        <span className="flex-1 truncate">{g.label}</span>
+                        {count > 0 && <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">{count}</span>}
+                        <span className="text-[10px] text-[#95aec9] tabular-nums">{g.items.length}</span>
+                        <ChevronDown size={15} className={`shrink-0 opacity-75 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+                      </button>
+                      {open && (
+                        <div id={panelId} className="mt-0.5 mb-1.5 ml-4 pl-2.5 border-l border-white/15 space-y-0.5">
+                          {g.items.map((l) => renderLeaf(l, { sub: true }))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           )}
         </nav>
 
-        {/* Account & Logout Footer */}
+        {/* Account & log out */}
         <div className="p-3 border-t border-white/10 space-y-2">
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2.5 px-1.5 py-1">
-              <div className="w-8 h-8 rounded-full bg-[#e9f2fc] text-[#102d50] grid place-items-center font-bold text-xs shrink-0">
-                {initials}
-              </div>
+              <div className="w-8 h-8 rounded-full bg-[#e9f2fc] text-[#102d50] grid place-items-center font-bold text-xs shrink-0">{initials}</div>
               <div className="min-w-0">
-                <strong className="block text-xs font-semibold text-white truncate">
-                  {studentName}
-                </strong>
-                <small className="block text-[11px] font-mono text-[#b8cde3] truncate">
-                  {registrationNumber}
-                </small>
+                <strong className="block text-xs font-semibold truncate">{studentName}</strong>
+                <small className="block text-[11px] font-mono text-[#b8cde3] truncate">{registrationNumber}</small>
               </div>
             </div>
           )}
-
-          <div className="group/slogout relative">
+          <div className="group/tip relative">
             <button
               type="button"
               onClick={onLogoutClick}
-              title={sidebarCollapsed ? 'Log out' : undefined}
-              className={`w-full min-h-[38px] px-3 rounded-lg hover:bg-red-500/20 text-[#d5e1ee] hover:text-white flex items-center gap-2.5 text-xs font-medium transition-all duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#f2b84b] ${
+              aria-label="Log out"
+              className={`w-full min-h-[38px] px-3 rounded-lg hover:bg-red-500/20 text-[#d5e1ee] hover:text-white flex items-center gap-2.5 text-xs font-medium transition-colors motion-reduce:transition-none ${FOCUS} ${
                 sidebarCollapsed ? 'justify-center px-0 min-h-[40px]' : ''
               }`}
             >
               <LogOut size={15} />
               {!sidebarCollapsed && <span>Log Out</span>}
             </button>
-            {sidebarCollapsed && (
-              <div
-                role="tooltip"
-                className="hidden lg:block pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg opacity-0 scale-95 transition-all duration-150 motion-reduce:transition-none group-hover/slogout:opacity-100 group-hover/slogout:scale-100 group-focus-within/slogout:opacity-100 group-focus-within/slogout:scale-100"
-              >
-                Log Out
-              </div>
-            )}
+            {sidebarCollapsed && tooltip('Log Out')}
           </div>
         </div>
       </aside>

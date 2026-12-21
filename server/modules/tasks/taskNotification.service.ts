@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { buildSmsTransport, toE164Kenya } from '../../lib/sms.ts';
 import { and, eq } from 'drizzle-orm';
 import { db as pgDb, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
@@ -504,6 +505,16 @@ export async function dispatchEmailRecordAsync(
   return outbox;
 }
 
+function lookupRecipientPhone(db: PortalDatabase, recipientId: string, email: string | null): string | null {
+  const staff = db.staffAccounts.find((a) => a.id === recipientId);
+  if (staff?.phone) return toE164Kenya(staff.phone);
+  if (email) {
+    const reg = db.registrations.find((r) => r.email.toLowerCase() === email.toLowerCase());
+    if (reg?.phone) return toE164Kenya(reg.phone);
+  }
+  return null;
+}
+
 export function dispatchTaskNotification(
   db: PortalDatabase,
   params: {
@@ -619,6 +630,22 @@ export function dispatchTaskNotification(
       eventType: params.eventType,
     });
     entry.emailStatus = outbox.status;
+  }
+
+  if (channels.includes('SMS')) {
+    const phone = lookupRecipientPhone(db, contact.id, contact.email);
+    const sms = buildSmsTransport();
+    entry.smsStatus = phone && sms ? 'QUEUED' : 'SKIPPED';
+    if (phone && sms) {
+      void sms
+        .send(phone, `HI-TECH: ${params.title}. ${params.message}`)
+        .then(() => {
+          entry.smsStatus = 'SENT';
+        })
+        .catch(() => {
+          entry.smsStatus = 'FAILED';
+        });
+    }
   }
 
   if (channels.includes('IN_APP')) {

@@ -2,6 +2,7 @@ import 'dotenv/config';
 import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { uploadMalwareGuard } from './server/lib/malwareScan.ts';
 import { createServer as createViteServer } from 'vite';
 import staffRoutes from './server/modules/staff/staff.routes.ts';
 import usersRoutes from './server/modules/users/users.routes.ts';
@@ -93,6 +94,7 @@ import qualityRoutes from './server/modules/quality/quality.routes.ts';
 import supportRoutes from './server/modules/support/support.routes.ts';
 import operationsRoutes from './server/modules/operations/operations.routes.ts';
 import workflowRoutes from './server/modules/workflows/workflow.routes.ts';
+import { startBackupScheduler } from './server/modules/backup/backup.service.ts';
 import { startWorkflowScheduler } from './server/modules/workflows/workflow.scheduler.ts';
 import { checkProductionConfig, publicErrorMessage, resolveTrustProxy, securityHeaders } from './server/lib/productionGuards.ts';
 import { saveDb, getDb } from './server/data/store.ts';
@@ -126,6 +128,7 @@ async function startServer() {
 
   // Base64 document uploads need a large body; tune with JSON_BODY_LIMIT (e.g. 12mb) once upload sizes are known.
   app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '35mb' }));
+  app.use('/api', uploadMalwareGuard());
 
   // Healthcheck
   app.get('/api/health', (_req, res) => {
@@ -300,6 +303,7 @@ async function startServer() {
 
   taskBackgroundJobsService.startTaskBackgroundJobs();
   startWorkflowScheduler();
+  startBackupScheduler();
 
   attachExamMessagingWebSocket(server);
   attachCollegeConnectWebSocket(server);

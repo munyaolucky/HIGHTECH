@@ -8,6 +8,7 @@ import {
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import { financeService, type FinanceStudentIdentity } from './finance.service.ts';
 import { FinanceHttpError } from './mpesa/mpesa.validation.ts';
+import { mpesaService } from './mpesa/mpesa.service.ts';
 import { paymentMethodsService } from './payment-methods/payment-methods.service.ts';
 
 function handleFinanceError(res: Response, err: unknown): void {
@@ -297,6 +298,32 @@ mpesaWebhookRoutes.post('/mpesa/callback', (req, res) => {
   }
 });
 
+mpesaWebhookRoutes.post('/mpesa/c2b/validation', (req, res) => {
+  if (!isMpesaCallbackAuthorised(req.query.token)) {
+    res.status(403).json({ ResultCode: 'C2B00016', ResultDesc: 'Rejected' });
+    return;
+  }
+  try {
+    res.status(200).json(financeService.validateMpesaC2b(req.body));
+  } catch {
+    res.status(200).json({ ResultCode: 'C2B00016', ResultDesc: 'Rejected' });
+  }
+});
+
+mpesaWebhookRoutes.post('/mpesa/c2b/confirmation', (req, res) => {
+  if (!isMpesaCallbackAuthorised(req.query.token)) {
+    res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
+    return;
+  }
+  try {
+    financeService.processMpesaC2bConfirmation(req.body);
+  } catch (error) {
+    console.error('[M-PESA C2B]', error instanceof Error ? error.message : 'Unknown error');
+  }
+  // Daraja must always get an acknowledgement; no internal data is returned.
+  res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });
+});
+
 // ============================================================================
 // STAFF FINANCE OFFICER ROUTES (/api/finance)
 // ============================================================================
@@ -310,6 +337,41 @@ staffFinanceRoutes.get(
   (_req, res) => {
     try {
       const data = financeService.getStaffFinanceDashboard();
+      res.json({ success: true, data });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/mpesa/c2b/register',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
+  async (req, res) => {
+    try {
+      const base = String(req.body?.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '').replace(/\/+$/, '');
+      const secret = process.env.MPESA_CALLBACK_SECRET ?? '';
+      if (!/^https:\/\//.test(base)) {
+        throw new FinanceHttpError(400, 'A public https base URL is required to register C2B URLs.');
+      }
+      const q = secret ? `?token=${encodeURIComponent(secret)}` : '';
+      const data = await mpesaService.registerC2bUrls({
+        confirmationUrl: `${base}/api/payments/mpesa/c2b/confirmation${q}`,
+        validationUrl: `${base}/api/payments/mpesa/c2b/validation${q}`,
+      });
+      res.json({ success: true, data });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.post(
+  '/mpesa/stk/:checkoutRequestId/reconcile',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
+  async (req, res) => {
+    try {
+      const data = await financeService.reconcileStkPayment(String(req.params.checkoutRequestId));
       res.json({ success: true, data });
     } catch (err) {
       handleFinanceError(res, err);

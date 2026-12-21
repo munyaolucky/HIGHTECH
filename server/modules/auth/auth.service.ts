@@ -937,12 +937,12 @@ export const authService = {
     try {
       decoded = await adminAuth.verifyIdToken(idToken);
     } catch {
-      throw new AuthHttpError(401, 'Invalid or expired Google Sign-In credential.');
+      throw new AuthHttpError(401, 'Invalid or expired sign-in credential.');
     }
 
     const email = decoded.email;
     if (!email) {
-      throw new AuthHttpError(400, 'Google account did not supply a verified email address.');
+      throw new AuthHttpError(400, 'The account did not supply a verified email address.');
     }
 
     const ipAddress = req.ip || '127.0.0.1';
@@ -977,7 +977,7 @@ export const authService = {
     await db.insert(loginEvents).values({
       userId: userRow.id,
       identifier: email,
-      authMethod: 'GOOGLE',
+      authMethod: decoded.firebase?.sign_in_provider === 'microsoft.com' ? 'MICROSOFT' : 'GOOGLE',
       outcome: 'SUCCESS',
       ipAddress,
       deviceLabel,

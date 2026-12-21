@@ -96,7 +96,7 @@ export const loginEvents = pgTable('login_events', {
   id: serial('id').primaryKey(),
   userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
   identifier: text('identifier').notNull(),
-  authMethod: text('auth_method').notNull().default('PASSWORD'), // PASSWORD | GOOGLE | MFA_TOTP | MFA_BACKUP
+  authMethod: text('auth_method').notNull().default('PASSWORD'), // PASSWORD | GOOGLE | MICROSOFT | MFA_TOTP | MFA_BACKUP
   outcome: text('outcome').notNull(), // SUCCESS | MFA_CHALLENGE | FAILED | BLOCKED
   failureReason: text('failure_reason'),
   ipAddress: text('ip_address').notNull().default('127.0.0.1'),

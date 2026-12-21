@@ -990,6 +990,89 @@ export const financeService = {
     return this.processMpesaCallback(callbackPayload);
   },
 
+  /** C2B validation: accept only payments whose BillRefNumber is a known student registration number. */
+  validateMpesaC2b(body: unknown) {
+    const b = (body ?? {}) as Record<string, unknown>;
+    const regNo = String(b.BillRefNumber ?? '').trim().toUpperCase();
+    const amount = Number(b.TransAmount);
+    const db = getDb();
+    const account = db.financeStudentAccounts.find((a) => a.studentRegNo.toUpperCase() === regNo);
+    if (!account) return { ResultCode: 'C2B00012', ResultDesc: 'Invalid account number' };
+    if (!Number.isFinite(amount) || amount < 1) return { ResultCode: 'C2B00013', ResultDesc: 'Invalid amount' };
+    return { ResultCode: '0', ResultDesc: 'Accepted' };
+  },
+
+  /** C2B confirmation (paybill/till payments made outside the app). Idempotent on TransID. */
+  processMpesaC2bConfirmation(body: unknown) {
+    const b = (body ?? {}) as Record<string, unknown>;
+    const transId = String(b.TransID ?? '').trim().toUpperCase();
+    const regNo = String(b.BillRefNumber ?? '').trim().toUpperCase();
+    const amount = Math.round(Number(b.TransAmount));
+    if (!transId || !Number.isFinite(amount) || amount < 1) {
+      throw new FinanceHttpError(400, 'Malformed C2B confirmation payload.');
+    }
+    const db = getDb();
+    const duplicate = db.financePayments.find(
+      (p) => p.method === 'MPESA' && p.referenceNumber.toUpperCase() === transId
+    );
+    if (duplicate) return { processed: false, status: 'DUPLICATE', transId };
+
+    const account = db.financeStudentAccounts.find((a) => a.studentRegNo.toUpperCase() === regNo);
+    const nowIso = new Date().toISOString();
+    const actor = { id: 'system-mpesa-c2b', name: 'M-Pesa C2B', role: 'SYSTEM' };
+    if (!account) {
+      // Money received for an unknown account: keep it visible for manual reconciliation.
+      appendFinanceAudit(
+        db, actor, 'C2B_UNMATCHED_PAYMENT',
+        `Unmatched C2B ${transId} KES ${amount} (BillRef "${String(b.BillRefNumber ?? '')}").`, regNo || 'UNKNOWN'
+      );
+      saveDb(db);
+      return { processed: false, status: 'UNMATCHED', transId };
+    }
+    const payment: FinancePaymentRecord = {
+      id: createId('TX'),
+      studentId: account.studentId,
+      studentRegNo: account.studentRegNo,
+      studentName: account.studentName,
+      method: 'MPESA',
+      channelLabel: 'M-Pesa · Paybill (C2B)',
+      referenceNumber: transId,
+      phoneNumber: b.MSISDN ? String(b.MSISDN) : undefined,
+      amount,
+      status: 'PENDING',
+      description: `M-Pesa paybill payment ${transId}`,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    db.financePayments.unshift(payment);
+    const receipt = confirmPaymentAndIssueReceipt(db, payment, transId, actor);
+    saveDb(db);
+    return { processed: true, status: 'CONFIRMED', transId, receiptNumber: receipt.receiptNumber };
+  },
+
+  /** Asks Daraja for the true result of a still-pending STK push and applies it. */
+  async reconcileStkPayment(checkoutRequestId: string) {
+    const db = getDb();
+    const tx = db.mpesaTransactions.find((m) => m.checkoutRequestId === checkoutRequestId);
+    if (!tx) throw new FinanceHttpError(404, 'STK request not found.');
+    if (tx.status === 'CONFIRMED') return { status: 'CONFIRMED' as const };
+    const q = await mpesaService.queryStkStatus(checkoutRequestId);
+    if (q.resultCode === 0) {
+      // Success without metadata: the callback carries the receipt number, so flag for follow-up.
+      return { status: 'PENDING_CALLBACK' as const, resultDesc: q.resultDesc };
+    }
+    const payment = db.financePayments.find((p) => p.id === tx.paymentId);
+    if (payment && payment.status === 'PENDING') {
+      payment.status = 'FAILED';
+      payment.failureReason = q.resultDesc || 'Payment not completed.';
+      payment.updatedAt = new Date().toISOString();
+    }
+    tx.resultCode = q.resultCode;
+    tx.resultDesc = q.resultDesc;
+    saveDb(db);
+    return { status: 'FAILED' as const, resultDesc: q.resultDesc };
+  },
+
   submitBankReference(identity: FinanceStudentIdentity, body: unknown) {
     const input = validateBankReferenceInput(body);
     const db = getDb();

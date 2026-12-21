@@ -73,6 +73,8 @@ export const STAFF_PERMISSIONS = {
   INTERVENTIONS_REFERRAL_REVIEW: 'interventions.referral.review',
   INTERVENTIONS_PLAN_MANAGE: 'interventions.plan.manage',
 
+  PLATFORM_BACKUP_MANAGE: 'platform.backup.manage',
+
   FINANCE_VIEW: 'finance.view',
   FINANCE_MANAGE: 'finance.manage',
   PAYMENTS_RECONCILE: 'payments.reconcile',
@@ -272,6 +274,7 @@ const EVENTS_FULL_PERMISSIONS: StaffPermission[] = [
 export const ROLE_TO_STAFF_PERMISSIONS: Record<StaffRoleCode, StaffPermission[]> = {
   ADMIN: [
     ...COMMON_STAFF_BASE,
+    STAFF_PERMISSIONS.PLATFORM_BACKUP_MANAGE,
     STAFF_PERMISSIONS.TASKS_VIEW_DEPARTMENT,
     STAFF_PERMISSIONS.TASKS_VIEW_ALL,
     STAFF_PERMISSIONS.TASKS_ASSIGN_CROSS_DEPARTMENT,

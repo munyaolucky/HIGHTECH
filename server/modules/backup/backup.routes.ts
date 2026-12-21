@@ -1,47 +1,47 @@
-import { Router, type Request, type Response } from 'express';
-import { requirePortalAuth } from '../../middleware/auth.ts';
+import { Router, type Response } from 'express';
+import { requireAuth, requirePermission } from '../../middleware/auth.ts';
+import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
+import { backupStatus, createBackup, listBackups, restoreBackup, verifyBackup } from './backup.service.ts';
 
-function handleError(res: Response, err: unknown): void {
-  const message = err instanceof Error ? err.message : 'Backup service error.';
-  res.status(500).json({ success: false, error: message });
+function fail(res: Response, err: unknown, code = 500): void {
+  res.status(code).json({ success: false, error: err instanceof Error ? err.message : 'Backup service error.' });
 }
 
 const backupRouter = Router();
-backupRouter.use(requirePortalAuth);
+backupRouter.use(requireAuth);
+backupRouter.use(requirePermission(STAFF_PERMISSIONS.PLATFORM_BACKUP_MANAGE));
 
-// Backup Status
-backupRouter.get('/status', (req, res) => {
+backupRouter.get('/status', (_req, res) => res.json({ success: true, data: backupStatus() }));
+backupRouter.get('/history', (_req, res) => res.json({ success: true, data: listBackups() }));
+
+backupRouter.post('/trigger', async (req, res) => {
   try {
-    res.json({ success: true, data: { lastBackup: new Date().toISOString(), status: 'HEALTHY', nextScheduled: new Date(Date.now() + 86400000).toISOString() } });
+    const data = await createBackup('MANUAL', req.staffUser?.id);
+    res.status(data.status === 'FAILED' ? 500 : 201).json({ success: data.status !== 'FAILED', data });
   } catch (err) {
-    handleError(res, err);
+    fail(res, err, 409);
   }
 });
 
-// Trigger Backup
-backupRouter.post('/trigger', (req, res) => {
+backupRouter.post('/:id/verify', async (req, res) => {
   try {
-    res.json({ success: true, data: { id: `BKP-${Date.now()}`, status: 'IN_PROGRESS', startedAt: new Date().toISOString() } });
+    res.json({ success: true, data: await verifyBackup(String(req.params.id)) });
   } catch (err) {
-    handleError(res, err);
+    fail(res, err, 404);
   }
 });
 
-// Backup History
-backupRouter.get('/history', (req, res) => {
-  try {
-    res.json({ success: true, data: [] });
-  } catch (err) {
-    handleError(res, err);
+backupRouter.post('/restore', async (req, res) => {
+  const id = String(req.body?.backupId ?? '');
+  if (!id || req.body?.confirm !== `RESTORE ${id}`) {
+    res.status(400).json({ success: false, error: `Type the confirmation phrase "RESTORE ${id || '<backup id>'}" to proceed.` });
+    return;
   }
-});
-
-// Restore
-backupRouter.post('/restore', (req, res) => {
   try {
-    res.json({ success: true, data: { id: `RST-${Date.now()}`, status: 'PENDING', requestedAt: new Date().toISOString() } });
+    const r = await restoreBackup(id);
+    res.status(r.ok ? 200 : 400).json({ success: r.ok, data: r, error: r.ok ? undefined : r.message });
   } catch (err) {
-    handleError(res, err);
+    fail(res, err);
   }
 });
 

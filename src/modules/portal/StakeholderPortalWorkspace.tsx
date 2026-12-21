@@ -149,6 +149,7 @@ export default function StakeholderPortalWorkspace({
 
   const [parentForm, setParentForm] = useState({
     studentRegNo: '',
+    guardianPhone: '',
     relationship: 'Parent / Legal Guardian',
   });
   const [alumniForm, setAlumniForm] = useState({
@@ -368,7 +369,7 @@ export default function StakeholderPortalWorkspace({
                         '/api/portal/stakeholder/parent/link-request',
                         parentForm,
                         `Submitted consent verification link request for ${parentForm.studentRegNo}.`
-                      ).then(() => setParentForm({ studentRegNo: '', relationship: 'Parent / Legal Guardian' }));
+                      ).then(() => setParentForm({ studentRegNo: '', guardianPhone: '', relationship: 'Parent / Legal Guardian' }));
                     }}
                     className="space-y-3"
                   >
@@ -391,6 +392,26 @@ export default function StakeholderPortalWorkspace({
                         }
                         className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg font-mono"
                       />
+                    </div>
+                    <div>
+                      <label className="block font-medium mb-1">
+                        Guardian phone registered with the college
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="e.g. 0712 345 678"
+                        value={parentForm.guardianPhone}
+                        onChange={(e) =>
+                          setParentForm({ ...parentForm, guardianPhone: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg font-mono"
+                      />
+                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        Must match the guardian number on your learner&apos;s admission record.
+                      </p>
                     </div>
                     <div>
                       <label className="block font-medium mb-1">Relationship</label>
