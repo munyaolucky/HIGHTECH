@@ -1024,6 +1024,8 @@ export interface BackupRunRecord {
   triggeredBy: string;
   triggeredAt: string;
   notes?: string;
+}
+
 export interface LecturerWorkspaceState {
   lessonPlans: Array<Record<string, unknown>>;
   materials: Array<Record<string, unknown>>;

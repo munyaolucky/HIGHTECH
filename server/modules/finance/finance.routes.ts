@@ -530,7 +530,7 @@ staffFinanceRoutes.post(
 staffFinanceRoutes.post(
   '/refund-requests/:refundId/review',
   requirePermission(STAFF_PERMISSIONS.FINANCE_MANAGE),
-  (req, res) => {
+  async (req, res) => {
     try {
       const actor = req.staffUser!;
       const decision =
