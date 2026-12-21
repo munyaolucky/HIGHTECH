@@ -11,10 +11,12 @@ import {
   FileCheck,
   ClipboardCheck,
   BookOpen,
+  Download,
 } from "lucide-react";
 import { PortalRole, RegistrationIssuance } from "../../types";
 import { useSyncedPortalTab } from "../../context/PortalShellContext";
 import { portalApiJson } from "../../lib/portalApi";
+import { downloadTranscriptRegisterPdf } from "../student/services/transcriptPdf";
 import SemesterRegistrationTab from "./SemesterRegistrationTab";
 import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
 
@@ -496,13 +498,28 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
                 Dual-control transcript approval &amp; verification registry
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg flex items-center gap-1.5"
-            >
-              <Printer size={14} /> Print Register
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const filename = downloadTranscriptRegisterPdf({
+                    officeName: overview.chiefRegistrarName,
+                    requests: overview.transcriptRequests,
+                  });
+                  setRegNotice(`Official transcript register exported as PDF (${filename}).`);
+                }}
+                className="px-3 py-1.5 text-xs font-semibold bg-[#092c60] text-white hover:bg-[#1769AA] rounded-lg flex items-center gap-1.5 transition"
+              >
+                <Download size={14} aria-hidden="true" /> Export Register PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg flex items-center gap-1.5"
+              >
+                <Printer size={14} aria-hidden="true" /> Print Register
+              </button>
+            </div>
           </div>
 
           {overview.transcriptRequests.length === 0 ? (

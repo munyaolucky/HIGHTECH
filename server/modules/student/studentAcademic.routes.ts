@@ -5,6 +5,11 @@ import {
   type Response,
 } from 'express';
 import { requirePortalAuth } from '../../middleware/auth.ts';
+import { getDb } from '../../data/store.ts';
+import {
+  buildAcademicTranscriptFilename,
+  exportAcademicTranscriptPdfBytes,
+} from '../../../src/modules/student/services/transcriptPdf.ts';
 import {
   StudentAcademicHttpError,
   studentAcademicService,
@@ -195,6 +200,60 @@ studentAcademicRoutes.get('/exam-timetable', async (req, res) => {
     const identity = resolveAcademicStudentIdentity(req);
     const data = await studentAcademicService.getExamTimetable(identity);
     res.json({ success: true, data });
+  } catch (err) {
+    handleAcademicError(res, err);
+  }
+});
+
+studentAcademicRoutes.get('/transcript/pdf', async (req, res) => {
+  try {
+    const identity = resolveAcademicStudentIdentity(req);
+    const [unitsData, resultsData, progressData] = await Promise.all([
+      studentAcademicService.getUnits(identity),
+      studentAcademicService.getResults(identity),
+      studentAcademicService.getProgress(identity),
+    ]);
+
+    const normReg = identity.studentRegNo.trim().toUpperCase();
+    const store = getDb();
+    const matchingRequests = (store.sisTranscriptRequests ?? [])
+      .filter((r) => r.studentRegNo.trim().toUpperCase() === normReg)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    const verifiedRequest =
+      matchingRequests.find(
+        (r) => (r.status === 'ISSUED' || r.status === 'APPROVED') && Boolean(r.verificationCode)
+      ) ?? null;
+
+    const pdfBytes = exportAcademicTranscriptPdfBytes({
+      student: {
+        registrationNumber: identity.studentRegNo,
+        fullName: progressData.studentName || unitsData.studentName || identity.studentName,
+        programmeName: progressData.programmeName ?? unitsData.programmeName,
+      },
+      gpa: progressData.gpa,
+      gpaScale: progressData.gpaScale,
+      averagePercentage: progressData.averagePercentage,
+      totalRegisteredCredits: progressData.totalRegisteredCredits,
+      results: resultsData.results,
+      units: unitsData.units,
+      semesterGpaTrend: progressData.semesterGpaTrend,
+      verification: verifiedRequest
+        ? {
+            verificationCode: verifiedRequest.verificationCode,
+            approvedByName: verifiedRequest.approvedByName,
+            status: verifiedRequest.status,
+            issuedAt: verifiedRequest.reviewedAt ?? verifiedRequest.createdAt,
+          }
+        : null,
+    });
+
+    const filename = buildAcademicTranscriptFilename(identity.studentRegNo);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).send(Buffer.from(pdfBytes));
   } catch (err) {
     handleAcademicError(res, err);
   }

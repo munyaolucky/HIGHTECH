@@ -6,6 +6,7 @@ import {
   Download,
   Eye,
   FileText,
+  Loader2,
   Printer,
   Receipt,
   RefreshCw,
@@ -19,6 +20,7 @@ import confetti from 'canvas-confetti';
 import { FeeTransaction, PortalRole } from '../../types';
 import { useSyncedPortalTab } from '../../context/PortalShellContext';
 import { useToast } from '../../shared/components/toast/useToast';
+import { downloadPdfBlob, parseContentDispositionFilename } from '../../lib/download';
 import FeeReceiptModal from '../../components/FeeReceiptModal';
 import MpesaStkPromptModal from '../../components/MpesaStkPromptModal';
 import type {
@@ -35,6 +37,10 @@ import type {
 import ModuleDocumentRepository from '../documents/ModuleDocumentRepository';
 import FinanceCollectionsTrendChart from './components/FinanceCollectionsTrendChart';
 import { downloadItemizedLedgersPdf } from './financeLedgerPdf';
+import {
+  buildFinancialSummaryFilename,
+  downloadFinancialSummaryPdf,
+} from './financeSummaryPdf';
 
 interface FinancePortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -172,6 +178,7 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
   const [ageingReport, setAgeingReport] = useState<DebtorsAgeingPayload | null>(null);
   const [serverConnected, setServerConnected] = useState(false);
   const [loadingServer, setLoadingServer] = useState(false);
+  const [exportingSummaryPdf, setExportingSummaryPdf] = useState(false);
   const [ledgerSearch, setLedgerSearch] = useState('');
   const [expandedLedgerRegNo, setExpandedLedgerRegNo] = useState<string | null>(null);
 
@@ -366,6 +373,91 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
       title: 'Itemized Fee Ledger Exported',
       message: `Downloaded ${filename} (${list.length} account${list.length === 1 ? '' : 's'}).`,
     });
+  };
+
+  const handleExportFinancialSummaryPdf = async () => {
+    if (exportingSummaryPdf) return;
+    setExportingSummaryPdf(true);
+    const fallbackFilename = buildFinancialSummaryFilename();
+    try {
+      if (serverConnected) {
+        const res = await fetch('/api/finance/reports/financial-summary/pdf', {
+          method: 'GET',
+          credentials: 'include',
+          headers: { Accept: 'application/pdf' },
+        });
+        if (res.status === 401 || res.status === 403) {
+          const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+          toast({
+            type: 'error',
+            title: 'Export Not Permitted',
+            message: errJson?.error ?? 'Your account does not have permission to export this financial summary.',
+          });
+          return;
+        }
+        if (res.ok && (res.headers.get('content-type') || '').includes('application/pdf')) {
+          const blob = await res.blob();
+          const filename = parseContentDispositionFilename(
+            res.headers.get('content-disposition'),
+            fallbackFilename
+          );
+          downloadPdfBlob(filename, blob);
+          toast({
+            type: 'success',
+            title: 'Financial Summary PDF Exported',
+            message: `Downloaded ${filename}.`,
+          });
+          return;
+        }
+      }
+
+      if (!staffData) {
+        toast({
+          type: 'info',
+          title: 'Finance Data Not Loaded',
+          message: 'Please sync with the finance server before exporting the administrative summary PDF.',
+        });
+        return;
+      }
+
+      const filename = downloadFinancialSummaryPdf({
+        metrics: staffData.metrics,
+        payments: staffData.payments.map((p) => ({
+          method: p.method,
+          amount: p.amount,
+          status: p.status,
+        })),
+        monthlyTrends: (staffData.monthlyTrends ?? []).map((t) => ({
+          periodLabel: t.monthLabel,
+          collections: t.collected,
+          outstandingBalance: t.outstanding,
+          paymentCount: t.paymentsCount,
+        })),
+        ageingSummary: ageingReport?.summary ?? null,
+        topDebtors: ageingReport?.rows ?? [],
+        feeStructures: (staffData.feeStructures ?? []).map((fs) => ({
+          programmeName: fs.programmeName,
+          programmeCode: fs.programmeCode,
+          termLabel: fs.termLabel,
+          academicYear: fs.academicYear,
+          totalFee: fs.totalAmount,
+          isActive: fs.active,
+        })),
+      });
+      toast({
+        type: 'success',
+        title: 'Financial Summary PDF Exported',
+        message: `Downloaded ${filename}.`,
+      });
+    } catch {
+      toast({
+        type: 'error',
+        title: 'Export Failed',
+        message: 'Unable to generate the administrative financial summary PDF right now.',
+      });
+    } finally {
+      setExportingSummaryPdf(false);
+    }
   };
 
   const handleOpenStkPrompt = (e: React.FormEvent) => {
@@ -816,6 +908,19 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           >
             <RefreshCw size={14} aria-hidden="true" />
             <span>{loadingServer ? 'Syncing…' : serverConnected ? 'Server Synced' : 'Refresh'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={exportingSummaryPdf}
+            onClick={() => void handleExportFinancialSummaryPdf()}
+            className="px-3.5 py-2 bg-white hover:bg-blue-50 disabled:opacity-60 text-[#092c60] text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition"
+          >
+            {exportingSummaryPdf ? (
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <FileText size={14} aria-hidden="true" />
+            )}
+            <span>{exportingSummaryPdf ? 'Exporting PDF…' : 'Export Summary PDF'}</span>
           </button>
           <button
             type="button"

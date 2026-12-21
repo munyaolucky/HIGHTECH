@@ -1,8 +1,12 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react';
-import { Download, MessageSquare, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Download, Loader2, MessageSquare, RefreshCw, ShieldCheck } from 'lucide-react';
 import { AuthContext } from '../../../../auth/AuthProvider';
 import { PortalCard, PortalEmptyState, PortalPageHeader } from '../../../../components/ui/PortalUI';
-import { downloadStudentDocument } from '../../../../lib/download';
+import { downloadPdfBlob, parseContentDispositionFilename } from '../../../../lib/download';
+import {
+  buildAcademicTranscriptFilename,
+  downloadAcademicTranscriptPdf,
+} from '../../services/transcriptPdf';
 import CumulativeGpaChart, { type CumulativeGpaPoint } from '../../components/CumulativeGpaChart';
 import { ExamWorkspaceProps, examWorkspaceFetch } from './examWorkspaceUtils';
 
@@ -53,6 +57,7 @@ export default function ResultsPage({
 
   const [loading, setLoading] = useState(false);
   const [requestingTrx, setRequestingTrx] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [tab, setTab] = useState<'FINAL' | 'SCRIPTS' | 'TRANSCRIPTS'>('FINAL');
   const [results, setResults] = useState<LiveResultRow[]>([]);
   const [units, setUnits] = useState<LiveUnitRow[]>([]);
@@ -119,21 +124,56 @@ export default function ResultsPage({
     }
   };
 
-  const handleDownloadTranscript = () => {
-    const gpaText = typeof gpa === 'number' ? gpa.toFixed(2) : 'Pending';
-    downloadStudentDocument(
-      `Transcript_${regNo.replace(/\//g, '_')}.txt`,
-      `HI-TECH COLLEGE OFFICIAL ACADEMIC TRANSCRIPT SUMMARY\nStudent: ${user?.fullName ?? 'Student'}\nReg No: ${regNo}\nProgramme: ${programmeName ?? 'Enrolled Programme'}\nVerification Code: ${latestTrx?.verificationCode ?? 'REGISTRY-LIVE'}\nGPA: ${gpaText}\n\n` +
-        (results.length > 0
-          ? results
-              .map(
-                (r) =>
-                  `${r.moduleCode}\t${r.examTitle}\tScore: ${r.totalScore}/${r.totalMarks} (${r.percentage}%)\tGrade: ${r.grade}`
-              )
-              .join('\n')
-          : 'No officially released examination results recorded yet.')
-    );
-    onNotify('ok', 'Academic transcript summary downloaded.');
+  const handleDownloadTranscript = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    const fallbackFilename = buildAcademicTranscriptFilename(regNo);
+    try {
+      const res = await fetch('/api/student/academic/transcript/pdf', {
+        method: 'GET',
+        credentials: 'include',
+        headers: { Accept: 'application/pdf' },
+      });
+      if (res.status === 401 || res.status === 403) {
+        const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+        onNotify('err', errJson?.error ?? 'Please sign in as a student to export your transcript PDF.');
+        return;
+      }
+      if (res.ok && (res.headers.get('content-type') || '').includes('application/pdf')) {
+        const blob = await res.blob();
+        const filename = parseContentDispositionFilename(
+          res.headers.get('content-disposition'),
+          fallbackFilename
+        );
+        downloadPdfBlob(filename, blob);
+        onNotify('ok', `Official academic transcript PDF downloaded (${filename}).`);
+        return;
+      }
+      throw new Error('Server transcript PDF endpoint returned an unexpected response.');
+    } catch {
+      const filename = downloadAcademicTranscriptPdf({
+        student: {
+          registrationNumber: regNo,
+          fullName: user?.fullName ?? 'Student',
+          programmeName,
+        },
+        gpa,
+        results,
+        units,
+        semesterGpaTrend: gpaTrend,
+        verification: latestTrx
+          ? {
+              verificationCode: latestTrx.verificationCode,
+              approvedByName: latestTrx.approvedByName,
+              status: latestTrx.status,
+              issuedAt: latestTrx.createdAt,
+            }
+          : null,
+      });
+      onNotify('ok', `Academic transcript PDF downloaded (${filename}).`);
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   return (
@@ -161,10 +201,16 @@ export default function ResultsPage({
         </button>
         <button
           type="button"
-          onClick={handleDownloadTranscript}
-          className="px-3.5 py-2 rounded-lg bg-[#102D50] hover:bg-[#0b203a] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+          disabled={exportingPdf}
+          onClick={() => void handleDownloadTranscript()}
+          className="px-3.5 py-2 rounded-lg bg-[#102D50] hover:bg-[#0b203a] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
         >
-          <Download size={14} /> Download Official Transcript
+          {exportingPdf ? (
+            <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <Download size={14} aria-hidden="true" />
+          )}
+          <span>{exportingPdf ? 'Generating PDF...' : 'Download Transcript PDF'}</span>
         </button>
       </PortalPageHeader>
 

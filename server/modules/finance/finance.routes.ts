@@ -10,6 +10,10 @@ import { financeService, type FinanceStudentIdentity } from './finance.service.t
 import { FinanceHttpError } from './mpesa/mpesa.validation.ts';
 import { mpesaService } from './mpesa/mpesa.service.ts';
 import { paymentMethodsService } from './payment-methods/payment-methods.service.ts';
+import {
+  buildFinancialSummaryFilename,
+  exportFinancialSummaryPdfBytes,
+} from '../../../src/modules/finance/financeSummaryPdf.ts';
 
 function handleFinanceError(res: Response, err: unknown): void {
   if (err instanceof FinanceHttpError) {
@@ -612,6 +616,52 @@ staffFinanceRoutes.get(
     try {
       const report = financeService.getDebtorsAgeingReport();
       res.json({ success: true, data: report });
+    } catch (err) {
+      handleFinanceError(res, err);
+    }
+  }
+);
+
+staffFinanceRoutes.get(
+  '/reports/financial-summary/pdf',
+  requirePermission(STAFF_PERMISSIONS.FINANCE_VIEW),
+  (req, res) => {
+    try {
+      const dashboard = financeService.getStaffFinanceDashboard();
+      const ageing = financeService.getDebtorsAgeingReport();
+      const generatedAt = new Date().toISOString();
+      const pdfBytes = exportFinancialSummaryPdfBytes({
+        metrics: dashboard.metrics,
+        payments: dashboard.payments.map((p) => ({
+          method: p.method,
+          amount: p.amount,
+          status: p.status,
+        })),
+        monthlyTrends: (dashboard.monthlyTrends ?? []).map((t) => ({
+          periodLabel: t.monthLabel,
+          collections: t.collected,
+          outstandingBalance: t.outstanding,
+          paymentCount: t.paymentsCount,
+        })),
+        ageingSummary: ageing.summary,
+        topDebtors: ageing.rows,
+        feeStructures: (dashboard.feeStructures ?? []).map((fs) => ({
+          programmeName: fs.programmeName,
+          programmeCode: fs.programmeCode,
+          termLabel: fs.termLabel,
+          academicYear: fs.academicYear,
+          totalFee: fs.totalAmount,
+          isActive: fs.active,
+        })),
+        generatedBy: req.staffUser?.fullName ?? 'Finance Office',
+        generatedAt,
+      });
+      const filename = buildFinancialSummaryFilename(generatedAt.slice(0, 10));
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(200).send(Buffer.from(pdfBytes));
     } catch (err) {
       handleFinanceError(res, err);
     }
