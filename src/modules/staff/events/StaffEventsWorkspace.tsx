@@ -78,6 +78,7 @@ export type StaffEventsSection =
   | 'coordinator'
   | 'approvals'
   | 'calendar'
+  | 'celebrations'
   | 'events'
   | 'create'
   | 'programme'
@@ -186,6 +187,30 @@ const DEFAULT_WIZARD_FORM = (user: StaffUserAccount): WizardEventFormState => {
     featured: false,
   };
 };
+
+const COLLEGE_CELEBRATION_TAG = 'COLLEGE_CELEBRATION';
+
+function isCollegeCelebration(event: CollegeEventRecord): boolean {
+  return (event.tags || []).some(
+    (tag) => tag.trim().toUpperCase() === COLLEGE_CELEBRATION_TAG,
+  );
+}
+
+function getCelebrationTheme(event: CollegeEventRecord): string {
+  const themeTag = (event.tags || []).find((tag) =>
+    tag.toUpperCase().startsWith('BRANDING:'),
+  );
+
+  return themeTag?.split(':').slice(1).join(':') || 'COLLEGE';
+}
+
+function getCelebrationEmoji(event: CollegeEventRecord): string {
+  const emojiTag = (event.tags || []).find((tag) =>
+    tag.startsWith('EMOJI:'),
+  );
+
+  return emojiTag?.slice('EMOJI:'.length) || '🎉';
+}
 
 export default function StaffEventsWorkspace({
   user,
@@ -499,6 +524,34 @@ export default function StaffEventsWorkspace({
       setScheduleDrafts([]);
       setSpeakerDrafts([]);
     }
+    setActiveTab('create');
+  };
+
+  const openNewCelebrationWizard = () => {
+    const defaults = DEFAULT_WIZARD_FORM(user);
+
+    setFormState({
+      ...defaults,
+      title: '',
+      category: 'Cultural Event',
+      shortDescription: '',
+      fullDescription: '',
+      tagsText: [
+        'COLLEGE_CELEBRATION',
+        'PUBLIC_GREETING',
+        'BRANDING:COLLEGE',
+        'EMOJI:🎉',
+      ].join(', '),
+      visibility: 'PUBLIC',
+      audienceRestriction: 'PUBLIC',
+      featured: true,
+      isPaid: false,
+      feeAmount: 0,
+      studentFeeAmount: 0,
+    });
+
+    setScheduleDrafts([]);
+    setSpeakerDrafts([]);
     setActiveTab('create');
   };
 
@@ -831,6 +884,12 @@ export default function StaffEventsWorkspace({
       visible: true,
     },
     { key: 'calendar', label: 'Calendar', icon: Calendar, visible: true },
+    {
+      key: 'celebrations',
+      label: 'Celebrations',
+      icon: Sparkles,
+      visible: canViewRegs || canCreate || canEdit,
+    },
     { key: 'events', label: 'All Events', icon: CalendarDays, visible: true },
     {
       key: 'create',
