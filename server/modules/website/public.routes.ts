@@ -20,6 +20,7 @@ import type {
 import { createCampusServicesModuleSeed } from '../operations/operationalDomains.state.ts';
 import type { AdmissionsEnquiry } from '../../../src/types/campusServices.ts';
 import { websiteService } from './website.service.ts';
+import { getStoreLiveStats, homepageCmsService } from './homepageCms.service.ts';
 import { buildPublicCampuses, buildPublicProgrammes } from './publicCatalogue.ts';
 
 const router = Router();
@@ -481,6 +482,50 @@ router.post('/cookie-consent', (req, res) => {
       recordedAt: record.recordedAt,
     },
   });
+});
+
+router.get('/homepage', async (_req, res) => {
+  try {
+    let liveStats = getStoreLiveStats();
+    if (isPostgresConfigured()) {
+      try {
+        await ensurePostgresSeeded();
+      } catch {
+        // Proceed cleanly even if initial lazy seed skipped
+      }
+      try {
+        const [studentCountRows, progCountRows, campusCountRows, deptCountRows] = await Promise.all([
+          pgDb.select({ count: sql<number>`count(*)::int` }).from(pgStudentProfiles),
+          pgDb
+            .select({ count: sql<number>`count(*)::int` })
+            .from(pgProgrammes)
+            .where(eq(pgProgrammes.active, true)),
+          pgDb
+            .select({ count: sql<number>`count(*)::int` })
+            .from(pgCampuses)
+            .where(eq(pgCampuses.active, true)),
+          pgDb
+            .select({ count: sql<number>`count(*)::int` })
+            .from(pgDepartments)
+            .where(eq(pgDepartments.active, true)),
+        ]);
+        liveStats = {
+          studentsEnrolled: Number(studentCountRows[0]?.count ?? 0),
+          academicProgrammes: Number(progCountRows[0]?.count ?? 0),
+          activeCampuses: Number(campusCountRows[0]?.count ?? 0),
+          departmentsCount: Number(deptCountRows[0]?.count ?? 0),
+        };
+      } catch {
+        // Fall back to store counts if transient DB error occurs
+      }
+    }
+    res.json({ success: true, data: homepageCmsService.getPublicPayload(liveStats) });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to load public homepage settings.',
+    });
+  }
 });
 
 export default router;

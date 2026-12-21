@@ -8,6 +8,11 @@ import type {
   PublicStaffSummary,
   WebsiteStaffCategory,
 } from './website-types';
+import type {
+  HomepageCmsConfig,
+  HomepageTestimonial,
+  PublicHomepagePayload,
+} from '../../../shared/homepageCms';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -193,5 +198,51 @@ export const websiteApi = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  },
+
+  // Public & CMS Homepage endpoints
+  getPublicHomepage() {
+    return requestJson<PublicHomepagePayload>('/api/public/homepage');
+  },
+
+  getCmsHomepage() {
+    return requestJson<HomepageCmsConfig>('/api/website/homepage');
+  },
+
+  saveCmsHomepage(payload: Partial<HomepageCmsConfig>) {
+    return requestJson<HomepageCmsConfig>('/api/website/homepage', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  createTestimonial(payload: {
+    name: string;
+    roleOrProgramme: string;
+    cohort: string;
+    quote: string;
+    approved: boolean;
+  }) {
+    return requestJson<HomepageTestimonial>('/api/website/homepage/testimonials', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateTestimonial(id: string, payload: Partial<HomepageTestimonial>) {
+    return requestJson<HomepageTestimonial>(
+      `/api/website/homepage/testimonials/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  deleteTestimonial(id: string) {
+    return requestJson<{ deleted: boolean }>(
+      `/api/website/homepage/testimonials/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    );
   },
 };

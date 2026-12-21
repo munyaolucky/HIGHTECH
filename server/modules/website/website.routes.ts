@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requirePermission } from '../../middleware/auth.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import { websiteService } from './website.service.ts';
+import { homepageCmsService } from './homepageCms.service.ts';
 
 const router = Router();
 router.use(requireAuth);
@@ -275,6 +276,82 @@ router.post(
       res.status(400).json({
         success: false,
         error: err instanceof Error ? err.message : 'Failed to assign department staff.',
+      });
+    }
+  }
+);
+
+router.get(
+  '/homepage',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_VIEW),
+  (_req, res) => {
+    res.json({ success: true, data: homepageCmsService.getAdminConfig() });
+  }
+);
+
+router.put(
+  '/homepage',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const updated = homepageCmsService.updateConfig(req.staffUser!, req.body ?? {});
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to save homepage configuration.',
+      });
+    }
+  }
+);
+
+router.post(
+  '/homepage/testimonials',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const created = homepageCmsService.addTestimonial(req.staffUser!, req.body ?? {});
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to add testimonial.',
+      });
+    }
+  }
+);
+
+router.patch(
+  '/homepage/testimonials/:id',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      const updated = homepageCmsService.updateTestimonial(
+        req.staffUser!,
+        String(req.params.id),
+        req.body ?? {}
+      );
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Unable to update testimonial.',
+      });
+    }
+  }
+);
+
+router.delete(
+  '/homepage/testimonials/:id',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  (req, res) => {
+    try {
+      homepageCmsService.deleteTestimonial(req.staffUser!, String(req.params.id));
+      res.json({ success: true, data: { deleted: true } });
+    } catch (err) {
+      res.status(404).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Testimonial not found.',
       });
     }
   }

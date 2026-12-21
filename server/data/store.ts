@@ -43,6 +43,10 @@ import type {
   WebsiteDepartmentRecord,
   WebsiteStaffProfileRecord,
 } from '../modules/website/website.types.ts';
+import {
+  createDefaultHomepageCmsConfig,
+  type HomepageCmsConfig,
+} from '../../shared/homepageCms.ts';
 import type { ReceptionOfficeState } from '../modules/reception/reception.types.ts';
 import type { ExamRemarkRequestRecord } from '../modules/exams/remarks/examRemark.types.ts';
 import {
@@ -1002,6 +1006,7 @@ export interface PortalDatabase {
   websiteStaffProfiles: WebsiteStaffProfileRecord[];
   departmentStaffAssignments: DepartmentStaffAssignmentRecord[];
   websiteAuditLogs: WebsiteAuditLogRecord[];
+  homepageCms?: HomepageCmsConfig;
   admissionApplications: AdmissionApplicationRecord[];
   newsletterSubscribers: NewsletterSubscriberRecord[];
   cookieConsentAudits: CookieConsentAuditRecord[];
@@ -2639,6 +2644,7 @@ function buildFullSeedDatabase(): PortalDatabase {
     websiteStaffProfiles: SEED_WEBSITE_STAFF.map((s) => ({ ...s })),
     departmentStaffAssignments: SEED_DEPARTMENT_ASSIGNMENTS.map((a) => ({ ...a })),
     websiteAuditLogs: SEED_WEBSITE_AUDIT_LOGS.map((l) => ({ ...l })),
+    homepageCms: createDefaultHomepageCmsConfig(),
     admissionApplications: SEED_ADMISSION_APPLICATIONS.map((a) => ({ ...a })),
     newsletterSubscribers: [],
     cookieConsentAudits: [],
@@ -2894,6 +2900,10 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     websiteAuditLogs: Array.isArray(loaded.websiteAuditLogs)
       ? loaded.websiteAuditLogs
       : seed.websiteAuditLogs,
+    homepageCms:
+      loaded.homepageCms && typeof loaded.homepageCms === 'object'
+        ? loaded.homepageCms
+        : seed.homepageCms ?? createDefaultHomepageCmsConfig(),
     admissionApplications: Array.isArray(loaded.admissionApplications)
       ? loaded.admissionApplications
       : seed.admissionApplications,

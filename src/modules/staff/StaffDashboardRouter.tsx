@@ -569,6 +569,7 @@ export default function StaffDashboardRouter({
   }
   if (
     activePath === '/staff/website' ||
+    activePath === '/staff/website/homepage' ||
     activePath === '/staff/website/staff' ||
     activePath === '/staff/website/departments' ||
     activePath === '/staff/website/approvals'
@@ -582,7 +583,9 @@ export default function StaffDashboardRouter({
       );
     }
     const cmsTab =
-      activePath === '/staff/website/staff'
+      activePath === '/staff/website/homepage'
+        ? 'homepage'
+        : activePath === '/staff/website/staff'
         ? 'staff'
         : activePath === '/staff/website/departments'
         ? 'departments'

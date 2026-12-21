@@ -36,8 +36,9 @@ import {
   StaffStatCard,
   StaffStatusTag,
 } from '../components/StaffDashboardUI';
+import HomepageCmsEditor from './HomepageCmsEditor';
 
-export type WebsiteCmsTab = 'overview' | 'staff' | 'departments' | 'approvals';
+export type WebsiteCmsTab = 'overview' | 'homepage' | 'staff' | 'departments' | 'approvals';
 
 interface WebsiteCmsWorkspaceProps {
   user: StaffUserAccount;
@@ -48,6 +49,7 @@ interface WebsiteCmsWorkspaceProps {
 
 const TAB_TO_PATH: Record<WebsiteCmsTab, string> = {
   overview: '/staff/website',
+  homepage: '/staff/website/homepage',
   staff: '/staff/website/staff',
   departments: '/staff/website/departments',
   approvals: '/staff/website/approvals',
@@ -569,6 +571,7 @@ export default function WebsiteCmsWorkspace({
         {(
           [
             { id: 'overview', label: 'CMS Overview' },
+            { id: 'homepage', label: 'Homepage & Banners' },
             { id: 'staff', label: `Staff Profiles (${summary?.staff.total ?? staffList.length})` },
             {
               id: 'departments',
@@ -1085,6 +1088,22 @@ export default function WebsiteCmsWorkspace({
             </div>
           )}
         </section>
+      )}
+
+      {/* TAB 5: HOMEPAGE & BANNERS CMS */}
+      {activeTab === 'homepage' && (
+        <HomepageCmsEditor
+          canEdit={canApproveContent}
+          onOpenPublicPreview={onOpenPublicPreview}
+          onNotice={(msg) => {
+            setNotice(msg);
+            setError(null);
+          }}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+        />
       )}
 
       {/* STAFF CREATE/EDIT MODAL */}
