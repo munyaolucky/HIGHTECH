@@ -766,4 +766,433 @@ router.patch(
   }
 );
 
+function periodStart(scope: 'weekly' | 'monthly'): Date {
+  const now = new Date();
+
+  if (scope === 'monthly') {
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+
+  const start = new Date(now);
+  const day = start.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  start.setDate(start.getDate() + diff);
+  start.setHours(0, 0, 0, 0);
+  return start;
+}
+
+async function loadLeaderboardDataset() {
+  let codes: Array<{
+    code: string;
+    referrerName: string;
+    registrationNumber: string;
+    role: string;
+    active: boolean;
+    referrerUid?: string;
+    createdAt?: string | Date;
+  }>;
+  let visits: Array<{ referralCode: string; createdAt?: string | Date }>;
+  let applications: Array<{
+    referralCode: string | null;
+    status: string;
+    submittedAt?: string | Date;
+  }>;
+
+  if (await isReferralsPgReady()) {
+    [codes, visits, applications] = await Promise.all([
+      db
+        .select({
+          code: studentReferralCodes.code,
+          referrerName: studentReferralCodes.referrerName,
+          registrationNumber: studentReferralCodes.registrationNumber,
+          role: studentReferralCodes.role,
+          active: studentReferralCodes.active,
+          referrerUid: studentReferralCodes.referrerUid,
+          createdAt: studentReferralCodes.createdAt,
+        })
+        .from(studentReferralCodes),
+      db
+        .select({
+          referralCode: studentReferralVisits.referralCode,
+          createdAt: studentReferralVisits.createdAt,
+        })
+        .from(studentReferralVisits),
+      db
+        .select({
+          referralCode: admissionsApplications.referralCode,
+          status: admissionsApplications.status,
+          submittedAt: admissionsApplications.submittedAt,
+        })
+        .from(admissionsApplications),
+    ]);
+    applications = applications.filter((row) => Boolean(row.referralCode));
+  } else {
+    const store = getDb();
+    codes = store.studentReferralCodes.map((row) => ({
+      ...row,
+      createdAt: row.createdAt,
+    }));
+    visits = store.studentReferralVisits.map((row) => ({
+      referralCode: row.referralCode,
+      createdAt: row.createdAt,
+    }));
+    applications = store.admissionApplications
+      .filter((row) => Boolean(row.referralCode))
+      .map((row) => ({
+        referralCode: row.referralCode ?? null,
+        status: row.status,
+        submittedAt: row.submittedAt,
+      }));
+  }
+
+  return { codes, visits, applications };
+}
+
+interface LeaderboardEntry {
+  code: string;
+  referrerName: string;
+  registrationNumber: string;
+  role: string;
+  active: boolean;
+  visits: number;
+  applications: number;
+  admitted: number;
+  enrolled: number;
+  tier: ReturnType<typeof computeAmbassadorTier>;
+}
+
+function buildLeaderboardEntries(
+  codes: Array<{
+    code: string;
+    referrerName: string;
+    registrationNumber: string;
+    role: string;
+    active: boolean;
+    referrerUid?: string;
+  }>,
+  visits: Array<{ referralCode: string; createdAt?: string | Date }>,
+  applications: Array<{
+    referralCode: string | null;
+    status: string;
+    submittedAt?: string | Date;
+  }>,
+  start: Date | null,
+): LeaderboardEntry[] {
+  const within = (value: string | Date | undefined | null): boolean => {
+    if (!start) return true;
+    if (!value) return false;
+    const time = new Date(value).getTime();
+    return Number.isFinite(time) && time >= start.getTime();
+  };
+
+  return codes
+    .map((code) => {
+      const codeVisits = visits.filter(
+        (visit) =>
+          visit.referralCode === code.code && within(visit.createdAt),
+      );
+      const codeApplications = applications.filter(
+        (app) =>
+          app.referralCode === code.code && within(app.submittedAt),
+      );
+      const enrolled = codeApplications.filter(
+        (app) => app.status === 'REGISTERED',
+      ).length;
+      const admitted = codeApplications.filter((app) =>
+        STUDENT_REFERRAL_ADMITTED_STATUSES.includes(app.status as never),
+      ).length;
+
+      return {
+        code: code.code,
+        referrerName: code.referrerName,
+        registrationNumber: code.registrationNumber,
+        role: code.role || 'STUDENT',
+        active: code.active,
+        visits: codeVisits.length,
+        applications: codeApplications.length,
+        admitted,
+        enrolled,
+        tier: computeAmbassadorTier(enrolled),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.enrolled - a.enrolled ||
+        b.admitted - a.admitted ||
+        b.applications - a.applications ||
+        b.visits - a.visits ||
+        a.referrerName.localeCompare(b.referrerName),
+    );
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildCertificateSvg(params: {
+  name: string;
+  code: string;
+  tierLabel: string;
+  enrolled: number;
+  date: string;
+}): string {
+  const { name, code, tierLabel, enrolled, date } = params;
+  const safeName = escapeXml(name);
+  const safeTier = escapeXml(tierLabel);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620">
+  <rect width="900" height="620" fill="#ffffff"/>
+  <rect x="18" y="18" width="864" height="584" fill="none" stroke="#123b68" stroke-width="6"/>
+  <rect x="34" y="34" width="832" height="552" fill="none" stroke="#c9a227" stroke-width="2"/>
+  <text x="450" y="120" text-anchor="middle" font-family="Georgia, serif" font-size="30" fill="#123b68" font-weight="bold">HI-TECH College</text>
+  <text x="450" y="160" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#444">Student Ambassador Certificate</text>
+  <text x="450" y="240" text-anchor="middle" font-family="Georgia, serif" font-size="16" fill="#666">This is to certify that</text>
+  <text x="450" y="310" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#102d50" font-weight="bold">${safeName}</text>
+  <text x="450" y="360" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="#444">has successfully recruited and supported prospective students</text>
+  <text x="450" y="400" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="#444">reaching <tspan font-weight="bold">${enrolled}</tspan> verified enrolments and earned the <tspan font-weight="bold">${safeTier}</tspan> recognition.</text>
+  <text x="450" y="460" text-anchor="middle" font-family="monospace" font-size="16" fill="#123b68">Referral code: ${escapeXml(code)}</text>
+  <text x="450" y="520" text-anchor="middle" font-family="Georgia, serif" font-size="16" fill="#666">Date: ${escapeXml(date)}</text>
+  <text x="240" y="560" text-anchor="middle" font-family="Georgia, serif" font-size="14" fill="#444">Admissions Officer</text>
+  <text x="660" y="560" text-anchor="middle" font-family="Georgia, serif" font-size="14" fill="#444">College Principal</text>
+</svg>`;
+}
+
+router.get('/leaderboard', requirePortalAuth, async (req, res) => {
+  try {
+    const rawScope = String(req.query.scope ?? 'all');
+    const scope: 'weekly' | 'monthly' | 'all' =
+      rawScope === 'weekly' || rawScope === 'monthly'
+        ? rawScope
+        : 'all';
+
+    const { codes, visits, applications } = await loadLeaderboardDataset();
+    const start = scope === 'all' ? null : periodStart(scope);
+    const ranked = buildLeaderboardEntries(codes, visits, applications, start);
+
+    let me: (LeaderboardEntry & { rank: number }) | null = null;
+    try {
+      const identity = getAmbassadorIdentity(req);
+      const myIndex = ranked.findIndex(
+        (entry) =>
+          codes.find(
+            (code) =>
+              code.code === entry.code &&
+              code.referrerUid === identity.uid,
+          ) !== undefined,
+      );
+      if (myIndex >= 0) {
+        me = { ...ranked[myIndex], rank: myIndex + 1 };
+      }
+    } catch {
+      me = null;
+    }
+
+    res.json({
+      success: true,
+      data: {
+        scope,
+        policyNote:
+          'Rankings and tiers are calculated strictly from verified enrolments (non-cash recognition).',
+        leaderboard: ranked.slice(0, 50).map((entry, idx) => ({
+          rank: idx + 1,
+          ...entry,
+        })),
+        me,
+        totalAmbassadors: ranked.length,
+      },
+    });
+  } catch {
+    res.status(500).json({
+      success: false,
+      error: 'Unable to load the referral leaderboard.',
+    });
+  }
+});
+
+router.get('/achievements', requirePortalAuth, async (req, res) => {
+  try {
+    const identity = getAmbassadorIdentity(req);
+    const referral = await findOrCreateCode(identity);
+    const stats = await getCodeStats(referral.code);
+    const tier = computeAmbassadorTier(stats.enrolled);
+
+    const badges = [
+      {
+        id: 'first-visit',
+        label: 'First Contact',
+        description: 'A referral link has been visited.',
+        unlocked: stats.visits > 0,
+      },
+      {
+        id: 'first-enquiry',
+        label: 'First Enquiry',
+        description: 'A prospective student submitted an enquiry.',
+        unlocked: stats.applications > 0,
+      },
+      {
+        id: 'admitted',
+        label: 'Admission Achieved',
+        description: 'A referred applicant was admitted.',
+        unlocked: stats.admitted > 0,
+      },
+      {
+        id: 'bronze',
+        label: 'Bronze Ambassador',
+        description: '3 verified enrolments.',
+        unlocked: stats.enrolled >= 3,
+      },
+      {
+        id: 'silver',
+        label: 'Silver Ambassador',
+        description: '5 verified enrolments.',
+        unlocked: stats.enrolled >= 5,
+      },
+      {
+        id: 'gold',
+        label: 'Gold Ambassador',
+        description: '10 verified enrolments.',
+        unlocked: stats.enrolled >= 10,
+      },
+      {
+        id: 'platinum',
+        label: 'Platinum Ambassador',
+        description: '20 verified enrolments.',
+        unlocked: stats.enrolled >= 20,
+      },
+    ];
+
+    res.json({
+      success: true,
+      data: {
+        code: referral.code,
+        referrerName: referral.referrerName,
+        enrolled: stats.enrolled,
+        tier,
+        badges,
+        certificateAvailable: stats.enrolled >= 3,
+        certificateUrl: `/api/referrals/certificate?code=${encodeURIComponent(referral.code)}`,
+      },
+    });
+  } catch (error) {
+    const status = (error as { statusCode?: number })?.statusCode ?? 500;
+    res.status(status).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Unable to load achievements.',
+    });
+  }
+});
+
+router.get('/certificate', requirePortalAuth, async (req, res) => {
+  try {
+    const identity = getAmbassadorIdentity(req);
+    const referral = await findOrCreateCode(identity);
+    const stats = await getCodeStats(referral.code);
+
+    if (stats.enrolled < 3) {
+      res.status(403).json({
+        success: false,
+        error: 'A Bronze certificate requires at least 3 verified enrolments.',
+      });
+      return;
+    }
+
+    const tier = computeAmbassadorTier(stats.enrolled);
+    const svg = buildCertificateSvg({
+      name: referral.referrerName,
+      code: referral.code,
+      tierLabel: tier.label,
+      enrolled: stats.enrolled,
+      date: new Date().toISOString().slice(0, 10),
+    });
+
+    const wantsDownload = String(req.query.download ?? '') === '1';
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    if (wantsDownload) {
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="hitech-ambassador-certificate-${referral.code}.svg"`,
+      );
+    }
+    res.send(svg);
+  } catch (error) {
+    const status = (error as { statusCode?: number })?.statusCode ?? 500;
+    res.status(status).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Unable to generate certificate.',
+    });
+  }
+});
+
+const CAMPAIGN_TEMPLATES = [
+  {
+    id: 'intake-2026-jan',
+    label: 'January Intake',
+    intake: '2026-JAN',
+    kind: 'intake',
+    startsAt: '2025-11-01',
+    endsAt: '2026-01-31',
+  },
+  {
+    id: 'intake-2026-may',
+    label: 'May Intake',
+    intake: '2026-MAY',
+    kind: 'intake',
+    startsAt: '2026-02-15',
+    endsAt: '2026-05-15',
+  },
+  {
+    id: 'intake-2026-sep',
+    label: 'September Intake',
+    intake: '2026-SEP',
+    kind: 'intake',
+    startsAt: '2026-07-15',
+    endsAt: '2026-09-30',
+  },
+  {
+    id: 'short-courses-2026',
+    label: 'Short Courses',
+    intake: 'ONGOING',
+    kind: 'short-course',
+    startsAt: '2026-01-01',
+    endsAt: '2026-12-31',
+  },
+  {
+    id: 'professional-2026',
+    label: 'Professional Programmes',
+    intake: 'ONGOING',
+    kind: 'professional',
+    startsAt: '2026-01-01',
+    endsAt: '2026-12-31',
+  },
+  {
+    id: 'open-days-2026',
+    label: 'Open Days & Campus Visits',
+    intake: 'EVENTS',
+    kind: 'event',
+    startsAt: '2026-01-01',
+    endsAt: '2026-12-31',
+  },
+];
+
+router.get('/campaigns', (_req, res) => {
+  const campaign = getCampaignConfig();
+  res.json({
+    success: true,
+    data: {
+      active: {
+        title: campaign.title,
+        campusLabel: campaign.campusLabel,
+        enabled: isStudentReferralsEnabled() && campaign.enabled,
+        analyticsEnabled: campaign.analyticsEnabled,
+      },
+      templates: CAMPAIGN_TEMPLATES,
+    },
+  });
+});
+
 export default router;
