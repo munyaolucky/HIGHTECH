@@ -22,6 +22,8 @@ import { getUserDashboardPath } from "../../auth/auth-utils";
 import { BrandingContext } from "../../modules/college-events/branding/BrandingProvider";
 import { SANTA_HAT_SRC } from "../../modules/college-events/branding/branding.constants";
 import { PWAInstallButton } from "../../components/PWAInstallButton";
+import EventLogoDecoration from './EventLogoDecoration';
+import type { Celebration } from '../lib/celebrations';
 
 export interface WebsiteHeaderNavTarget {
   page: string;
@@ -56,6 +58,7 @@ interface WebsiteHeaderProps {
   onOpenPortalModal: () => void;
   onOpenSearch?: () => void;
   onSwitchToERP: (role: string) => void;
+  celebration?: Celebration | null;
 }
 
 const NAVIGATION_ITEMS: NavItem[] = [
@@ -280,6 +283,7 @@ export default function WebsiteHeader({
   onOpenPortalModal,
   onOpenSearch,
   onSwitchToERP,
+  celebration,
 }: WebsiteHeaderProps) {
   const authCtx = useContext(AuthContext);
   const brandingCtx = useContext(BrandingContext);
@@ -437,11 +441,17 @@ export default function WebsiteHeader({
               <img src={SANTA_HAT_SRC} alt="" aria-hidden="true" className="festive-logo__hat" />
             )}
           </span>
-          <div className="min-w-[162px]">
-            <div className="text-[17px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
-              HI-TECH <span className="text-[#e31c32]">COLLEGE</span>
+            <div className="min-w-[162px]">
+              <div className="text-[17px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
+                HI-TECH <span className="text-[#e31c32]">COLLEGE</span>
+              </div>
+              {celebration && (
+                <EventLogoDecoration
+                  emoji={celebration.emoji}
+                  label={celebration.title}
+                />
+              )}
             </div>
-          </div>
         </a>
 
         {/* Desktop Navigation */}

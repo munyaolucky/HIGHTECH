@@ -34,6 +34,7 @@ import { mapEventBannerPath } from "./events/eventBannerKeys";
 import { resolveWebsiteMediaUrl } from "../modules/website/website-media";
 import { CourseProgramme } from "../types";
 import { usePublicProgrammes } from "./lib/publicData";
+import { useCollegeCelebration } from "./lib/useCollegeCelebration";
 
 interface PublicWebsiteProps {
   initialPage?: string;
@@ -64,6 +65,7 @@ export default function PublicWebsite({
   const [eventsCategoryFilter, setEventsCategoryFilter] = useState<string | undefined>(undefined);
   const [eventsModeFilter, setEventsModeFilter] = useState<string | undefined>(undefined);
   const { courses: COURSES_CATALOGUE } = usePublicProgrammes();
+  const { celebration } = useCollegeCelebration();
   const [selectedCourse, setSelectedCourse] = useState<CourseProgramme | null>(null);
   const [preferredProgrammeTitle, setPreferredProgrammeTitle] = useState<string | undefined>(
     undefined
@@ -164,6 +166,7 @@ export default function PublicWebsite({
         onOpenPortalModal={() => setIsPortalModalOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
         onSwitchToERP={onSwitchToERP}
+        celebration={celebration ?? null}
       />
 
       {/* Main Content Area */}
