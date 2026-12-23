@@ -117,6 +117,8 @@ import aiMarkingRoutes from './server/modules/exams/aiMarking.routes.ts';
 import aiRoutes from './server/modules/ai/ai.routes.ts';
 import receptionRoutes from './server/modules/reception/reception.routes.ts';
 import integrationRoutes from './server/modules/integrations/integration.routes.ts';
+import studentReferralsRoutes from './server/modules/referrals/student-referrals.routes.ts';
+import recruitmentRoutes from './server/modules/recruitment/recruitment.routes.ts';
 
 async function startServer() {
   const app = express();
@@ -281,6 +283,8 @@ async function startServer() {
   app.use('/api/assets', assetsRoutes);
   app.use('/api/backup', backupRoutes);
   app.use('/api/integrations', integrationRoutes);
+  app.use('/api/referrals', studentReferralsRoutes);
+  app.use('/api/recruitment', recruitmentRoutes);
   app.use('/api/security', securityRoutes);
   app.use('/api/workflows', workflowRoutes);
   app.use('/api/calendar', createConfiguredCalendarRouter());

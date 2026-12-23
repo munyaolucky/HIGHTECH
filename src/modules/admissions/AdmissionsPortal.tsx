@@ -6,9 +6,11 @@ import {
   FileSpreadsheet,
   FileText,
   GraduationCap,
+  Megaphone,
   Plus,
   Search,
   Send,
+  Share2,
   ShieldAlert,
   UploadCloud,
   UserCheck,
@@ -22,6 +24,8 @@ import { institutionalEventBus } from "../../services/institutionalEventBus";
 import AdmissionOfferLetterModal from "../../components/AdmissionOfferLetterModal";
 import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
 import AdmissionsBulkUploadPanel from "./AdmissionsBulkUploadPanel";
+import StudentReferralAdminPanel from "./StudentReferralAdminPanel";
+import RecruitmentCentrePanel from "./RecruitmentCentrePanel";
 
 interface AdmissionsPortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -47,6 +51,7 @@ interface ApiAdmissionApplication {
   offerLetterRef?: string | null;
   generatedStudentRegNo?: string | null;
   linkedStudentId?: string | null;
+  referralCode?: string | null;
   submittedAt: string;
   updatedAt: string;
 }
@@ -106,7 +111,13 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useSyncedPortalTab<
-    "applications" | "new_apply" | "bulk_upload" | "conversion" | "admissions_docs"
+    | "applications"
+    | "new_apply"
+    | "bulk_upload"
+    | "conversion"
+    | "admissions_docs"
+    | "referrals"
+    | "recruitment"
   >("admissions", "applications");
 
   const [selectedOfferApp, setSelectedOfferApp] = useState<AdmissionApplication | null>(null);
@@ -470,6 +481,28 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
         >
           <FileCheck2 size={16} /> Applicant Documents DMS
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("referrals")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            activeTab === "referrals"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Share2 size={16} /> Refer &amp; Grow
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("recruitment")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            activeTab === "recruitment"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Megaphone size={16} /> Recruitment Centre
+        </button>
       </div>
 
       {/* APPLICATIONS QUEUE TAB */}
@@ -604,6 +637,11 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
                         <td className="p-4">
                           <strong className="text-slate-900 block">{app.applicantName}</strong>
                           <span className="text-[11px] text-slate-500">{app.email}</span>
+                          {app.referralCode && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#102D50]">
+                              Referred · {app.referralCode}
+                            </span>
+                          )}
                         </td>
                         <td className="p-4 font-semibold text-slate-800">{app.programmeName}</td>
                         <td className="p-4 text-slate-600">
@@ -1015,6 +1053,12 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
           description="Verify applicant KCSE slips, national IDs, birth certificates, passport photos, and issued admission offer letters."
         />
       )}
+
+      {/* REFER & GROW STUDENT AMBASSADOR ADMIN TAB */}
+      {activeTab === "referrals" && <StudentReferralAdminPanel />}
+
+      {/* RECRUITMENT CENTRE CRM TAB */}
+      {activeTab === "recruitment" && <RecruitmentCentrePanel />}
 
       {/* INLINE MISSING DOCUMENTS REQUEST MODAL */}
       {docRequestApp && (

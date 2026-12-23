@@ -77,6 +77,8 @@ const WEBSITE_PAGES = new Set([
   "course-details",
   "admissions",
   "apply",
+  "refer",
+  "enquire",
   "campus",
   "student-life",
   "campus-life",
@@ -365,6 +367,26 @@ function parseLocationToRoute(): RouteState {
         openLoginModal: false,
       };
     }
+  }
+
+  if (pathname === "/join" || pathname === "/refer") {
+    return {
+      mode: "website",
+      role: "website",
+      websitePage: "refer",
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+    };
+  }
+
+  if (pathname === "/enquire") {
+    return {
+      mode: "website",
+      role: "website",
+      websitePage: "enquire",
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+    };
   }
 
   if (pathname === "/events/calendar") {
@@ -1033,7 +1055,15 @@ export default function App() {
                       typeof window !== "undefined" &&
                       `${window.location.pathname}${window.location.search}` !== targetUrl
                     ) {
-                      window.history.pushState({}, "", targetUrl);
+                      const preserveQuery =
+                        (page === "refer" &&
+                          (window.location.pathname === "/join" ||
+                            window.location.pathname === "/refer")) ||
+                        (page === "enquire" && window.location.pathname === "/enquire") ||
+                        (page === "apply" && window.location.pathname === "/apply");
+                      if (!preserveQuery) {
+                        window.history.pushState({}, "", targetUrl);
+                      }
                     }
                   }}
                   onSwitchToERP={(target) => navigateToPortal(target)}

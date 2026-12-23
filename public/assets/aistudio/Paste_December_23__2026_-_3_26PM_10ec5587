@@ -1,0 +1,3655 @@
+# **HI-TECH College Refer & Grow — Complete Code**
+
+I’ll provide the code in numbered parts so it remains copyable and the files do not get cut off. This is based on the actual project structure in the updated ZIP, not a new standalone application.
+
+**Part 1 covers the backend foundation:** referral code generation, PostgreSQL migration, referral tracking, student dashboard API, admissions attribution, admin reporting and referral suspension.
+
+Project paths are relative to `HIGHTECH-main/`.
+
+## **Part 1A — Referral code policy**
+
+**File:** `server/modules/referrals/student-referrals.policy.ts`
+
+```typescript
+import crypto from 'node:crypto';
+
+/**
+ * HI-TECH College Refer & Grow
+ *
+ * Public referral codes:
+ * HTC + 7 random characters.
+ *
+ * Ambiguous characters are excluded:
+ * I, O, 0 and 1.
+ *
+ * Example:
+ * HTC7KQ9M2A
+ */
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function createStudentReferralCode(): string {
+  const bytes = crypto.randomBytes(7);
+  let suffix = '';
+
+  for (const byte of bytes) {
+    suffix += CODE_ALPHABET[byte % CODE_ALPHABET.length];
+  }
+
+  return `HTC${suffix}`;
+}
+
+export function isStudentReferralCodeFormatValid(
+  code: string
+): boolean {
+  return /^HTC[A-HJ-NP-Z2-9]{7}$/.test(
+    String(code || '').trim().toUpperCase()
+  );
+}
+
+export const STUDENT_REFERRAL_ADMITTED_STATUSES = [
+  'APPROVED',
+  'OFFER_SENT',
+  'OFFER_ACCEPTED',
+  'REGISTERED',
+] as const;
+
+export function normalizeStudentReferralCode(
+  value: unknown
+): string {
+  if (typeof value !== 'string') {
+    return '';
+  }
+
+  return value.trim().toUpperCase();
+}
+
+export function createReferralVisitorHash(
+  ip: string,
+  userAgent: string,
+  day: string,
+  code: string,
+  secret: string
+): string {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${ip}|${userAgent}|${day}|${code}`)
+    .digest('hex');
+}
+
+export function isAdmittedReferralStatus(
+  status: string
+): boolean {
+  return (
+    STUDENT_REFERRAL_ADMITTED_STATUSES as readonly string[]
+  ).includes(status);
+}
+```
+
+## **Part 1B — PostgreSQL migration**
+
+**File:** `migrations/20261223_student_referrals.sql`
+
+```sql
+-- ==========================================================
+-- HI-TECH COLLEGE
+-- REFER & GROW STUDENT AMBASSADOR PROGRAMME
+-- ==========================================================
+
+BEGIN;
+
+-- ----------------------------------------------------------
+-- 1. Add referral attribution to admissions applications
+-- ----------------------------------------------------------
+
+ALTER TABLE admissions_applications
+ADD COLUMN IF NOT EXISTS referral_code TEXT;
+
+CREATE INDEX IF NOT EXISTS
+admissions_app_referral_code_idx
+ON admissions_applications(referral_code);
+
+
+-- ----------------------------------------------------------
+-- 2. Student referral codes
+-- ----------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS student_referral_codes (
+    id TEXT PRIMARY KEY,
+
+    code TEXT NOT NULL,
+
+    referrer_uid TEXT NOT NULL,
+
+    registration_number TEXT NOT NULL,
+
+    referrer_name TEXT NOT NULL,
+
+    role TEXT NOT NULL DEFAULT 'STUDENT',
+
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+student_referral_code_unique_idx
+ON student_referral_codes(code);
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+student_referral_referrer_uid_idx
+ON student_referral_codes(referrer_uid);
+
+CREATE INDEX IF NOT EXISTS
+student_referral_code_active_idx
+ON student_referral_codes(code, active);
+
+
+-- ----------------------------------------------------------
+-- 3. Referral visits
+-- ----------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS student_referral_visits (
+    id TEXT PRIMARY KEY,
+
+    referral_code TEXT NOT NULL
+        REFERENCES student_referral_codes(code)
+        ON DELETE CASCADE,
+
+    visitor_hash TEXT NOT NULL,
+
+    landing_path TEXT NOT NULL DEFAULT '/',
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+student_referral_visit_unique_idx
+ON student_referral_visits(
+    referral_code,
+    visitor_hash
+);
+
+CREATE INDEX IF NOT EXISTS
+student_referral_visit_created_idx
+ON student_referral_visits(created_at);
+
+
+COMMIT;
+```
+
+**Run the migration:**
+
+```bash
+npm run db:migrate
+```
+
+The migration uses PostgreSQL SQL and is separate from Prisma migrations because this project uses Drizzle ORM.
+
+## **Part 1C — Main referral API**
+
+**File:** `server/modules/referrals/student-referrals.routes.ts`
+
+This API handles public link validation, visit tracking, personal student referral codes, referral statistics, CSV exports and administrator controls.
+
+```typescript
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import { and, eq } from 'drizzle-orm';
+
+import {
+  db,
+  isPostgresConfigured,
+} from '../../../src/db/index.ts';
+
+import {
+  admissionsApplications,
+  studentReferralCodes,
+  studentReferralVisits,
+} from '../../../src/db/schema.ts';
+
+import {
+  getDb,
+  saveDb,
+} from '../../data/store.ts';
+
+import {
+  requireAuth,
+  requirePermission,
+  requirePortalAuth,
+} from '../../middleware/auth.ts';
+
+import {
+  STAFF_PERMISSIONS,
+} from '../staff/staff.permissions.ts';
+
+import {
+  createStudentReferralCode,
+  isStudentReferralCodeFormatValid,
+  STUDENT_REFERRAL_ADMITTED_STATUSES,
+} from './student-referrals.policy.ts';
+
+const router = Router();
+
+/**
+ * Get the public website URL.
+ *
+ * Configure PUBLIC_APP_URL in production:
+ *
+ * PUBLIC_APP_URL=https://hitechcollege.ac.ke
+ */
+function publicBaseUrl(): string {
+  return (
+    process.env.PUBLIC_APP_URL?.trim() ||
+    process.env.APP_BASE_URL?.trim() ||
+    'https://hitechcollege.ac.ke'
+  ).replace(/\/+$/, '');
+}
+
+/**
+ * Only an authenticated student may receive a student
+ * ambassador referral code.
+ */
+function getIdentity(
+  req: import('express').Request
+) {
+  const portal = req.portalUser;
+
+  if (
+    !portal ||
+    portal.primaryRole.trim().toUpperCase() !== 'STUDENT'
+  ) {
+    const error = new Error(
+      'Only an authenticated student can create a student ambassador referral link.'
+    ) as Error & { statusCode?: number };
+
+    error.statusCode = 403;
+    throw error;
+  }
+
+  if (!portal.registrationNumber) {
+    const error = new Error(
+      'Your student registration number is not yet linked to your portal account. Contact the Registrar.'
+    ) as Error & { statusCode?: number };
+
+    error.statusCode = 409;
+    throw error;
+  }
+
+  return {
+    uid: portal.uid,
+    registrationNumber: portal.registrationNumber,
+    fullName: portal.fullName,
+    role: portal.primaryRole,
+  };
+}
+
+/**
+ * Find an existing referral code or create one.
+ *
+ * PostgreSQL is the production persistence layer.
+ * The existing local store is retained as a development
+ * fallback.
+ */
+async function findOrCreateCode(
+  identity: ReturnType<typeof getIdentity>
+) {
+  if (isPostgresConfigured()) {
+    const existing = await db
+      .select()
+      .from(studentReferralCodes)
+      .where(
+        eq(
+          studentReferralCodes.referrerUid,
+          identity.uid
+        )
+      )
+      .limit(1);
+
+    if (existing[0]) {
+      return existing[0];
+    }
+
+    const record = {
+      id: crypto.randomUUID(),
+      code: createStudentReferralCode(),
+      referrerUid: identity.uid,
+      registrationNumber: identity.registrationNumber,
+      referrerName: identity.fullName,
+      role: identity.role,
+      active: true,
+    };
+
+    try {
+      const inserted = await db
+        .insert(studentReferralCodes)
+        .values(record)
+        .returning();
+
+      return inserted[0];
+    } catch (error) {
+      // A concurrent request may have created the code.
+      const raced = await db
+        .select()
+        .from(studentReferralCodes)
+        .where(
+          eq(
+            studentReferralCodes.referrerUid,
+            identity.uid
+          )
+        )
+        .limit(1);
+
+      if (raced[0]) {
+        return raced[0];
+      }
+
+      throw error;
+    }
+  }
+
+  const store = getDb();
+
+  const existing = store.studentReferralCodes.find(
+    (row) => row.referrerUid === identity.uid
+  );
+
+  if (existing) {
+    return existing;
+  }
+
+  const record = {
+    id: crypto.randomUUID(),
+    code: createStudentReferralCode(),
+    referrerUid: identity.uid,
+    registrationNumber: identity.registrationNumber,
+    referrerName: identity.fullName,
+    role: identity.role,
+    active: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  store.studentReferralCodes.push(record);
+
+  saveDb(store);
+
+  return record;
+}
+
+/**
+ * Look up an active referral code.
+ */
+async function findActiveCode(code: string) {
+  if (!isStudentReferralCodeFormatValid(code)) {
+    return null;
+  }
+
+  if (isPostgresConfigured()) {
+    const rows = await db
+      .select()
+      .from(studentReferralCodes)
+      .where(
+        and(
+          eq(studentReferralCodes.code, code),
+          eq(studentReferralCodes.active, true)
+        )
+      )
+      .limit(1);
+
+    return rows[0] ?? null;
+  }
+
+  return (
+    getDb().studentReferralCodes.find(
+      (row) =>
+        row.code === code &&
+        row.active
+    ) ?? null
+  );
+}
+
+/**
+ * Calculate statistics for a single ambassador.
+ */
+async function getCodeStats(code: string) {
+  if (isPostgresConfigured()) {
+    const [visits, applications] = await Promise.all([
+      db
+        .select()
+        .from(studentReferralVisits)
+        .where(
+          eq(studentReferralVisits.referralCode, code)
+        ),
+
+      db
+        .select()
+        .from(admissionsApplications)
+        .where(
+          eq(admissionsApplications.referralCode, code)
+        ),
+    ]);
+
+    return {
+      visits: visits.length,
+
+      applications: applications.length,
+
+      admitted: applications.filter((row) =>
+        STUDENT_REFERRAL_ADMITTED_STATUSES.includes(
+          row.status as never
+        )
+      ).length,
+
+      enrolled: applications.filter(
+        (row) => row.status === 'REGISTERED'
+      ).length,
+    };
+  }
+
+  const store = getDb();
+
+  const applications = store.admissionApplications.filter(
+    (row) => row.referralCode === code
+  );
+
+  return {
+    visits: store.studentReferralVisits.filter(
+      (row) => row.referralCode === code
+    ).length,
+
+    applications: applications.length,
+
+    admitted: applications.filter((row) =>
+      STUDENT_REFERRAL_ADMITTED_STATUSES.includes(
+        row.status as never
+      )
+    ).length,
+
+    enrolled: applications.filter(
+      (row) => row.status === 'REGISTERED'
+    ).length,
+  };
+}
+
+/**
+ * ---------------------------------------------------------
+ * PUBLIC: Validate a referral link.
+ *
+ * GET /api/referrals/public/:code
+ * ---------------------------------------------------------
+ */
+router.get('/public/:code', async (req, res) => {
+  try {
+    const code = String(
+      req.params.code ?? ''
+    ).trim().toUpperCase();
+
+    const referral = await findActiveCode(code);
+
+    res.json({
+      success: true,
+
+      data: {
+        valid: Boolean(referral),
+        collegeName: 'HI-TECH College',
+        campus: 'Kitengela Campus',
+      },
+    });
+  } catch {
+    res.status(500).json({
+      success: false,
+      error: 'Unable to validate this referral link.',
+    });
+  }
+});
+
+/**
+ * ---------------------------------------------------------
+ * PUBLIC: Record an attributed visit.
+ *
+ * POST /api/referrals/visit
+ *
+ * Only record analytics after visitor consent.
+ * A pseudonymous daily visitor hash prevents duplicate
+ * visit counting for the same code and visitor.
+ * ---------------------------------------------------------
+ */
+router.post('/visit', async (req, res) => {
+  try {
+    const code = String(
+      req.body?.code ?? ''
+    ).trim().toUpperCase();
+
+    const referral = await findActiveCode(code);
+
+    if (!referral) {
+      res.status(404).json({
+        success: false,
+        error: 'This referral link is invalid or inactive.',
+      });
+
+      return;
+    }
+
+    const day = new Date()
+      .toISOString()
+      .slice(0, 10);
+
+    const visitorHash = crypto
+      .createHmac(
+        'sha256',
+        process.env.SESSION_SECRET ||
+          'hitech-referral-development-key'
+      )
+      .update(
+        `${req.ip ?? ''}|${req.get('user-agent') ?? ''}|${day}|${code}`
+      )
+      .digest('hex');
+
+    const landingPath =
+      typeof req.body?.landingPath === 'string'
+        ? req.body.landingPath.slice(0, 180)
+        : '/refer';
+
+    if (isPostgresConfigured()) {
+      await db
+        .insert(studentReferralVisits)
+        .values({
+          id: crypto.randomUUID(),
+          referralCode: code,
+          visitorHash,
+          landingPath,
+        })
+        .onConflictDoNothing();
+    } else {
+      const store = getDb();
+
+      const exists = store.studentReferralVisits.some(
+        (row) =>
+          row.referralCode === code &&
+          row.visitorHash === visitorHash
+      );
+
+      if (!exists) {
+        store.studentReferralVisits.push({
+          id: crypto.randomUUID(),
+          referralCode: code,
+          visitorHash,
+          landingPath,
+          createdAt: new Date().toISOString(),
+        });
+
+        saveDb(store);
+      }
+    }
+
+    res.json({
+      success: true,
+      data: {
+        recorded: true,
+      },
+    });
+  } catch {
+    res.status(500).json({
+      success: false,
+      error: 'Unable to record referral visit.',
+    });
+  }
+});
+
+/**
+ * ---------------------------------------------------------
+ * STUDENT: Get or create personal referral link.
+ *
+ * GET /api/referrals/me
+ * ---------------------------------------------------------
+ */
+router.get(
+  '/me',
+  requirePortalAuth,
+  async (req, res) => {
+    try {
+      const identity = getIdentity(req);
+
+      const referral = await findOrCreateCode(identity);
+
+      const stats = await getCodeStats(referral.code);
+
+      const url =
+        `${publicBaseUrl()}/refer?code=` +
+        encodeURIComponent(referral.code);
+
+      res.json({
+        success: true,
+
+        data: {
+          code: referral.code,
+          url,
+          referrerName: referral.referrerName,
+          active: referral.active,
+          stats,
+
+          message:
+            `Join HI-TECH College, Kitengela Campus. ` +
+            `Explore our courses and apply for admission: ${url}`,
+        },
+      });
+    } catch (error) {
+      const status =
+        (error as { statusCode?: number })?.statusCode ??
+        500;
+
+      res.status(status).json({
+        success: false,
+
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Unable to load your referral dashboard.',
+      });
+    }
+  }
+);
+```
+
+## **Part 1D — Administration, performance reports and CSV export**
+
+Continue in the **same file** `server/modules/referrals/student-referrals.routes.ts`, immediately after the `/me` route.
+
+```typescript
+/**
+ * ---------------------------------------------------------
+ * ADMIN: Referral programme summary.
+ *
+ * GET /api/referrals/admin/summary
+ *
+ * Requires admissions management permission.
+ * ---------------------------------------------------------
+ */
+router.get(
+  '/admin/summary',
+  requireAuth,
+  requirePermission(
+    STAFF_PERMISSIONS.ADMISSIONS_MANAGE
+  ),
+  async (_req, res) => {
+    try {
+      let codes: Array<{
+        code: string;
+        referrerName: string;
+        registrationNumber: string;
+        active: boolean;
+      }>;
+
+      let visits: Array<{
+        referralCode: string;
+      }>;
+
+      let applications: Array<{
+        referralCode: string | null;
+        status: string;
+      }>;
+
+      if (isPostgresConfigured()) {
+        [
+          codes,
+          visits,
+          applications,
+        ] = await Promise.all([
+          db
+            .select({
+              code: studentReferralCodes.code,
+              referrerName:
+                studentReferralCodes.referrerName,
+              registrationNumber:
+                studentReferralCodes.registrationNumber,
+              active: studentReferralCodes.active,
+            })
+            .from(studentReferralCodes),
+
+          db
+            .select({
+              referralCode:
+                studentReferralVisits.referralCode,
+            })
+            .from(studentReferralVisits),
+
+          db
+            .select({
+              referralCode:
+                admissionsApplications.referralCode,
+              status: admissionsApplications.status,
+            })
+            .from(admissionsApplications),
+        ]);
+
+        applications = applications.filter(
+          (row) => Boolean(row.referralCode)
+        );
+      } else {
+        const store = getDb();
+
+        codes = store.studentReferralCodes;
+
+        visits = store.studentReferralVisits;
+
+        applications =
+          store.admissionApplications
+            .filter((row) => Boolean(row.referralCode))
+            .map((row) => ({
+              referralCode: row.referralCode ?? null,
+              status: row.status,
+            }));
+      }
+
+      const ambassadors = codes
+        .map((code) => {
+          const referredApps = applications.filter(
+            (app) => app.referralCode === code.code
+          );
+
+          return {
+            code: code.code,
+
+            referrerName: code.referrerName,
+
+            registrationNumber:
+              code.registrationNumber,
+
+            active: code.active,
+
+            visits: visits.filter(
+              (visit) =>
+                visit.referralCode === code.code
+            ).length,
+
+            applications: referredApps.length,
+
+            admitted: referredApps.filter((app) =>
+              STUDENT_REFERRAL_ADMITTED_STATUSES.includes(
+                app.status as never
+              )
+            ).length,
+
+            enrolled: referredApps.filter(
+              (app) => app.status === 'REGISTERED'
+            ).length,
+          };
+        })
+        .sort(
+          (a, b) =>
+            b.enrolled - a.enrolled ||
+            b.applications - a.applications ||
+            b.visits - a.visits
+        );
+
+      res.json({
+        success: true,
+
+        data: {
+          totals: {
+            ambassadors: codes.length,
+
+            activeAmbassadors: codes.filter(
+              (row) => row.active
+            ).length,
+
+            visits: visits.length,
+
+            applications: applications.length,
+
+            admitted: applications.filter((app) =>
+              STUDENT_REFERRAL_ADMITTED_STATUSES.includes(
+                app.status as never
+              )
+            ).length,
+
+            enrolled: applications.filter(
+              (app) => app.status === 'REGISTERED'
+            ).length,
+          },
+
+          ambassadors,
+        },
+      });
+    } catch {
+      res.status(500).json({
+        success: false,
+        error: 'Unable to load referral performance.',
+      });
+    }
+  }
+);
+
+
+/**
+ * ---------------------------------------------------------
+ * ADMIN: Export referral performance to CSV.
+ *
+ * GET /api/referrals/admin/export.csv
+ * ---------------------------------------------------------
+ */
+router.get(
+  '/admin/export.csv',
+  requireAuth,
+  requirePermission(
+    STAFF_PERMISSIONS.ADMISSIONS_MANAGE
+  ),
+  async (_req, res) => {
+    try {
+      let codes: Array<{
+        code: string;
+        referrerName: string;
+        registrationNumber: string;
+        active: boolean;
+      }>;
+
+      let visits: Array<{
+        referralCode: string;
+      }>;
+
+      let applications: Array<{
+        referralCode: string | null;
+        status: string;
+      }>;
+
+      if (isPostgresConfigured()) {
+        [
+          codes,
+          visits,
+          applications,
+        ] = await Promise.all([
+          db
+            .select({
+              code: studentReferralCodes.code,
+              referrerName:
+                studentReferralCodes.referrerName,
+              registrationNumber:
+                studentReferralCodes.registrationNumber,
+              active: studentReferralCodes.active,
+            })
+            .from(studentReferralCodes),
+
+          db
+            .select({
+              referralCode:
+                studentReferralVisits.referralCode,
+            })
+            .from(studentReferralVisits),
+
+          db
+            .select({
+              referralCode:
+                admissionsApplications.referralCode,
+              status: admissionsApplications.status,
+            })
+            .from(admissionsApplications),
+        ]);
+      } else {
+        const store = getDb();
+
+        codes = store.studentReferralCodes;
+
+        visits = store.studentReferralVisits;
+
+        applications =
+          store.admissionApplications
+            .filter((row) => Boolean(row.referralCode))
+            .map((row) => ({
+              referralCode: row.referralCode ?? null,
+              status: row.status,
+            }));
+      }
+
+      /**
+       * Escape CSV values and prevent spreadsheet formula
+       * injection.
+       */
+      const cell = (value: unknown) => {
+        const safe = String(value ?? '')
+          .replace(/^[=+@-]/, "'")
+          .replace(/"/g, '""');
+
+        return `"${safe}"`;
+      };
+
+      const lines = [
+        [
+          'Ambassador',
+          'Registration Number',
+          'Referral Code',
+          'Status',
+          'Visits',
+          'Applications',
+          'Admitted',
+          'Enrolled',
+        ].join(','),
+      ];
+
+      for (const code of codes) {
+        const referred = applications.filter(
+          (app) => app.referralCode === code.code
+        );
+
+        const row = [
+          code.referrerName,
+          code.registrationNumber,
+          code.code,
+          code.active ? 'ACTIVE' : 'SUSPENDED',
+
+          visits.filter(
+            (visit) =>
+              visit.referralCode === code.code
+          ).length,
+
+          referred.length,
+
+          referred.filter((app) =>
+            STUDENT_REFERRAL_ADMITTED_STATUSES.includes(
+              app.status as never
+            )
+          ).length,
+
+          referred.filter(
+            (app) => app.status === 'REGISTERED'
+          ).length,
+        ];
+
+        lines.push(row.map(cell).join(','));
+      }
+
+      res.setHeader(
+        'Content-Type',
+        'text/csv; charset=utf-8'
+      );
+
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="hitech-student-referrals.csv"'
+      );
+
+      res.send(lines.join('\r\n'));
+    } catch {
+      res.status(500).json({
+        success: false,
+        error: 'Unable to export referral performance.',
+      });
+    }
+  }
+);
+
+
+/**
+ * ---------------------------------------------------------
+ * ADMIN: Activate or suspend an ambassador referral code.
+ *
+ * PATCH /api/referrals/admin/:code/status
+ *
+ * Example request:
+ * {
+ *   "active": false
+ * }
+ * ---------------------------------------------------------
+ */
+router.patch(
+  '/admin/:code/status',
+  requireAuth,
+  requirePermission(
+    STAFF_PERMISSIONS.ADMISSIONS_MANAGE
+  ),
+  async (req, res) => {
+    const code = String(
+      req.params.code ?? ''
+    ).trim().toUpperCase();
+
+    const active = req.body?.active;
+
+    if (typeof active !== 'boolean') {
+      res.status(400).json({
+        success: false,
+        error: 'The active field must be true or false.',
+      });
+
+      return;
+    }
+
+    try {
+      if (isPostgresConfigured()) {
+        const updated = await db
+          .update(studentReferralCodes)
+          .set({ active })
+          .where(
+            eq(studentReferralCodes.code, code)
+          )
+          .returning({
+            code: studentReferralCodes.code,
+          });
+
+        if (!updated.length) {
+          res.status(404).json({
+            success: false,
+            error: 'Referral code not found.',
+          });
+
+          return;
+        }
+      } else {
+        const store = getDb();
+
+        const record =
+          store.studentReferralCodes.find(
+            (row) => row.code === code
+          );
+
+        if (!record) {
+          res.status(404).json({
+            success: false,
+            error: 'Referral code not found.',
+          });
+
+          return;
+        }
+
+        record.active = active;
+
+        saveDb(store);
+      }
+
+      res.json({
+        success: true,
+
+        data: {
+          code,
+          active,
+        },
+      });
+    } catch {
+      res.status(500).json({
+        success: false,
+        error: 'Unable to update referral code.',
+      });
+    }
+  }
+);
+
+export default router;
+```
+
+**API endpoints now defined**
+
+| Method | Endpoint                            | Purpose                    |
+| ------ | ----------------------------------- | -------------------------- |
+| GET    | `/api/referrals/public/:code`       | Validate invitation        |
+| POST   | `/api/referrals/visit`              | Record consented visit     |
+| GET    | `/api/referrals/me`                 | Student referral dashboard |
+| GET    | `/api/referrals/admin/summary`      | Admin statistics           |
+| GET    | `/api/referrals/admin/export.csv`   | Download report            |
+| PATCH  | `/api/referrals/admin/:code/status` | Activate/suspend code      |
+
+## **Part 1E — Drizzle database schema**
+
+**File:** `src/db/schema.ts`
+
+Add these definitions in the admissions section, after `admissionsApplications`. Do not create duplicate tables if they are already present in your current archive.
+
+```typescript
+// ============================================================
+// STUDENT RECRUITMENT REFERRALS
+// Separate from academic and welfare referrals.
+// ============================================================
+
+export const studentReferralCodes = pgTable(
+  'student_referral_codes',
+  {
+    id: text('id').primaryKey(),
+
+    code: text('code').notNull(),
+
+    referrerUid: text('referrer_uid').notNull(),
+
+    registrationNumber: text(
+      'registration_number'
+    ).notNull(),
+
+    referrerName: text('referrer_name').notNull(),
+
+    role: text('role')
+      .notNull()
+      .default('STUDENT'),
+
+    active: boolean('active')
+      .notNull()
+      .default(true),
+
+    createdAt: timestamp('created_at')
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex(
+      'student_referral_code_unique_idx'
+    ).on(table.code),
+
+    uniqueIndex(
+      'student_referral_referrer_uid_idx'
+    ).on(table.referrerUid),
+
+    index(
+      'student_referral_code_active_idx'
+    ).on(table.code, table.active),
+  ]
+);
+
+export const studentReferralVisits = pgTable(
+  'student_referral_visits',
+  {
+    id: text('id').primaryKey(),
+
+    referralCode: text('referral_code')
+      .notNull()
+      .references(
+        () => studentReferralCodes.code,
+        { onDelete: 'cascade' }
+      ),
+
+    visitorHash: text('visitor_hash').notNull(),
+
+    landingPath: text('landing_path')
+      .notNull()
+      .default('/'),
+
+    createdAt: timestamp('created_at')
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex(
+      'student_referral_visit_unique_idx'
+    ).on(
+      table.referralCode,
+      table.visitorHash
+    ),
+
+    index(
+      'student_referral_visit_created_idx'
+    ).on(table.createdAt),
+  ]
+);
+```
+
+Also make sure the admissions application table has:
+
+```typescript
+referralCode: text('referral_code'),
+```
+
+And its indexes include:
+
+```typescript
+index(
+  'admissions_app_referral_code_idx'
+).on(table.referralCode)
+```
+
+## **Part 1F — Local development store types**
+
+**File:** `server/data/store.ts`
+
+Add these interfaces near the other record interfaces.
+
+```typescript
+export interface StudentReferralCodeRecord {
+  id: string;
+
+  code: string;
+
+  referrerUid: string;
+
+  registrationNumber: string;
+
+  referrerName: string;
+
+  role: string;
+
+  active: boolean;
+
+  createdAt: string;
+}
+
+export interface StudentReferralVisitRecord {
+  id: string;
+
+  referralCode: string;
+
+  visitorHash: string;
+
+  landingPath: string;
+
+  createdAt: string;
+}
+```
+
+Add the following properties to `PortalDatabase`:
+
+```typescript
+studentReferralCodes: StudentReferralCodeRecord[];
+
+studentReferralVisits: StudentReferralVisitRecord[];
+```
+
+In the initial database seed, add:
+
+```typescript
+studentReferralCodes: [],
+
+studentReferralVisits: [],
+```
+
+In the loaded database normalization logic, add:
+
+```typescript
+studentReferralCodes: Array.isArray(
+  loaded.studentReferralCodes
+)
+  ? loaded.studentReferralCodes
+  : seed.studentReferralCodes,
+
+studentReferralVisits: Array.isArray(
+  loaded.studentReferralVisits
+)
+  ? loaded.studentReferralVisits
+  : seed.studentReferralVisits,
+```
+
+This ensures that local development does not crash when an older JSON database does not yet contain the new referral properties.
+
+## **Part 1G — Register the referral API**
+
+**File:** `server.ts`
+
+Add the import:
+
+```typescript
+import studentReferralsRoutes
+  from './server/modules/referrals/student-referrals.routes.ts';
+```
+
+Register the routes with the other API modules:
+
+```typescript
+app.use(
+  '/api/referrals',
+  studentReferralsRoutes
+);
+```
+
+The registration must happen before the frontend catch-all route.
+
+## **Part 1H — Admissions attribution**
+
+**File:** `server/modules/admissions/admissions.routes.ts`
+
+The application creation process must validate the submitted referral code before saving it.
+
+Use this logic inside the existing `createApplicationFromBody` function:
+
+```typescript
+const referralCode =
+  typeof body.referralCode === 'string'
+    ? body.referralCode.trim().toUpperCase()
+    : '';
+
+if (referralCode) {
+  let activeReferral = false;
+
+  if (isPostgresConfigured()) {
+    const {
+      studentReferralCodes,
+    } = await import(
+      '../../../src/db/schema.ts'
+    );
+
+    const referralRows = await db
+      .select({
+        code: studentReferralCodes.code,
+      })
+      .from(studentReferralCodes)
+      .where(
+        and(
+          eq(
+            studentReferralCodes.code,
+            referralCode
+          ),
+
+          eq(
+            studentReferralCodes.active,
+            true
+          )
+        )
+      )
+      .limit(1);
+
+    activeReferral = Boolean(referralRows[0]);
+  } else {
+    activeReferral = getDb()
+      .studentReferralCodes
+      .some(
+        (row) =>
+          row.code === referralCode &&
+          row.active
+      );
+  }
+
+  if (!activeReferral) {
+    const invalid = new Error(
+      'The referral invitation is invalid or inactive. Remove the referral code or use a valid invitation link.'
+    ) as Error & {
+      statusCode?: number;
+    };
+
+    invalid.statusCode = 400;
+
+    throw invalid;
+  }
+}
+```
+
+Then include this field in the application record:
+
+```typescript
+referralCode: referralCode || null,
+```
+
+The existing admissions management table can display the referral code with:
+
+```typescript
+{app.referralCode && (
+  <div className="text-[11px] font-semibold text-emerald-700">
+    Referred · {app.referralCode}
+  </div>
+)}
+```
+
+**Result:** the applicant's application is linked to the ambassador's code. A visitor who only browses the website is not counted as an application.
+
+# **Part 2 — Public website and student sharing interface**
+
+This is the part prospective students will see when an existing student shares their referral link. The page must work without requiring the visitor to sign in.
+
+## **Part 2A — Public Refer & Grow page**
+
+**File:** `src/website/pages/ReferAndGrow.tsx`
+
+```typescript
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import {
+  ArrowRight,
+  CheckCircle2,
+  Copy,
+  GraduationCap,
+  Link2,
+  MessageCircle,
+  Share2,
+  Users,
+} from 'lucide-react';
+
+import {
+  canUseCookieCategory,
+} from '../../lib/consent';
+
+type ReferralStats = {
+  visits: number;
+  applications: number;
+  admitted: number;
+  enrolled: number;
+};
+
+type ReferralMe = {
+  code: string;
+  url: string;
+  message: string;
+  active: boolean;
+  stats: ReferralStats;
+};
+
+interface ReferAndGrowProps {
+  onApply: (referralCode?: string) => void;
+  onOpenPortal: () => void;
+}
+
+export default function ReferAndGrow({
+  onApply,
+  onOpenPortal,
+}: ReferAndGrowProps) {
+  const code = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return '';
+    }
+
+    return (
+      new URLSearchParams(
+        window.location.search
+      )
+        .get('code')
+        ?.trim()
+        .toUpperCase() ?? ''
+    );
+  }, []);
+
+  const [valid, setValid] = useState<
+    boolean | null
+  >(code ? null : false);
+
+  const [dashboard, setDashboard] =
+    useState<ReferralMe | null>(null);
+
+  const [dashboardError, setDashboardError] =
+    useState('');
+
+  const [copied, setCopied] =
+    useState(false);
+
+  /**
+   * Validate shared referral code and load the
+   * authenticated student's personal dashboard.
+   */
+  useEffect(() => {
+    let alive = true;
+
+    if (code) {
+      fetch(
+        `/api/referrals/public/${encodeURIComponent(code)}`
+      )
+        .then(async (res) => {
+          const json = await res.json();
+
+          return {
+            ok: res.ok,
+            json,
+          };
+        })
+        .then(({ ok, json }) => {
+          if (!alive) return;
+
+          setValid(
+            Boolean(
+              ok &&
+              json?.success &&
+              json?.data?.valid
+            )
+          );
+        })
+        .catch(() => {
+          if (alive) {
+            setValid(false);
+          }
+        });
+
+      /**
+       * Only record analytics when the visitor
+       * has granted analytics consent.
+       */
+      if (canUseCookieCategory('analytics')) {
+        fetch('/api/referrals/visit', {
+          method: 'POST',
+          credentials: 'include',
+
+          headers: {
+            'Content-Type': 'application/json',
+          },
+
+          body: JSON.stringify({
+            code,
+            landingPath: '/refer',
+          }),
+        }).catch(() => {
+          // Analytics failure must not prevent
+          // the visitor from using the website.
+        });
+      }
+    }
+
+    /**
+     * A student who is signed in can see their
+     * personal referral dashboard.
+     *
+     * A public visitor receives an invitation
+     * to sign in instead.
+     */
+    fetch('/api/referrals/me', {
+      credentials: 'include',
+    })
+      .then(async (res) => {
+        const json = await res
+          .json()
+          .catch(() => null);
+
+        if (!res.ok || !json?.success) {
+          throw new Error(
+            json?.error ||
+              'Sign in with your student account to create your personal referral link.'
+          );
+        }
+
+        if (alive) {
+          setDashboard(json.data);
+        }
+      })
+      .catch((error) => {
+        if (alive) {
+          setDashboardError(
+            error instanceof Error
+              ? error.message
+              : 'Student sign-in is required.'
+          );
+        }
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [code]);
+
+  /**
+   * Copy text to clipboard.
+   */
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+
+      setCopied(true);
+
+      window.setTimeout(
+        () => setCopied(false),
+        1800
+      );
+    } catch {
+      setDashboardError(
+        'Clipboard access was blocked. Select and copy the link manually.'
+      );
+    }
+  };
+
+  /**
+   * Preserve attribution when the visitor
+   * continues to the application page.
+   */
+  const applyWithAttribution = () => {
+    if (code && valid === false) {
+      window.location.assign('/apply');
+      return;
+    }
+
+    if (code) {
+      window.location.assign(
+        `/apply?ref=${encodeURIComponent(code)}`
+      );
+
+      return;
+    }
+
+    onApply();
+  };
+
+  /**
+   * WhatsApp share.
+   */
+  const shareWhatsApp = (
+    url: string,
+    message: string
+  ) => {
+    const shareUrl =
+      `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+    window.open(
+      shareUrl,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  };
+
+  return (
+    <div className="pb-16">
+
+      {/* ================================================== */}
+      {/* HERO SECTION                                       */}
+      {/* ================================================== */}
+
+      <section className="bg-[#0f274a] px-4 py-14 text-white sm:px-6">
+
+        <div className="
+          mx-auto grid max-w-6xl gap-8
+          md:grid-cols-[1.2fr_.8fr]
+          md:items-center
+        ">
+
+          <div className="space-y-4">
+
+            <span className="
+              inline-flex items-center gap-2
+              rounded-full border
+              border-amber-300/40
+              bg-amber-300/10
+              px-3 py-1
+              text-xs font-bold uppercase
+              tracking-wider text-amber-200
+            ">
+              <Users size={14}/>
+              Student Ambassador Programme
+            </span>
+
+            <h1 className="
+              text-3xl font-black leading-tight
+              sm:text-5xl
+            ">
+              Refer &amp; Grow
+            </h1>
+
+            <p className="
+              max-w-2xl leading-relaxed
+              text-blue-100
+            ">
+              Help a friend discover a course,
+              gain practical skills and take
+              the next step in their future.
+
+              Share HI-TECH College with someone
+              who is ready to learn, innovate
+              and succeed.
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+
+              <button
+                type="button"
+                onClick={applyWithAttribution}
+                className="
+                  inline-flex items-center gap-2
+                  rounded-xl bg-[#ffc400]
+                  px-5 py-3
+                  text-sm font-extrabold
+                  text-[#092c60]
+                  hover:bg-amber-300
+                "
+              >
+                Explore admissions
+                <ArrowRight size={16}/>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenPortal}
+                className="
+                  rounded-xl border
+                  border-white/30
+                  bg-white/10
+                  px-5 py-3
+                  text-sm font-bold
+                  text-white
+                  hover:bg-white/20
+                "
+              >
+                Student sign in
+              </button>
+
+            </div>
+          </div>
+
+          {/* HERO INFORMATION CARD */}
+
+          <div className="
+            rounded-3xl border
+            border-white/15
+            bg-white/10
+            p-6 backdrop-blur-sm
+          ">
+
+            <div className="
+              mb-4 flex h-12 w-12
+              items-center justify-center
+              rounded-2xl bg-amber-300
+              text-[#092c60]
+            ">
+              <GraduationCap size={25}/>
+            </div>
+
+            <h2 className="text-xl font-extrabold">
+              A simple way to help someone join
+            </h2>
+
+            <ol className="
+              mt-4 space-y-3
+              text-sm text-blue-50
+            ">
+              <li className="flex gap-3">
+                <b className="text-amber-300">
+                  01
+                </b>
+                <span>
+                  Get your personal student
+                  referral link.
+                </span>
+              </li>
+
+              <li className="flex gap-3">
+                <b className="text-amber-300">
+                  02
+                </b>
+                <span>
+                  Share it through WhatsApp,
+                  Telegram or social media.
+                </span>
+              </li>
+
+              <li className="flex gap-3">
+                <b className="text-amber-300">
+                  03
+                </b>
+                <span>
+                  Your friend opens the college
+                  website and explores courses.
+                </span>
+              </li>
+
+              <li className="flex gap-3">
+                <b className="text-amber-300">
+                  04
+                </b>
+                <span>
+                  When they apply, the referral
+                  is recorded against your code.
+                </span>
+              </li>
+            </ol>
+
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================== */}
+      {/* MAIN CONTENT                                       */}
+      {/* ================================================== */}
+
+      <div className="
+        mx-auto max-w-6xl
+        space-y-8 px-4 py-10 sm:px-6
+      ">
+
+        {/* REFERRAL VALIDATION MESSAGE */}
+
+        {code && (
+          <div
+            className={`
+              rounded-2xl border p-4 text-sm
+              ${
+                valid
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : valid === false
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-slate-200 bg-white text-slate-700'
+              }
+            `}
+          >
+            {valid === true ? (
+              <span className="
+                inline-flex items-center gap-2
+                font-semibold
+              ">
+                <CheckCircle2 size={17}/>
+                This invitation link is active.
+                Welcome to HI-TECH College!
+              </span>
+            ) : valid === false ? (
+              <>
+                This invitation code is invalid
+                or inactive. You can still explore
+                HI-TECH College and apply directly.
+              </>
+            ) : (
+              'Checking your invitation link…'
+            )}
+          </div>
+        )}
+
+        <section className="
+          grid gap-6
+          lg:grid-cols-[1.1fr_.9fr]
+        ">
+
+          {/* STUDENT DASHBOARD */}
+
+          <div className="
+            rounded-2xl border
+            border-slate-200 bg-white
+            p-6 shadow-sm
+          ">
+
+            <div className="
+              flex items-center gap-2
+              text-[#1769AA]
+            ">
+              <Share2 size={18}/>
+
+              <span className="
+                text-xs font-extrabold
+                uppercase tracking-wider
+              ">
+                Student ambassador dashboard
+              </span>
+            </div>
+
+            <h2 className="
+              mt-2 text-2xl font-black
+              text-[#102D50]
+            ">
+              Your referral link
+            </h2>
+
+            {dashboard ? (
+              <>
+                <p className="
+                  mt-2 text-sm text-slate-600
+                ">
+                  Share your personal link
+                  with friends. Your referral
+                  code is attached to their
+                  admission application when
+                  they apply through this link.
+                </p>
+
+                <div className="
+                  mt-5 rounded-xl
+                  bg-slate-50 p-4
+                ">
+
+                  <div className="
+                    text-[11px] font-bold
+                    uppercase tracking-wider
+                    text-slate-500
+                  ">
+                    Your code
+                  </div>
+
+                  <div className="
+                    mt-1 font-mono text-xl
+                    font-black tracking-widest
+                    text-[#102D50]
+                  ">
+                    {dashboard.code}
+                  </div>
+
+                  <div className="
+                    mt-3 break-all rounded-lg
+                    border border-slate-200
+                    bg-white p-3 text-xs
+                    text-slate-700
+                  ">
+                    {dashboard.url}
+                  </div>
+
+                  {/* SHARE BUTTONS */}
+
+                  <div className="
+                    mt-3 flex flex-wrap gap-2
+                  ">
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copy(dashboard.url)
+                      }
+                      className="
+                        inline-flex items-center
+                        gap-2 rounded-lg
+                        bg-[#123b68]
+                        px-4 py-2.5
+                        text-xs font-bold
+                        text-white
+                      "
+                    >
+                      <Copy size={14}/>
+                      {copied ? 'Copied!' : 'Copy link'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        shareWhatsApp(
+                          dashboard.url,
+                          dashboard.message
+                        )
+                      }
+                      className="
+                        inline-flex items-center
+                        gap-2 rounded-lg
+                        bg-emerald-600
+                        px-4 py-2.5
+                        text-xs font-bold
+                        text-white
+                      "
+                    >
+                      <MessageCircle size={14}/>
+                      WhatsApp
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copy(dashboard.message)
+                      }
+                      className="
+                        inline-flex items-center
+                        gap-2 rounded-lg
+                        border border-slate-300
+                        px-4 py-2.5
+                        text-xs font-bold
+                        text-slate-700
+                      "
+                    >
+                      <Link2 size={14}/>
+                      Copy message
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.open(
+                          `https://t.me/share/url?url=${encodeURIComponent(dashboard.url)}&text=${encodeURIComponent('Join HI-TECH College, Kitengela Campus!')}`,
+                          '_blank',
+                          'noopener,noreferrer'
+                        )
+                      }
+                      className="
+                        rounded-lg border
+                        border-slate-300
+                        px-4 py-2.5
+                        text-xs font-bold
+                        text-slate-700
+                      "
+                    >
+                      Telegram
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.open(
+                          `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(dashboard.url)}`,
+                          '_blank',
+                          'noopener,noreferrer'
+                        )
+                      }
+                      className="
+                        rounded-lg border
+                        border-slate-300
+                        px-4 py-2.5
+                        text-xs font-bold
+                        text-slate-700
+                      "
+                    >
+                      Facebook
+                    </button>
+
+                    <a
+                      href={
+                        `sms:?body=${encodeURIComponent(dashboard.message)}`
+                      }
+                      className="
+                        rounded-lg border
+                        border-slate-300
+                        px-4 py-2.5
+                        text-xs font-bold
+                        text-slate-700
+                      "
+                    >
+                      SMS
+                    </a>
+
+                    <a
+                      href={
+                        `mailto:?subject=${encodeURIComponent('Join HI-TECH College')}&body=${encodeURIComponent(dashboard.message)}`
+                      }
+                      className="
+                        rounded-lg border
+                        border-slate-300
+                        px-4 py-2.5
+                        text-xs font-bold
+                        text-slate-700
+                      "
+                    >
+                      Email
+                    </a>
+
+                    {typeof navigator !== 'undefined' &&
+                      'share' in navigator && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void navigator.share({
+                              title: 'Join HI-TECH College',
+                              text:
+                                'Explore courses and apply to HI-TECH College, Kitengela Campus.',
+                              url: dashboard.url,
+                            }).catch(() => {})
+                          }
+                          className="
+                            rounded-lg border
+                            border-slate-300
+                            px-4 py-2.5
+                            text-xs font-bold
+                            text-slate-700
+                          "
+                        >
+                          More…
+                        </button>
+                      )}
+
+                  </div>
+                </div>
+
+                {/* REFERRAL STATISTICS */}
+
+                <div className="
+                  mt-5 grid grid-cols-2
+                  gap-3 sm:grid-cols-4
+                ">
+                  {[
+                    [
+                      'Visits',
+                      dashboard.stats.visits,
+                    ],
+                    [
+                      'Applications',
+                      dashboard.stats.applications,
+                    ],
+                    [
+                      'Admitted',
+                      dashboard.stats.admitted,
+                    ],
+                    [
+                      'Enrolled',
+                      dashboard.stats.enrolled,
+                    ],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="
+                        rounded-xl border
+                        border-slate-200 p-3
+                      "
+                    >
+                      <div className="
+                        text-[11px] font-semibold
+                        text-slate-500
+                      ">
+                        {label}
+                      </div>
+
+                      <div className="
+                        mt-1 text-2xl font-black
+                        tabular-nums text-[#102D50]
+                      ">
+                        {value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {!dashboard.active && (
+                  <p className="
+                    mt-3 text-sm font-semibold
+                    text-red-700
+                  ">
+                    Your referral code is currently
+                    inactive. Contact Admissions.
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="
+                mt-4 rounded-xl
+                bg-slate-50 p-5
+              ">
+                <p className="
+                  text-sm text-slate-600
+                ">
+                  {dashboardError ||
+                    'Sign in with your active student portal account to receive your unique referral code and track successful applications.'}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={onOpenPortal}
+                  className="
+                    mt-4 rounded-xl
+                    bg-[#123b68]
+                    px-4 py-3
+                    text-xs font-bold text-white
+                  "
+                >
+                  Open student portal
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* WHAT THE FRIEND SEES */}
+
+          <div className="
+            rounded-2xl border
+            border-slate-200 bg-white
+            p-6 shadow-sm
+          ">
+
+            <h2 className="
+              text-xl font-black
+              text-[#102D50]
+            ">
+              What your friend sees
+            </h2>
+
+            <p className="
+              mt-2 text-sm leading-relaxed
+              text-slate-600
+            ">
+              Your link opens the public
+              HI-TECH College referral page.
+              Visitors can explore programmes,
+              admissions information and campus
+              details before applying.
+
+              They do not need access to your
+              student portal.
+            </p>
+
+            <div className="
+              mt-5 rounded-xl
+              bg-[#f4f7fb] p-4
+            ">
+              <div className="
+                text-xs font-extrabold
+                uppercase tracking-wider
+                text-[#1769AA]
+              ">
+                HI-TECH College · Kitengela Campus
+              </div>
+
+              <h3 className="
+                mt-2 text-lg font-extrabold
+                text-[#102D50]
+              ">
+                Learn. Innovate. Succeed.
+              </h3>
+
+              <p className="
+                mt-2 text-sm text-slate-600
+              ">
+                Explore practical, career-focused
+                programmes and apply online.
+              </p>
+
+              <button
+                type="button"
+                onClick={applyWithAttribution}
+                className="
+                  mt-4 inline-flex
+                  items-center gap-2
+                  rounded-lg bg-[#d92332]
+                  px-4 py-2.5
+                  text-xs font-bold text-white
+                "
+              >
+                Apply for admission
+                <ArrowRight size={14}/>
+              </button>
+            </div>
+
+            <p className="
+              mt-4 text-xs text-slate-500
+            ">
+              Referral tracking records a
+              pseudonymous daily visit identifier.
+              The college does not publish your
+              private student account details.
+            </p>
+          </div>
+
+        </section>
+      </div>
+    </div>
+  );
+}
+```
+
+## **Part 2B — Student dashboard referral card**
+
+**File:** `src/modules/student/StudentReferralWidget.tsx`
+
+This places a sharing card inside the existing student dashboard, so students do not need to search for the referral programme.
+
+```typescript
+import React, {
+  useEffect,
+  useState,
+} from 'react';
+
+import {
+  Copy,
+  Share2,
+  Users,
+} from 'lucide-react';
+
+interface ReferralData {
+  code: string;
+  url: string;
+  message: string;
+
+  stats: {
+    visits: number;
+    applications: number;
+    admitted: number;
+    enrolled: number;
+  };
+}
+
+export default function StudentReferralWidget() {
+  const [data, setData] =
+    useState<ReferralData | null>(null);
+
+  const [notice, setNotice] =
+    useState('');
+
+  useEffect(() => {
+    let alive = true;
+
+    fetch('/api/referrals/me', {
+      credentials: 'include',
+    })
+      .then(async (res) => {
+        const json = await res
+          .json()
+          .catch(() => null);
+
+        if (!res.ok || !json?.success) {
+          throw new Error(
+            json?.error ||
+            'Referral programme is not available.'
+          );
+        }
+
+        if (alive) {
+          setData(json.data);
+        }
+      })
+      .catch((error) => {
+        if (alive) {
+          setNotice(
+            error instanceof Error
+              ? error.message
+              : 'Referral link unavailable.'
+          );
+        }
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const copy = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+
+      setNotice(
+        'Referral link copied. Share it with a friend.'
+      );
+    } catch {
+      setNotice(
+        'Unable to copy automatically. Open Refer & Grow to copy the link manually.'
+      );
+    }
+  };
+
+  return (
+    <section className="
+      rounded-2xl border
+      border-blue-200
+      bg-gradient-to-r
+      from-[#0c3264] to-[#1769AA]
+      p-5 text-white shadow-sm
+    ">
+
+      <div className="
+        flex flex-wrap
+        items-center justify-between
+        gap-4
+      ">
+
+        <div className="max-w-xl">
+
+          <div className="
+            flex items-center gap-2
+            text-xs font-extrabold
+            uppercase tracking-wider
+            text-amber-300
+          ">
+            <Users size={15}/>
+            Refer &amp; Grow
+          </div>
+
+          <h2 className="
+            mt-2 text-xl font-black
+          ">
+            Invite a friend to HI-TECH College
+          </h2>
+
+          <p className="
+            mt-1 text-sm text-blue-100
+          ">
+            Share your personal invitation
+            link and help someone discover
+            their next opportunity.
+          </p>
+
+          {data && (
+            <p className="
+              mt-2 text-xs text-blue-100
+            ">
+              {data.stats.applications} applications
+              {' · '}
+              {data.stats.enrolled} enrolled
+              through your link
+            </p>
+          )}
+
+          {notice && (
+            <p
+              role="status"
+              className="
+                mt-2 text-xs text-amber-200
+              "
+            >
+              {notice}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+
+          {data && (
+            <button
+              type="button"
+              onClick={() => copy(data.url)}
+              className="
+                inline-flex items-center gap-2
+                rounded-xl bg-amber-300
+                px-4 py-3
+                text-xs font-extrabold
+                text-[#092c60]
+              "
+            >
+              <Copy size={15}/>
+              Copy referral link
+            </button>
+          )}
+
+          <a
+            href="/refer"
+            className="
+              inline-flex items-center gap-2
+              rounded-xl border
+              border-white/30
+              bg-white/10
+              px-4 py-3
+              text-xs font-bold text-white
+            "
+          >
+            <Share2 size={15}/>
+            Open dashboard
+          </a>
+
+        </div>
+      </div>
+
+      {!data && notice && (
+        <p className="
+          mt-2 text-[11px] text-blue-100
+        ">
+          Your student account must have
+          an active registration number
+          to create a referral code.
+        </p>
+      )}
+    </section>
+  );
+}
+```
+
+### **Add it to the student dashboard**
+
+**File:** `src/modules/student/StudentDashboard.tsx`
+
+Add the import:
+
+```typescript
+import StudentReferralWidget
+  from './StudentReferralWidget';
+```
+
+Find the student dashboard quick-action section and insert:
+
+```typescript
+<StudentReferralWidget />
+```
+
+For example:
+
+```typescript
+{/* STUDENT QUICK ACTIONS */}
+
+<StudentQuickActionToolbar
+  studentId={profile.id}
+  registrationNumber={profile.registrationNumber}
+  feeBalance={fin.balance}
+  onNavigate={navigate}
+  onNotify={notify}
+/>
+
+{/* REFER & GROW */}
+
+<StudentReferralWidget />
+
+{/* OTHER STUDENT SERVICES */}
+
+<section aria-label="Quick student actions">
+  {/* Keep the existing quick actions here. */}
+</section>
+```
+
+## **Part 2C — Preserve the referral code in admission applications**
+
+**File:** `src/website/pages/Apply.tsx`
+
+The supplied project already reads the `ref` query parameter and submits it with the application.
+
+The important code is:
+
+```typescript
+const [referralCode] = useState(() =>
+  typeof window === 'undefined'
+    ? ''
+    : (
+        new URLSearchParams(
+          window.location.search
+        ).get('ref') || ''
+      )
+        .trim()
+        .toUpperCase()
+);
+```
+
+Then include it in the application request:
+
+```typescript
+const res = await fetch(
+  '/api/admissions/apply',
+  {
+    method: 'POST',
+
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+
+    body: JSON.stringify({
+      applicantName: fullName,
+      email,
+      phone: phoneNumber,
+
+      nationalIdOrIndex:
+        kcseIndex ||
+        nationalId ||
+        `KCSE-${kcseYear}`,
+
+      programmeName: courseTitle,
+      campusName: campus,
+      intakeName: `${intake} Intake`,
+      studyMode: mode,
+      meanGrade,
+
+      referralCode:
+        referralCode || undefined,
+    }),
+  }
+);
+```
+
+Display the attribution on the application form:
+
+```typescript
+{referralCode && (
+  <div className="
+    rounded-xl border
+    border-emerald-200
+    bg-emerald-50
+    p-3 text-sm
+    font-semibold text-emerald-800
+  ">
+    Referral invitation applied · {referralCode}
+  </div>
+)}
+```
+
+This gives the visitor the following journey:
+
+```plaintext
+Student Dashboard
+       |
+       v
+Get personal referral code
+       |
+       v
+Share WhatsApp invitation
+       |
+       v
+Friend opens /refer?code=HTCXXXXXXX
+       |
+       v
+Explore HI-TECH College courses
+       |
+       v
+Select Apply for Admission
+       |
+       v
+Open /apply?ref=HTCXXXXXXX
+       |
+       v
+Submit admission application
+       |
+       v
+API validates active referral code
+       |
+       v
+Application saves referral attribution
+       |
+       v
+Admissions reports referral performance
+```
+
+# **Part 3 — Admissions administration dashboard**
+
+This section gives authorised Admissions staff the ability to monitor ambassadors, identify successful recruitment activity, suspend codes and export reports.
+
+## **Part 3A — Admin dashboard component**
+
+**File:** `src/modules/admissions/StudentReferralAdminPanel.tsx`
+
+```typescript
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
+
+import {
+  Download,
+  RefreshCw,
+  ShieldAlert,
+  Users,
+} from 'lucide-react';
+
+type Ambassador = {
+  code: string;
+  referrerName: string;
+  registrationNumber: string;
+  active: boolean;
+  visits: number;
+  applications: number;
+  admitted: number;
+  enrolled: number;
+};
+
+type Summary = {
+  totals: {
+    ambassadors: number;
+    activeAmbassadors: number;
+    visits: number;
+    applications: number;
+    admitted: number;
+    enrolled: number;
+  };
+
+  ambassadors: Ambassador[];
+};
+
+export default function StudentReferralAdminPanel() {
+  const [data, setData] =
+    useState<Summary | null>(null);
+
+  const [error, setError] =
+    useState('');
+
+  const [busyCode, setBusyCode] =
+    useState('');
+
+  /**
+   * Load referral performance from Express.
+   */
+  const load = useCallback(async () => {
+    try {
+      setError('');
+
+      const res = await fetch(
+        '/api/referrals/admin/summary',
+        {
+          credentials: 'include',
+        }
+      );
+
+      const json = await res
+        .json()
+        .catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(
+          json?.error ||
+          'Unable to load referral performance.'
+        );
+      }
+
+      setData(json.data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Referral report unavailable.'
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  /**
+   * Activate or suspend an ambassador code.
+   */
+  const toggle = async (row: Ambassador) => {
+    try {
+      setBusyCode(row.code);
+
+      const res = await fetch(
+        `/api/referrals/admin/${encodeURIComponent(row.code)}/status`,
+        {
+          method: 'PATCH',
+
+          credentials: 'include',
+
+          headers: {
+            'Content-Type': 'application/json',
+          },
+
+          body: JSON.stringify({
+            active: !row.active,
+          }),
+        }
+      );
+
+      const json = await res
+        .json()
+        .catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        throw new Error(
+          json?.error ||
+          'Unable to update ambassador code.'
+        );
+      }
+
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update code.'
+      );
+    } finally {
+      setBusyCode('');
+    }
+  };
+
+  const totals = data?.totals;
+
+  return (
+    <div className="space-y-5">
+
+      {/* HEADER */}
+
+      <div className="
+        flex flex-wrap
+        items-center justify-between gap-3
+      ">
+        <div>
+          <h2 className="
+            text-lg font-black text-slate-900
+          ">
+            Student Ambassador Performance
+          </h2>
+
+          <p className="
+            text-xs text-slate-500
+          ">
+            Recruitment referrals, applications
+            and registered students.
+          </p>
+        </div>
+
+        <div className="flex gap-2">
+
+          <a
+            href="/api/referrals/admin/export.csv"
+            className="
+              inline-flex items-center gap-2
+              rounded-lg border
+              border-slate-300
+              px-3 py-2
+              text-xs font-bold
+            "
+          >
+            <Download size={14}/>
+            Export CSV
+          </a>
+
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="
+              inline-flex items-center gap-2
+              rounded-lg border
+              border-slate-300
+              px-3 py-2
+              text-xs font-bold
+            "
+          >
+            <RefreshCw size={14}/>
+            Refresh
+          </button>
+
+        </div>
+      </div>
+
+      {/* ERROR */}
+
+      {error && (
+        <div
+          role="alert"
+          className="
+            flex items-center gap-2
+            rounded-xl border
+            border-red-200 bg-red-50
+            p-3 text-xs font-semibold
+            text-red-800
+          "
+        >
+          <ShieldAlert size={15}/>
+          {error}
+        </div>
+      )}
+
+      {/* STATISTICS */}
+
+      {data && (
+        <>
+          <div className="
+            grid grid-cols-2 gap-3
+            md:grid-cols-3 xl:grid-cols-6
+          ">
+            {Object.entries({
+              Ambassadors: totals!.ambassadors,
+              Active: totals!.activeAmbassadors,
+              Visits: totals!.visits,
+              Applications: totals!.applications,
+              Admitted: totals!.admitted,
+              Enrolled: totals!.enrolled,
+            }).map(([label, value]) => (
+              <div
+                key={label}
+                className="
+                  rounded-xl border
+                  border-slate-200
+                  bg-white p-4
+                "
+              >
+                <div className="
+                  text-xs font-semibold
+                  text-slate-500
+                ">
+                  {label}
+                </div>
+
+                <div className="
+                  mt-1 text-2xl font-black
+                  text-[#102D50]
+                ">
+                  {value}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* AMBASSADOR TABLE */}
+
+          <div className="
+            overflow-x-auto rounded-xl
+            border border-slate-200 bg-white
+          ">
+            <table className="
+              w-full min-w-[760px]
+              text-left text-xs
+            ">
+              <thead className="
+                bg-slate-50 text-slate-600
+              ">
+                <tr>
+                  {[
+                    'Ambassador',
+                    'Registration',
+                    'Code',
+                    'Visits',
+                    'Applications',
+                    'Admitted',
+                    'Enrolled',
+                    'Status',
+                  ].map((head) => (
+                    <th
+                      key={head}
+                      className="
+                        px-4 py-3 font-bold
+                      "
+                    >
+                      {head}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+
+              <tbody>
+                {data.ambassadors.map((row) => (
+                  <tr
+                    key={row.code}
+                    className="
+                      border-t border-slate-100
+                    "
+                  >
+                    <td className="
+                      px-4 py-3
+                      font-bold text-slate-900
+                    ">
+                      {row.referrerName}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      {row.registrationNumber}
+                    </td>
+
+                    <td className="
+                      px-4 py-3 font-mono
+                    ">
+                      {row.code}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      {row.visits}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      {row.applications}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      {row.admitted}
+                    </td>
+
+                    <td className="
+                      px-4 py-3 font-bold
+                    ">
+                      {row.enrolled}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        disabled={
+                          busyCode === row.code
+                        }
+                        onClick={() =>
+                          void toggle(row)
+                        }
+                        className={`
+                          rounded-lg px-3 py-1.5
+                          text-[11px] font-bold
+                          ${
+                            row.active
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-red-100 text-red-800'
+                          }
+                        `}
+                      >
+                        {busyCode === row.code
+                          ? 'Saving…'
+                          : row.active
+                            ? 'Active · Suspend'
+                            : 'Suspended · Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {data.ambassadors.length === 0 && (
+              <div className="
+                p-8 text-center
+                text-sm text-slate-500
+              ">
+                <Users className="
+                  mx-auto mb-2
+                "/>
+
+                No student ambassadors yet.
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+```
+
+## **Part 3B — Add the admin panel to Admissions Portal**
+
+**File:** `src/modules/admissions/AdmissionsPortal.tsx`
+
+Add the import:
+
+```typescript
+import StudentReferralAdminPanel
+  from './StudentReferralAdminPanel';
+```
+
+Add a tab called `referrals` to the existing Admissions Portal navigation.
+
+For example, if your tabs are defined in an array, add:
+
+```typescript
+{
+  id: 'referrals',
+  label: 'Student Referrals',
+  icon: Users,
+}
+```
+
+If the component uses a tab selection variable called `activeTab`, add the panel:
+
+```typescript
+{activeTab === 'referrals' && (
+  <StudentReferralAdminPanel />
+)}
+```
+
+The archive already contains this import and panel rendering at the relevant Admissions Portal locations. Do not add a second copy.
+
+## **Part 3C — Recommended admissions menu entry**
+
+Use this as the tab's visible label and description:
+
+```typescript
+<button
+  type="button"
+  onClick={() => setActiveTab('referrals')}
+  className="
+    flex w-full items-center gap-3
+    rounded-xl px-4 py-3
+    text-left transition
+    hover:bg-slate-100
+  "
+>
+  <Users
+    size={18}
+    className="text-blue-700"
+  />
+
+  <span>
+    <span className="
+      block text-sm font-bold
+      text-slate-900
+    ">
+      Student Referrals
+    </span>
+
+    <span className="
+      block text-xs text-slate-500
+    ">
+      Manage ambassadors and recruitment
+      performance
+    </span>
+  </span>
+</button>
+```
+
+The actual menu must continue to use the existing Admissions Portal permission checks. Hiding the menu alone is not authorization; the Express routes enforce `ADMISSIONS_MANAGE`.
+
+# **Part 4 — Tests, environment and deployment**
+
+## **Part 4A — Referral policy tests**
+
+**File:** `tests/studentReferrals.test.ts`
+
+```typescript
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  createStudentReferralCode,
+  isStudentReferralCodeFormatValid,
+  normalizeStudentReferralCode,
+  createReferralVisitorHash,
+  isAdmittedReferralStatus,
+} from '../server/modules/referrals/student-referrals.policy.ts';
+
+
+test(
+  'student ambassador codes use the expected format',
+  () => {
+    const code = createStudentReferralCode();
+
+    assert.match(
+      code,
+      /^HTC[A-HJ-NP-Z2-9]{7}$/
+    );
+
+    assert.equal(
+      isStudentReferralCodeFormatValid(code),
+      true
+    );
+
+    assert.equal(
+      isStudentReferralCodeFormatValid('HTC123'),
+      false
+    );
+
+    assert.equal(
+      isStudentReferralCodeFormatValid('htcABCDEFG'),
+      false
+    );
+
+    assert.equal(
+      isStudentReferralCodeFormatValid('HTCABCDEFG!'),
+      false
+    );
+  }
+);
+
+
+test(
+  'student ambassador codes are independently generated',
+  () => {
+    const codes = new Set(
+      Array.from(
+        { length: 100 },
+        () => createStudentReferralCode()
+      )
+    );
+
+    assert.equal(codes.size, 100);
+  }
+);
+
+
+test(
+  'referral code normalization trims whitespace and uppercases',
+  () => {
+    assert.equal(
+      normalizeStudentReferralCode(' htc7kq9m2a '),
+      'HTC7KQ9M2A'
+    );
+
+    assert.equal(
+      normalizeStudentReferralCode(null),
+      ''
+    );
+
+    assert.equal(
+      normalizeStudentReferralCode(123),
+      ''
+    );
+  }
+);
+
+
+test(
+  'visitor hash is stable for the same inputs',
+  () => {
+    const first = createReferralVisitorHash(
+      '127.0.0.1',
+      'Test Browser',
+      '2026-12-23',
+      'HTCABCDEFG',
+      'test-secret'
+    );
+
+    const second = createReferralVisitorHash(
+      '127.0.0.1',
+      'Test Browser',
+      '2026-12-23',
+      'HTCABCDEFG',
+      'test-secret'
+    );
+
+    assert.equal(first, second);
+  }
+);
+
+
+test(
+  'visitor hash changes when the day changes',
+  () => {
+    const first = createReferralVisitorHash(
+      '127.0.0.1',
+      'Test Browser',
+      '2026-12-23',
+      'HTCABCDEFG',
+      'test-secret'
+    );
+
+    const second = createReferralVisitorHash(
+      '127.0.0.1',
+      'Test Browser',
+      '2026-12-24',
+      'HTCABCDEFG',
+      'test-secret'
+    );
+
+    assert.notEqual(first, second);
+  }
+);
+
+
+test(
+  'visitor hash changes when referral code changes',
+  () => {
+    const first = createReferralVisitorHash(
+      '127.0.0.1',
+      'Test Browser',
+      '2026-12-23',
+      'HTCABCDEFG',
+      'test-secret'
+    );
+
+    const second = createReferralVisitorHash(
+      '127.0.0.1',
+      'Test Browser',
+      '2026-12-23',
+      'HTCHJKLMNP',
+      'test-secret'
+    );
+
+    assert.notEqual(first, second);
+  }
+);
+
+
+test(
+  'admitted statuses are recognised',
+  () => {
+    assert.equal(
+      isAdmittedReferralStatus('APPROVED'),
+      true
+    );
+
+    assert.equal(
+      isAdmittedReferralStatus('OFFER_SENT'),
+      true
+    );
+
+    assert.equal(
+      isAdmittedReferralStatus('OFFER_ACCEPTED'),
+      true
+    );
+
+    assert.equal(
+      isAdmittedReferralStatus('REGISTERED'),
+      true
+    );
+
+    assert.equal(
+      isAdmittedReferralStatus('REJECTED'),
+      false
+    );
+  }
+);
+```
+
+## **Part 4B — Environment configuration**
+
+**File:** `.env.example`
+
+Add:
+
+```dotenv
+# ==========================================================
+# HI-TECH COLLEGE REFER & GROW
+# ==========================================================
+
+# Canonical public website URL.
+PUBLIC_APP_URL=https://hitechcollege.ac.ke
+
+# Used to create pseudonymous referral visit identifiers.
+# Use a strong random secret in production.
+# Do not use the example value in production.
+SESSION_SECRET=replace-with-a-long-random-secret
+
+# Optional: programme switch.
+# Set to true only when the referral programme is approved.
+STUDENT_REFERRALS_ENABLED=true
+
+# Analytics are recorded only after analytics consent.
+STUDENT_REFERRAL_ANALYTICS_ENABLED=true
+```
+
+For a production secret, generate a secure random value:
+
+```bash
+openssl rand -hex 48
+```
+
+Use the generated value as `SESSION_SECRET` in your deployment environment. Do not commit real credentials to GitHub.
+
+## **Part 4C — Deployment commands**
+
+Run these commands from the project root:
+
+```bash
+# 1. Install dependencies
+npm ci
+
+# 2. Check TypeScript
+npm run lint
+
+# 3. Run referral tests
+npx tsx --test tests/studentReferrals.test.ts
+
+# 4. Run all project tests
+npm test
+
+# 5. Apply database migrations
+npm run db:migrate
+
+# 6. Build the public website
+npm run build
+
+# 7. Start the application
+npm run start
+```
+
+The project must have its PostgreSQL connection configured before applying migrations.
+
+## **Part 4D — Manual test procedure**
+
+Test with two separate accounts and a separate visitor browser.
+
+1. Sign in as a student with an active registration number.
+2. Open the student dashboard.
+3. Locate the Refer & Grow card.
+4. Copy the personal referral URL.
+5. Open that URL in a private/incognito browser window.
+6. Confirm that the public invitation page loads without a portal login.
+7. Click Explore Admissions.
+8. Confirm the browser opens `/apply?ref=HTCXXXXXXX`.
+9. Submit a test application.
+10. Open the Admissions Portal as an authorised staff member.
+11. Open Student Referrals.
+12. Confirm the ambassador's application count has increased.
+13. Suspend the referral code.
+14. Attempt a new application with that code.
+15. Confirm the admissions API rejects the inactive code.
+16. Reactivate the code and verify that new applications can use it again.
+
+Do not use a real applicant's national ID or personal details when testing.
+
+# **Part 5 — Public navigation and application routing**
+
+## **Part 5A — Register the public page**
+
+**File:** `src/website/PublicWebsite.tsx`
+
+Add the import with the other public pages:
+
+```typescript
+import ReferAndGrow
+  from './pages/ReferAndGrow';
+```
+
+Add this page-rendering condition alongside the existing Admissions and Apply pages:
+
+```typescript
+{currentPage === 'refer' && (
+  <ReferAndGrow
+    onApply={() => handleNavigate('apply')}
+    onOpenPortal={() =>
+      setIsPortalModalOpen(true)
+    }
+  />
+)}
+```
+
+The public website must recognise `/refer` as the `refer` page. The supplied archive already includes the `ReferAndGrow` import and page-rendering condition.
+
+## **Part 5B — Referral URL examples**
+
+The student receives a link in this format:
+
+```plaintext
+https://hitechcollege.ac.ke/refer?code=HTC7KQ9M2A
+```
+
+The visitor sees the public page.
+
+When the visitor clicks Apply, the application URL becomes:
+
+```plaintext
+https://hitechcollege.ac.ke/apply?ref=HTC7KQ9M2A
+```
+
+The application request contains:
+
+```json
+{
+  "applicantName": "Example Applicant",
+  "email": "applicant@example.com",
+  "phone": "0700000000",
+  "programmeName": "Diploma in Information Communication Technology",
+  "campusName": "Kitengela Campus",
+  "referralCode": "HTC7KQ9M2A"
+}
+```
+
+The API validates the referral code against the active code table before saving the application.
+
+## **Part 5C — WhatsApp invitation message**
+
+This is the message students can share with friends.
+
+```plaintext
+Hello!
+
+I would like to invite you to explore HI-TECH College, Kitengela Campus.
+
+The college offers career-focused programmes designed to help students develop practical skills and prepare for their future.
+
+You can explore the courses, learn about admissions and apply online using my invitation link:
+
+https://hitechcollege.ac.ke/refer?code=HTC7KQ9M2A
+
+HI-TECH College
+LEARN • INNOVATE • SUCCEED
+
+I hope to see you join us!
+```
+
+The application must generate this message dynamically using the logged-in student's actual referral URL. Do not hard-code one student's referral code into the website.
+
+## **Part 5D — Referral programme feature flow**
+
+\#chatgpt-mermaid-\_r_1so\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_1so\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_1so\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_1so\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_1so\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1so\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_1so\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_1so\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_1so\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_1so\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_1so\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_1so\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1so\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1so\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_1so\_ p{margin:0;}#chatgpt-mermaid-\_r_1so\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1so\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1so\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1so\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_1so\_ .label text,#chatgpt-mermaid-\_r_1so\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1so\_ .node rect,#chatgpt-mermaid-\_r_1so\_ .node circle,#chatgpt-mermaid-\_r_1so\_ .node ellipse,#chatgpt-mermaid-\_r_1so\_ .node polygon,#chatgpt-mermaid-\_r_1so\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_1so\_ .rough-node .label text,#chatgpt-mermaid-\_r_1so\_ .node .label text,#chatgpt-mermaid-\_r_1so\_ .image-shape .label,#chatgpt-mermaid-\_r_1so\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_1so\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_1so\_ .rough-node .label,#chatgpt-mermaid-\_r_1so\_ .node .label,#chatgpt-mermaid-\_r_1so\_ .image-shape .label,#chatgpt-mermaid-\_r_1so\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_1so\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_1so\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1so\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1so\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_1so\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_1so\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_1so\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_1so\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_1so\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_1so\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_1so\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1so\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1so\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_1so\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1so\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_1so\_ .icon-shape,#chatgpt-mermaid-\_r_1so\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_1so\_ .icon-shape p,#chatgpt-mermaid-\_r_1so\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_1so\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_1so\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_1so\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_1so\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_1so\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_1so\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_1so\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_1so\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_1so\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1so\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_1so\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1so\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_1so\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_1so\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_1so\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_1so\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_1so\_ .node rect,#chatgpt-mermaid-\_r_1so\_ .node circle,#chatgpt-mermaid-\_r_1so\_ .node ellipse,#chatgpt-mermaid-\_r_1so\_ .node polygon,#chatgpt-mermaid-\_r_1so\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_1so\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_1so\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_1so\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_1so\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1so\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Student signs inStudent DashboardRefer & GrowGenerate or retrieve uniquecodeShare invitationFriend opens public referralpageExplore courses andadmissionsApply onlineSubmit referral codeCode active?Reject referral attributionSave application with referralcodeAdmissions PortalReferral performance reportApplications and enrolmentsNoYes
+
+# **Part 6 — Production security improvements**
+
+The following improvements should be applied before making the referral programme publicly available. They strengthen the starter implementation without changing the existing architecture.
+
+## **Part 6A — Secure referral configuration**
+
+**New file:** `server/modules/referrals/student-referrals.config.ts`
+
+```typescript
+/**
+ * HI-TECH College Refer & Grow configuration.
+ *
+ * The public website can remain accessible when the
+ * referral programme is disabled, but referral code
+ * generation and tracking must respect the feature flag.
+ */
+
+export function isStudentReferralsEnabled(): boolean {
+  return (
+    process.env.STUDENT_REFERRALS_ENABLED !== 'false'
+  );
+}
+
+export function isReferralAnalyticsEnabled(): boolean {
+  return (
+    process.env.STUDENT_REFERRAL_ANALYTICS_ENABLED !==
+    'false'
+  );
+}
+
+/**
+ * A production referral visit hash must use a real
+ * secret. Never silently fall back to a public,
+ * hard-coded development secret in production.
+ */
+export function getReferralHmacSecret(): string {
+  const secret = process.env.SESSION_SECRET?.trim();
+
+  if (secret) {
+    return secret;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'SESSION_SECRET must be configured in production.'
+    );
+  }
+
+  return 'local-development-only-referral-secret';
+}
+
+export function getPublicCollegeUrl(): string {
+  const configured =
+    process.env.PUBLIC_APP_URL?.trim() ||
+    process.env.APP_BASE_URL?.trim();
+
+  const fallback = 'http://localhost:5173';
+
+  const value = configured || fallback;
+
+  let parsed: URL;
+
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(
+      'PUBLIC_APP_URL must be a valid absolute URL.'
+    );
+  }
+
+  if (
+    process.env.NODE_ENV === 'production' &&
+    parsed.protocol !== 'https:'
+  ) {
+    throw new Error(
+      'PUBLIC_APP_URL must use HTTPS in production.'
+    );
+  }
+
+  return parsed.toString().replace(/\/+$/, '');
+}
+```
+
+## **Part 6B — Apply the secure configuration to the API**
+
+**File:** `server/modules/referrals/student-referrals.routes.ts`
+
+Add:
+
+```typescript
+import {
+  getPublicCollegeUrl,
+  getReferralHmacSecret,
+  isReferralAnalyticsEnabled,
+  isStudentReferralsEnabled,
+} from './student-referrals.config.ts';
+```
+
+Replace the existing `publicBaseUrl()` function with:
+
+```typescript
+function publicBaseUrl(): string {
+  return getPublicCollegeUrl();
+}
+```
+
+At the beginning of the public validation route, add:
+
+```typescript
+if (!isStudentReferralsEnabled()) {
+  res.status(503).json({
+    success: false,
+    error: 'The referral programme is temporarily unavailable.',
+  });
+
+  return;
+}
+```
+
+Apply the same feature check to:
+
+- `GET /public/:code`
+- `POST /visit`
+- `GET /me`
+
+Replace the visitor hash secret expression:
+
+```typescript
+process.env.SESSION_SECRET ||
+  'hitech-referral-development-key'
+```
+
+with:
+
+```typescript
+getReferralHmacSecret()
+```
+
+At the beginning of the visit route, also enforce the analytics flag:
+
+```typescript
+if (!isReferralAnalyticsEnabled()) {
+  res.json({
+    success: true,
+    data: {
+      recorded: false,
+      reason: 'ANALYTICS_DISABLED',
+    },
+  });
+
+  return;
+}
+```
+
+The visitor should still be able to apply with a referral code when analytics is disabled. Application attribution and analytics tracking are separate operations.
+
+## **Part 6C — Privacy and security rules**
+
+Implement and retain these rules:
+
+1. Public referral validation returns only whether the code is active. It must never return the ambassador's full name, student registration number, email or phone number.
+2. Only authenticated students with a linked registration number can create or retrieve their own referral code.
+3. Admissions staff must have `ADMISSIONS_MANAGE` permission to access the referral administration endpoints.
+4. Only active referral codes can be attributed to new applications.
+5. Referral visits must not store raw IP addresses.
+6. Analytics must follow the visitor's consent preferences.
+7. The college must not promise cash rewards, tuition discounts or scholarships unless it has formally approved the terms and implemented the required finance controls.
+8. Public endpoints should be rate-limited at the application or reverse-proxy layer to reduce automated abuse.
+9. Referral application attribution must be checked on the server, not trusted from the browser.
+10. A student must not be able to edit another student's referral code or dashboard statistics.
+
+## **Part 7 — Final integration checks**
+
+Run these checks after applying the code.
+
+**Check the referral API registration:**
+
+```typescript
+// server.ts
+
+app.use('/api/referrals', studentReferralsRoutes);
+```
+
+**Check the Admissions Portal integration:**
+
+```typescript
+import StudentReferralAdminPanel
+  from './StudentReferralAdminPanel';
+
+// Inside the existing tab renderer:
+{activeTab === 'referrals' && (
+  <StudentReferralAdminPanel />
+)}
+```
+
+**Check the student dashboard integration:**
+
+```typescript
+import StudentReferralWidget
+  from './StudentReferralWidget';
+
+// Inside the student dashboard:
+<StudentReferralWidget />
+```
+
+**Check the application attribution:**
+
+```typescript
+const referralCode =
+  new URLSearchParams(window.location.search)
+    .get('ref')
+    ?.trim()
+    .toUpperCase() || '';
+```
+
+**Check the migration:**
+
+```bash
+npm run db:migrate
+```
+
+**Check the tests and build:**
+
+```bash
+npx tsx --test tests/studentReferrals.test.ts
+npm run lint
+npm run build
+```
+
+### **Important implementation status**
+
+The code above covers the core student recruitment referral workflow. A few production controls still need additional implementation and verification:
+
+- Self-referral detection against verified applicant identity.
+- Distributed rate limiting for public referral endpoints.
+- Large-scale SQL aggregation and pagination for the administration report.
+- End-to-end tests covering the complete application and admissions lifecycle.
+- A production build and deployment test against the configured PostgreSQL database.
+
+The existing implementation does not promise financial rewards. That should remain disabled until HI-TECH College formally approves a reward policy and the finance controls.
+
+**The intended result:** every eligible student gets a personal invitation link, their friends can view the public college website and apply, and Admissions can measure which referrals result in applications and enrolments.
+
+The code has been divided into copyable files and integration sections above. It extends the existing Drizzle, Express and React project rather than replacing it.

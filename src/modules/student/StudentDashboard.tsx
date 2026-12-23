@@ -70,6 +70,7 @@ import StudentAssistantWidget from './components/StudentAssistantWidget';
 import StudentQuickActionToolbar from './components/StudentQuickActionToolbar';
 import StudentSidebar from './components/StudentSidebar';
 import StudentSubPages from './components/StudentSubPages';
+import StudentReferralWidget from './StudentReferralWidget';
 import CollegeConnectPortal from '../communications/CollegeConnectPortal';
 import SecureExamPage from './exams/secure/SecureExamPage';
 import { startServerSecureExamSession } from './exams/secure/secureExamData';
@@ -1478,6 +1479,9 @@ export default function StudentDashboard({
 
                     {/* STUDENT ASSIGNED TASK CENTRE SUMMARY */}
                     <StudentTaskSummary />
+
+                    {/* REFER & GROW STUDENT AMBASSADOR WIDGET */}
+                    <StudentReferralWidget />
 
                     {/* TODAY'S TIMETABLE & RECENT EXAM RESULTS */}
                     <div className="portal-card-stagger grid grid-cols-1 md:grid-cols-2 gap-5">

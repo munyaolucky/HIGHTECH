@@ -36,6 +36,12 @@ import type {
   AdmissionApplicationRecord,
   AdmissionWorkflowStatus,
 } from '../website/website.types.ts';
+import {
+  isSelfReferralCandidate,
+  isStudentReferralCodeFormatValid,
+  normalizeStudentReferralCode,
+} from '../referrals/student-referrals.policy.ts';
+import { isReferralsPgReady } from '../referrals/ensure-tables.ts';
 
 const router = Router();
 const memoryAdmissions = createMemoryAdmissionStore();
@@ -187,6 +193,90 @@ async function createApplicationFromBody(
     throw err;
   }
 
+  const referralCode = normalizeStudentReferralCode(body.referralCode);
+  if (referralCode) {
+    if (!isStudentReferralCodeFormatValid(referralCode)) {
+      const invalid = new Error(
+        'The referral invitation code format is invalid. Remove the code or use a valid invitation link.'
+      ) as Error & { statusCode?: number };
+      invalid.statusCode = 400;
+      throw invalid;
+    }
+
+    let referrerEmail: string | null = null;
+    let referrerRegNo: string | null = null;
+    let activeReferral = false;
+
+    if (await isReferralsPgReady()) {
+      const { studentReferralCodes } = await import('../../../src/db/schema.ts');
+      const referralRows = await db
+        .select({
+          code: studentReferralCodes.code,
+          referrerUid: studentReferralCodes.referrerUid,
+          registrationNumber: studentReferralCodes.registrationNumber,
+        })
+        .from(studentReferralCodes)
+        .where(
+          and(
+            eq(studentReferralCodes.code, referralCode),
+            eq(studentReferralCodes.active, true)
+          )
+        )
+        .limit(1);
+
+      const refRow = referralRows[0];
+      if (refRow) {
+        activeReferral = true;
+        referrerRegNo = refRow.registrationNumber;
+        const userRows = await db
+          .select({ email: users.email })
+          .from(users)
+          .where(eq(users.uid, refRow.referrerUid))
+          .limit(1);
+        referrerEmail = userRows[0]?.email ?? null;
+      }
+    } else {
+      const refRow = store.studentReferralCodes.find(
+        (row) => row.code === referralCode && row.active
+      );
+      if (refRow) {
+        activeReferral = true;
+        referrerRegNo = refRow.registrationNumber;
+        const studentMatch = store.studentAccounts.find(
+          (s) =>
+            s.id === refRow.referrerUid ||
+            (refRow.registrationNumber && s.admissionNumber === refRow.registrationNumber)
+        );
+        const staffMatch = store.staffAccounts.find(
+          (s) => s.id === refRow.referrerUid || s.employeeNumber === refRow.registrationNumber
+        );
+        referrerEmail = studentMatch?.email ?? staffMatch?.email ?? null;
+      }
+    }
+
+    if (!activeReferral) {
+      const invalid = new Error(
+        'The referral invitation is invalid or inactive. Remove the referral code or use a valid invitation link.'
+      ) as Error & { statusCode?: number };
+      invalid.statusCode = 400;
+      throw invalid;
+    }
+
+    if (
+      isSelfReferralCandidate(
+        { email: referrerEmail, registrationNumber: referrerRegNo },
+        { email, nationalIdOrIndex }
+      )
+    ) {
+      const selfErr = new Error(
+        'You cannot apply using your own referral invitation link.'
+      ) as Error & { statusCode?: number; code?: string };
+      selfErr.statusCode = 400;
+      selfErr.code = 'SELF_REFERRAL_NOT_ALLOWED';
+      throw selfErr;
+    }
+  }
+
   const parts = fullName.split(/\s+/);
   const firstName = parts[0] || fullName;
   const lastName = parts.slice(1).join(' ') || parts[0] || '';
@@ -231,6 +321,7 @@ async function createApplicationFromBody(
         timestamp: now,
       },
     ],
+    referralCode: referralCode || null,
     submittedAt: now,
     updatedAt: now,
   };
@@ -240,34 +331,61 @@ async function createApplicationFromBody(
 
   if (isPostgresConfigured()) {
     await ensurePostgresSeeded();
-    await db.insert(admissionsApplications).values({
-      id: record.id,
-      applicationNumber: record.applicationNumber,
-      applicantName: record.applicantName,
-      firstName: record.firstName,
-      lastName: record.lastName,
-      email: record.email,
-      phone: record.phone,
-      nationalIdOrIndex: record.nationalIdOrIndex,
-      programmeName: record.programmeName,
-      departmentName: record.departmentName ?? null,
-      campusName: record.campusName,
-      intakeName: record.intakeName,
-      studyMode: record.studyMode,
-      meanGrade: record.meanGrade,
-      status: record.status,
-      missingDocumentsNote: record.missingDocumentsNote ?? null,
-      documents: record.documents,
-      offerLetterRef: record.offerLetterRef ?? null,
-      offerIssuedAt: record.offerIssuedAt ? new Date(record.offerIssuedAt) : null,
-      acceptedAt: record.acceptedAt ? new Date(record.acceptedAt) : null,
-      reviewedByName: record.reviewedByName ?? null,
-      approvedByName: record.approvedByName ?? null,
-      generatedStudentRegNo: record.generatedStudentRegNo ?? null,
-      linkedStudentId: record.linkedStudentId ?? null,
-      submittedAt: new Date(record.submittedAt),
-      updatedAt: new Date(record.updatedAt),
-    });
+    if (await isReferralsPgReady()) {
+      await db.insert(admissionsApplications).values({
+        id: record.id,
+        applicationNumber: record.applicationNumber,
+        applicantName: record.applicantName,
+        firstName: record.firstName,
+        lastName: record.lastName,
+        email: record.email,
+        phone: record.phone,
+        nationalIdOrIndex: record.nationalIdOrIndex,
+        programmeName: record.programmeName,
+        departmentName: record.departmentName ?? null,
+        campusName: record.campusName,
+        intakeName: record.intakeName,
+        studyMode: record.studyMode,
+        meanGrade: record.meanGrade,
+        status: record.status,
+        missingDocumentsNote: record.missingDocumentsNote ?? null,
+        documents: record.documents,
+        offerLetterRef: record.offerLetterRef ?? null,
+        offerIssuedAt: record.offerIssuedAt ? new Date(record.offerIssuedAt) : null,
+        acceptedAt: record.acceptedAt ? new Date(record.acceptedAt) : null,
+        reviewedByName: record.reviewedByName ?? null,
+        approvedByName: record.approvedByName ?? null,
+        generatedStudentRegNo: record.generatedStudentRegNo ?? null,
+        linkedStudentId: record.linkedStudentId ?? null,
+        referralCode: record.referralCode ?? null,
+        submittedAt: new Date(record.submittedAt),
+        updatedAt: new Date(record.updatedAt),
+      });
+    } else {
+      await db.execute(sql`
+        INSERT INTO admissions_applications (
+          id, application_number, applicant_name, first_name, last_name, email,
+          phone, national_id_or_index, programme_name, department_name, campus_name,
+          intake_name, study_mode, mean_grade, status, missing_documents_note,
+          documents, offer_letter_ref, offer_issued_at, accepted_at,
+          reviewed_by_name, approved_by_name, generated_student_reg_no,
+          linked_student_id, submitted_at, updated_at
+        ) VALUES (
+          ${record.id}, ${record.applicationNumber}, ${record.applicantName},
+          ${record.firstName}, ${record.lastName}, ${record.email}, ${record.phone},
+          ${record.nationalIdOrIndex}, ${record.programmeName},
+          ${record.departmentName ?? null}, ${record.campusName}, ${record.intakeName},
+          ${record.studyMode}, ${record.meanGrade}, ${record.status},
+          ${record.missingDocumentsNote ?? null}, ${JSON.stringify(record.documents)}::jsonb,
+          ${record.offerLetterRef ?? null},
+          ${record.offerIssuedAt ? new Date(record.offerIssuedAt) : null},
+          ${record.acceptedAt ? new Date(record.acceptedAt) : null},
+          ${record.reviewedByName ?? null}, ${record.approvedByName ?? null},
+          ${record.generatedStudentRegNo ?? null}, ${record.linkedStudentId ?? null},
+          ${new Date(record.submittedAt)}, ${new Date(record.updatedAt)}
+        )
+      `);
+    }
   }
 
   return record;

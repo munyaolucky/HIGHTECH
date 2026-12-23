@@ -43,6 +43,38 @@ export default function Apply({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedAppRef, setSubmittedAppRef] = useState<string | null>(null);
+  const [referralCode, setReferralCode] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = (params.get("ref") || params.get("code") || "").trim().toUpperCase();
+    if (fromUrl) {
+      try {
+        window.sessionStorage.setItem("ht_referral_code", fromUrl);
+      } catch {
+        // ignore storage errors
+      }
+      return fromUrl;
+    }
+    try {
+      return (window.sessionStorage.getItem("ht_referral_code") || "").trim().toUpperCase();
+    } catch {
+      return "";
+    }
+  });
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = (params.get("ref") || params.get("code") || "").trim().toUpperCase();
+    if (fromUrl && fromUrl !== referralCode) {
+      setReferralCode(fromUrl);
+      try {
+        window.sessionStorage.setItem("ht_referral_code", fromUrl);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [referralCode]);
 
   React.useEffect(() => {
     // Preselect the first live programme once the list has loaded (unless one was chosen already).
@@ -90,6 +122,7 @@ export default function Apply({
           intakeName: `${intake} Intake`,
           studyMode: mode,
           meanGrade,
+          ...(referralCode ? { referralCode } : {}),
         }),
       });
       const json = await res.json().catch(() => null);
@@ -217,6 +250,32 @@ export default function Apply({
             onSubmit={handleSubmit}
             className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-lg p-6 sm:p-10 space-y-8"
           >
+            {referralCode && (
+              <div className="rounded-xl border border-sky-200 bg-sky-50 dark:bg-sky-950/40 dark:border-sky-800 px-4 py-3 text-xs text-[#102D50] dark:text-sky-200 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 shrink-0 text-[#1769AA]" />
+                  <span>
+                    Referred through the <strong>Refer &amp; Grow</strong> programme with code{" "}
+                    <strong className="font-mono">{referralCode}</strong>.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReferralCode("");
+                    try {
+                      window.sessionStorage.removeItem("ht_referral_code");
+                    } catch {
+                      // ignore storage errors
+                    }
+                  }}
+                  className="text-[11px] font-semibold underline shrink-0"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
             {/* Step 1: Personal Details */}
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-2">

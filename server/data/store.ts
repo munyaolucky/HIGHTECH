@@ -153,6 +153,13 @@ import {
   type StaffOperationalEntryRecord,
   type SupportModuleState,
 } from '../modules/operations/operationalDomains.state.ts';
+import type {
+  RecruitmentAuditLogRecord,
+  RecruitmentCampaignRecord,
+  RecruitmentFollowUpRecord,
+  RecruitmentInteractionRecord,
+  RecruitmentLeadRecord,
+} from '../modules/recruitment/recruitment.types.ts';
 
 export type StaffTaskStatus =
   | 'PENDING'
@@ -846,6 +853,48 @@ export interface RegistrationAuditLogRecord {
   createdAt: string;
 }
 
+export interface StudentReferralCodeRecord {
+  id: string;
+  code: string;
+  referrerUid: string;
+  registrationNumber: string;
+  referrerName: string;
+  role: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface StudentReferralVisitRecord {
+  id: string;
+  referralCode: string;
+  visitorHash: string;
+  landingPath: string;
+  createdAt: string;
+}
+
+export interface StudentReferralCampaignConfig {
+  enabled: boolean;
+  analyticsEnabled: boolean;
+  allowStaffAmbassadors: boolean;
+  title: string;
+  campusLabel: string;
+  welcomeMessage: string;
+  updatedAt?: string;
+  updatedByName?: string;
+}
+
+export function createDefaultStudentReferralCampaignConfig(): StudentReferralCampaignConfig {
+  return {
+    enabled: true,
+    analyticsEnabled: true,
+    allowStaffAmbassadors: true,
+    title: 'Refer & Grow',
+    campusLabel: 'Kitengela Campus',
+    welcomeMessage:
+      'Share the opportunity to learn, innovate and succeed at HI-TECH College, Kitengela Campus.',
+  };
+}
+
 export interface NewsletterSubscriberRecord {
   id: string;
   email: string;
@@ -1152,6 +1201,14 @@ export interface PortalDatabase {
   integrations?: IntegrationRegistryConfig;
   integrationAuditLogs?: IntegrationAuditEvent[];
   admissionApplications: AdmissionApplicationRecord[];
+  studentReferralCodes: StudentReferralCodeRecord[];
+  studentReferralVisits: StudentReferralVisitRecord[];
+  studentReferralCampaign?: StudentReferralCampaignConfig;
+  recruitmentCampaigns?: RecruitmentCampaignRecord[];
+  recruitmentLeads?: RecruitmentLeadRecord[];
+  recruitmentInteractions?: RecruitmentInteractionRecord[];
+  recruitmentFollowUps?: RecruitmentFollowUpRecord[];
+  recruitmentAuditLogs?: RecruitmentAuditLogRecord[];
   newsletterSubscribers: NewsletterSubscriberRecord[];
   cookieConsentAudits: CookieConsentAuditRecord[];
   teachingTimetableSlots: TimetableSessionSlot[];
@@ -2809,6 +2866,14 @@ function buildFullSeedDatabase(): PortalDatabase {
     integrations: createDefaultIntegrationConfig(),
     integrationAuditLogs: [],
     admissionApplications: SEED_ADMISSION_APPLICATIONS.map((a) => ({ ...a })),
+    studentReferralCodes: [],
+    studentReferralVisits: [],
+    studentReferralCampaign: createDefaultStudentReferralCampaignConfig(),
+    recruitmentCampaigns: [],
+    recruitmentLeads: [],
+    recruitmentInteractions: [],
+    recruitmentFollowUps: [],
+    recruitmentAuditLogs: [],
     newsletterSubscribers: [],
     cookieConsentAudits: [],
     ...createTeachingModuleSeed(),
@@ -3077,6 +3142,31 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     admissionApplications: Array.isArray(loaded.admissionApplications)
       ? loaded.admissionApplications
       : seed.admissionApplications,
+    studentReferralCodes: Array.isArray(loaded.studentReferralCodes)
+      ? loaded.studentReferralCodes
+      : seed.studentReferralCodes,
+    studentReferralVisits: Array.isArray(loaded.studentReferralVisits)
+      ? loaded.studentReferralVisits
+      : seed.studentReferralVisits,
+    studentReferralCampaign:
+      loaded.studentReferralCampaign && typeof loaded.studentReferralCampaign === 'object'
+        ? { ...createDefaultStudentReferralCampaignConfig(), ...loaded.studentReferralCampaign }
+        : seed.studentReferralCampaign ?? createDefaultStudentReferralCampaignConfig(),
+    recruitmentCampaigns: Array.isArray(loaded.recruitmentCampaigns)
+      ? loaded.recruitmentCampaigns
+      : seed.recruitmentCampaigns ?? [],
+    recruitmentLeads: Array.isArray(loaded.recruitmentLeads)
+      ? loaded.recruitmentLeads
+      : seed.recruitmentLeads ?? [],
+    recruitmentInteractions: Array.isArray(loaded.recruitmentInteractions)
+      ? loaded.recruitmentInteractions
+      : seed.recruitmentInteractions ?? [],
+    recruitmentFollowUps: Array.isArray(loaded.recruitmentFollowUps)
+      ? loaded.recruitmentFollowUps
+      : seed.recruitmentFollowUps ?? [],
+    recruitmentAuditLogs: Array.isArray(loaded.recruitmentAuditLogs)
+      ? loaded.recruitmentAuditLogs
+      : seed.recruitmentAuditLogs ?? [],
     newsletterSubscribers: Array.isArray(loaded.newsletterSubscribers)
       ? loaded.newsletterSubscribers
       : seed.newsletterSubscribers,

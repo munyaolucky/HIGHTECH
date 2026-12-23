@@ -213,6 +213,7 @@ export interface AdmissionApplicationRecord {
   }[];
   generatedStudentRegNo?: string | null;
   linkedStudentId?: string | null;
+  referralCode?: string | null;
   submittedAt: string;
   updatedAt: string;
 }

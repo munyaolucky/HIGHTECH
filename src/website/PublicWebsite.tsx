@@ -8,6 +8,8 @@ import Academics from "./pages/Academics";
 import CourseDetails from "./pages/CourseDetails";
 import Admissions from "./pages/Admissions";
 import Apply from "./pages/Apply";
+import ReferAndGrow from "./pages/ReferAndGrow";
+import PublicEnquiryForm from "./pages/PublicEnquiryForm";
 import CampusLife from "./pages/CampusLife";
 import News from "./pages/News";
 import Resources from "./pages/Resources";
@@ -250,6 +252,48 @@ export default function PublicWebsite({
             initialProgrammeName={preferredProgrammeTitle}
             onNavigateToPortalGuide={() => handleNavigate("admissions")}
             onLaunchStudentDashboard={onLaunchStudentDashboard}
+          />
+        )}
+
+        {currentPage === "refer" && (
+          <ReferAndGrow
+            onApply={(referralCode) => {
+              if (referralCode && typeof window !== "undefined") {
+                try {
+                  window.sessionStorage.setItem("ht_referral_code", referralCode);
+                } catch {
+                  // ignore storage errors
+                }
+                const target = `/apply?ref=${encodeURIComponent(referralCode)}`;
+                if (`${window.location.pathname}${window.location.search}` !== target) {
+                  window.history.pushState({}, "", target);
+                }
+              }
+              handleNavigate("apply");
+            }}
+            onExploreCourses={() => handleNavigate("academics")}
+            onSelectCourse={handleSelectCourse}
+            onOpenPortal={() => setIsPortalModalOpen(true)}
+          />
+        )}
+
+        {currentPage === "enquire" && (
+          <PublicEnquiryForm
+            onApply={(referralCode) => {
+              if (referralCode && typeof window !== "undefined") {
+                try {
+                  window.sessionStorage.setItem("ht_referral_code", referralCode);
+                } catch {
+                  // ignore storage errors
+                }
+                const target = `/apply?ref=${encodeURIComponent(referralCode)}`;
+                if (`${window.location.pathname}${window.location.search}` !== target) {
+                  window.history.pushState({}, "", target);
+                }
+              }
+              handleNavigate("apply");
+            }}
+            onExploreCourses={() => handleNavigate("academics")}
           />
         )}
 

@@ -90,6 +90,8 @@ export default function WebsiteFooter({
     { label: "Departments & Staff", href: "/departments", target: { page: "departments" } },
     { label: "Academics", href: "/academics", target: { page: "academics" } },
     { label: "Admissions", href: "/admissions", target: { page: "admissions" } },
+    { label: "Refer & Grow", href: "/refer", target: { page: "refer" } },
+    { label: "Course Enquiry", href: "/enquire", target: { page: "enquire" } },
     { label: "Campus", href: "/campus", target: { page: "campus" } },
     { label: "Student Life", href: "/student-life", target: { page: "student-life" } },
     { label: "Events & Registration", href: "/events", target: { page: "events" } },

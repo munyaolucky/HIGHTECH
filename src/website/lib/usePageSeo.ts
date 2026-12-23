@@ -48,6 +48,18 @@ const PAGE_SEO_MAP: Record<string, { title: string; description: string; path: s
       'Submit your online application to HI-TECH College for upcoming academic intakes across Computing, Engineering, and Business programmes.',
     path: '/apply',
   },
+  refer: {
+    title: 'Refer & Grow – Student Ambassador Programme | HI-TECH College',
+    description:
+      'Invite a friend to HI-TECH College, share your personal referral link and QR code, explore accredited courses, and track verified enrolments.',
+    path: '/refer',
+  },
+  enquire: {
+    title: 'Course Enquiry | HI-TECH College',
+    description:
+      'Request course details, intake dates, and admissions guidance from the HI-TECH College recruitment desk.',
+    path: '/enquire',
+  },
   departments: {
     title: 'Academic Departments | HI-TECH College',
     description:

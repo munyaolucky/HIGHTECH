@@ -1843,10 +1843,14 @@ export const admissionsApplications = pgTable('admissions_applications', {
   approvedByName: text('approved_by_name'),
   generatedStudentRegNo: text('generated_student_reg_no'),
   linkedStudentId: text('linked_student_id').references(() => studentProfiles.id, { onDelete: 'set null' }),
+  referralCode: text('referral_code'),
   submittedAt: timestamp('submitted_at').notNull(),
   updatedAt: timestamp('updated_at').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-}, (table) => [index('admissions_app_email_idx').on(table.email)]);
+}, (table) => [
+  index('admissions_app_email_idx').on(table.email),
+  index('admissions_app_referral_code_idx').on(table.referralCode),
+]);
 
 // ============================================================================
 // 10C. ADMISSION REQUIREMENTS (PER PROGRAMME)
@@ -3767,5 +3771,154 @@ export const learningCommunicationAuditLogs = pgTable(
   (table) => [index('lc_audit_module_idx').on(table.module, table.createdAt)]
 );
 
+/* =========================================================================
+ * REFER & GROW — STUDENT AMBASSADOR PROGRAMME
+ * ========================================================================= */
 
+export const studentReferralCodes = pgTable(
+  'student_referral_codes',
+  {
+    id: text('id').primaryKey(),
+    code: text('code').notNull(),
+    referrerUid: text('referrer_uid').notNull(),
+    registrationNumber: text('registration_number').notNull(),
+    referrerName: text('referrer_name').notNull(),
+    role: text('role').notNull().default('STUDENT'),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('student_referral_code_unique_idx').on(table.code),
+    uniqueIndex('student_referral_referrer_uid_idx').on(table.referrerUid),
+    index('student_referral_code_active_idx').on(table.code, table.active),
+  ]
+);
 
+export const studentReferralVisits = pgTable(
+  'student_referral_visits',
+  {
+    id: text('id').primaryKey(),
+    referralCode: text('referral_code')
+      .notNull()
+      .references(() => studentReferralCodes.code, { onDelete: 'cascade' }),
+    visitorHash: text('visitor_hash').notNull(),
+    landingPath: text('landing_path').notNull().default('/refer'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('student_referral_visit_unique_idx').on(table.referralCode, table.visitorHash),
+    index('student_referral_visit_created_idx').on(table.createdAt),
+  ]
+);
+
+/* =========================================================================
+ * RECRUITMENT CRM (Prospective Students, Campaigns, Interactions, Follow-ups)
+ * ========================================================================= */
+
+export const recruitmentCampaigns = pgTable(
+  'recruitment_campaigns',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    campaignCode: text('campaign_code').notNull().unique(),
+    description: text('description'),
+    source: text('source').notNull().default('OTHER'),
+    medium: text('medium'),
+    startDate: text('start_date'),
+    endDate: text('end_date'),
+    status: text('status').notNull().default('DRAFT'),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('recruitment_campaign_source_idx').on(table.source)]
+);
+
+export const recruitmentLeads = pgTable(
+  'recruitment_leads',
+  {
+    id: text('id').primaryKey(),
+    leadNumber: text('lead_number').notNull().unique(),
+    firstName: text('first_name').notNull(),
+    middleName: text('middle_name'),
+    lastName: text('last_name').notNull(),
+    email: text('email'),
+    phone: text('phone').notNull(),
+    alternativePhone: text('alternative_phone'),
+    county: text('county'),
+    town: text('town'),
+    preferredCourse: text('preferred_course'),
+    preferredIntake: text('preferred_intake'),
+    educationLevel: text('education_level'),
+    source: text('source').notNull().default('OTHER'),
+    campaignId: text('campaign_id').references(() => recruitmentCampaigns.id, { onDelete: 'set null' }),
+    referralCode: text('referral_code'),
+    assignedTo: text('assigned_to'),
+    status: text('status').notNull().default('NEW'),
+    priority: text('priority').notNull().default('NORMAL'),
+    notes: text('notes'),
+    consentToContact: boolean('consent_to_contact').notNull().default(false),
+    consentRecordedAt: timestamp('consent_recorded_at'),
+    convertedApplicationId: text('converted_application_id'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('recruitment_leads_status_idx').on(table.status),
+    index('recruitment_leads_assigned_idx').on(table.assignedTo),
+    index('recruitment_leads_phone_idx').on(table.phone),
+    index('recruitment_leads_created_idx').on(table.createdAt),
+  ]
+);
+
+export const recruitmentInteractions = pgTable(
+  'recruitment_interactions',
+  {
+    id: text('id').primaryKey(),
+    leadId: text('lead_id')
+      .notNull()
+      .references(() => recruitmentLeads.id, { onDelete: 'cascade' }),
+    interactionType: text('interaction_type').notNull(),
+    direction: text('direction').notNull().default('OUTBOUND'),
+    subject: text('subject'),
+    description: text('description'),
+    outcome: text('outcome'),
+    performedBy: text('performed_by').notNull(),
+    interactionAt: timestamp('interaction_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('recruitment_interactions_lead_idx').on(table.leadId, table.interactionAt)]
+);
+
+export const recruitmentFollowUps = pgTable(
+  'recruitment_followups',
+  {
+    id: text('id').primaryKey(),
+    leadId: text('lead_id')
+      .notNull()
+      .references(() => recruitmentLeads.id, { onDelete: 'cascade' }),
+    assignedTo: text('assigned_to').notNull(),
+    dueAt: timestamp('due_at').notNull(),
+    title: text('title').notNull(),
+    description: text('description'),
+    status: text('status').notNull().default('PENDING'),
+    completedAt: timestamp('completed_at'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('recruitment_followups_due_idx').on(table.dueAt, table.status)]
+);
+
+export const recruitmentAuditLogs = pgTable(
+  'recruitment_audit_logs',
+  {
+    id: text('id').primaryKey(),
+    actorId: text('actor_id'),
+    action: text('action').notNull(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id'),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  }
+);
