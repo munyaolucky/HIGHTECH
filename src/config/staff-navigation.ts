@@ -722,6 +722,7 @@ export const ROLE_STAFF_NAV: Record<StaffRole, StaffNavItem[]> = {
     { label: 'Central Reg Generator', path: '/staff/module/generator', icon: 'Network', permission: 'erp.generator.access' },
     { label: 'Workflows & Approvals', path: '/staff/admin/approvals', icon: 'CheckCircle', permission: 'admin.workflows.approve' },
     { label: 'Audit & Governance Logs', path: '/staff/admin/audit', icon: 'Gauge', permission: 'admin.audit.read' },
+    { label: 'Integration Centre', path: '/staff/platform/integrations', icon: 'SlidersHorizontal', permission: 'platform.integrations.manage' },
     { label: 'Feature Register & Baseline', path: '/staff/admin/baseline', icon: 'ClipboardCheck', permission: 'platform.baseline.read' },
   ],
   PRINCIPAL: [
@@ -863,6 +864,7 @@ export const UI_TO_BACKEND_PERMISSION_ALIASES: Record<string, readonly string[]>
   'admin.audit.read': ['users.view', 'reports.view'],
   'platform.baseline.read': ['users.update', 'teaching.policy.configure', 'it.support.manage', 'reports.view'],
   'platform.config.manage': ['users.update', 'teaching.policy.configure'],
+  'platform.integrations.manage': ['platform.integrations.manage'],
   'principal.performance.read': ['teaching.reports.view', 'tasks.view.all'],
   'principal.approvals.manage': ['teaching.documents.approve', 'results.approve', 'tasks.view.all'],
   'principal.reports.read': ['reports.export', 'reports.view'],

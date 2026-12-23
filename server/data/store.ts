@@ -47,6 +47,11 @@ import {
   createDefaultHomepageCmsConfig,
   type HomepageCmsConfig,
 } from '../../shared/homepageCms.ts';
+import {
+  createDefaultIntegrationConfig,
+  type IntegrationAuditEvent,
+  type IntegrationRegistryConfig,
+} from '../../shared/integrations.ts';
 import type { ReceptionOfficeState } from '../modules/reception/reception.types.ts';
 import type { ExamRemarkRequestRecord } from '../modules/exams/remarks/examRemark.types.ts';
 import {
@@ -1144,6 +1149,8 @@ export interface PortalDatabase {
   departmentStaffAssignments: DepartmentStaffAssignmentRecord[];
   websiteAuditLogs: WebsiteAuditLogRecord[];
   homepageCms?: HomepageCmsConfig;
+  integrations?: IntegrationRegistryConfig;
+  integrationAuditLogs?: IntegrationAuditEvent[];
   admissionApplications: AdmissionApplicationRecord[];
   newsletterSubscribers: NewsletterSubscriberRecord[];
   cookieConsentAudits: CookieConsentAuditRecord[];
@@ -2799,6 +2806,8 @@ function buildFullSeedDatabase(): PortalDatabase {
     departmentStaffAssignments: SEED_DEPARTMENT_ASSIGNMENTS.map((a) => ({ ...a })),
     websiteAuditLogs: SEED_WEBSITE_AUDIT_LOGS.map((l) => ({ ...l })),
     homepageCms: createDefaultHomepageCmsConfig(),
+    integrations: createDefaultIntegrationConfig(),
+    integrationAuditLogs: [],
     admissionApplications: SEED_ADMISSION_APPLICATIONS.map((a) => ({ ...a })),
     newsletterSubscribers: [],
     cookieConsentAudits: [],
@@ -3058,6 +3067,13 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
       loaded.homepageCms && typeof loaded.homepageCms === 'object'
         ? loaded.homepageCms
         : seed.homepageCms ?? createDefaultHomepageCmsConfig(),
+    integrations:
+      loaded.integrations && typeof loaded.integrations === 'object'
+        ? loaded.integrations
+        : seed.integrations ?? createDefaultIntegrationConfig(),
+    integrationAuditLogs: Array.isArray(loaded.integrationAuditLogs)
+      ? loaded.integrationAuditLogs
+      : seed.integrationAuditLogs ?? [],
     admissionApplications: Array.isArray(loaded.admissionApplications)
       ? loaded.admissionApplications
       : seed.admissionApplications,

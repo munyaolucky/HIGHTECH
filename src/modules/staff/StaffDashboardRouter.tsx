@@ -57,6 +57,7 @@ import {
 import type { PortalRole } from '../../types';
 import RegistrationGeneratorPortal from '../../components/RegistrationGeneratorPortal';
 import AdmissionsPortal from '../admissions/AdmissionsPortal';
+import IntegrationCentrePage from './integrations/IntegrationCentrePage';
 import AIGovernancePortal from '../ai-governance/AIGovernancePortal';
 import AISupportCentrePortal from '../ai-support/AISupportCentrePortal';
 import CampusServicesPortal from '../campus-services/CampusServicesPortal';
@@ -558,6 +559,17 @@ export default function StaffDashboardRouter({
   }
   if (activePath === '/staff/security') {
     return <AccountSecurityPage />;
+  }
+  if (activePath === '/staff/platform/integrations') {
+    if (!hasStaffPermission(user.permissions, 'platform.integrations.manage')) {
+      return (
+        <StaffAccessDeniedView
+          message="Integration Centre requires platform.integrations.manage permission (Admin role)."
+          onBack={() => onNavigate('/staff/dashboard')}
+        />
+      );
+    }
+    return <IntegrationCentrePage />;
   }
   if (activePath === '/staff/communications') {
     if (isSuperAdmin || !hasStaffPermission(user.permissions, 'comms.broadcast.manage')) {
