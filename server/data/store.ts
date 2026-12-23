@@ -376,7 +376,7 @@ export interface TaskEmailOutboxRecord {
   subject: string;
   textBody: string;
   htmlBody: string;
-  provider: 'SMTP' | 'PORTAL_QUEUE';
+  provider: 'SMTP' | 'RESEND' | 'BREVO' | 'SENDGRID' | 'PORTAL_QUEUE';
   status: 'SENT' | 'QUEUED' | 'FAILED';
   providerMessageId?: string | null;
   errorMessage?: string | null;

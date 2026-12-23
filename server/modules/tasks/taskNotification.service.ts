@@ -1,5 +1,8 @@
 import nodemailer from 'nodemailer';
-import { buildSmsTransport, toE164Kenya } from '../../lib/sms.ts';
+import { isSmsConfigured, toE164Kenya } from '../../lib/sms.ts';
+import { multiProviderEmailService } from '../integrations/email/email.service.ts';
+import { multiProviderSmsService } from '../integrations/sms/sms.service.ts';
+import { integrationService } from '../integrations/integration.service.ts';
 import { and, eq } from 'drizzle-orm';
 import { db as pgDb, isPostgresConfigured } from '../../../src/db/index.ts';
 import {
@@ -379,6 +382,12 @@ function dispatchEmailRecord(
   });
 
   const transport = buildSmtpTransport();
+  const emailConfig = integrationService.getConfig().email;
+  const hasConfiguredMultiEmail =
+    !customEmailTransport &&
+    integrationService
+      .getProviderStatuses(process.env, integrationService.getConfig())
+      .some((p) => p.domain === 'email' && p.enabled && p.configured);
   const from =
     (process.env.SMTP_FROM || '').trim() ||
     'HI-TECH College Portal <noreply@hitech.ac.ke>';
@@ -394,7 +403,13 @@ function dispatchEmailRecord(
     subject: `[HI-TECH Task Centre] ${params.title}`,
     textBody,
     htmlBody,
-    provider: transport ? 'SMTP' : 'PORTAL_QUEUE',
+    provider: customEmailTransport
+      ? 'SMTP'
+      : hasConfiguredMultiEmail
+        ? emailConfig.primary
+        : transport
+          ? 'SMTP'
+          : 'PORTAL_QUEUE',
     status: 'QUEUED',
     providerMessageId: null,
     errorMessage: null,
@@ -407,8 +422,8 @@ function dispatchEmailRecord(
     emails.length = 500;
   }
 
-  if (transport) {
-    void transport
+  if (customEmailTransport) {
+    void customEmailTransport
       .send({
         from,
         to: params.recipientEmail,
@@ -421,11 +436,45 @@ function dispatchEmailRecord(
         outbox.providerMessageId = res?.messageId || null;
         outbox.sentAt = nowIso();
         params.notificationLog.emailStatus = 'SENT';
+        saveDb(db);
       })
       .catch((err) => {
         outbox.status = 'FAILED';
         outbox.errorMessage = err instanceof Error ? err.message : 'SMTP delivery failed.';
         params.notificationLog.emailStatus = 'FAILED';
+        saveDb(db);
+      });
+  } else if (hasConfiguredMultiEmail) {
+    void multiProviderEmailService
+      .send(
+        {
+          from,
+          to: params.recipientEmail,
+          subject: outbox.subject,
+          text: textBody,
+          html: htmlBody,
+        },
+        emailConfig,
+      )
+      .then((res) => {
+        outbox.provider = res.provider;
+        if (res.status === 'SENT') {
+          outbox.status = 'SENT';
+          outbox.providerMessageId = res.messageId || null;
+          outbox.sentAt = nowIso();
+          params.notificationLog.emailStatus = 'SENT';
+        } else {
+          outbox.status = 'FAILED';
+          outbox.errorMessage = res.error || 'Email delivery failed.';
+          params.notificationLog.emailStatus = 'FAILED';
+        }
+        saveDb(db);
+      })
+      .catch((err) => {
+        outbox.status = 'FAILED';
+        outbox.errorMessage = err instanceof Error ? err.message : 'Email delivery failed.';
+        params.notificationLog.emailStatus = 'FAILED';
+        saveDb(db);
       });
   }
 
@@ -454,6 +503,12 @@ export async function dispatchEmailRecordAsync(
   });
 
   const transport = buildSmtpTransport();
+  const emailConfig = integrationService.getConfig().email;
+  const hasConfiguredMultiEmail =
+    !customEmailTransport &&
+    integrationService
+      .getProviderStatuses(process.env, integrationService.getConfig())
+      .some((p) => p.domain === 'email' && p.enabled && p.configured);
   const from =
     (process.env.SMTP_FROM || '').trim() ||
     'HI-TECH College Portal <noreply@hitech.ac.ke>';
@@ -469,7 +524,13 @@ export async function dispatchEmailRecordAsync(
     subject: `[HI-TECH Task Centre] ${params.title}`,
     textBody,
     htmlBody,
-    provider: transport ? 'SMTP' : 'PORTAL_QUEUE',
+    provider: customEmailTransport
+      ? 'SMTP'
+      : hasConfiguredMultiEmail
+        ? emailConfig.primary
+        : transport
+          ? 'SMTP'
+          : 'PORTAL_QUEUE',
     status: 'QUEUED',
     providerMessageId: null,
     errorMessage: null,
@@ -477,9 +538,9 @@ export async function dispatchEmailRecordAsync(
     createdAt: nowIso(),
   };
 
-  if (transport) {
+  if (customEmailTransport) {
     try {
-      const res = await transport.send({
+      const res = await customEmailTransport.send({
         from,
         to: params.recipientEmail,
         subject: outbox.subject,
@@ -493,6 +554,28 @@ export async function dispatchEmailRecordAsync(
     } catch (err) {
       outbox.status = 'FAILED';
       outbox.errorMessage = err instanceof Error ? err.message : 'SMTP delivery failed.';
+      params.notificationLog.emailStatus = 'FAILED';
+    }
+  } else if (hasConfiguredMultiEmail) {
+    const res = await multiProviderEmailService.send(
+      {
+        from,
+        to: params.recipientEmail,
+        subject: outbox.subject,
+        text: textBody,
+        html: htmlBody,
+      },
+      emailConfig,
+    );
+    outbox.provider = res.provider;
+    if (res.status === 'SENT') {
+      outbox.status = 'SENT';
+      outbox.providerMessageId = res.messageId || null;
+      outbox.sentAt = nowIso();
+      params.notificationLog.emailStatus = 'SENT';
+    } else {
+      outbox.status = 'FAILED';
+      outbox.errorMessage = res.error || 'Email delivery failed.';
       params.notificationLog.emailStatus = 'FAILED';
     }
   }
@@ -634,16 +717,26 @@ export function dispatchTaskNotification(
 
   if (channels.includes('SMS')) {
     const phone = lookupRecipientPhone(db, contact.id, contact.email);
-    const sms = buildSmsTransport();
-    entry.smsStatus = phone && sms ? 'QUEUED' : 'SKIPPED';
-    if (phone && sms) {
-      void sms
-        .send(phone, `HI-TECH: ${params.title}. ${params.message}`)
-        .then(() => {
-          entry.smsStatus = 'SENT';
+    const smsConfig = integrationService.getConfig().sms;
+    const hasConfiguredSms =
+      isSmsConfigured() ||
+      integrationService
+        .getProviderStatuses(process.env, integrationService.getConfig())
+        .some((p) => p.domain === 'sms' && p.enabled && p.configured);
+    entry.smsStatus = phone && hasConfiguredSms ? 'QUEUED' : 'SKIPPED';
+    if (phone && hasConfiguredSms) {
+      void multiProviderSmsService
+        .send(
+          { to: phone, message: `HI-TECH: ${params.title}. ${params.message}` },
+          smsConfig,
+        )
+        .then((res) => {
+          entry.smsStatus = res.status === 'SENT' || res.status === 'QUEUED' ? 'SENT' : 'FAILED';
+          saveDb(db);
         })
         .catch(() => {
           entry.smsStatus = 'FAILED';
+          saveDb(db);
         });
     }
   }
