@@ -29,12 +29,14 @@ export interface ReferralServiceOptions {
 
 export class ReferralService {
   private readonly repository: InMemoryReferralRepository;
+  private readonly publicBaseUrl: string;
 
   constructor(
     repository: InMemoryReferralRepository,
-    _options: ReferralServiceOptions,
+    options: ReferralServiceOptions,
   ) {
     this.repository = repository;
+    this.publicBaseUrl = options.publicBaseUrl;
   }
 
   async getStudentDashboard(

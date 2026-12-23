@@ -32,9 +32,11 @@ export interface ReferralVisit {
   referralCode: string;
   visitorFingerprint: string;
   landingPath: string | null;
-  campaignSource: string | null;
-  campaignMedium: string | null;
-  campaignName: string | null;
+  campaign: {
+    source: string | null;
+    medium: string | null;
+    name: string | null;
+  };
   createdAt: string;
 }
 

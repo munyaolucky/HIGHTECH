@@ -343,8 +343,19 @@ export function createReferralRouter(
         return;
       }
 
+      const leadInput = validation.data;
+
+      if (!leadInput) {
+        response.status(422).json({
+          success: false,
+          code: "VALIDATION_FAILED",
+          errors: validation.errors,
+        });
+        return;
+      }
+
       const result = await referralService.createLead(
-        validation.data,
+        leadInput,
       );
 
       response.status(201).json({
@@ -414,7 +425,7 @@ export function createReferralRouter(
         pageSize,
         status: status || undefined,
         search: search || undefined,
-        referralCode,
+        referralCode: referralCode ?? undefined,
       });
 
       response.json({
