@@ -317,11 +317,33 @@ async function startServer() {
     if (hmrDisabled) {
       app.use((req, res, next) => {
         if (req.path === '/@vite/client') {
-          const noopTransport =
-            'export const createHotContext = () => ({ data: {}, accept() {}, acceptExports() {}, dispose() {}, prune() {}, invalidate() {}, on() {}, off() {}, send() {} });\n' +
-            'export const updateStyle = () => {};\n' +
-            'export const removeStyle = () => {};\n' +
-            'export const injectQuery = (url) => url;\n';
+          const noopTransport = [
+            'const sheetsMap = new Map();',
+            'export const createHotContext = () => ({ data: {}, accept() {}, acceptExports() {}, dispose() {}, prune() {}, invalidate() {}, on() {}, off() {}, send() {} });',
+            'export function updateStyle(id, content) {',
+            '  if (typeof document === "undefined") return;',
+            '  let style = sheetsMap.get(id);',
+            '  if (!style) {',
+            '    style = document.createElement("style");',
+            '    style.setAttribute("type", "text/css");',
+            '    style.setAttribute("data-vite-dev-id", id);',
+            '    style.textContent = content;',
+            '    document.head.appendChild(style);',
+            '    sheetsMap.set(id, style);',
+            '  } else if (style.textContent !== content) {',
+            '    style.textContent = content;',
+            '  }',
+            '}',
+            'export function removeStyle(id) {',
+            '  const style = sheetsMap.get(id);',
+            '  if (style) {',
+            '    style.remove();',
+            '    sheetsMap.delete(id);',
+            '  }',
+            '}',
+            'export const injectQuery = (url) => url;',
+            '',
+          ].join('\n');
           res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
           res.setHeader('Cache-Control', 'no-store');
           res.status(200).send(noopTransport);
