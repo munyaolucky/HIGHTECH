@@ -39,6 +39,9 @@ const {
 const { default: PublicSearchModal } = await import('../src/website/components/PublicSearchModal.tsx');
 const { OfflineIndicator } = await import('../src/components/OfflineIndicator.tsx');
 const { PWAInstallButton } = await import('../src/components/PWAInstallButton.tsx');
+const { default: HomepagePublicationPreview } = await import(
+  '../src/modules/staff/website-cms/HomepagePublicationPreview.tsx'
+);
 
 const MOCK_ADMIN: AuthenticatedSessionUser = {
   id: 'admin-cms-test',
@@ -422,4 +425,49 @@ test('selectHighlightedEvents pins configured events in order and caps at maxEve
     picked.map((e) => e.id),
     ['pinned-last', 'soon']
   );
+});
+
+test('HomepagePublicationPreview renders workflow counts and hides draft banners in Live Published view', () => {
+  const defaults = createDefaultHomepageCmsConfig();
+  const html = renderToStaticMarkup(
+    React.createElement(HomepagePublicationPreview, {
+      config: {
+        ...defaults,
+        seasonalBanners: [
+          {
+            id: 'draft-1',
+            enabled: true,
+            title: 'SECRET DRAFT BANNER',
+            message: 'Should not appear in Live Published mode.',
+            theme: 'default',
+            startDate: '',
+            endDate: '',
+            ctaLabel: '',
+            ctaTarget: 'news',
+            status: 'DRAFT',
+          },
+          {
+            id: 'pub-1',
+            enabled: true,
+            title: 'VISIBLE PUBLISHED BANNER',
+            message: 'Should appear in Live Published mode.',
+            theme: 'national',
+            startDate: '',
+            endDate: '',
+            ctaLabel: 'Read',
+            ctaTarget: 'news',
+            status: 'PUBLISHED',
+          },
+        ],
+      },
+      availableEvents: [],
+    })
+  );
+
+  assert.ok(html.includes('Publication Workflow Preview'));
+  assert.ok(html.includes('VISIBLE PUBLISHED BANNER'));
+  assert.ok(!html.includes('SECRET DRAFT BANNER'));
+  assert.ok(!html.includes('animate-pulse'));
+  assert.ok(!html.includes('border-l-4'));
+  assert.ok(!/style="/i.test(html));
 });

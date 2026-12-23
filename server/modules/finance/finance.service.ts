@@ -963,6 +963,71 @@ export const financeService = {
     };
   },
 
+  completeSandboxStkPayment(
+    identity: FinanceStudentIdentity,
+    paymentId: string,
+    outcome: 'SUCCESS' | 'CANCELLED' | 'FAILED' = 'SUCCESS'
+  ) {
+    if (!isMpesaSimulatorAllowed()) {
+      throw new FinanceHttpError(
+        403,
+        'Sandbox M-Pesa simulator is disabled in this environment.'
+      );
+    }
+
+    const db = getDb();
+    const account = ensureStudentAccount(db, identity);
+    const payment = db.financePayments.find((item) => item.id === paymentId);
+    if (!payment || payment.studentId !== account.studentId) {
+      throw new FinanceHttpError(404, 'M-Pesa payment session not found.');
+    }
+
+    const mpesaTx = db.mpesaTransactions.find((item) => item.paymentId === payment.id);
+    if (!mpesaTx) {
+      throw new FinanceHttpError(404, 'Linked M-Pesa STK transaction not found.');
+    }
+    if (mpesaTx.mode !== 'SANDBOX_SIMULATOR') {
+      throw new FinanceHttpError(
+        403,
+        'Only sandbox simulator transactions can be completed manually.'
+      );
+    }
+
+    const randReceipt = `SIM${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const resultCode = outcome === 'SUCCESS' ? 0 : outcome === 'CANCELLED' ? 1032 : 1037;
+    const resultDesc =
+      outcome === 'SUCCESS'
+        ? 'The service request is processed successfully.'
+        : outcome === 'CANCELLED'
+        ? 'Request cancelled by user.'
+        : 'DS timeout user cannot be reached.';
+
+    const callbackItems =
+      outcome === 'SUCCESS'
+        ? [
+            { Name: 'Amount', Value: payment.amount },
+            { Name: 'MpesaReceiptNumber', Value: randReceipt },
+            {
+              Name: 'TransactionDate',
+              Value: Number(new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)),
+            },
+            { Name: 'PhoneNumber', Value: Number(mpesaTx.phoneNumber) },
+          ]
+        : undefined;
+
+    return this.processMpesaCallback({
+      Body: {
+        stkCallback: {
+          MerchantRequestID: mpesaTx.merchantRequestId,
+          CheckoutRequestID: mpesaTx.checkoutRequestId,
+          ResultCode: resultCode,
+          ResultDesc: resultDesc,
+          ...(callbackItems ? { CallbackMetadata: { Item: callbackItems } } : {}),
+        },
+      },
+    });
+  },
+
   processMpesaC2bValidation(body: unknown) {
     const parsed = parseDarajaC2bPayload(body);
     if (!parsed.transId || !parsed.billRefNumber || !(parsed.amount > 0)) {
@@ -1047,15 +1112,19 @@ export const financeService = {
       return { status: 'PENDING_CALLBACK' as const, resultDesc: q.resultDesc };
     }
     const payment = db.financePayments.find((p) => p.id === tx.paymentId);
+    const nextStatus = q.resultCode === 1032 ? 'CANCELLED' : 'FAILED';
+    const nowIso = new Date().toISOString();
     if (payment && payment.status === 'PENDING') {
-      payment.status = 'FAILED';
+      payment.status = nextStatus;
       payment.failureReason = q.resultDesc || 'Payment not completed.';
-      payment.updatedAt = new Date().toISOString();
+      payment.updatedAt = nowIso;
     }
+    tx.status = nextStatus;
     tx.resultCode = q.resultCode;
     tx.resultDesc = q.resultDesc;
+    tx.updatedAt = nowIso;
     saveDb(db);
-    return { status: 'FAILED' as const, resultDesc: q.resultDesc };
+    return { status: nextStatus, resultDesc: q.resultDesc };
   },
 
   submitBankReference(identity: FinanceStudentIdentity, body: unknown) {

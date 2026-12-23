@@ -1110,6 +1110,7 @@ export default function WebsiteCmsWorkspace({
       {activeTab === 'homepage' && (
         <HomepageCmsEditor
           canEdit={canApproveContent}
+          canSubmit={hasStaffPermission(user.permissions, 'website.content.view')}
           onOpenPublicPreview={onOpenPublicPreview}
           onNotice={(msg) => {
             setNotice(msg);

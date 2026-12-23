@@ -33,9 +33,11 @@ import {
   type HomepageThemeKey,
 } from '../../../../shared/homepageCms';
 import { StaffButton } from '../components/StaffDashboardUI';
+import HomepagePublicationPreview from './HomepagePublicationPreview';
 
 interface HomepageCmsEditorProps {
   canEdit: boolean;
+  canSubmit?: boolean;
   onOpenPublicPreview?: (publicPath: string) => void;
   onNotice?: (message: string) => void;
   onError?: (message: string) => void;
@@ -76,12 +78,14 @@ const LABEL_CLS = 'block text-[11px] font-bold text-slate-600 dark:text-slate-30
 
 export default function HomepageCmsEditor({
   canEdit,
+  canSubmit = false,
   onOpenPublicPreview,
   onNotice,
   onError,
 }: HomepageCmsEditorProps) {
   const [config, setConfig] = useState<HomepageCmsConfig>(() => createDefaultHomepageCmsConfig());
   const [availableEvents, setAvailableEvents] = useState<PublicEventSummary[]>([]);
+  const [showPreview, setShowPreview] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -371,10 +375,16 @@ export default function HomepageCmsEditor({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <StaffButton
+            variant="secondary"
+            onClick={() => setShowPreview((prev) => !prev)}
+          >
+            <span>{showPreview ? 'Hide Preview' : 'Show Preview'}</span>
+          </StaffButton>
           {onOpenPublicPreview && (
             <StaffButton variant="secondary" onClick={() => onOpenPublicPreview('/')}>
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>Preview Homepage</span>
+              <span>Open Live Site</span>
             </StaffButton>
           )}
           {canEdit && (
@@ -386,9 +396,17 @@ export default function HomepageCmsEditor({
         </div>
       </div>
 
+      {showPreview && (
+        <HomepagePublicationPreview
+          config={config}
+          availableEvents={availableEvents}
+          onOpenPublicPreview={onOpenPublicPreview}
+        />
+      )}
+
       {!canEdit && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300">
-          You have read-only access. Editing and publishing the public homepage requires content approval permissions.
+          You have read-only access for direct publishing. Submitting draft banners for review is available to authorized CMS viewers; publishing requires content approval permissions.
         </div>
       )}
 
@@ -759,7 +777,7 @@ export default function HomepageCmsEditor({
                       })()}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {canEdit && (banner.status ?? 'PUBLISHED') === 'DRAFT' && (
+                      {(canEdit || canSubmit) && (banner.status ?? 'PUBLISHED') === 'DRAFT' && (
                         <>
                           <button
                             type="button"
@@ -769,14 +787,16 @@ export default function HomepageCmsEditor({
                           >
                             Submit
                           </button>
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => void handleBannerTransition(banner, 'publish')}
-                            className="rounded-lg bg-[#153b70] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0f274a]"
-                          >
-                            Publish
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => void handleBannerTransition(banner, 'publish')}
+                              className="rounded-lg bg-[#153b70] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0f274a]"
+                            >
+                              Publish
+                            </button>
+                          )}
                         </>
                       )}
                       {canEdit && banner.status === 'PENDING_APPROVAL' && (

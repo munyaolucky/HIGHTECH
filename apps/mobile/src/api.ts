@@ -29,8 +29,90 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return json.data as T;
 }
 
-export interface Me { authenticated: boolean; displayName?: string; fullName?: string; role?: string; email?: string }
-export interface NotificationItem { id: string | number; title: string; message?: string; body?: string; read?: boolean; createdAt?: string }
+export interface Me {
+  authenticated: boolean;
+  displayName?: string;
+  fullName?: string;
+  role?: string;
+  email?: string;
+}
+
+export interface NotificationItem {
+  id: string | number;
+  title: string;
+  message?: string;
+  body?: string;
+  read?: boolean;
+  createdAt?: string;
+}
+
+export interface TimetableSlot {
+  id: string;
+  unitCode: string;
+  unitTitle: string;
+  courseName?: string;
+  classGroupId?: string;
+  lecturerName?: string;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  roomName?: string;
+  sessionType?: string;
+  isToday?: boolean;
+}
+
+export interface StudentTimetableResponse {
+  studentRegNo: string;
+  programmeName: string | null;
+  slots: TimetableSlot[];
+}
+
+export interface FeeStatementEntry {
+  id: string;
+  date: string;
+  description: string;
+  reference: string;
+  type: 'CHARGE' | 'PAYMENT';
+  debit: number;
+  credit: number;
+  runningBalance: number;
+}
+
+export interface FeeTermInvoice {
+  invoiceNumber: string;
+  termLabel: string;
+  academicYear: string;
+  dueDate?: string;
+  totalBilled: number;
+  totalCredited: number;
+  balanceDue: number;
+  status: 'PAID' | 'PARTIAL' | 'DUE';
+}
+
+export interface MpesaReceiptSummary {
+  paymentId: string;
+  mpesaReceiptNumber: string;
+  receiptNumber: string;
+  amount: number;
+  paidAt: string;
+  status: string;
+}
+
+export interface StudentFeeStatementResponse {
+  account?: {
+    studentRegNo?: string;
+    studentName?: string;
+    programme?: string;
+    termLabel?: string;
+    academicYear?: string;
+  };
+  totalFees: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  entries?: FeeStatementEntry[];
+  termInvoices?: FeeTermInvoice[];
+  mpesaVerifications?: MpesaReceiptSummary[];
+}
 
 export const api = {
   login: (identifier: string, password: string) =>
@@ -38,6 +120,6 @@ export const api = {
   logout: () => call<unknown>('/api/auth/logout', { method: 'POST' }),
   me: () => call<Me>('/api/auth/me'),
   notifications: () => call<{ items: NotificationItem[]; unreadCount: number }>('/api/notifications'),
-  timetable: () => call<unknown>('/api/student/academic/timetable'),
-  feeStatement: () => call<unknown>('/api/student/fees/statement'),
+  timetable: () => call<StudentTimetableResponse>('/api/student/academic/timetable'),
+  feeStatement: () => call<StudentFeeStatementResponse>('/api/student/fees/statement'),
 };
