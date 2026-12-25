@@ -112,7 +112,7 @@ export function ChangePasswordPage({
               </div>
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5EBDD]">
-                  HI-TECH COLLEGE · Account security
+                  HIGHTECH INTERNATIONAL COLLEGE · Account security
                 </p>
                 <h1 id="change-password-heading" className="text-lg font-extrabold tracking-tight">
                   Create your new password

@@ -44,7 +44,7 @@ export default function StudentReferralAdminPanel() {
     allowStaffAmbassadors: true,
     title: 'Refer & Grow',
     campusLabel: 'Kitengela Campus',
-    welcomeMessage: 'Share the opportunity to learn, innovate and succeed at HI-TECH College, Kitengela Campus.',
+    welcomeMessage: 'Share the opportunity to learn, innovate and succeed at HIGHTECH INTERNATIONAL COLLEGE, Kitengela Campus.',
   });
 
   const load = useCallback(async () => {

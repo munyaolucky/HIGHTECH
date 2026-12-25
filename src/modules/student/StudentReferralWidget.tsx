@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Award, Copy, ExternalLink, MessageCircle, QrCode, Share2 } from 'lucide-react';
+import { parseJsonSafely } from '../../lib/safeJson';
 
 type ReferralData = {
   code: string;
@@ -10,7 +11,11 @@ type ReferralData = {
   tier?: { code: string; label: string; remainingForNext: number; nextTierLabel: string | null; progressPercent: number };
 };
 
-export default function StudentReferralWidget() {
+interface StudentReferralWidgetProps {
+  onOpenRefer?: () => void;
+}
+
+export default function StudentReferralWidget({ onOpenRefer }: StudentReferralWidgetProps) {
   const [data, setData] = useState<ReferralData | null>(null);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -19,8 +24,10 @@ export default function StudentReferralWidget() {
     let alive = true;
     fetch('/api/referrals/me', { credentials: 'include' })
       .then(async (res) => {
-        const json = await res.json().catch(() => null);
-        if (!res.ok || !json?.success) throw new Error(json?.error || 'Referral programme unavailable.');
+        const json = await parseJsonSafely<{ success?: boolean; error?: string; data?: ReferralData }>(res);
+        if (!res.ok || !json?.success || !json.data) {
+          throw new Error(json?.error || 'Referral programme unavailable.');
+        }
         if (alive) setData(json.data);
       })
       .catch((err) => {
@@ -51,7 +58,7 @@ export default function StudentReferralWidget() {
             <Share2 size={13} /> Refer &amp; Grow · Ambassador
           </span>
           <h3 className="mt-1 text-base font-black text-[#102D50] dark:text-white">
-            Invite a Friend to HI-TECH College
+            Invite a Friend to HIGHTECH INTERNATIONAL COLLEGE
           </h3>
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
             Code: <strong className="font-mono">{data.code}</strong>
@@ -79,9 +86,19 @@ export default function StudentReferralWidget() {
         <a href={`https://wa.me/?text=${encodeURIComponent(data.message)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">
           <MessageCircle size={13} /> WhatsApp
         </a>
-        <a href="/refer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-          <QrCode size={13} /> QR &amp; Hub <ExternalLink size={12} />
-        </a>
+        {onOpenRefer ? (
+          <button
+            type="button"
+            onClick={onOpenRefer}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <QrCode size={13} /> QR &amp; Hub
+          </button>
+        ) : (
+          <a href="/refer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+            <QrCode size={13} /> QR &amp; Hub <ExternalLink size={12} />
+          </a>
+        )}
       </div>
     </div>
   );

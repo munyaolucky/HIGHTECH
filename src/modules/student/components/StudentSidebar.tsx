@@ -33,9 +33,11 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Share2,
   ShieldCheck,
   Smartphone,
   UserCheck,
+  UserPlus,
   UserRound,
   Users,
   Vote,
@@ -47,6 +49,7 @@ import {
   STUDENT_SECTION_PATHS,
   StudentPortalSection,
 } from '../../../types/studentPortal';
+import CollegeLogo from '../../../components/CollegeLogo';
 
 type IconType = React.ComponentType<{ size?: number; className?: string }>;
 
@@ -151,6 +154,21 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Clubs & SRC Voting', page: 'campus-life', path: P['campus-life'], icon: Vote, keywords: 'elections clubs src' },
       { label: 'Attachment & Careers', page: 'attachment', path: P.attachment, icon: Briefcase, keywords: 'internship placement jobs' },
       { label: 'Mobile Companion', page: 'mobile-companion', path: P['mobile-companion'], icon: Smartphone, badgeText: 'App' },
+    ],
+  },
+  {
+    id: 'apply',
+    label: 'Apply / Admissions',
+    icon: UserPlus,
+    items: [
+      { label: 'Apply for Admission', page: 'apply-admission', path: P['apply-admission'], icon: UserPlus, keywords: 'apply admission new course' },
+      { label: 'My Applications', page: 'apply-applications', path: P['apply-applications'], icon: FileText, keywords: 'applications submitted' },
+      { label: 'Application Status', page: 'apply-status', path: P['apply-status'], icon: ClipboardCheck, keywords: 'status offer track' },
+      { label: 'Admission Requirements', page: 'apply-requirements', path: P['apply-requirements'], icon: ShieldCheck, keywords: 'requirements kcse entry' },
+      { label: 'Course Catalogue', page: 'apply-catalogue', path: P['apply-catalogue'], icon: BookOpen, keywords: 'courses programmes fees' },
+      { label: 'Refer a Friend', page: 'apply-refer', path: P['apply-refer'], icon: Share2, keywords: 'refer invite friend link qr' },
+      { label: 'My Referrals', page: 'apply-my-referrals', path: P['apply-my-referrals'], icon: Users, keywords: 'referral leads visits enrolled' },
+      { label: 'Student Ambassador Programme', page: 'apply-ambassador', path: P['apply-ambassador'], icon: Award, keywords: 'ambassador tier bronze silver gold platinum leaderboard certificate' },
     ],
   },
   {
@@ -401,7 +419,7 @@ export default function StudentSidebar({
       )}
 
       <aside
-        aria-label="HI-TECH College Student Sidebar"
+        aria-label="HIGHTECH INTERNATIONAL COLLEGE Student Sidebar"
         className={`fixed lg:sticky top-[64px] left-0 z-30 bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
           sidebarCollapsed
             ? 'lg:w-[74px] lg:min-h-[calc(100vh-64px)] lg:h-auto h-[calc(100vh-64px)]'
@@ -412,11 +430,9 @@ export default function StudentSidebar({
         <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10">
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 grid place-items-center shrink-0">
-                <GraduationCap size={18} />
-              </div>
+              <CollegeLogo size="xs" />
               <div className="min-w-0">
-                <strong className="block text-xs font-bold tracking-tight truncate">HI-TECH COLLEGE</strong>
+                <strong className="block text-[11px] font-bold tracking-tight leading-tight">HIGHTECH INTERNATIONAL COLLEGE</strong>
                 <small className="block text-[11px] text-[#b8cde3] truncate">Student Portal</small>
               </div>
             </div>

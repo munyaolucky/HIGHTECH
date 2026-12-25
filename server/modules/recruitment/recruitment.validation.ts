@@ -79,7 +79,7 @@ export function validatePublicLeadInput(
       ok: false,
       error: {
         statusCode: 400,
-        message: 'Please confirm your consent for HI-TECH College Admissions to contact you regarding your enquiry.',
+        message: 'Please confirm your consent for HIGHTECH INTERNATIONAL COLLEGE Admissions to contact you regarding your enquiry.',
       },
     };
   }

@@ -2,7 +2,7 @@ import type { BrandingTheme } from "./branding.types.ts";
 import { DEFAULT_THEME_ID, SANTA_HAT_SRC } from "./branding.constants.ts";
 
 export const DEFAULT_THEME: BrandingTheme = {
-  id: DEFAULT_THEME_ID, name: "HI-TECH College", primary: "#0B2C4A", secondary: "#1769AA",
+  id: DEFAULT_THEME_ID, name: "HIGHTECH INTERNATIONAL COLLEGE", primary: "#0B2C4A", secondary: "#1769AA",
   accent: "#F5B544", background: "#FFFFFF", text: "#0F172A", animation: "NONE", priority: 0,
 };
 

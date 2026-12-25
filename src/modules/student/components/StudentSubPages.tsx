@@ -93,6 +93,7 @@ import StudentAttendanceDashboard from '../../attendance/pages/StudentAttendance
 import StudentDmsWorkspace from './StudentDmsWorkspace';
 import StudentEventsPanel from './StudentEventsPanel';
 import LearningCommunicationHub from '../../learning-communication/LearningCommunicationHub';
+import ApplyAdmissionsHub, { isApplyAdmissionsSection } from '../admissions/ApplyAdmissionsHub';
 
 interface StudentSubPagesProps {
   activeSection: StudentPortalSection;
@@ -465,6 +466,38 @@ const SECTION_META: Record<
     title: 'Mobile Student Companion',
     subtitle: 'Touch-first schedule, e-learning, library, assignments, documents, exams, support & M-Pesa',
   },
+  'apply-admission': {
+    title: 'Apply for Admission',
+    subtitle: 'Start a new HI-TECH College application or invite a friend to apply',
+  },
+  'apply-applications': {
+    title: 'My Applications',
+    subtitle: 'Review your enrolment record and start additional course applications',
+  },
+  'apply-status': {
+    title: 'Application Status',
+    subtitle: 'Track admissions progress, document verification, and referred applicants',
+  },
+  'apply-requirements': {
+    title: 'Admission Requirements',
+    subtitle: 'Entry qualifications and required documents across all programme levels',
+  },
+  'apply-catalogue': {
+    title: 'Course Catalogue',
+    subtitle: 'Browse accredited Diploma, Certificate, Artisan and short courses',
+  },
+  'apply-refer': {
+    title: 'Refer a Friend',
+    subtitle: 'Share your personal Refer & Grow link and QR code via WhatsApp, SMS or email',
+  },
+  'apply-my-referrals': {
+    title: 'My Referrals',
+    subtitle: 'Track privacy-protected enquiries, admissions progress and verified enrolments',
+  },
+  'apply-ambassador': {
+    title: 'Student Ambassador Programme',
+    subtitle: 'Recognition tiers, achievement badges, leaderboard, certificates and campaigns',
+  },
 };
 
 function fileToBase64(file: File): Promise<string> {
@@ -653,8 +686,20 @@ export default function StudentSubPages({
       'mobile-companion',
       'role-capabilities',
       'college-information',
+      'apply-admission',
+      'apply-applications',
+      'apply-status',
+      'apply-requirements',
+      'apply-catalogue',
+      'apply-refer',
+      'apply-my-referrals',
+      'apply-ambassador',
     ]);
-    if (delegatedSections.has(activeSection) || isStudentFeesSection(activeSection)) {
+    if (
+      delegatedSections.has(activeSection) ||
+      isStudentFeesSection(activeSection) ||
+      isApplyAdmissionsSection(activeSection)
+    ) {
       return;
     }
 
@@ -933,6 +978,19 @@ export default function StudentSubPages({
           onNavigate={onNavigate}
           onNotify={onNotify}
           onRefresh={onRefresh}
+        />
+      </div>
+    );
+  }
+
+  if (isApplyAdmissionsSection(activeSection)) {
+    return (
+      <div className="space-y-5">
+        {SectionShellHeader()}
+        <ApplyAdmissionsHub
+          section={activeSection}
+          onNavigate={onNavigate}
+          onNotify={onNotify}
         />
       </div>
     );

@@ -13,7 +13,16 @@ export function isReferralAnalyticsEnabled(): boolean {
 }
 
 export function getPublicCollegeUrl(): string {
-  const configured = (process.env.PUBLIC_APP_URL ?? '').trim().replace(/\/+$/, '');
+  const rawAppUrl = (process.env.APP_URL ?? '').trim();
+  const appUrl = rawAppUrl && rawAppUrl !== 'MY_APP_URL' ? rawAppUrl : '';
+  const configured = (
+    process.env.PUBLIC_APP_URL ||
+    process.env.PUBLIC_BASE_URL ||
+    appUrl ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
   if (configured) {
     if (process.env.NODE_ENV === 'production' && !configured.startsWith('https://')) {
       throw new Error('PUBLIC_APP_URL must use HTTPS in production.');
@@ -21,7 +30,7 @@ export function getPublicCollegeUrl(): string {
     return configured;
   }
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('PUBLIC_APP_URL is required in production.');
+    throw new Error('PUBLIC_APP_URL (or APP_URL) is required in production.');
   }
   return 'http://localhost:3000';
 }
@@ -29,6 +38,7 @@ export function getPublicCollegeUrl(): string {
 export function getReferralHmacSecret(): string {
   const secret = (
     process.env.REFERRAL_HMAC_SECRET ||
+    process.env.REFERRAL_FINGERPRINT_SECRET ||
     process.env.SESSION_SECRET ||
     ''
   ).trim();

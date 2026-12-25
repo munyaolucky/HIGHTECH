@@ -12,6 +12,16 @@ import {
   isSelfReferralCandidate,
 } from '../server/modules/referrals/student-referrals.policy.ts';
 import { computeAmbassadorTier } from '../server/modules/referrals/ambassador-levels.service.ts';
+import {
+  REFERRAL_PERMISSIONS,
+  REFERRAL_ROLE_DEFAULTS,
+  hasReferralPermission,
+} from '../server/modules/referrals/referrals.permissions.ts';
+import {
+  hashValue,
+  normalizeCode,
+  safeText,
+} from '../server/modules/referrals/referrals.security.ts';
 
 test('student referral codes follow safe HTC + 7 unambiguous uppercase char format', () => {
   for (let i = 0; i < 20; i += 1) {
@@ -92,6 +102,7 @@ test('Refer & Grow UI components avoid forbidden anti-patterns and cash reward p
     'src/website/pages/ReferAndGrow.tsx',
     'src/modules/admissions/StudentReferralAdminPanel.tsx',
     'src/modules/student/StudentReferralWidget.tsx',
+    'src/modules/student/admissions/ApplyAdmissionsHub.tsx',
   ];
   for (const rel of files) {
     const content = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
@@ -102,4 +113,23 @@ test('Refer & Grow UI components avoid forbidden anti-patterns and cash reward p
     assert.equal(/border-l-4/.test(content), false, `${rel} must not use border-l-4`);
     assert.equal(/cash bonus|earn ksh|paid per referral/i.test(content), false, `${rel} must not promise cash rewards`);
   }
+});
+
+test('referral permissions and security helpers enforce safe defaults and normalization', () => {
+  assert.equal(
+    hasReferralPermission(REFERRAL_ROLE_DEFAULTS.STUDENT, REFERRAL_PERMISSIONS.STUDENT_VIEW_OWN),
+    true
+  );
+  assert.equal(
+    hasReferralPermission(REFERRAL_ROLE_DEFAULTS.STUDENT, REFERRAL_PERMISSIONS.ADMIN_SUSPEND),
+    false
+  );
+  assert.equal(
+    hasReferralPermission(REFERRAL_ROLE_DEFAULTS.SUPER_ADMIN, REFERRAL_PERMISSIONS.ADMIN_SUSPEND),
+    true
+  );
+  assert.equal(normalizeCode('  htcabcdefg '), 'HTCABCDEFG');
+  assert.equal(normalizeCode('bad!'), null);
+  assert.equal(safeText('  hello\u0000world  ', 20), 'helloworld');
+  assert.equal(hashValue('abc', 'secret').length, 64);
 });

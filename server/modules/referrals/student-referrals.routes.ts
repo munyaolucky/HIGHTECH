@@ -290,7 +290,7 @@ router.get('/public/:code', createPublicRateLimiter(60, 60_000), async (req, res
       success: true,
       data: {
         valid: Boolean(referral),
-        collegeName: 'HI-TECH College',
+        collegeName: 'HIGHTECH INTERNATIONAL COLLEGE',
         campus: campaign.campusLabel,
         campaignTitle: campaign.title,
         welcomeMessage: campaign.welcomeMessage,
@@ -470,10 +470,10 @@ router.get('/me', requirePortalAuth, async (req, res) => {
         campusLabel: campaign.campusLabel,
         message:
           `Hello!\n\n` +
-          `I would like to invite you to explore HI-TECH College, ${campaign.campusLabel}.\n\n` +
+          `I would like to invite you to explore HIGHTECH INTERNATIONAL COLLEGE, ${campaign.campusLabel}.\n\n` +
           `Explore our career-focused programmes, check admission requirements and apply online using my invitation link:\n\n` +
           `${url}\n\n` +
-          `HI-TECH College\nLEARN • INNOVATE • SUCCEED`,
+          `HIGHTECH INTERNATIONAL COLLEGE\nLEARN • INNOVATE • SUCCEED`,
       },
     });
   } catch (error) {
@@ -948,7 +948,7 @@ function buildCertificateSvg(params: {
   <rect width="900" height="620" fill="#ffffff"/>
   <rect x="18" y="18" width="864" height="584" fill="none" stroke="#123b68" stroke-width="6"/>
   <rect x="34" y="34" width="832" height="552" fill="none" stroke="#c9a227" stroke-width="2"/>
-  <text x="450" y="120" text-anchor="middle" font-family="Georgia, serif" font-size="30" fill="#123b68" font-weight="bold">HI-TECH College</text>
+  <text x="450" y="120" text-anchor="middle" font-family="Georgia, serif" font-size="30" fill="#123b68" font-weight="bold">HIGHTECH INTERNATIONAL COLLEGE</text>
   <text x="450" y="160" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#444">Student Ambassador Certificate</text>
   <text x="450" y="240" text-anchor="middle" font-family="Georgia, serif" font-size="16" fill="#666">This is to certify that</text>
   <text x="450" y="310" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#102d50" font-weight="bold">${safeName}</text>

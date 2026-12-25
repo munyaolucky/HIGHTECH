@@ -100,7 +100,7 @@ function getSeasonalMessage(date: Date): SeasonalMessage {
     return {
       title: "Happy New Year!",
       message:
-        "A new year brings new opportunities to learn, innovate and succeed. Welcome back to HI-TECH College.",
+        "A new year brings new opportunities to learn, innovate and succeed. Welcome back to HIGHTECH INTERNATIONAL COLLEGE.",
       icon: "newyear",
     };
   }
@@ -160,7 +160,7 @@ function getSeasonalMessage(date: Date): SeasonalMessage {
   }
 
   return {
-    title: "Welcome to HI-TECH College",
+    title: "Welcome to HIGHTECH INTERNATIONAL COLLEGE",
     message:
       "Learn new skills, discover opportunities and take the next step towards your future.",
     icon: "welcome",
@@ -380,7 +380,7 @@ export default function HomepageMoments({
   greetingConfig = null,
   eventHighlights = null,
   graduationDate = null,
-  graduationTitle = "HI-TECH College Graduation",
+  graduationTitle = "HIGHTECH INTERNATIONAL COLLEGE Graduation",
   graduationVenue,
   graduationSubtitle,
   graduationCtaLabel = "Graduation Details",
@@ -466,7 +466,7 @@ export default function HomepageMoments({
                 <div>
                   <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#d92332] dark:text-red-400">
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>A message from HI-TECH College</span>
+                    <span>A message from HIGHTECH INTERNATIONAL COLLEGE</span>
                   </div>
 
                   <h2 className="text-xl font-black text-[#153b70] dark:text-white sm:text-2xl">

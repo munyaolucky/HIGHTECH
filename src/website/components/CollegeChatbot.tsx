@@ -1,5 +1,5 @@
 /**
- * HI-TECH College Academic & Certification Platform
+ * HIGHTECH INTERNATIONAL COLLEGE Academic & Certification Platform
  * Module 36 & 39: Public Website Chatbot & AI Support Centre
  * Controlled RAG, Citation Tags, Multilingual Support & Human Escalation Desk
  */
@@ -163,12 +163,12 @@ export default function CollegeChatbot({
   };
 
   const suggestedPrompts = [
-    { label: 'How do I apply online?', query: 'How do I submit an application to HI-TECH College online?' },
+    { label: 'How do I apply online?', query: 'How do I submit an application to HIGHTECH INTERNATIONAL COLLEGE online?' },
     { label: 'Admission requirements?', query: 'What are the admission requirements for Certificate and Diploma programmes?' },
     { label: 'Official M-Pesa Fee Paybill?', query: 'How do I pay college fees via M-Pesa?' },
     { label: 'Student Portal login help?', query: 'How do I access the Student Portal or reset my portal password?' },
-    { label: 'Accreditation & TVETA status?', query: 'Is HI-TECH College accredited by the government and TVETA?' },
-    { label: 'Jinsi ya Kujiunga (Kiswahili)', query: 'Jinsi ya kujiunga na chuo cha HI-TECH College (Kiswahili)?' },
+    { label: 'Accreditation & TVETA status?', query: 'Is HIGHTECH INTERNATIONAL COLLEGE accredited by the government and TVETA?' },
+    { label: 'Jinsi ya Kujiunga (Kiswahili)', query: 'Jinsi ya kujiunga na chuo cha HIGHTECH INTERNATIONAL COLLEGE (Kiswahili)?' },
   ];
 
   return (
@@ -187,7 +187,7 @@ export default function CollegeChatbot({
             </div>
             <div className="text-left">
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ffc928] leading-tight">
-                HI-TECH Support
+                HIGHTECH Support
               </div>
               <div className="text-xs font-bold text-white leading-tight">
                 Chat with Dr.IT
@@ -212,7 +212,7 @@ export default function CollegeChatbot({
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-white text-base leading-tight">
-                    HI-TECH Support Assistant
+                    HIGHTECH Support Assistant
                   </h3>
                   <span className="bg-amber-400/20 text-amber-300 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
                     TVETA Grounded
@@ -258,7 +258,7 @@ export default function CollegeChatbot({
           <div className="bg-amber-50 border-b border-amber-200/80 px-3.5 py-2 text-[11px] text-amber-900 flex items-start gap-2">
             <ShieldAlert size={15} className="text-amber-700 shrink-0 mt-0.5" />
             <div className="leading-tight">
-              <strong>Official Security Notice:</strong> Never share passwords, PINs, OTPs or personal payment transactions here. HI-TECH staff will never ask for your password.
+              <strong>Official Security Notice:</strong> Never share passwords, PINs, OTPs or personal payment transactions here. HIGHTECH staff will never ask for your password.
             </div>
           </div>
 
@@ -286,7 +286,7 @@ export default function CollegeChatbot({
                 >
                   <div className="flex items-center gap-1.5 mb-1 px-1">
                     <span className="text-[10px] font-semibold text-slate-500 uppercase">
-                      {isUser ? 'You' : 'HI-TECH Support'}
+                      {isUser ? 'You' : 'HIGHTECH Support'}
                     </span>
                     {!isUser && msg.confidence && (
                       <span className="text-[10px] bg-emerald-100 text-emerald-800 font-mono px-1 rounded">
@@ -405,7 +405,7 @@ export default function CollegeChatbot({
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
               maxLength={1500}
-              aria-label="Ask the HI-TECH College assistant"
+              aria-label="Ask the HIGHTECH INTERNATIONAL COLLEGE assistant"
               placeholder={
                 selectedLanguage === 'sw'
                   ? 'Uliza kuhusu kozi, ada, au udahili...'

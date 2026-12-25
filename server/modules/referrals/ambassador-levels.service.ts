@@ -1,5 +1,5 @@
 /**
- * Proposed HI-TECH College Student Ambassador recognition levels.
+ * Proposed HIGHTECH INTERNATIONAL COLLEGE Student Ambassador recognition levels.
  * Levels are strictly calculated from VERIFIED ENROLMENTS (status REGISTERED),
  * never from clicks or uncompleted applications.
  *

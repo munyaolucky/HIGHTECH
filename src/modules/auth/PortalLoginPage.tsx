@@ -23,6 +23,7 @@ import {
 import { normalizeServerUser } from '../../auth/auth-api';
 import { getUserDashboardPath } from '../../auth/auth-utils';
 import { useAuth } from '../../auth/useAuth';
+import CollegeLogo from '../../components/CollegeLogo';
 import { auth, googleAuthProvider, microsoftAuthProvider } from '../../lib/firebase';
 
 const CAMPUS_BG_URL = new URL(
@@ -212,7 +213,7 @@ export default function PortalLoginPage({
 
       await completeNavigation(data);
     } catch {
-      setError('Network error while connecting to the HI-TECH College authentication service.');
+      setError('Network error while connecting to the HIGHTECH INTERNATIONAL COLLEGE authentication service.');
     } finally {
       setLoading(false);
     }
@@ -455,7 +456,7 @@ export default function PortalLoginPage({
       {/* Main Unified Split Login Card */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-6 sm:px-6 lg:py-8">
         <section
-          aria-label="HI-TECH College Integrated Digital Portal Login"
+          aria-label="HIGHTECH INTERNATIONAL COLLEGE Integrated Digital Portal Login"
           className="grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-white/15 bg-white dark:bg-slate-900 shadow-[0_24px_64px_rgba(4,16,38,0.48)] lg:grid-cols-[1.06fr_1fr]"
         >
           {/* Left Panel: HI-TECH Welcome, Multi-Role Highlights & Visual */}
@@ -463,64 +464,15 @@ export default function PortalLoginPage({
             <div className="relative z-10 px-6 pt-7 sm:px-9 sm:pt-8">
               {/* Institutional Crest & Wordmark */}
               <div className="flex items-center gap-3.5">
-                <svg
-                  width="64"
-                  height="68"
-                  viewBox="0 0 80 86"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
-                  className="shrink-0 drop-shadow-sm"
-                >
-                  <path
-                    d="M16 14C10 22 8 36 12 49C16 61 24 69 32 73"
-                    stroke="#D99B26"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M64 14C70 22 72 36 68 49C64 61 56 69 48 73"
-                    stroke="#D99B26"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M18 10H62V43C62 59 51 70 40 75C29 70 18 59 18 43V10Z"
-                    fill="#FFFFFF"
-                    stroke="#102D50"
-                    strokeWidth="3.2"
-                  />
-                  <path d="M40 16L54 22L40 28L26 22L40 16Z" fill="#102D50" />
-                  <path d="M31 25V31C31 33 35 35 40 35C45 35 49 33 49 31V25" fill="#102D50" />
-                  <path
-                    d="M27 38C31 36 36 37 40 40C44 37 49 36 53 38V53C49 51 44 52 40 54C36 52 31 51 27 53V38Z"
-                    fill="#EBF2FC"
-                    stroke="#102D50"
-                    strokeWidth="2"
-                  />
-                  <path
-                    d="M15 56H65L61 65H19L15 56Z"
-                    fill="#B83232"
-                    stroke="#102D50"
-                    strokeWidth="1.5"
-                  />
-                  <text
-                    x="40"
-                    y="63"
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontSize="8"
-                    fontWeight="800"
-                    fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-                  >
-                    HI-TECH
-                  </text>
-                </svg>
+                <CollegeLogo size="xl" />
 
                 <div>
-                  <div className="text-[22px] font-black leading-none tracking-tight sm:text-2xl">
-                    <span className="text-[#102D50] dark:text-white">HI-TECH </span>
-                    <span className="text-[#B83232]">COLLEGE</span>
+                  <div className="text-[19px] font-black leading-tight tracking-tight sm:text-[21px]">
+                    <span className="text-[#102D50] dark:text-white">HIGHTECH </span>
+                    <span className="text-[#B83232]">INTERNATIONAL</span>
+                    <span className="block text-xs font-extrabold tracking-[0.2em] text-[#102D50]/85 dark:text-slate-300 mt-0.5">
+                      COLLEGE
+                    </span>
                   </div>
                   <p className="mt-1 text-[11px] font-semibold italic text-[#102D50] dark:text-slate-300">
                     Excellence in Technology, Skills &amp; Innovation
@@ -540,9 +492,9 @@ export default function PortalLoginPage({
                 <p className="text-lg font-extrabold tracking-tight text-[#102D50] dark:text-slate-200 sm:text-xl">
                   Welcome to the
                 </p>
-                <h1 className="text-3xl font-black leading-[1.08] tracking-tight text-[#102D50] dark:text-white sm:text-[34px]">
-                  HI-TECH College
-                  <span className="block text-[#B83232]">Integrated Digital Portal</span>
+                <h1 className="text-2xl font-black leading-[1.1] tracking-tight text-[#102D50] dark:text-white sm:text-[30px]">
+                  HIGHTECH INTERNATIONAL COLLEGE
+                  <span className="block text-[#B83232] mt-0.5">Integrated Digital Portal</span>
                 </h1>
                 <p className="mt-2.5 text-sm font-semibold italic text-[#102D50]/85 dark:text-slate-300">
                   {audience === 'parent'
@@ -1232,7 +1184,7 @@ export default function PortalLoginPage({
       <footer className="relative z-10 border-t border-white/15 bg-[#071d3f]/95 text-xs text-blue-100">
         <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="tabular-nums text-blue-100/90">
-            © {currentYear} HI-TECH College of Technology &amp; Applied Sciences. All Rights Reserved.
+            © {currentYear} HIGHTECH INTERNATIONAL COLLEGE. All Rights Reserved.
           </div>
 
           <nav aria-label="Portal legal links" className="flex flex-wrap items-center gap-3">

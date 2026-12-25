@@ -25,6 +25,7 @@ import {
   Settings,
 } from "lucide-react";
 import { COLLEGE_INFO } from "../../data/college";
+import CollegeLogo from "../../components/CollegeLogo";
 import { websiteApi } from "../../modules/website/website-api";
 const hitechCampusImg = new URL(
   "../../assets/images/hitech_innovation_campus_1794981896251.jpg",
@@ -268,18 +269,19 @@ export default function WebsiteFooter({
                 e.preventDefault();
                 goTo({ page: "home" });
               }}
-              aria-label="HI-TECH College homepage"
+              aria-label="HIGHTECH INTERNATIONAL COLLEGE homepage"
               className="flex items-center gap-4 group"
             >
-              <div className="w-[82px] min-w-[82px] h-[96px] rounded-[44%_44%_48%_48%] border-[3px] border-white bg-gradient-to-br from-[#173c6b] to-[#061b3d] text-[#ffc928] flex flex-col items-center justify-center gap-1 shadow-[0_0_0_3px_rgba(255,201,40,0.22)]">
-                <GraduationCap size={42} strokeWidth={1.7} />
-                <span className="text-[10px] font-black tracking-wide text-white bg-[#e30620] px-2 py-0.5 rounded-sm">
-                  HI-TECH
-                </span>
-              </div>
+              <CollegeLogo
+                size="xl"
+                className="border-2 border-white shadow-md group-hover:scale-105 transition-transform"
+              />
               <div>
-                <div className="text-2xl sm:text-[28px] font-black tracking-tight leading-none whitespace-nowrap">
-                  HI-TECH <span className="text-[#e30620]">COLLEGE</span>
+                <div className="text-xl sm:text-[23px] font-black tracking-tight leading-tight">
+                  HIGHTECH <span className="text-[#e30620]">INTERNATIONAL</span>
+                </div>
+                <div className="text-xs font-extrabold tracking-[0.18em] text-white/90 uppercase mt-0.5">
+                  COLLEGE
                 </div>
                 <p className="mt-2 text-xs italic text-[#c5d0e1]">
                   {COLLEGE_INFO.motto}

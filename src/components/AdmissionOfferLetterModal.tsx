@@ -34,7 +34,7 @@ export default function AdmissionOfferLetterModal({
   const handleDownloadText = () => {
     const text = `
 ================================================================================
-                HI-TECH COLLEGE OF ACADEMIA & TECHNOLOGY
+                HIGHTECH INTERNATIONAL COLLEGE
              DIRECTORATE OF ADMISSIONS & STUDENT ENROLMENT
 ================================================================================
 Reference: ${offerRef}
@@ -51,7 +51,7 @@ SUBJECT: PROVISIONAL OFFER OF ADMISSION - 2026 ACADEMIC YEAR
 Dear ${application.applicantName},
 
 Following your application and academic review of your credentials (Mean Grade: ${application.meanGrade}),
-we are pleased to offer you admission to HI-TECH COLLEGE for the following programme:
+we are pleased to offer you admission to HIGHTECH INTERNATIONAL COLLEGE for the following programme:
 
 Programme Name : ${application.targetProgramme}
 Reporting Campus: ${application.targetCampus}
@@ -64,13 +64,13 @@ REPORTING INSTRUCTIONS:
    and two recent passport-size photographs.
 3. Pay the registration and tuition commitment fee to secure your biometric seat.
 
-We congratulate you on your academic achievements and welcome you to the HI-TECH family.
+We congratulate you on your academic achievements and welcome you to the HIGHTECH family.
 
 Yours sincerely,
 
 Dr. Margaret Nduta, PhD
 Registrar, Academic Affairs
-HI-TECH COLLEGE
+HIGHTECH INTERNATIONAL COLLEGE
 ================================================================================
     `.trim();
 
@@ -125,7 +125,7 @@ HI-TECH COLLEGE
               <GraduationCap size={28} />
             </div>
             <h1 className="text-xl font-black tracking-tight text-[#092c60] font-sans">
-              HI-TECH COLLEGE OF ACADEMIA &amp; TECHNOLOGY
+              HIGHTECH INTERNATIONAL COLLEGE
             </h1>
             <p className="text-[11px] font-sans text-slate-500 font-bold uppercase tracking-wider mt-0.5">
               Directorate of Admissions &amp; Enrolment · Nairobi, Kenya
@@ -164,7 +164,7 @@ HI-TECH COLLEGE
             </p>
 
             <p>
-              Following your successful online application through our Central Admissions System and subsequent review of your secondary school completion credentials (Certified Mean Grade: <strong className="font-sans text-blue-900">{application.meanGrade}</strong>), we are pleased to inform you that you have been offered provisional admission to HI-TECH College.
+              Following your successful online application through our Central Admissions System and subsequent review of your secondary school completion credentials (Certified Mean Grade: <strong className="font-sans text-blue-900">{application.meanGrade}</strong>), we are pleased to inform you that you have been offered provisional admission to HIGHTECH INTERNATIONAL COLLEGE.
             </p>
 
             {/* ADMISSION SPECIFICATIONS TABLE */}
@@ -221,7 +221,7 @@ HI-TECH COLLEGE
               <div className="w-20 h-20 border-2 border-emerald-600 rounded-full flex flex-col items-center justify-center p-1 text-emerald-800 transform rotate-[-4deg] bg-emerald-50">
                 <span className="text-[8px] font-black uppercase">ADMISSIONS</span>
                 <span className="text-[10px] font-black">APPROVED</span>
-                <span className="text-[7px]">HI-TECH 2026</span>
+                <span className="text-[7px]">HIGHTECH 2026</span>
               </div>
             </div>
           </div>

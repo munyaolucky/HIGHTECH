@@ -1,5 +1,6 @@
 import type { ElementType } from 'react';
 import { useMemo, useRef, useState } from 'react';
+import CollegeLogo from '../../components/CollegeLogo';
 import {
   AlertTriangle,
   Award,
@@ -425,12 +426,10 @@ export default function StaffSidebar({
         <div className="flex h-16 items-center justify-between border-b-2 border-[#B83232] px-4 shrink-0">
           {!collapsed ? (
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5EBDD] text-sm font-black text-[#102D50]">
-                H
-              </div>
+              <CollegeLogo size="xs" />
               <div className="min-w-0">
-                <div className="text-sm font-extrabold tracking-tight text-white truncate">
-                  HI-TECH COLLEGE
+                <div className="text-[11px] font-extrabold tracking-tight text-white leading-tight">
+                  HIGHTECH INTERNATIONAL COLLEGE
                 </div>
                 <div className="text-[11px] font-semibold text-[#F5EBDD] truncate">
                   Staff Portal
@@ -438,9 +437,7 @@ export default function StaffSidebar({
               </div>
             </div>
           ) : (
-            <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5EBDD] text-xs font-black text-[#102D50]">
-              H
-            </div>
+            <CollegeLogo size="xs" className="mx-auto" />
           )}
           <button
             type="button"
@@ -577,7 +574,7 @@ export default function StaffSidebar({
 
         {!collapsed && (
           <div className="border-t border-white/10 px-4 py-2.5 text-[11px] text-blue-200/80 flex items-center justify-between shrink-0">
-            <span>HI-TECH College ERP</span>
+            <span>HIGHTECH INTERNATIONAL COLLEGE</span>
             <span className="font-mono text-[10px] text-[#E8B44A]">{computedTree.items.length} links</span>
           </div>
         )}

@@ -7,9 +7,9 @@ export interface PageSeoMeta {
 }
 
 const DEFAULT_META = {
-  title: 'HI-TECH College – Accredited TVET, Computing & Business Education',
+  title: 'HIGHTECH INTERNATIONAL COLLEGE – Accredited TVET, Computing & Business Education',
   description:
-    'Explore TVETA-registered diplomas and certificates in Computing, AI, Engineering, and Business at HI-TECH College. Apply online and access the Smart Student Portal.',
+    'Explore TVETA-registered diplomas and certificates in Computing, AI, Engineering, and Business at HIGHTECH INTERNATIONAL COLLEGE. Apply online and access the Smart Student Portal.',
 };
 
 const PAGE_SEO_MAP: Record<string, { title: string; description: string; path: string }> = {
@@ -19,171 +19,171 @@ const PAGE_SEO_MAP: Record<string, { title: string; description: string; path: s
     path: '/',
   },
   about: {
-    title: 'About Us | HI-TECH College',
+    title: 'About Us | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Learn about HI-TECH College history, TVETA accreditation, mission, leadership, and modern campus facilities in Nairobi, Kenya.',
+      'Learn about HIGHTECH INTERNATIONAL COLLEGE history, TVETA accreditation, mission, leadership, and modern campus facilities in Nairobi, Kenya.',
     path: '/about',
   },
   academics: {
-    title: 'Academic Programmes & Courses | HI-TECH College',
+    title: 'Academic Programmes & Courses | HIGHTECH INTERNATIONAL COLLEGE',
     description:
       'Browse accredited diplomas, certificates, and short courses in Computing, Artificial Intelligence, Engineering, Business, and Applied Sciences.',
     path: '/academics',
   },
   'course-details': {
-    title: 'Course Details | HI-TECH College',
+    title: 'Course Details | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Review entry requirements, duration, study modes, and career pathways for accredited programmes at HI-TECH College.',
+      'Review entry requirements, duration, study modes, and career pathways for accredited programmes at HIGHTECH INTERNATIONAL COLLEGE.',
     path: '/academics',
   },
   admissions: {
-    title: 'Admissions & Entry Requirements | HI-TECH College',
+    title: 'Admissions & Entry Requirements | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Step-by-step admissions guidance, intake schedules, entry criteria, and digital onboarding for new HI-TECH College students.',
+      'Step-by-step admissions guidance, intake schedules, entry criteria, and digital onboarding for new HIGHTECH INTERNATIONAL COLLEGE students.',
     path: '/admissions',
   },
   apply: {
-    title: 'Apply Online | HI-TECH College',
+    title: 'Apply Online | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Submit your online application to HI-TECH College for upcoming academic intakes across Computing, Engineering, and Business programmes.',
+      'Submit your online application to HIGHTECH INTERNATIONAL COLLEGE for upcoming academic intakes across Computing, Engineering, and Business programmes.',
     path: '/apply',
   },
   refer: {
-    title: 'Refer & Grow – Student Ambassador Programme | HI-TECH College',
+    title: 'Refer & Grow – Student Ambassador Programme | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Invite a friend to HI-TECH College, share your personal referral link and QR code, explore accredited courses, and track verified enrolments.',
+      'Invite a friend to HIGHTECH INTERNATIONAL COLLEGE, share your personal referral link and QR code, explore accredited courses, and track verified enrolments.',
     path: '/refer',
   },
   enquire: {
-    title: 'Course Enquiry | HI-TECH College',
+    title: 'Course Enquiry | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Request course details, intake dates, and admissions guidance from the HI-TECH College recruitment desk.',
+      'Request course details, intake dates, and admissions guidance from the HIGHTECH INTERNATIONAL COLLEGE recruitment desk.',
     path: '/enquire',
   },
   departments: {
-    title: 'Academic Departments | HI-TECH College',
+    title: 'Academic Departments | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Explore academic departments, laboratories, Heads of Department, and accredited training faculties at HI-TECH College.',
+      'Explore academic departments, laboratories, Heads of Department, and accredited training faculties at HIGHTECH INTERNATIONAL COLLEGE.',
     path: '/departments',
   },
   'department-details': {
-    title: 'Department Profile | HI-TECH College',
+    title: 'Department Profile | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Discover faculty members, facilities, and accredited programmes within this HI-TECH College academic department.',
+      'Discover faculty members, facilities, and accredited programmes within this HIGHTECH INTERNATIONAL COLLEGE academic department.',
     path: '/departments',
   },
   'our-staff': {
-    title: 'Our Staff & Faculty Directory | HI-TECH College',
+    title: 'Our Staff & Faculty Directory | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Meet HI-TECH College executive leadership, academic faculty, trainers, and student support staff.',
+      'Meet HIGHTECH INTERNATIONAL COLLEGE executive leadership, academic faculty, trainers, and student support staff.',
     path: '/our-staff',
   },
   'staff-details': {
-    title: 'Staff Profile | HI-TECH College',
+    title: 'Staff Profile | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'View qualifications, academic department, and office information for a HI-TECH College staff member.',
+      'View qualifications, academic department, and office information for a HIGHTECH INTERNATIONAL COLLEGE staff member.',
     path: '/our-staff',
   },
   events: {
-    title: 'College Events & Activities | HI-TECH College',
+    title: 'College Events & Activities | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Discover upcoming academic summits, workshops, open days, webinars, and student events at HI-TECH College.',
+      'Discover upcoming academic summits, workshops, open days, webinars, and student events at HIGHTECH INTERNATIONAL COLLEGE.',
     path: '/events',
   },
   'events-calendar': {
-    title: 'Monthly Events Calendar | HI-TECH College',
+    title: 'Monthly Events Calendar | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Browse the official monthly calendar of HI-TECH College workshops, exams, cultural days, and campus events.',
+      'Browse the official monthly calendar of HIGHTECH INTERNATIONAL COLLEGE workshops, exams, cultural days, and campus events.',
     path: '/events/calendar',
   },
   'events-verify-ticket': {
-    title: 'Verify Event Ticket | HI-TECH College',
+    title: 'Verify Event Ticket | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Verify official HI-TECH College event registration passes and attendance certificates online.',
+      'Verify official HIGHTECH INTERNATIONAL COLLEGE event registration passes and attendance certificates online.',
     path: '/events/verify-ticket',
   },
   graduation: {
-    title: 'Graduation & Convocation | HI-TECH College',
+    title: 'Graduation & Convocation | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Official graduation ceremony announcements, schedules, and convocation updates from HI-TECH College.',
+      'Official graduation ceremony announcements, schedules, and convocation updates from HIGHTECH INTERNATIONAL COLLEGE.',
     path: '/graduation',
   },
   news: {
-    title: 'News & Bulletins | HI-TECH College',
+    title: 'News & Bulletins | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Read the latest announcements, academic bulletins, campus highlights, and student achievements from HI-TECH College.',
+      'Read the latest announcements, academic bulletins, campus highlights, and student achievements from HIGHTECH INTERNATIONAL COLLEGE.',
     path: '/news',
   },
   resources: {
-    title: 'Academic Resources & Circulars | HI-TECH College',
+    title: 'Academic Resources & Circulars | HIGHTECH INTERNATIONAL COLLEGE',
     description:
       'Access official college calendars, policy documents, academic circulars, and student resource downloads.',
     path: '/resources',
   },
   'campus-life': {
-    title: 'Campus & Student Life | HI-TECH College',
+    title: 'Campus & Student Life | HIGHTECH INTERNATIONAL COLLEGE',
     description:
       'Experience vibrant student clubs, welfare support, hostels, innovation labs, and modern digital campus life.',
     path: '/campus-life',
   },
   campus: {
-    title: 'Our Campus & Facilities | HI-TECH College',
+    title: 'Our Campus & Facilities | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Tour HI-TECH College computing labs, digital library, engineering workshops, and connected learning centres.',
+      'Tour HIGHTECH INTERNATIONAL COLLEGE computing labs, digital library, engineering workshops, and connected learning centres.',
     path: '/campus',
   },
   'student-life': {
-    title: 'Student Life & Support | HI-TECH College',
+    title: 'Student Life & Support | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Explore student clubs, mentorship, hostels, welfare desks, and campus activities at HI-TECH College.',
+      'Explore student clubs, mentorship, hostels, welfare desks, and campus activities at HIGHTECH INTERNATIONAL COLLEGE.',
     path: '/student-life',
   },
   fees: {
-    title: 'Fees Structure & Payments | HI-TECH College',
+    title: 'Fees Structure & Payments | HIGHTECH INTERNATIONAL COLLEGE',
     description:
       'View transparent tuition schedules, flexible instalment plans, and approved digital payment channels.',
     path: '/fees',
   },
   verify: {
-    title: 'Verify Certificate | HI-TECH College',
+    title: 'Verify Certificate | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Confirm the authenticity of official HI-TECH College certificates, diplomas, and academic credentials.',
+      'Confirm the authenticity of official HIGHTECH INTERNATIONAL COLLEGE certificates, diplomas, and academic credentials.',
     path: '/verify',
   },
   contact: {
-    title: 'Contact Us | HI-TECH College',
+    title: 'Contact Us | HIGHTECH INTERNATIONAL COLLEGE',
     description:
-      'Get in touch with HI-TECH College admissions, registrar, and campus support teams in Nairobi, Kenya.',
+      'Get in touch with HIGHTECH INTERNATIONAL COLLEGE admissions, registrar, and campus support teams in Nairobi, Kenya.',
     path: '/contact',
   },
   'privacy-policy': {
-    title: 'Privacy Policy | HI-TECH College',
-    description: 'How HI-TECH College collects, safeguards, and processes personal information.',
+    title: 'Privacy Policy | HIGHTECH INTERNATIONAL COLLEGE',
+    description: 'How HIGHTECH INTERNATIONAL COLLEGE collects, safeguards, and processes personal information.',
     path: '/privacy-policy',
   },
   'cookie-policy': {
-    title: 'Cookie Policy | HI-TECH College',
-    description: 'Learn how HI-TECH College uses essential and preference browser storage.',
+    title: 'Cookie Policy | HIGHTECH INTERNATIONAL COLLEGE',
+    description: 'Learn how HIGHTECH INTERNATIONAL COLLEGE uses essential and preference browser storage.',
     path: '/cookie-policy',
   },
   terms: {
-    title: 'Terms of Use | HI-TECH College',
-    description: 'Terms and conditions governing use of HI-TECH College digital platforms.',
+    title: 'Terms of Use | HIGHTECH INTERNATIONAL COLLEGE',
+    description: 'Terms and conditions governing use of HIGHTECH INTERNATIONAL COLLEGE digital platforms.',
     path: '/terms',
   },
   accessibility: {
-    title: 'Accessibility Statement | HI-TECH College',
+    title: 'Accessibility Statement | HIGHTECH INTERNATIONAL COLLEGE',
     description: 'Our commitment to accessible, inclusive digital education services for every visitor.',
     path: '/accessibility',
   },
   sitemap: {
-    title: 'Sitemap | HI-TECH College',
-    description: 'Navigate all public pages, academic departments, and portals at HI-TECH College.',
+    title: 'Sitemap | HIGHTECH INTERNATIONAL COLLEGE',
+    description: 'Navigate all public pages, academic departments, and portals at HIGHTECH INTERNATIONAL COLLEGE.',
     path: '/sitemap',
   },
   'not-found': {
-    title: 'Page Not Found | HI-TECH College',
-    description: 'The requested HI-TECH College page could not be found.',
+    title: 'Page Not Found | HIGHTECH INTERNATIONAL COLLEGE',
+    description: 'The requested HIGHTECH INTERNATIONAL COLLEGE page could not be found.',
     path: '/',
   },
 };
@@ -211,8 +211,8 @@ export function getPageSeoMeta(
 
   if (page === 'course-details' && contextTitle) {
     return {
-      title: `${contextTitle} | HI-TECH College`,
-      description: `Apply and review entry requirements, study modes, and career outcomes for ${contextTitle} at HI-TECH College.`,
+      title: `${contextTitle} | HIGHTECH INTERNATIONAL COLLEGE`,
+      description: `Apply and review entry requirements, study modes, and career outcomes for ${contextTitle} at HIGHTECH INTERNATIONAL COLLEGE.`,
       canonicalPath: '/academics',
     };
   }
@@ -226,7 +226,7 @@ export function getPageSeoMeta(
         ? '/our-staff/'
         : '/events/';
     return {
-      title: `${label} | HI-TECH College`,
+      title: `${label} | HIGHTECH INTERNATIONAL COLLEGE`,
       description: entry.description,
       canonicalPath: `${prefix}${encodeURIComponent(slug)}`,
     };

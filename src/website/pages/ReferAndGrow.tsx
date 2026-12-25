@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { canUseCookieCategory } from '../../lib/consent';
+import { parseJsonSafely } from '../../lib/safeJson';
 import { usePublicProgrammes } from '../lib/publicData';
 import type { CourseProgramme } from '../../types';
 
@@ -77,7 +78,10 @@ export default function ReferAndGrow({
   const code = useMemo(() => {
     if (typeof window === 'undefined') return '';
     const params = new URLSearchParams(window.location.search);
-    return (params.get('code') || params.get('ref') || '').trim().toUpperCase();
+    const fromQuery = (params.get('code') || params.get('ref') || '').trim().toUpperCase();
+    if (fromQuery) return fromQuery;
+    const match = window.location.pathname.match(/^\/refer\/([A-Za-z0-9]{6,24})\/?$/);
+    return match ? match[1].toUpperCase() : '';
   }, []);
 
   const [campaign, setCampaign] = useState<CampaignInfo>({
@@ -85,7 +89,7 @@ export default function ReferAndGrow({
     title: 'Refer & Grow',
     campusLabel: 'Kitengela Campus',
     welcomeMessage:
-      'Share the opportunity to learn, innovate and succeed at HI-TECH College, Kitengela Campus.',
+      'Share the opportunity to learn, innovate and succeed at HIGHTECH INTERNATIONAL COLLEGE, Kitengela Campus.',
     allowStaffAmbassadors: true,
   });
   const [valid, setValid] = useState<boolean | null>(code ? null : false);
@@ -98,7 +102,7 @@ export default function ReferAndGrow({
     let alive = true;
 
     fetch('/api/referrals/campaign')
-      .then((res) => res.json())
+      .then((res) => parseJsonSafely<{ success?: boolean; data?: Partial<CampaignInfo> }>(res))
       .then((json) => {
         if (alive && json?.success && json?.data) {
           setCampaign((prev) => ({ ...prev, ...json.data }));
@@ -108,15 +112,21 @@ export default function ReferAndGrow({
 
     if (code) {
       fetch(`/api/referrals/public/${encodeURIComponent(code)}`)
-        .then(async (res) => ({ ok: res.ok, json: await res.json().catch(() => null) }))
+        .then(async (res) => ({
+          ok: res.ok,
+          json: await parseJsonSafely<{
+            success?: boolean;
+            data?: { valid?: boolean; campus?: string; campaignTitle?: string; welcomeMessage?: string };
+          }>(res),
+        }))
         .then(({ ok, json }) => {
           if (!alive) return;
           if (json?.data?.campus || json?.data?.campaignTitle || json?.data?.welcomeMessage) {
             setCampaign((prev) => ({
               ...prev,
-              campusLabel: json.data.campus || prev.campusLabel,
-              title: json.data.campaignTitle || prev.title,
-              welcomeMessage: json.data.welcomeMessage || prev.welcomeMessage,
+              campusLabel: json.data?.campus || prev.campusLabel,
+              title: json.data?.campaignTitle || prev.title,
+              welcomeMessage: json.data?.welcomeMessage || prev.welcomeMessage,
             }));
           }
           setValid(Boolean(ok && json?.success && json?.data?.valid));
@@ -138,8 +148,8 @@ export default function ReferAndGrow({
 
     fetch('/api/referrals/me', { credentials: 'include' })
       .then(async (res) => {
-        const json = await res.json().catch(() => null);
-        if (!res.ok || !json?.success) {
+        const json = await parseJsonSafely<{ success?: boolean; error?: string; data?: ReferralMe }>(res);
+        if (!res.ok || !json?.success || !json.data) {
           throw new Error(
             json?.error ||
               'Sign in with your student or eligible staff portal account to get your personal referral link.'
@@ -206,7 +216,7 @@ export default function ReferAndGrow({
           <div className="space-y-4">
             <span className="inline-flex items-center gap-2 rounded-lg border border-amber-300/40 bg-amber-300/15 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-200">
               <Users size={14} />
-              HI-TECH College Student Ambassador Programme
+              HIGHTECH INTERNATIONAL COLLEGE Student Ambassador Programme
             </span>
             <h1 className="text-3xl font-black leading-tight sm:text-5xl">
               Invite a Friend. Build a Future Together.
@@ -281,7 +291,7 @@ export default function ReferAndGrow({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-2 font-semibold">
                   <CheckCircle2 size={17} />
-                  Your invitation link is active for HI-TECH College, {campaign.campusLabel}.
+                  Your invitation link is active for HIGHTECH INTERNATIONAL COLLEGE, {campaign.campusLabel}.
                 </span>
                 <button
                   type="button"
@@ -293,7 +303,7 @@ export default function ReferAndGrow({
                 </button>
               </div>
             ) : valid === false ? (
-              <span>This invitation code is invalid or inactive. You can still browse programmes and apply directly to HI-TECH College.</span>
+              <span>This invitation code is invalid or inactive. You can still browse programmes and apply directly to HIGHTECH INTERNATIONAL COLLEGE.</span>
             ) : (
               <span>Validating your invitation link…</span>
             )}
@@ -342,7 +352,7 @@ export default function ReferAndGrow({
                       <MessageCircle size={14} />
                       WhatsApp
                     </a>
-                    <a href={`https://t.me/share/url?url=${encodeURIComponent(dashboard.url)}&text=${encodeURIComponent(`Join HI-TECH College, ${campaign.campusLabel}!`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                    <a href={`https://t.me/share/url?url=${encodeURIComponent(dashboard.url)}&text=${encodeURIComponent(`Join HIGHTECH INTERNATIONAL COLLEGE, ${campaign.campusLabel}!`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
                       <Send size={13} />
                       Telegram
                     </a>
@@ -353,14 +363,14 @@ export default function ReferAndGrow({
                       <MessageSquare size={13} />
                       SMS
                     </a>
-                    <a href={`mailto:?subject=${encodeURIComponent('Join HI-TECH College')}&body=${encodeURIComponent(dashboard.message)}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                    <a href={`mailto:?subject=${encodeURIComponent('Join HIGHTECH INTERNATIONAL COLLEGE')}&body=${encodeURIComponent(dashboard.message)}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
                       <Mail size={13} />
                       Email
                     </a>
                     {canNativeShare && (
                       <button
                         type="button"
-                        onClick={() => void navigator.share({ title: 'Join HI-TECH College', text: `Explore courses and apply to HI-TECH College, ${campaign.campusLabel}.`, url: dashboard.url }).catch(() => {})}
+                        onClick={() => void navigator.share({ title: 'Join HIGHTECH INTERNATIONAL COLLEGE', text: `Explore courses and apply to HIGHTECH INTERNATIONAL COLLEGE, ${campaign.campusLabel}.`, url: dashboard.url }).catch(() => {})}
                         className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
                       >
                         More…
@@ -471,7 +481,7 @@ export default function ReferAndGrow({
                 Your referral link opens this public admissions page — never the private student portal. Visitors can browse accredited programmes and entry criteria freely before applying.
               </p>
               <div className="mt-5 rounded-xl border border-slate-200 bg-[#f4f7fb] p-4 dark:border-slate-700 dark:bg-slate-800/70">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#1769AA] dark:text-sky-400">HI-TECH College · {campaign.campusLabel}</div>
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#1769AA] dark:text-sky-400">HIGHTECH INTERNATIONAL COLLEGE · {campaign.campusLabel}</div>
                 <h3 className="mt-1.5 text-lg font-extrabold text-[#102D50] dark:text-white">Learn. Innovate. Succeed.</h3>
                 <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">Practical, career-focused diploma, certificate, and short courses with online admissions.</p>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -497,7 +507,7 @@ export default function ReferAndGrow({
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-2xl font-black text-[#102D50] dark:text-white">Explore Programmes Before Applying</h2>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Browse accredited courses available at HI-TECH College with no account required.</p>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Browse accredited courses available at HIGHTECH INTERNATIONAL COLLEGE with no account required.</p>
               </div>
               <button type="button" onClick={onExploreCourses} className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1769AA] hover:underline dark:text-sky-400 cursor-pointer">
                 View all programmes

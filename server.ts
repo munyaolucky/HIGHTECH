@@ -118,6 +118,7 @@ import aiRoutes from './server/modules/ai/ai.routes.ts';
 import receptionRoutes from './server/modules/reception/reception.routes.ts';
 import integrationRoutes from './server/modules/integrations/integration.routes.ts';
 import studentReferralsRoutes from './server/modules/referrals/student-referrals.routes.ts';
+import referralsPortalRoutes from './server/modules/referrals/referrals.portal-routes.ts';
 import recruitmentRoutes from './server/modules/recruitment/recruitment.routes.ts';
 
 async function startServer() {
@@ -284,6 +285,7 @@ async function startServer() {
   app.use('/api/backup', backupRoutes);
   app.use('/api/integrations', integrationRoutes);
   app.use('/api/referrals', studentReferralsRoutes);
+  app.use('/api', referralsPortalRoutes);
   app.use('/api/recruitment', recruitmentRoutes);
   app.use('/api/security', securityRoutes);
   app.use('/api/workflows', workflowRoutes);

@@ -1481,7 +1481,7 @@ export default function StudentDashboard({
                     <StudentTaskSummary />
 
                     {/* REFER & GROW STUDENT AMBASSADOR WIDGET */}
-                    <StudentReferralWidget />
+                    <StudentReferralWidget onOpenRefer={() => navigate('apply-refer')} />
 
                     {/* TODAY'S TIMETABLE & RECENT EXAM RESULTS */}
                     <div className="portal-card-stagger grid grid-cols-1 md:grid-cols-2 gap-5">

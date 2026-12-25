@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { PortalNavGroup, filterNavByPermissions } from '../config/portal-ui-navigation';
+import CollegeLogo from './CollegeLogo';
 
 export interface PortalShellProps {
   brandTitle?: string;
@@ -22,7 +23,7 @@ export interface PortalShellProps {
 }
 
 export function PortalShell({
-  brandTitle = 'HI-TECH COLLEGE',
+  brandTitle = 'HIGHTECH INTERNATIONAL COLLEGE',
   brandSubtitle = 'Academic Portal',
   navGroups,
   activePath,
@@ -72,9 +73,7 @@ export function PortalShell({
         aria-label="Primary navigation"
       >
         <div className="portal-sidebar__brand">
-          <span className="portal-sidebar__brand-mark" aria-hidden="true">
-            HT
-          </span>
+          <CollegeLogo size="xs" />
           {!sidebarCollapsed && (
             <div className="min-w-0 flex-1">
               <div className="portal-sidebar__brand-title truncate">{brandTitle}</div>

@@ -28,7 +28,7 @@ export default function ForgotPasswordPage({
       }
       setSubmittedMessage(json.data.message);
     } catch {
-      setError('Unable to reach HI-TECH College recovery service.');
+      setError('Unable to reach HIGHTECH INTERNATIONAL COLLEGE recovery service.');
     } finally {
       setSubmitting(false);
     }
@@ -43,7 +43,7 @@ export default function ForgotPasswordPage({
           </div>
           <h1 className="text-xl font-bold text-[#102D50] dark:text-white">Reset your password</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Enter your HI-TECH College email or registration number to request a short-lived password recovery link.
+            Enter your HIGHTECH INTERNATIONAL COLLEGE email or registration number to request a short-lived password recovery link.
           </p>
         </div>
 

@@ -27,7 +27,7 @@ interface PublicSearchModalProps {
 
 const QUICK_PAGES = [
   { label: 'Apply Online', subtitle: 'Start your college application', page: 'apply' },
-  { label: 'Admissions & Entry Criteria', subtitle: 'How to join HI-TECH College', page: 'admissions' },
+  { label: 'Admissions & Entry Criteria', subtitle: 'How to join HIGHTECH INTERNATIONAL COLLEGE', page: 'admissions' },
   { label: 'Fees Structure', subtitle: 'Tuition & digital payment options', page: 'fees' },
   { label: 'Verify Certificate', subtitle: 'Check academic credential authenticity', page: 'verify' },
   { label: 'Events Calendar', subtitle: 'Upcoming college activities & workshops', page: 'events-calendar' },
@@ -140,7 +140,7 @@ export default function PublicSearchModal({
       className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/65 p-4 pt-[10vh] backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Search HI-TECH College"
+      aria-label="Search HIGHTECH INTERNATIONAL COLLEGE"
       onClick={onClose}
     >
       <div

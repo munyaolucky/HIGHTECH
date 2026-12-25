@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import CommandPaletteModal, { type CommandPaletteItem } from './CommandPaletteModal';
+import CollegeLogo from './CollegeLogo';
 import ScrollView from './ScrollView';
 import StaffEventFeedPane from './StaffEventFeedPane';
 import StaffIdentityDrawer from './StaffIdentityDrawer';
@@ -286,9 +287,7 @@ export default function UserPortalShell({
             onClick={openOverview}
             className="flex items-center gap-3 text-left min-w-0"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#eef4fd] dark:bg-slate-800 text-[#092c60] dark:text-blue-300 flex items-center justify-center shrink-0">
-              <GraduationCap size={22} />
-            </div>
+            <CollegeLogo size="sm" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-sm sm:text-base font-extrabold text-[#092c60] dark:text-white tracking-tight truncate">
                 <span className="truncate">{config.portalTitle}</span>
@@ -1007,7 +1006,7 @@ export default function UserPortalShell({
               </button>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Return from {displayName}&apos;s workspace ({displayRegistrationNumber}) back to the HI-TECH College Public Website? All changes remain saved.
+              Return from {displayName}&apos;s workspace ({displayRegistrationNumber}) back to the HIGHTECH INTERNATIONAL COLLEGE Public Website? All changes remain saved.
             </p>
             <div className="flex justify-end gap-2">
               <button

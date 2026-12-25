@@ -47,7 +47,15 @@ export type StudentPortalSection =
   | 'settings'
   | 'role-capabilities'
   | 'college-information'
-  | 'mobile-companion';
+  | 'mobile-companion'
+  | 'apply-admission'
+  | 'apply-applications'
+  | 'apply-status'
+  | 'apply-requirements'
+  | 'apply-catalogue'
+  | 'apply-refer'
+  | 'apply-my-referrals'
+  | 'apply-ambassador';
 
 export const STUDENT_SECTION_PATHS: Record<StudentPortalSection, string> = {
   dashboard: '/portal/student',
@@ -99,6 +107,14 @@ export const STUDENT_SECTION_PATHS: Record<StudentPortalSection, string> = {
   'role-capabilities': '/portal/student/access',
   'college-information': '/portal/student/college-information',
   'mobile-companion': '/portal/student/mobile-companion',
+  'apply-admission': '/portal/student/apply',
+  'apply-applications': '/portal/student/apply/applications',
+  'apply-status': '/portal/student/apply/status',
+  'apply-requirements': '/portal/student/apply/requirements',
+  'apply-catalogue': '/portal/student/apply/courses',
+  'apply-refer': '/portal/student/apply/refer',
+  'apply-my-referrals': '/portal/student/apply/referrals',
+  'apply-ambassador': '/portal/student/apply/ambassador',
 };
 
 export function resolveStudentSectionFromPath(pathname: string): StudentPortalSection {
@@ -130,6 +146,14 @@ export function resolveStudentSectionFromPath(pathname: string): StudentPortalSe
   if (clean === '/portal/student/fees/plans') return 'fees-plans';
   if (clean === '/portal/student/fees/clearance') return 'fees-clearance';
   if (clean === '/portal/student/fees/refunds') return 'fees-refunds';
+  if (clean === '/portal/student/apply') return 'apply-admission';
+  if (clean === '/portal/student/apply/applications') return 'apply-applications';
+  if (clean === '/portal/student/apply/status') return 'apply-status';
+  if (clean === '/portal/student/apply/requirements') return 'apply-requirements';
+  if (clean === '/portal/student/apply/courses') return 'apply-catalogue';
+  if (clean === '/portal/student/apply/refer') return 'apply-refer';
+  if (clean === '/portal/student/apply/referrals') return 'apply-my-referrals';
+  if (clean === '/portal/student/apply/ambassador') return 'apply-ambassador';
 
   const matched = (Object.entries(STUDENT_SECTION_PATHS) as [StudentPortalSection, string][]).find(
     ([, path]) => path === clean

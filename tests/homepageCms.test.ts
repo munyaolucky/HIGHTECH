@@ -296,10 +296,10 @@ test('newsletter CSV export neutralizes spreadsheet formula injection and escape
 test('getPageSeoMeta returns tailored titles and canonical paths per page', () => {
   const home = getPageSeoMeta('home');
   assert.equal(home.canonicalPath, '/');
-  assert.ok(home.title.includes('HI-TECH College'));
+  assert.ok(home.title.includes('HIGHTECH INTERNATIONAL COLLEGE'));
 
   const course = getPageSeoMeta('course-details', 'Diploma in Artificial Intelligence');
-  assert.equal(course.title, 'Diploma in Artificial Intelligence | HI-TECH College');
+  assert.equal(course.title, 'Diploma in Artificial Intelligence | HIGHTECH INTERNATIONAL COLLEGE');
   assert.ok(course.description.includes('Diploma in Artificial Intelligence'));
 
   const dept = getPageSeoMeta('department-details', undefined, 'school-of-computing');

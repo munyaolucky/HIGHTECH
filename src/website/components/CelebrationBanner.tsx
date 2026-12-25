@@ -36,7 +36,7 @@ export default function CelebrationBanner({
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
             <Sparkles size={14} />
-            HI-TECH College Celebration
+            HIGHTECH INTERNATIONAL COLLEGE Celebration
           </div>
 
           <h2 className="text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">

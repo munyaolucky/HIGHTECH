@@ -82,7 +82,7 @@ export function CompleteProfilePage({
               </div>
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5EBDD]">
-                  HI-TECH College Onboarding
+                  HIGHTECH INTERNATIONAL COLLEGE Onboarding
                 </p>
                 <h1 id="complete-profile-heading" className="text-lg font-extrabold tracking-tight">
                   Complete Your Profile
@@ -93,7 +93,7 @@ export function CompleteProfilePage({
 
           <div className="p-6 space-y-5">
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Confirm your contact details so HI-TECH College can issue verified academic notices, MFA recovery alerts, and portal services.
+              Confirm your contact details so HIGHTECH INTERNATIONAL COLLEGE can issue verified academic notices, MFA recovery alerts, and portal services.
             </p>
 
             {error && (

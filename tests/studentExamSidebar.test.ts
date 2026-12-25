@@ -182,7 +182,7 @@ test('StudentSidebar renders collapsible Exams & Assessments submenu with all 11
   );
 
   assertNoAntiPatterns(html, 'StudentSidebar');
-  assert.match(html, /HI-TECH COLLEGE/);
+  assert.match(html, /HIGHTECH INTERNATIONAL COLLEGE/);
   assert.match(html, /Student Portal/);
   assert.match(html, /Exams &amp; Assessments/);
   for (const item of STUDENT_EXAM_SUBMENU_ITEMS) {

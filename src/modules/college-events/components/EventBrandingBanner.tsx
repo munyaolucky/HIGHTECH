@@ -7,7 +7,7 @@ export function EventBrandingBanner() {
   return (
     <div className="event-branding-banner" role="status">
       <span className="event-branding-banner__title">{eventTitle}</span>
-      <span className="event-branding-banner__name">{theme.name} · HI-TECH College</span>
+      <span className="event-branding-banner__name">{theme.name} · HIGHTECH INTERNATIONAL COLLEGE</span>
       <button type="button" className="event-branding-banner__toggle" onClick={() => setEffectsEnabled(!effectsEnabled)} aria-pressed={effectsEnabled}>
         {effectsEnabled ? "Turn effects off" : "Turn effects on"}
       </button>

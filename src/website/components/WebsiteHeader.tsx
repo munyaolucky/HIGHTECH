@@ -22,6 +22,7 @@ import { getUserDashboardPath } from "../../auth/auth-utils";
 import { BrandingContext } from "../../modules/college-events/branding/BrandingProvider";
 import { SANTA_HAT_SRC } from "../../modules/college-events/branding/branding.constants";
 import { PWAInstallButton } from "../../components/PWAInstallButton";
+import CollegeLogo from "../../components/CollegeLogo";
 import EventLogoDecoration from './EventLogoDecoration';
 import type { Celebration } from '../lib/celebrations';
 
@@ -434,16 +435,20 @@ export default function WebsiteHeader({
           className="flex items-center gap-3 shrink-0 group select-none"
         >
           <span className="festive-logo relative">
-            <span className="w-10 h-11 rounded-lg bg-gradient-to-br from-[#254878] to-[#10294f] flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
-              <GraduationCap className="w-6 h-6" strokeWidth={2} />
-            </span>
+            <CollegeLogo
+              size="md"
+              className="group-hover:scale-105 transition-transform"
+            />
             {showSantaHat && (
               <img src={SANTA_HAT_SRC} alt="" aria-hidden="true" className="festive-logo__hat" />
             )}
           </span>
             <div className="min-w-[162px]">
-              <div className="text-[17px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
-                HI-TECH <span className="text-[#e31c32]">COLLEGE</span>
+              <div className="text-[14px] sm:text-[15px] leading-tight font-black tracking-tight text-[#193968] dark:text-white whitespace-nowrap">
+                HIGHTECH <span className="text-[#e31c32]">INTERNATIONAL</span>
+              </div>
+              <div className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#193968]/80 dark:text-slate-300 uppercase leading-tight">
+                COLLEGE
               </div>
               {celebration && (
                 <EventLogoDecoration

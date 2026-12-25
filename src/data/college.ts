@@ -54,8 +54,8 @@ export interface CollegeInfo {
 }
 
 export const COLLEGE_INFO: CollegeInfo = {
-  name: "HI-TECH College of Technology & Applied Sciences",
-  shortName: "HI-TECH College",
+  name: "HIGHTECH INTERNATIONAL COLLEGE",
+  shortName: "HIGHTECH INTERNATIONAL COLLEGE",
   tagline: "Empowering Next-Generation Digital Innovators & Leaders",
   motto: "Excellence in Technology, Skill & Innovation",
   established: 2012,
@@ -68,7 +68,7 @@ export const COLLEGE_INFO: CollegeInfo = {
   ],
   registrationNumber: "TVETA/PUBLIC/0291/2026",
   headquarters: {
-    address: "HI-TECH Academic Towers, Haile Selassie Avenue",
+    address: "HIGHTECH Academic Towers, Haile Selassie Avenue",
     city: "Nairobi",
     country: "Kenya",
     postalCode: "P.O. Box 48291 - 00100 GPO"

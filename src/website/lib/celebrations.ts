@@ -90,7 +90,7 @@ export function getKenyanCelebrations(year: number): Celebration[] {
       1,
       1,
       'Happy New Year!',
-      'HI-TECH College wishes our students, staff, parents and partners a successful and fulfilling year.',
+      'HIGHTECH INTERNATIONAL COLLEGE wishes our students, staff, parents and partners a successful and fulfilling year.',
       '🎆',
       'SEASONAL',
       20,
@@ -114,7 +114,7 @@ export function getKenyanCelebrations(year: number): Celebration[] {
       easter.getMonth() + 1,
       easter.getDate(),
       'Happy Easter!',
-      'Wishing our entire HI-TECH College community a joyful Easter celebration.',
+      'Wishing our entire HIGHTECH INTERNATIONAL COLLEGE community a joyful Easter celebration.',
       '🌷',
       'RELIGIOUS',
       20,
@@ -150,7 +150,7 @@ export function getKenyanCelebrations(year: number): Celebration[] {
       6,
       1,
       'Happy Madaraka Day!',
-      'HI-TECH College celebrates Kenya and the achievements, responsibility and opportunities of self-governance.',
+      'HIGHTECH INTERNATIONAL COLLEGE celebrates Kenya and the achievements, responsibility and opportunities of self-governance.',
       '🇰🇪',
       'NATIONAL',
       20,
@@ -234,7 +234,7 @@ export function getTimeGreeting(date: Date): TimeGreeting {
   }
 
   return {
-    title: 'Welcome to HI-TECH College!',
+    title: 'Welcome to HIGHTECH INTERNATIONAL COLLEGE!',
     message: 'Your next opportunity to learn, innovate and succeed starts here.',
     emoji: '🌙',
   };

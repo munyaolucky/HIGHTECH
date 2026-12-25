@@ -101,7 +101,7 @@ export default function MpesaStkPromptModal({
             <div className="bg-slate-800/80 rounded-xl p-3 text-xs text-slate-200 space-y-1.5 border border-slate-700">
               <p className="text-[11px] text-slate-300">
                 Do you want to pay <strong className="text-emerald-400 font-bold">KES {amount.toLocaleString()}.00</strong> to{' '}
-                <strong className="text-white">HI-TECH COLLEGE</strong> (Paybill {paybillNumber}) for Account{' '}
+                <strong className="text-white">HIGHTECH INTERNATIONAL COLLEGE</strong> (Paybill {paybillNumber}) for Account{' '}
                 <strong className="text-amber-400 font-mono">{accountReference}</strong>?
               </p>
             </div>
@@ -164,7 +164,7 @@ export default function MpesaStkPromptModal({
             <h4 className="text-sm font-bold text-emerald-300">Payment Confirmed!</h4>
             <div className="bg-slate-950 p-3 rounded-xl text-[11px] text-slate-300 font-mono text-left space-y-1">
               <span className="text-emerald-400 font-bold block">{generatedCode} Confirmed.</span>
-              <span>Ksh {amount.toLocaleString()}.00 sent to HI-TECH COLLEGE.</span>
+              <span>Ksh {amount.toLocaleString()}.00 sent to HIGHTECH INTERNATIONAL COLLEGE.</span>
               <span className="text-slate-400 block text-[10px]">Acc: {accountReference}</span>
             </div>
           </div>

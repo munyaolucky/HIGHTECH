@@ -166,7 +166,7 @@ export function VerifyEmailPage({
               </div>
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5EBDD]">
-                  HI-TECH COLLEGE · Required for account activation
+                  HIGHTECH INTERNATIONAL COLLEGE · Required for account activation
                 </p>
                 <h1 id="verify-email-heading" className="text-lg font-extrabold tracking-tight">
                   Verify your email address

@@ -173,7 +173,7 @@ test('AppErrorBoundary, PortalShell, and RedesignedStaffDashboard render clean m
     })
   );
   assertCleanMarkup('PortalShell+RedesignedStaffDashboard', shellHtml);
-  assert.ok(shellHtml.includes('HI-TECH COLLEGE'));
+  assert.ok(shellHtml.includes('HIGHTECH INTERNATIONAL COLLEGE'));
   assert.ok(shellHtml.includes('Academic Registrar'));
   assert.ok(shellHtml.includes('2,450'));
 });

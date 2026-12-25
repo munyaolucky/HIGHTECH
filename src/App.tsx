@@ -369,7 +369,7 @@ function parseLocationToRoute(): RouteState {
     }
   }
 
-  if (pathname === "/join" || pathname === "/refer") {
+  if (pathname === "/join" || pathname === "/refer" || /^\/refer\/[A-Za-z0-9]{6,24}$/.test(pathname)) {
     return {
       mode: "website",
       role: "website",
@@ -1058,7 +1058,8 @@ export default function App() {
                       const preserveQuery =
                         (page === "refer" &&
                           (window.location.pathname === "/join" ||
-                            window.location.pathname === "/refer")) ||
+                            window.location.pathname === "/refer" ||
+                            /^\/refer\/[A-Za-z0-9]{6,24}$/.test(window.location.pathname))) ||
                         (page === "enquire" && window.location.pathname === "/enquire") ||
                         (page === "apply" && window.location.pathname === "/apply");
                       if (!preserveQuery) {
