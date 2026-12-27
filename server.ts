@@ -114,6 +114,7 @@ import assessmentRoutes from './server/modules/assessment/assessment.routes.ts';
 import aiLearningRoutes from './server/modules/ai-learning/ai-learning.routes.ts';
 import lecturerStudioRoutes from './server/modules/lecturer-studio/lecturer-studio.routes.ts';
 import aiMarkingRoutes from './server/modules/exams/aiMarking.routes.ts';
+import examinationOperationsRoutes from './server/modules/examinations/examination.operations.routes.ts';
 import aiRoutes from './server/modules/ai/ai.routes.ts';
 import receptionRoutes from './server/modules/reception/reception.routes.ts';
 import integrationRoutes from './server/modules/integrations/integration.routes.ts';
@@ -262,8 +263,10 @@ async function startServer() {
   app.use('/api/awarding-bodies', awardingBodiesRoutes);
   app.use('/api/qualifications', qualificationsRoutes);
   app.use('/api/student-qualifications', studentQualificationsRoutes);
+  const configuredLearningRouter = createConfiguredLearningRouter();
+  app.use('/api/lms', configuredLearningRouter);
   app.use('/api/learning', learningRoutes);
-  app.use('/api/learning', createConfiguredLearningRouter());
+  app.use('/api/learning', configuredLearningRouter);
   app.use('/api/certification', certificationFrameworkRoutes);
   app.use('/api/skills', skillsRoutes);
   app.use('/api/exam-engine', examEngineExtensionsRoutes);
@@ -302,6 +305,7 @@ async function startServer() {
   app.use('/api/ai-learning', aiLearningRoutes);
   app.use('/api/lecturer-studio', lecturerStudioRoutes);
   app.use('/api/exams/ai-marking', aiMarkingRoutes);
+  app.use('/api/examinations', examinationOperationsRoutes);
   app.use('/api/ai', aiRoutes);
   app.use('/api/reception', receptionRoutes);
   app.use('/api/college-events', createCollegeEventsRouter());
@@ -313,6 +317,23 @@ async function startServer() {
 
   // Structured API error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const pgCode =
+      (err as { code?: unknown; cause?: { code?: unknown } } | null)?.code ??
+      (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+    if (pgCode === '42P01') {
+      const detail =
+        (err as { cause?: { message?: unknown }; message?: unknown } | null)?.cause?.message ??
+        (err as { message?: unknown } | null)?.message ??
+        'Missing database relation';
+      console.warn('Database schema not synced (42P01):', String(detail));
+      if (res.headersSent) return;
+      res.status(503).json({
+        success: false,
+        code: 'SCHEMA_NOT_SYNCED',
+        error: 'This feature is temporarily unavailable because its database tables have not been provisioned yet.',
+      });
+      return;
+    }
     console.error('Unhandled API error:', err);
     if (res.headersSent) return;
     res.status(500).json({ success: false, error: publicErrorMessage(err) });

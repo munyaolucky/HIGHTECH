@@ -1,4 +1,6 @@
 import { useAuth } from '../../auth/useAuth';
+import SessionExpired from '../../components/portal/SessionExpired';
+import SessionLoading from '../../components/portal/SessionLoading';
 import { STAFF_ACCOUNTS, type StaffRole } from '../../config/staff-navigation';
 import type { PortalRole } from '../../types';
 import StaffLayout from './StaffLayout';
@@ -8,6 +10,7 @@ export default function StaffPortal({
   onSwitchPortal,
   onOpenActivationPage,
   onOpenPublicPreview,
+  onSignIn,
   onLogout,
 }: {
   initialRole?: StaffRole;
@@ -15,25 +18,30 @@ export default function StaffPortal({
   onSwitchPortal?: (portal: PortalRole) => void;
   onOpenActivationPage?: (token?: string) => void;
   onOpenPublicPreview?: (publicPath: string) => void;
+  onSignIn?: () => void;
   onLogout: () => void;
 }) {
   const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
-      <div className="min-h-screen grid place-items-center bg-[#F4F7FB] dark:bg-[#0b1424] text-slate-700 dark:text-slate-200 p-6">
-        <p className="text-sm font-semibold">Verifying your staff account...</p>
-      </div>
+      <SessionLoading message="Verifying your HIGHTECH INTERNATIONAL COLLEGE staff session..." />
     );
   }
 
   if (!isAuthenticated || !user) {
     return (
-      <div className="min-h-screen grid place-items-center bg-[#F4F7FB] dark:bg-[#0b1424] text-slate-700 dark:text-slate-200 p-6">
-        <p className="text-sm font-semibold">
-          Your staff session has expired. Please sign in again.
-        </p>
-      </div>
+      <SessionExpired
+        message="Your staff session has expired. Please sign in again to continue."
+        onSignIn={() => {
+          if (onSignIn) {
+            onSignIn();
+          } else {
+            onLogout();
+          }
+        }}
+        onNavigateHome={onLogout}
+      />
     );
   }
 

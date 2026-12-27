@@ -15,6 +15,7 @@ import { AuthContext } from '../../../../auth/AuthProvider';
 import { PortalCard, PortalEmptyState, PortalPageHeader } from '../../../../components/ui/PortalUI';
 import { downloadStudentDocument } from '../../../../lib/download';
 import { ExamWorkspaceProps, examWorkspaceFetch } from './examWorkspaceUtils';
+import ExamVenueDirections from '../../../../components/campus/ExamVenueDirections';
 
 type TimetableViewMode = 'list' | 'calendar';
 
@@ -526,6 +527,11 @@ export function ExamTimetablePage({ onNavigate, onNotify }: ExamWorkspaceProps) 
           </li>
         </ul>
       </PortalCard>
+
+      <ExamVenueDirections
+        venueName="Examination Centre & Practical Labs"
+        sessionTimeLabel="Arrive 30 minutes before scheduled start time"
+      />
     </div>
   );
 }

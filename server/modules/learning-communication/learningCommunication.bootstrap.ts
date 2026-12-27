@@ -1,20 +1,30 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { db, isPostgresConfigured } from '../../../src/db/index.ts';
 import { getDb, type LearningCommunicationStoreState } from '../../data/store.ts';
 
 let schemaReadyPromise: Promise<void> | null = null;
 
+export class LearningSchemaNotSyncedError extends Error {
+  statusCode = 503;
+  code = 'SCHEMA_NOT_SYNCED';
+
+  constructor(message = 'Learning & Communication database tables have not been provisioned yet.') {
+    super(message);
+    this.name = 'LearningSchemaNotSyncedError';
+  }
+}
+
 export async function ensureLearningCommunicationTables(): Promise<void> {
   if (!isPostgresConfigured()) return;
   if (schemaReadyPromise) return schemaReadyPromise;
 
   schemaReadyPromise = (async () => {
-    const migrationPath = path.resolve(process.cwd(), 'migrations/20261214_learning_communication.sql');
-    if (fs.existsSync(migrationPath)) {
-      const sqlText = fs.readFileSync(migrationPath, 'utf8');
-      await db.execute(sql.raw(sqlText));
+    const result = await db.execute(
+      sql`SELECT to_regclass('public.learning_courses') AS tbl`
+    );
+    const row = (result as { rows?: Array<{ tbl?: string | null }> })?.rows?.[0];
+    if (!row?.tbl) {
+      throw new LearningSchemaNotSyncedError();
     }
   })().catch((err) => {
     schemaReadyPromise = null;

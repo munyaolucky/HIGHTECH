@@ -419,7 +419,9 @@ export default function StaffSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/15 bg-[#102D50] text-white transition-[width,transform] duration-200 ease-out motion-reduce:transition-none lg:static lg:translate-x-0 ${widthClass} ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/15 bg-[#102D50] text-white transition-[width,transform] duration-200 ease-out motion-reduce:transition-none lg:static lg:h-screen lg:shrink-0 lg:translate-x-0 ${
+          collapsed ? 'lg:overflow-visible' : 'lg:overflow-hidden'
+        } ${widthClass} ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -489,7 +491,7 @@ export default function StaffSidebar({
           ref={navContainerRef}
           onKeyDown={handleKeyNavigation}
           aria-label="Staff navigation"
-          className={`scrollview-dark flex-1 space-y-3 overflow-y-auto p-3 ${
+          className={`scrollview-dark flex-1 min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3 ${
             collapsed ? 'lg:overflow-visible' : ''
           }`}
         >

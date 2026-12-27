@@ -44,7 +44,6 @@ import { ScrollProgressBar, ScrollToTopButton } from "./components/ScrollView";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 import { AuthProvider } from "./auth/AuthProvider";
 import { BrandingProvider } from "./modules/college-events/branding/BrandingProvider";
-import { EventThemeController } from "./modules/college-events/components/EventThemeController";
 import "./modules/college-events/styles/branding.css";
 import "./modules/college-events/styles/christmas.css";
 import "./modules/college-events/styles/new-year.css";
@@ -883,7 +882,6 @@ export default function App() {
         <ToastProvider>
           <AuthProvider>
           <BrandingProvider>
-          <EventThemeController />
           <PortalShellProvider
             currentRole={route.role}
             onRoleChange={(role) => {
@@ -1090,6 +1088,7 @@ export default function App() {
                   initialPath={route.staffInitialPath}
                   onSwitchPortal={(role) => navigateToPortal(role)}
                   onOpenActivationPage={(token) => navigateToActivation(token)}
+                  onSignIn={() => navigateToPortal("portal-login")}
                   onOpenPublicPreview={(publicPath) => {
                     if (publicPath === "/events/calendar") {
                       pushUrl(publicPath, {

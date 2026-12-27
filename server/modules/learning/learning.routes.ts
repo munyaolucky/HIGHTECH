@@ -60,6 +60,7 @@ const permission = {
   physicalCreate: "learning.physical_class.create",
   attendanceRecord: "learning.attendance.record",
   assignmentCreate: "learning.assignment.create",
+  assignmentSubmit: "learning.assignment.submit",
 } as const;
 
 function asyncHandler(
@@ -245,6 +246,7 @@ export function createLearningRouter(dependencies: LearningRouteDependencies) {
 
   router.post(
     "/sessions/:sessionId/check-in",
+    requirePermission(permission.courseView),
     asyncHandler(async (req, res) => success(res, await service.checkInStudent(actorFrom(req), req.params.sessionId)))
   );
 
@@ -309,6 +311,7 @@ export function createLearningRouter(dependencies: LearningRouteDependencies) {
 
   router.post(
     "/assignments/:assignmentId/submissions",
+    requirePermission(permission.assignmentSubmit),
     asyncHandler(async (req, res) => {
       const body = objectBody(req.body);
       return success(res, await service.submitAssignment(actorFrom(req), req.params.assignmentId, {
@@ -350,6 +353,7 @@ export function createLearningRouter(dependencies: LearningRouteDependencies) {
 
   router.post(
     "/lessons/:lessonId/complete",
+    requirePermission(permission.lessonView),
     asyncHandler(async (req, res) => success(res, await service.completeLesson(actorFrom(req), req.params.lessonId)))
   );
 

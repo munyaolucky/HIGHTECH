@@ -1,0 +1,5165 @@
+
+Loading older messages…
+Continued from your past chat
+next
+Part 7 — Examination backend and database integration
+This part connects the HIGHTECH INTERNATIONAL COLLEGE examination module to PostgreSQL and Express. It introduces the missing examination-office records and the backend controls needed for question management, room allocation, marking, moderation and results publication.
+
+The existing project uses Drizzle ORM, PostgreSQL, Express and TypeScript. The code below preserves that architecture; it does not introduce Prisma.
+
+7A. Database additions
+The earlier examination foundation already defined examination sessions, questions, papers, online examinations, attempts, answers and audit logs. This migration adds the operational records needed by the examinations office.
+
+File: migrations/20261224_examination_operations.sql
+
+BEGIN;
+
+-- -----------------------------------------------------
+-- 1. Examination rooms
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_rooms (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    campus_id UUID,
+    building VARCHAR(150) NOT NULL,
+    room_name VARCHAR(100) NOT NULL,
+    room_code VARCHAR(50) NOT NULL UNIQUE,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    accessible BOOLEAN NOT NULL DEFAULT FALSE,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_exam_rooms_active
+ON examination_rooms(active);
+
+-- -----------------------------------------------------
+-- 2. Examination room allocations
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_room_allocations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    examination_id UUID NOT NULL
+        REFERENCES examinations(id) ON DELETE RESTRICT,
+    room_id UUID NOT NULL
+        REFERENCES examination_rooms(id) ON DELETE RESTRICT,
+    allocated_capacity INTEGER NOT NULL CHECK (allocated_capacity > 0),
+    created_by UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (examination_id, room_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_exam_room_allocations_exam
+ON examination_room_allocations(examination_id);
+
+-- -----------------------------------------------------
+-- 3. Invigilator allocations
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_invigilators (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    examination_id UUID NOT NULL
+        REFERENCES examinations(id) ON DELETE RESTRICT,
+    room_id UUID NOT NULL
+        REFERENCES examination_rooms(id) ON DELETE RESTRICT,
+    staff_id UUID NOT NULL,
+    role VARCHAR(20) NOT NULL
+        CHECK (role IN ('CHIEF', 'ASSISTANT')),
+    allocation_status VARCHAR(20) NOT NULL DEFAULT 'ALLOCATED'
+        CHECK (
+            allocation_status IN (
+                'ALLOCATED',
+                'CONFIRMED',
+                'DECLINED',
+                'CANCELLED'
+            )
+        ),
+    allocated_by UUID NOT NULL,
+    allocated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (examination_id, room_id, staff_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_exam_invigilators_staff
+ON examination_invigilators(staff_id);
+
+CREATE INDEX IF NOT EXISTS idx_exam_invigilators_exam
+ON examination_invigilators(examination_id);
+
+-- -----------------------------------------------------
+-- 4. Marking records
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_marking_records (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    examination_id UUID NOT NULL
+        REFERENCES examinations(id) ON DELETE RESTRICT,
+    attempt_id UUID NOT NULL
+        REFERENCES exam_attempts(id) ON DELETE RESTRICT,
+    student_id UUID NOT NULL,
+    total_marks NUMERIC(8,2) NOT NULL CHECK (total_marks > 0),
+    awarded_marks NUMERIC(8,2),
+    marking_status VARCHAR(30) NOT NULL DEFAULT 'NOT_STARTED'
+        CHECK (
+            marking_status IN (
+                'NOT_STARTED',
+                'IN_PROGRESS',
+                'SUBMITTED',
+                'MODERATED',
+                'APPROVED',
+                'RETURNED'
+            )
+        ),
+    marked_by UUID,
+    marked_at TIMESTAMPTZ,
+    feedback TEXT,
+    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (attempt_id),
+
+    CHECK (
+        awarded_marks IS NULL
+        OR (
+            awarded_marks >= 0
+            AND awarded_marks <= total_marks
+        )
+    )
+);
+
+CREATE INDEX IF NOT EXISTS idx_exam_marking_status
+ON examination_marking_records(marking_status);
+
+CREATE INDEX IF NOT EXISTS idx_exam_marking_exam
+ON examination_marking_records(examination_id);
+
+-- -----------------------------------------------------
+-- 5. Question-level marking
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_question_marks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    marking_record_id UUID NOT NULL
+        REFERENCES examination_marking_records(id) ON DELETE RESTRICT,
+    answer_id UUID NOT NULL
+        REFERENCES exam_answers(id) ON DELETE RESTRICT,
+    awarded_marks NUMERIC(8,2) NOT NULL DEFAULT 0
+        CHECK (awarded_marks >= 0),
+    maximum_marks NUMERIC(8,2) NOT NULL
+        CHECK (maximum_marks > 0),
+    marker_comment TEXT,
+    marked_by UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (marking_record_id, answer_id),
+    CHECK (awarded_marks <= maximum_marks)
+);
+
+-- -----------------------------------------------------
+-- 6. Results approval batches
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_result_batches (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    examination_id UUID NOT NULL
+        REFERENCES examinations(id) ON DELETE RESTRICT,
+    batch_number INTEGER NOT NULL CHECK (batch_number > 0),
+    batch_status VARCHAR(30) NOT NULL DEFAULT 'DRAFT'
+        CHECK (
+            batch_status IN (
+                'DRAFT',
+                'PENDING_MODERATION',
+                'MODERATED',
+                'APPROVED',
+                'PUBLISHED',
+                'RECALLED'
+            )
+        ),
+    candidate_count INTEGER NOT NULL DEFAULT 0
+        CHECK (candidate_count >= 0),
+    created_by UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (examination_id, batch_number)
+);
+
+-- -----------------------------------------------------
+-- 7. Moderation and approval history
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_result_approvals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    batch_id UUID NOT NULL
+        REFERENCES examination_result_batches(id) ON DELETE RESTRICT,
+    action VARCHAR(30) NOT NULL
+        CHECK (
+            action IN (
+                'SUBMITTED',
+                'MODERATED',
+                'APPROVED',
+                'RETURNED',
+                'REJECTED'
+            )
+        ),
+    actor_id UUID NOT NULL,
+    remarks TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_exam_result_approvals_batch
+ON examination_result_approvals(batch_id);
+
+-- -----------------------------------------------------
+-- 8. Result publication history
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_result_publications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    batch_id UUID NOT NULL
+        REFERENCES examination_result_batches(id) ON DELETE RESTRICT,
+    published_by UUID NOT NULL,
+    publication_reference VARCHAR(100) NOT NULL UNIQUE,
+    published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    recalled_at TIMESTAMPTZ,
+    recall_reason TEXT
+);
+
+-- -----------------------------------------------------
+-- 9. Paper version history
+-- -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS examination_paper_versions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    paper_id UUID NOT NULL
+        REFERENCES examination_papers(id) ON DELETE RESTRICT,
+    version_number INTEGER NOT NULL CHECK (version_number > 0),
+    snapshot JSONB NOT NULL,
+    content_hash VARCHAR(128) NOT NULL,
+    created_by UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (paper_id, version_number)
+);
+
+COMMIT;
+
+Migration integration note: This SQL assumes the earlier core migration created the exact tables examinations, exam_attempts, exam_answers and examination_papers, with UUID primary keys. Check the actual Drizzle schema and generated SQL before applying it. Also add foreign keys for student_id, staff_id, created_by and allocated_by once their actual table names and key types are confirmed.
+
+7B. Examination permissions
+A user must not gain access to examination functions merely because a frontend page is hidden. The Express API must check the user's authenticated identity and permissions.
+
+File: server/modules/examinations/examination.permissions.ts
+
+export type ExaminationRole =
+  | "LECTURER"
+  | "EXAMINATIONS_OFFICER"
+  | "HEAD_OF_DEPARTMENT"
+  | "REGISTRAR"
+  | "PRINCIPAL"
+  | "ADMIN"
+  | "STUDENT";
+
+export type ExaminationPermission =
+  | "examination.view"
+  | "examination.create"
+  | "examination.update"
+  | "examination.schedule"
+  | "examination.cancel"
+  | "examination.question.view"
+  | "examination.question.create"
+  | "examination.question.update"
+  | "examination.paper.create"
+  | "examination.paper.approve"
+  | "examination.room.manage"
+  | "examination.invigilator.manage"
+  | "examination.marking.view"
+  | "examination.marking.submit"
+  | "examination.marking.moderate"
+  | "examination.results.approve"
+  | "examination.results.publish"
+  | "examination.results.view"
+  | "examination.audit.view";
+
+const permissions: Record<
+  ExaminationRole,
+  ExaminationPermission[]
+> = {
+  LECTURER: [
+    "examination.view",
+    "examination.question.view",
+    "examination.question.create",
+    "examination.question.update",
+    "examination.paper.create",
+    "examination.marking.view",
+    "examination.marking.submit",
+  ],
+
+  EXAMINATIONS_OFFICER: [
+    "examination.view",
+    "examination.create",
+    "examination.update",
+    "examination.schedule",
+    "examination.cancel",
+    "examination.question.view",
+    "examination.paper.create",
+    "examination.paper.approve",
+    "examination.room.manage",
+    "examination.invigilator.manage",
+    "examination.marking.view",
+    "examination.results.view",
+    "examination.audit.view",
+  ],
+
+  HEAD_OF_DEPARTMENT: [
+    "examination.view",
+    "examination.question.view",
+    "examination.paper.create",
+    "examination.paper.approve",
+    "examination.marking.view",
+    "examination.marking.moderate",
+    "examination.results.view",
+  ],
+
+  REGISTRAR: [
+    "examination.view",
+    "examination.schedule",
+    "examination.marking.view",
+    "examination.results.view",
+    "examination.results.approve",
+    "examination.audit.view",
+  ],
+
+  PRINCIPAL: [
+    "examination.view",
+    "examination.results.view",
+    "examination.results.approve",
+    "examination.results.publish",
+    "examination.audit.view",
+  ],
+
+  ADMIN: [
+    "examination.view",
+    "examination.create",
+    "examination.update",
+    "examination.schedule",
+    "examination.cancel",
+    "examination.question.view",
+    "examination.question.create",
+    "examination.question.update",
+    "examination.paper.create",
+    "examination.paper.approve",
+    "examination.room.manage",
+    "examination.invigilator.manage",
+    "examination.marking.view",
+    "examination.marking.submit",
+    "examination.marking.moderate",
+    "examination.results.approve",
+    "examination.results.publish",
+    "examination.results.view",
+    "examination.audit.view",
+  ],
+
+  STUDENT: [
+    "examination.results.view",
+  ],
+};
+
+export function hasExaminationPermission(
+  role: ExaminationRole,
+  permission: ExaminationPermission,
+): boolean {
+  return permissions[role]?.includes(permission) ?? false;
+}
+
+export function getExaminationPermissions(
+  role: ExaminationRole,
+): ExaminationPermission[] {
+  return [...(permissions[role] ?? [])];
+}
+
+The permissions above are an initial role matrix. The college should also apply its existing granular permissions and department/unit assignments. In particular, a lecturer should only see papers and marking records assigned to them.
+
+7C. Express permission middleware
+File: server/modules/examinations/examination.auth.ts
+
+import type {
+  Request,
+  Response,
+  NextFunction,
+} from "express";
+
+import {
+  hasExaminationPermission,
+  type ExaminationPermission,
+  type ExaminationRole,
+} from "./examination.permissions";
+
+export interface ExaminationAuthenticatedUser {
+  id: string;
+  role: ExaminationRole;
+  permissions?: string[];
+  departmentId?: string;
+}
+
+export interface ExaminationRequest extends Request {
+  user?: ExaminationAuthenticatedUser;
+}
+
+export function requireExaminationPermission(
+  permission: ExaminationPermission,
+) {
+  return (
+    req: ExaminationRequest,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    const user = req.user;
+
+    if (!user?.id) {
+      return res.status(401).json({
+        message: "Authentication required.",
+      });
+    }
+
+    const explicitlyGranted =
+      user.permissions?.includes(permission) ?? false;
+
+    const roleGranted = hasExaminationPermission(
+      user.role,
+      permission,
+    );
+
+    if (!explicitlyGranted && !roleGranted) {
+      return res.status(403).json({
+        message: "You are not authorised to perform this action.",
+        permission,
+      });
+    }
+
+    next();
+  };
+}
+
+Integration requirement: This assumes the existing authentication middleware populates req.user with id and role. If the actual project uses req.auth, a different role naming convention or permission claims, adapt this middleware to that established contract rather than adding a second authentication system.
+
+7D. Request validation
+File: server/modules/examinations/examination.validation.ts
+
+export interface CreateExaminationInput {
+  title: string;
+  unitId: string;
+  academicYearId: string;
+  semesterId: string;
+  mode: "ONLINE" | "PHYSICAL" | "PRACTICAL" | "ORAL" | "HYBRID";
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  totalMarks: number;
+  passMarks: number;
+  venue?: string;
+}
+
+export interface MarkEntryInput {
+  awardedMarks: number;
+  feedback?: string;
+}
+
+export interface QuestionInput {
+  type:
+    | "SINGLE_CHOICE"
+    | "MULTIPLE_CHOICE"
+    | "TRUE_FALSE"
+    | "SHORT_ANSWER"
+    | "ESSAY";
+  question: string;
+  marks: number;
+  difficulty: "EASY" | "MEDIUM" | "HARD";
+  options?: {
+    label: string;
+    text: string;
+    isCorrect: boolean;
+  }[];
+}
+
+export function isUuid(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+  );
+}
+
+export function validateCreateExamination(
+  input: unknown,
+): { valid: true; value: CreateExaminationInput } |
+   { valid: false; message: string } {
+  if (!input || typeof input !== "object") {
+    return { valid: false, message: "Invalid examination data." };
+  }
+
+  const data = input as Record<string, unknown>;
+
+  const modes = [
+    "ONLINE",
+    "PHYSICAL",
+    "PRACTICAL",
+    "ORAL",
+    "HYBRID",
+  ];
+
+  if (
+    typeof data.title !== "string" ||
+    data.title.trim().length < 3 ||
+    data.title.trim().length > 200
+  ) {
+    return { valid: false, message: "Enter a valid examination title." };
+  }
+
+  if (
+    !isUuid(data.unitId) ||
+    !isUuid(data.academicYearId) ||
+    !isUuid(data.semesterId)
+  ) {
+    return { valid: false, message: "Invalid academic reference." };
+  }
+
+  if (
+    typeof data.mode !== "string" ||
+    !modes.includes(data.mode)
+  ) {
+    return { valid: false, message: "Invalid examination mode." };
+  }
+
+  const start = new Date(String(data.startAt));
+  const end = new Date(String(data.endAt));
+
+  if (
+    !Number.isFinite(start.getTime()) ||
+    !Number.isFinite(end.getTime()) ||
+    end.getTime() <= start.getTime()
+  ) {
+    return { valid: false, message: "Invalid examination schedule." };
+  }
+
+  if (
+    !Number.isInteger(data.durationMinutes) ||
+    Number(data.durationMinutes) < 1 ||
+    Number(data.durationMinutes) > 1440
+  ) {
+    return { valid: false, message: "Invalid examination duration." };
+  }
+
+  if (
+    typeof data.totalMarks !== "number" ||
+    !Number.isFinite(data.totalMarks) ||
+    data.totalMarks <= 0 ||
+    data.totalMarks > 100000
+  ) {
+    return { valid: false, message: "Invalid total marks." };
+  }
+
+  if (
+    typeof data.passMarks !== "number" ||
+    !Number.isFinite(data.passMarks) ||
+    data.passMarks < 0 ||
+    data.passMarks > data.totalMarks
+  ) {
+    return { valid: false, message: "Invalid pass marks." };
+  }
+
+  return {
+    valid: true,
+    value: {
+      title: data.title.trim(),
+      unitId: String(data.unitId),
+      academicYearId: String(data.academicYearId),
+      semesterId: String(data.semesterId),
+      mode: data.mode as CreateExaminationInput["mode"],
+      startAt: start.toISOString(),
+      endAt: end.toISOString(),
+      durationMinutes: Number(data.durationMinutes),
+      totalMarks: Number(data.totalMarks),
+      passMarks: Number(data.passMarks),
+      venue:
+        typeof data.venue === "string"
+          ? data.venue.trim().slice(0, 250)
+          : undefined,
+    },
+  };
+}
+
+export function validateMarkEntry(
+  input: unknown,
+  maximumMarks: number,
+): { valid: true; value: MarkEntryInput } |
+   { valid: false; message: string } {
+  if (!input || typeof input !== "object") {
+    return { valid: false, message: "Invalid marking data." };
+  }
+
+  const data = input as Record<string, unknown>;
+  const marks = data.awardedMarks;
+
+  if (
+    typeof marks !== "number" ||
+    !Number.isFinite(marks) ||
+    marks < 0 ||
+    marks > maximumMarks
+  ) {
+    return { valid: false, message: "Awarded marks are outside the permitted range." };
+  }
+
+  if (
+    data.feedback !== undefined &&
+    typeof data.feedback !== "string"
+  ) {
+    return { valid: false, message: "Invalid feedback." };
+  }
+
+  return {
+    valid: true,
+    value: {
+      awardedMarks: marks,
+      feedback:
+        typeof data.feedback === "string"
+          ? data.feedback.trim().slice(0, 5000)
+          : undefined,
+    },
+  };
+}
+
+export function validateQuestion(
+  input: unknown,
+): { valid: true; value: QuestionInput } |
+   { valid: false; message: string } {
+  if (!input || typeof input !== "object") {
+    return { valid: false, message: "Invalid question data." };
+  }
+
+  const data = input as Record<string, unknown>;
+
+  const allowedTypes = [
+    "SINGLE_CHOICE",
+    "MULTIPLE_CHOICE",
+    "TRUE_FALSE",
+    "SHORT_ANSWER",
+    "ESSAY",
+  ];
+
+  if (
+    typeof data.type !== "string" ||
+    !allowedTypes.includes(data.type)
+  ) {
+    return { valid: false, message: "Unsupported question type." };
+  }
+
+  if (
+    typeof data.question !== "string" ||
+    data.question.trim().length < 2 ||
+    data.question.length > 20000
+  ) {
+    return { valid: false, message: "Enter a valid question." };
+  }
+
+  if (
+    typeof data.marks !== "number" ||
+    !Number.isFinite(data.marks) ||
+    data.marks <= 0 ||
+    data.marks > 10000
+  ) {
+    return { valid: false, message: "Invalid question marks." };
+  }
+
+  const difficulty = data.difficulty;
+
+  if (!["EASY", "MEDIUM", "HARD"].includes(String(difficulty))) {
+    return { valid: false, message: "Invalid question difficulty." };
+  }
+
+  const choiceTypes = [
+    "SINGLE_CHOICE",
+    "MULTIPLE_CHOICE",
+    "TRUE_FALSE",
+  ];
+
+  const options = Array.isArray(data.options)
+    ? data.options
+    : [];
+
+  if (choiceTypes.includes(String(data.type))) {
+    const expectedCount =
+      data.type === "TRUE_FALSE" ? 2 : undefined;
+
+    if (
+      options.length < 2 ||
+      options.length > 10 ||
+      (expectedCount !== undefined && options.length !== expectedCount)
+    ) {
+      return { valid: false, message: "Invalid number of answer options." };
+    }
+
+    const correctCount = options.filter(
+      (option: any) => option?.isCorrect === true,
+    ).length;
+
+    if (
+      data.type === "SINGLE_CHOICE" &&
+      correctCount !== 1
+    ) {
+      return { valid: false, message: "Single-choice questions require exactly one correct answer." };
+    }
+
+    if (
+      data.type === "MULTIPLE_CHOICE" &&
+      correctCount < 1
+    ) {
+      return { valid: false, message: "Select at least one correct answer." };
+    }
+
+    for (const option of options) {
+      if (
+        !option ||
+        typeof option.text !== "string" ||
+        !option.text.trim() ||
+        typeof option.isCorrect !== "boolean"
+      ) {
+        return { valid: false, message: "An answer option is invalid." };
+      }
+    }
+  }
+
+  return {
+    valid: true,
+    value: {
+      type: data.type as QuestionInput["type"],
+      question: data.question.trim(),
+      marks: data.marks,
+      difficulty: difficulty as QuestionInput["difficulty"],
+      options: options.map((option: any, index: number) => ({
+        label: String(option.label ?? String.fromCharCode(65 + index)),
+        text: String(option.text).trim(),
+        isCorrect: Boolean(option.isCorrect),
+      })),
+    },
+  };
+}
+
+For production, validate that the referenced unit, semester and academic year exist and belong together. Also enforce the college's academic permissions, question-bank ownership and paper status inside the database transaction. Validation at the HTTP boundary is not a substitute for those checks.
+
+7E. Staff examination controller foundation
+File: server/modules/examinations/examination.staff.controller.ts
+
+This controller uses a service interface so it can be connected to the existing Drizzle repositories without coupling HTTP request handling to database queries.
+
+import type {
+  Request,
+  Response,
+  NextFunction,
+} from "express";
+
+import {
+  validateCreateExamination,
+  validateMarkEntry,
+  validateQuestion,
+  isUuid,
+} from "./examination.validation";
+
+export interface ExaminationStaffService {
+  getDashboard(userId: string): Promise<unknown>;
+
+  listExaminations(userId: string): Promise<unknown[]>;
+
+  createExamination(
+    userId: string,
+    input: unknown,
+  ): Promise<unknown>;
+
+  listQuestionBanks(userId: string): Promise<unknown[]>;
+
+  listQuestions(
+    userId: string,
+    bankId: string,
+  ): Promise<unknown[]>;
+
+  createQuestion(
+    userId: string,
+    bankId: string,
+    input: unknown,
+  ): Promise<unknown>;
+
+  listMarkingRecords(userId: string): Promise<unknown[]>;
+
+  saveMark(
+    userId: string,
+    recordId: string,
+    input: {
+      awardedMarks: number;
+      feedback?: string;
+    },
+  ): Promise<unknown>;
+
+  submitMarks(
+    userId: string,
+    recordId: string,
+  ): Promise<unknown>;
+}
+
+export function createExaminationStaffController(
+  service: ExaminationStaffService,
+) {
+  return {
+    dashboard: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        const data = await service.getDashboard(userId);
+        return res.json(data);
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    listExaminations: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        return res.json(
+          await service.listExaminations(userId),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    createExamination: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        const validation = validateCreateExamination(req.body);
+
+        if (!validation.valid) {
+          return res.status(400).json({
+            message: validation.message,
+          });
+        }
+
+        const result = await service.createExamination(
+          userId,
+          validation.value,
+        );
+
+        return res.status(201).json(result);
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    listQuestionBanks: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        return res.json(
+          await service.listQuestionBanks(userId),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    listQuestions: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+        const bankId = req.params.bankId;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        if (!isUuid(bankId)) {
+          return res.status(400).json({
+            message: "Invalid question bank ID.",
+          });
+        }
+
+        return res.json(
+          await service.listQuestions(userId, bankId),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    createQuestion: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+        const bankId = req.params.bankId;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        if (!isUuid(bankId)) {
+          return res.status(400).json({
+            message: "Invalid question bank ID.",
+          });
+        }
+
+        const validation = validateQuestion(req.body);
+
+        if (!validation.valid) {
+          return res.status(400).json({
+            message: validation.message,
+          });
+        }
+
+        const result = await service.createQuestion(
+          userId,
+          bankId,
+          validation.value,
+        );
+
+        return res.status(201).json(result);
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    listMarkingRecords: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        return res.json(
+          await service.listMarkingRecords(userId),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    saveMark: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+        const recordId = req.params.recordId;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        if (!isUuid(recordId)) {
+          return res.status(400).json({
+            message: "Invalid marking record ID.",
+          });
+        }
+
+        // The service retrieves the authoritative maximum marks.
+        // The controller must not trust a maximum supplied by the client.
+        const maximumMarks = await (service as any)
+          .getMaximumMarks(userId, recordId);
+
+        if (typeof maximumMarks !== "number") {
+          return res.status(404).json({
+            message: "Marking record not found.",
+          });
+        }
+
+        const validation = validateMarkEntry(
+          req.body,
+          maximumMarks,
+        );
+
+        if (!validation.valid) {
+          return res.status(400).json({
+            message: validation.message,
+          });
+        }
+
+        return res.json(
+          await service.saveMark(
+            userId,
+            recordId,
+            validation.value,
+          ),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    submitMarks: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const userId = (req as any).user?.id;
+        const recordId = req.params.recordId;
+
+        if (!userId) {
+          return res.status(401).json({
+            message: "Authentication required.",
+          });
+        }
+
+        if (!isUuid(recordId)) {
+          return res.status(400).json({
+            message: "Invalid marking record ID.",
+          });
+        }
+
+        return res.json(
+          await service.submitMarks(userId, recordId),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+  };
+}
+
+The getMaximumMarks method used by the controller must be added to ExaminationStaffService and implemented by the repository. It must retrieve the authoritative maximum from the examination record, not from the request body.
+
+7F. Staff examination routes
+First, add the missing method to ExaminationStaffService:
+
+getMaximumMarks(
+  userId: string,
+  recordId: string,
+): Promise<number | null>;
+
+Replace the temporary (service as any).getMaximumMarks(...) call in the controller with:
+
+const maximumMarks = await service.getMaximumMarks(
+  userId,
+  recordId,
+);
+
+File: server/modules/examinations/examination.staff.routes.ts
+
+import { Router } from "express";
+
+import {
+  createExaminationStaffController,
+  type ExaminationStaffService,
+} from "./examination.staff.controller";
+
+import {
+  requireExaminationPermission,
+} from "./examination.auth";
+
+import type {
+  ExaminationPermission,
+} from "./examination.permissions";
+
+type Middleware = (
+  req: any,
+  res: any,
+  next: any,
+) => unknown;
+
+interface RouteDependencies {
+  authenticate: Middleware;
+  service: ExaminationStaffService;
+}
+
+export function createExaminationStaffRouter(
+  dependencies: RouteDependencies,
+) {
+  const router = Router();
+
+  const controller = createExaminationStaffController(
+    dependencies.service,
+  );
+
+  const protectedRoute = (
+    permission: ExaminationPermission,
+  ) => [
+    dependencies.authenticate,
+    requireExaminationPermission(permission),
+  ];
+
+  router.get(
+    "/dashboard",
+    ...protectedRoute("examination.view"),
+    controller.dashboard,
+  );
+
+  router.get(
+    "/",
+    ...protectedRoute("examination.view"),
+    controller.listExaminations,
+  );
+
+  router.post(
+    "/",
+    ...protectedRoute("examination.create"),
+    controller.createExamination,
+  );
+
+  router.get(
+    "/question-banks",
+    ...protectedRoute("examination.question.view"),
+    controller.listQuestionBanks,
+  );
+
+  router.get(
+    "/question-banks/:bankId/questions",
+    ...protectedRoute("examination.question.view"),
+    controller.listQuestions,
+  );
+
+  router.post(
+    "/question-banks/:bankId/questions",
+    ...protectedRoute("examination.question.create"),
+    controller.createQuestion,
+  );
+
+  router.get(
+    "/marking",
+    ...protectedRoute("examination.marking.view"),
+    controller.listMarkingRecords,
+  );
+
+  router.put(
+    "/marking/:recordId",
+    ...protectedRoute("examination.marking.submit"),
+    controller.saveMark,
+  );
+
+  router.post(
+    "/marking/:recordId/submit",
+    ...protectedRoute("examination.marking.submit"),
+    controller.submitMarks,
+  );
+
+  return router;
+}
+
+Register it in the existing Express application using the existing database and authentication dependencies:
+
+import {
+  createExaminationStaffRouter,
+} from "./server/modules/examinations/examination.staff.routes";
+
+// Adapt `db`, `authenticate` and `examinationStaffService`
+// to the existing application dependency names.
+
+app.use(
+  "/api/examinations/staff",
+  createExaminationStaffRouter({
+    authenticate,
+    service: examinationStaffService,
+  }),
+);
+
+Do not register a second authentication system. Reuse the middleware already used by the student, finance and staff APIs.
+
+7G. Repository contract
+The repository is responsible for database access. The service layer must enforce ownership and business rules before returning records.
+
+File: server/modules/examinations/examination.staff.repository.ts
+
+export interface ExaminationStaffRepository {
+  getDashboard(userId: string): Promise<{
+    scheduled: number;
+    drafts: number;
+    pendingMarking: number;
+    pendingApproval: number;
+    published: number;
+  }>;
+
+  listExaminations(userId: string): Promise<unknown[]>;
+
+  createExamination(
+    userId: string,
+    input: {
+      title: string;
+      unitId: string;
+      academicYearId: string;
+      semesterId: string;
+      mode: string;
+      startAt: Date;
+      endAt: Date;
+      durationMinutes: number;
+      totalMarks: number;
+      passMarks: number;
+      venue?: string;
+    },
+  ): Promise<unknown>;
+
+  listQuestionBanks(userId: string): Promise<unknown[]>;
+
+  listQuestions(
+    userId: string,
+    bankId: string,
+  ): Promise<unknown[]>;
+
+  createQuestion(
+    userId: string,
+    bankId: string,
+    question: unknown,
+  ): Promise<unknown>;
+
+  getMaximumMarks(
+    userId: string,
+    recordId: string,
+  ): Promise<number | null>;
+
+  listMarkingRecords(userId: string): Promise<unknown[]>;
+
+  saveMark(
+    userId: string,
+    recordId: string,
+    input: {
+      awardedMarks: number;
+      feedback?: string;
+    },
+  ): Promise<unknown>;
+
+  submitMarks(
+    userId: string,
+    recordId: string,
+  ): Promise<unknown>;
+}
+
+7H. Business service
+File: server/modules/examinations/examination.staff.service.ts
+
+import type {
+  ExaminationStaffRepository,
+} from "./examination.staff.repository";
+
+export function createExaminationStaffService(
+  repository: ExaminationStaffRepository,
+) {
+  return {
+    getDashboard(userId: string) {
+      return repository.getDashboard(userId);
+    },
+
+    listExaminations(userId: string) {
+      return repository.listExaminations(userId);
+    },
+
+    async createExamination(
+      userId: string,
+      input: any,
+    ) {
+      const startAt = new Date(input.startAt);
+      const endAt = new Date(input.endAt);
+
+      if (endAt.getTime() <= startAt.getTime()) {
+        throw new Error("Examination end time must follow start time.");
+      }
+
+      return repository.createExamination(userId, {
+        ...input,
+        startAt,
+        endAt,
+      });
+    },
+
+    listQuestionBanks(userId: string) {
+      return repository.listQuestionBanks(userId);
+    },
+
+    listQuestions(userId: string, bankId: string) {
+      return repository.listQuestions(userId, bankId);
+    },
+
+    createQuestion(
+      userId: string,
+      bankId: string,
+      question: unknown,
+    ) {
+      return repository.createQuestion(
+        userId,
+        bankId,
+        question,
+      );
+    },
+
+    getMaximumMarks(
+      userId: string,
+      recordId: string,
+    ) {
+      return repository.getMaximumMarks(
+        userId,
+        recordId,
+      );
+    },
+
+    listMarkingRecords(userId: string) {
+      return repository.listMarkingRecords(userId);
+    },
+
+    saveMark(
+      userId: string,
+      recordId: string,
+      input: {
+        awardedMarks: number;
+        feedback?: string;
+      },
+    ) {
+      return repository.saveMark(
+        userId,
+        recordId,
+        input,
+      );
+    },
+
+    submitMarks(
+      userId: string,
+      recordId: string,
+    ) {
+      return repository.submitMarks(
+        userId,
+        recordId,
+      );
+    },
+  };
+}
+
+This service is deliberately thin. The repository must perform the actual database checks and transactional updates. In particular, it must not accept a marking record merely because its UUID is valid.
+
+7I. Result moderation service contract
+The next backend layer handles moderation and publication. A result batch cannot be published merely because an administrator clicks a button.
+
+File: server/modules/examinations/examination.results.service.ts
+
+export type ResultBatchStatus =
+  | "DRAFT"
+  | "PENDING_MODERATION"
+  | "MODERATED"
+  | "APPROVED"
+  | "PUBLISHED"
+  | "RECALLED";
+
+export interface ResultBatch {
+  id: string;
+  examinationId: string;
+  status: ResultBatchStatus;
+  candidateCount: number;
+}
+
+export interface ResultWorkflowRepository {
+  getBatch(batchId: string): Promise<ResultBatch | null>;
+
+  getOutstandingMarkingCount(
+    examinationId: string,
+  ): Promise<number>;
+
+  submitForModeration(
+    batchId: string,
+    actorId: string,
+  ): Promise<void>;
+
+  moderate(
+    batchId: string,
+    actorId: string,
+    remarks: string,
+  ): Promise<void>;
+
+  approve(
+    batchId: string,
+    actorId: string,
+    remarks: string,
+  ): Promise<void>;
+
+  publish(
+    batchId: string,
+    actorId: string,
+  ): Promise<string>;
+}
+
+export function createExaminationResultsService(
+  repository: ResultWorkflowRepository,
+) {
+  return {
+    async submitForModeration(
+      batchId: string,
+      actorId: string,
+    ) {
+      const batch = await repository.getBatch(batchId);
+
+      if (!batch || batch.status !== "DRAFT") {
+        throw new Error("This result batch cannot be submitted.");
+      }
+
+      const outstanding =
+        await repository.getOutstandingMarkingCount(
+          batch.examinationId,
+        );
+
+      if (outstanding > 0) {
+        throw new Error(
+          `${outstanding} marking records are still outstanding.`,
+        );
+      }
+
+      await repository.submitForModeration(
+        batchId,
+        actorId,
+      );
+    },
+
+    async moderate(
+      batchId: string,
+      actorId: string,
+      remarks: string,
+    ) {
+      const batch = await repository.getBatch(batchId);
+
+      if (!batch || batch.status !== "PENDING_MODERATION") {
+        throw new Error("This result batch is not awaiting moderation.");
+      }
+
+      if (!remarks.trim()) {
+        throw new Error("Moderation remarks are required.");
+      }
+
+      await repository.moderate(
+        batchId,
+        actorId,
+        remarks.trim(),
+      );
+    },
+
+    async approve(
+      batchId: string,
+      actorId: string,
+      remarks: string,
+    ) {
+      const batch = await repository.getBatch(batchId);
+
+      if (!batch || batch.status !== "MODERATED") {
+        throw new Error("Only moderated results can be approved.");
+      }
+
+      if (!remarks.trim()) {
+        throw new Error("Approval remarks are required.");
+      }
+
+      await repository.approve(
+        batchId,
+        actorId,
+        remarks.trim(),
+      );
+    },
+
+    async publish(
+      batchId: string,
+      actorId: string,
+    ) {
+      const batch = await repository.getBatch(batchId);
+
+      if (!batch || batch.status !== "APPROVED") {
+        throw new Error("Only approved results can be published.");
+      }
+
+      return repository.publish(batchId, actorId);
+    },
+  };
+}
+
+The repository must implement each transition in a database transaction, lock the batch row, recheck its current status and write an audit event. Otherwise two concurrent requests could approve or publish the same batch inconsistently.
+
+7J. Additional production requirements
+Before connecting this module to live student records, address these points:
+
+Area
+
+Required control
+
+Student access
+
+Students can only view their own published results.
+
+Lecturer access
+
+Lecturers can only access assigned units and scripts.
+
+Moderation
+
+A lecturer cannot approve their own submitted marks.
+
+Publication
+
+Publication requires an approved batch and an audit record.
+
+Paper security
+
+Freeze paper content once the examination starts.
+
+Room allocation
+
+Check capacity and overlapping examination schedules.
+
+Invigilators
+
+Check staff availability and timetable conflicts.
+
+Marking
+
+Check maximum marks against the actual question and paper.
+
+Audit
+
+Record actor, timestamp, action, previous value and new value.
+
+Privacy
+
+Do not expose student marks through public or predictable URLs.
+
+Important correction to the initial permission matrix: STUDENT having examination.results.view must not grant access to all results. The student endpoint must additionally verify that the authenticated student owns the result record. Similarly, lecturer marking access must be restricted to assigned scripts.
+
+Part 7 implementation status
+Not yet verified against the repository
+The code in this part establishes the migration proposal, permissions, validation, controller contracts, routes and service contracts. It does not yet constitute a tested end-to-end backend. In particular:
+
+The SQL needs reconciliation with the actual Drizzle schema and table key types.
+
+The repository methods still need their concrete Drizzle query implementations.
+
+The authentication middleware needs to match the project's existing req.user structure.
+
+The routes and frontend contracts need to be checked together.
+
+The migration and TypeScript tests have not been run.
+
+Next: Part 8 — Practical examination management
+The next module will cover:
+
+Practical assessment scheduling and workshop/laboratory allocation.
+
+Practical assessment checklists and competency rubrics.
+
+Lecturer assessment sheets and student performance records.
+
+Evidence uploads, photographs and document attachments.
+
+Digital attendance registers and invigilator reports.
+
+Practical marks, moderation and results integration.
+
+Student practical examination timetable and venue directions.
+
+For the Kitengela campus, the student timetable can include a campus map and directions, with the published campus pin verified by the college before examination-day use.
+
+next
+Part 8 — Practical examination management
+This module extends the HIGHTECH INTERNATIONAL COLLEGE examination system to practical assessments, workshops, computer laboratories, competency-based evaluation, evidence uploads and digital attendance.
+
+It supports practical examinations for ICT, computer applications, networking, programming, business studies and other courses. It also supports physical assessments that require a lecturer or assessor to observe and record a student's performance.
+
+8A. Practical assessment workflow
+Create practical assessment
+
+Define unit, assessment, duration, marks and required competencies.
+
+Allocate facility
+
+Assign a computer laboratory, workshop, room or practical station.
+
+Register candidates
+
+Verify student registration and assessment eligibility.
+
+Conduct assessment
+
+Record attendance, observations, task completion and evidence.
+
+Assess competencies
+
+Assessors award rubric-based marks and provide feedback.
+
+Moderate and publish
+
+Send marks through the existing moderation and approval workflow.
+
+8B. Practical assessment database migration
+File: migrations/20261225_practical_examinations.sql
+
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS practical_assessments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    examination_id UUID
+        REFERENCES examinations(id)
+        ON DELETE RESTRICT,
+
+    title VARCHAR(200) NOT NULL,
+    description TEXT,
+
+    unit_id UUID NOT NULL,
+    academic_year_id UUID NOT NULL,
+    semester_id UUID NOT NULL,
+
+    assessment_type VARCHAR(30) NOT NULL
+        CHECK (
+            assessment_type IN (
+                'LABORATORY',
+                'WORKSHOP',
+                'FIELDWORK',
+                'PROJECT',
+                'DEMONSTRATION',
+                'SIMULATION',
+                'ORAL_PRACTICAL'
+            )
+        ),
+
+    status VARCHAR(30) NOT NULL DEFAULT 'DRAFT'
+        CHECK (
+            status IN (
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'MARKING',
+                'MODERATED',
+                'APPROVED',
+                'CANCELLED'
+            )
+        ),
+
+    start_at TIMESTAMPTZ NOT NULL,
+    end_at TIMESTAMPTZ NOT NULL,
+
+    duration_minutes INTEGER NOT NULL
+        CHECK (duration_minutes > 0),
+
+    total_marks NUMERIC(8,2) NOT NULL
+        CHECK (total_marks > 0),
+
+    pass_marks NUMERIC(8,2) NOT NULL
+        CHECK (
+            pass_marks >= 0
+            AND pass_marks <= total_marks
+        ),
+
+    instructions TEXT,
+
+    created_by UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CHECK (end_at > start_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_practical_assessment_unit
+ON practical_assessments(unit_id);
+
+CREATE INDEX IF NOT EXISTS idx_practical_assessment_status
+ON practical_assessments(status);
+
+CREATE TABLE IF NOT EXISTS practical_assessment_stations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    assessment_id UUID NOT NULL
+        REFERENCES practical_assessments(id)
+        ON DELETE RESTRICT,
+
+    room_id UUID
+        REFERENCES examination_rooms(id)
+        ON DELETE RESTRICT,
+
+    station_code VARCHAR(50) NOT NULL,
+    station_name VARCHAR(150) NOT NULL,
+
+    equipment_description TEXT,
+    capacity INTEGER NOT NULL DEFAULT 1
+        CHECK (capacity > 0),
+
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (assessment_id, station_code)
+);
+
+CREATE TABLE IF NOT EXISTS practical_assessment_competencies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    assessment_id UUID NOT NULL
+        REFERENCES practical_assessments(id)
+        ON DELETE RESTRICT,
+
+    competency_code VARCHAR(50),
+    competency_name VARCHAR(200) NOT NULL,
+    description TEXT,
+
+    maximum_marks NUMERIC(8,2) NOT NULL
+        CHECK (maximum_marks > 0),
+
+    weight NUMERIC(8,2) NOT NULL DEFAULT 1
+        CHECK (weight > 0),
+
+    sequence_number INTEGER NOT NULL DEFAULT 1,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (assessment_id, sequence_number)
+);
+
+CREATE TABLE IF NOT EXISTS practical_candidate_allocations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    assessment_id UUID NOT NULL
+        REFERENCES practical_assessments(id)
+        ON DELETE RESTRICT,
+
+    student_id UUID NOT NULL,
+
+    station_id UUID
+        REFERENCES practical_assessment_stations(id)
+        ON DELETE RESTRICT,
+
+    allocation_status VARCHAR(20) NOT NULL DEFAULT 'ALLOCATED'
+        CHECK (
+            allocation_status IN (
+                'ALLOCATED',
+                'CONFIRMED',
+                'WITHDRAWN',
+                'COMPLETED'
+            )
+        ),
+
+    allocated_by UUID NOT NULL,
+    allocated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (assessment_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS practical_assessment_attendance (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    assessment_id UUID NOT NULL
+        REFERENCES practical_assessments(id)
+        ON DELETE RESTRICT,
+
+    student_id UUID NOT NULL,
+
+    attendance_status VARCHAR(20) NOT NULL
+        CHECK (
+            attendance_status IN (
+                'PRESENT',
+                'ABSENT',
+                'LATE',
+                'EXCUSED'
+            )
+        ),
+
+    checked_in_at TIMESTAMPTZ,
+    checked_out_at TIMESTAMPTZ,
+
+    recorded_by UUID NOT NULL,
+    remarks TEXT,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (assessment_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS practical_assessment_results (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    assessment_id UUID NOT NULL
+        REFERENCES practical_assessments(id)
+        ON DELETE RESTRICT,
+
+    student_id UUID NOT NULL,
+
+    total_marks NUMERIC(8,2) NOT NULL
+        CHECK (total_marks > 0),
+
+    awarded_marks NUMERIC(8,2) NOT NULL DEFAULT 0
+        CHECK (
+            awarded_marks >= 0
+            AND awarded_marks <= total_marks
+        ),
+
+    result_status VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
+        CHECK (
+            result_status IN (
+                'DRAFT',
+                'SUBMITTED',
+                'MODERATED',
+                'APPROVED'
+            )
+        ),
+
+    assessed_by UUID NOT NULL,
+    assessed_at TIMESTAMPTZ,
+
+    feedback TEXT,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (assessment_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS practical_competency_results (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    result_id UUID NOT NULL
+        REFERENCES practical_assessment_results(id)
+        ON DELETE RESTRICT,
+
+    competency_id UUID NOT NULL
+        REFERENCES practical_assessment_competencies(id)
+        ON DELETE RESTRICT,
+
+    awarded_marks NUMERIC(8,2) NOT NULL DEFAULT 0
+        CHECK (awarded_marks >= 0),
+
+    maximum_marks NUMERIC(8,2) NOT NULL
+        CHECK (maximum_marks > 0),
+
+    assessor_comment TEXT,
+
+    assessed_by UUID NOT NULL,
+    assessed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (result_id, competency_id),
+
+    CHECK (awarded_marks <= maximum_marks)
+);
+
+CREATE TABLE IF NOT EXISTS practical_assessment_evidence (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    assessment_id UUID NOT NULL
+        REFERENCES practical_assessments(id)
+        ON DELETE RESTRICT,
+
+    student_id UUID NOT NULL,
+
+    result_id UUID
+        REFERENCES practical_assessment_results(id)
+        ON DELETE RESTRICT,
+
+    document_id UUID,
+
+    evidence_type VARCHAR(30) NOT NULL
+        CHECK (
+            evidence_type IN (
+                'IMAGE',
+                'PDF',
+                'VIDEO',
+                'DOCUMENT',
+                'PROJECT_FILE',
+                'ASSESSOR_NOTE'
+            )
+        ),
+
+    description TEXT,
+
+    uploaded_by UUID NOT NULL,
+    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    verification_status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+        CHECK (
+            verification_status IN (
+                'PENDING',
+                'VERIFIED',
+                'REJECTED'
+            )
+        ),
+
+    verified_by UUID,
+    verified_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS practical_assessment_audit (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    assessment_id UUID NOT NULL
+        REFERENCES practical_assessments(id)
+        ON DELETE RESTRICT,
+
+    actor_id UUID NOT NULL,
+
+    action VARCHAR(60) NOT NULL,
+
+    entity_type VARCHAR(60),
+    entity_id UUID,
+
+    previous_value JSONB,
+    new_value JSONB,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_practical_attendance_assessment
+ON practical_assessment_attendance(assessment_id);
+
+CREATE INDEX IF NOT EXISTS idx_practical_results_assessment
+ON practical_assessment_results(assessment_id);
+
+CREATE INDEX IF NOT EXISTS idx_practical_evidence_student
+ON practical_assessment_evidence(student_id);
+
+CREATE INDEX IF NOT EXISTS idx_practical_audit_assessment
+ON practical_assessment_audit(assessment_id);
+
+COMMIT;
+
+Database integration warning: This migration assumes UUID identifiers and the previously proposed examinations and examination_rooms tables. The document_id column must be linked to the actual private document-storage table after its schema is checked. Do not run this migration until those dependencies have been verified.
+
+8C. Practical assessment types and competency rubric
+The rubric allows lecturers to assess practical work consistently. Each competency has its own maximum mark, description and performance criteria.
+
+File: src/features/examinations/practical/types.ts
+
+export type PracticalAssessmentType =
+  | "LABORATORY"
+  | "WORKSHOP"
+  | "FIELDWORK"
+  | "PROJECT"
+  | "DEMONSTRATION"
+  | "SIMULATION"
+  | "ORAL_PRACTICAL";
+
+export type PracticalAssessmentStatus =
+  | "DRAFT"
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "MARKING"
+  | "MODERATED"
+  | "APPROVED"
+  | "CANCELLED";
+
+export type PracticalAttendanceStatus =
+  | "PRESENT"
+  | "ABSENT"
+  | "LATE"
+  | "EXCUSED";
+
+export interface PracticalCompetency {
+  id: string;
+  competencyCode?: string;
+  competencyName: string;
+  description?: string;
+  maximumMarks: number;
+  weight: number;
+  sequenceNumber: number;
+}
+
+export interface PracticalAssessment {
+  id: string;
+  title: string;
+  description?: string;
+  unitId: string;
+  unitName?: string;
+  type: PracticalAssessmentType;
+  status: PracticalAssessmentStatus;
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  totalMarks: number;
+  passMarks: number;
+  instructions?: string;
+  venue?: string;
+  competencies: PracticalCompetency[];
+}
+
+export interface PracticalCandidate {
+  studentId: string;
+  admissionNumber: string;
+  fullName: string;
+  stationName?: string;
+  attendanceStatus?: PracticalAttendanceStatus;
+}
+
+export interface CompetencyMark {
+  competencyId: string;
+  awardedMarks: number;
+  assessorComment?: string;
+}
+
+export interface PracticalAssessmentSubmission {
+  studentId: string;
+  marks: CompetencyMark[];
+  feedback?: string;
+}
+
+File: src/features/examinations/practical/rubric.ts
+
+import type {
+  PracticalCompetency,
+  CompetencyMark,
+} from "./types";
+
+export interface RubricCalculation {
+  totalMaximumMarks: number;
+  totalAwardedMarks: number;
+  percentage: number;
+  passed: boolean;
+  incompleteCompetencies: string[];
+}
+
+export function calculatePracticalResult(
+  competencies: PracticalCompetency[],
+  marks: CompetencyMark[],
+  passMarks: number,
+): RubricCalculation {
+  const markMap = new Map(
+    marks.map((mark) => [mark.competencyId, mark]),
+  );
+
+  let totalMaximumMarks = 0;
+  let totalAwardedMarks = 0;
+
+  const incompleteCompetencies: string[] = [];
+
+  for (const competency of competencies) {
+    totalMaximumMarks += competency.maximumMarks;
+
+    const mark = markMap.get(competency.id);
+
+    if (!mark) {
+      incompleteCompetencies.push(competency.id);
+      continue;
+    }
+
+    if (
+      !Number.isFinite(mark.awardedMarks) ||
+      mark.awardedMarks < 0 ||
+      mark.awardedMarks > competency.maximumMarks
+    ) {
+      throw new Error(
+        `Invalid mark for ${competency.competencyName}.`,
+      );
+    }
+
+    totalAwardedMarks += mark.awardedMarks;
+  }
+
+  const percentage =
+    totalMaximumMarks > 0
+      ? (totalAwardedMarks / totalMaximumMarks) * 100
+      : 0;
+
+  return {
+    totalMaximumMarks,
+    totalAwardedMarks,
+    percentage,
+    passed:
+      incompleteCompetencies.length === 0 &&
+      totalAwardedMarks >= passMarks,
+    incompleteCompetencies,
+  };
+}
+
+The browser calculation is for display only. The server must repeat the calculation from saved competency marks before accepting a result.
+
+8D. Practical assessment API client
+File: src/features/examinations/practical/api.ts
+
+This uses standard fetch so it does not assume a particular HTTP library. If the project already has a central API client, replace this wrapper with that client.
+
+import type {
+  PracticalAssessment,
+  PracticalCandidate,
+  PracticalAssessmentSubmission,
+  PracticalAttendanceStatus,
+} from "./types";
+
+const BASE_URL = "/api/examinations/practical";
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      data?.message || `Request failed (${response.status}).`,
+    );
+  }
+
+  return data as T;
+}
+
+export const practicalApi = {
+  list(): Promise<PracticalAssessment[]> {
+    return request("/");
+  },
+
+  get(id: string): Promise<PracticalAssessment> {
+    return request(`/${encodeURIComponent(id)}`);
+  },
+
+  create(
+    input: Partial<PracticalAssessment>,
+  ): Promise<PracticalAssessment> {
+    return request("/", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  update(
+    id: string,
+    input: Partial<PracticalAssessment>,
+  ): Promise<PracticalAssessment> {
+    return request(`/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  candidates(
+    id: string,
+  ): Promise<PracticalCandidate[]> {
+    return request(
+      `/${encodeURIComponent(id)}/candidates`,
+    );
+  },
+
+  recordAttendance(
+    id: string,
+    studentId: string,
+    status: PracticalAttendanceStatus,
+    remarks?: string,
+  ) {
+    return request(
+      `/${encodeURIComponent(id)}/attendance`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          studentId,
+          status,
+          remarks,
+        }),
+      },
+    );
+  },
+
+  submitResult(
+    id: string,
+    submission: PracticalAssessmentSubmission,
+  ) {
+    return request(
+      `/${encodeURIComponent(id)}/results`,
+      {
+        method: "POST",
+        body: JSON.stringify(submission),
+      },
+    );
+  },
+};
+
+For production authentication, the client must follow the project's existing CSRF protection and token-refresh strategy. Cookie credentials alone do not replace those controls.
+
+8E. Practical assessment creation form
+File: src/features/examinations/practical/components/PracticalAssessmentForm.tsx
+
+import { useState } from "react";
+
+import type {
+  PracticalAssessmentType,
+} from "../types";
+
+interface Props {
+  onCreate: (
+    input: Record<string, unknown>,
+  ) => Promise<void>;
+}
+
+const assessmentTypes: PracticalAssessmentType[] = [
+  "LABORATORY",
+  "WORKSHOP",
+  "FIELDWORK",
+  "PROJECT",
+  "DEMONSTRATION",
+  "SIMULATION",
+  "ORAL_PRACTICAL",
+];
+
+export default function PracticalAssessmentForm({
+  onCreate,
+}: Props) {
+  const [title, setTitle] = useState("");
+  const [unitId, setUnitId] = useState("");
+  const [type, setType] =
+    useState<PracticalAssessmentType>("LABORATORY");
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
+  const [duration, setDuration] = useState(120);
+  const [totalMarks, setTotalMarks] = useState(100);
+  const [passMarks, setPassMarks] = useState(50);
+  const [venue, setVenue] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+
+    if (!title.trim() || !unitId.trim()) {
+      setError("Enter the assessment title and select a unit.");
+      return;
+    }
+
+    if (!startAt || !endAt) {
+      setError("Select the assessment start and end times.");
+      return;
+    }
+
+    if (new Date(endAt) <= new Date(startAt)) {
+      setError("The end time must be after the start time.");
+      return;
+    }
+
+    if (passMarks > totalMarks || passMarks < 0) {
+      setError("Pass marks must be between zero and total marks.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await onCreate({
+        title: title.trim(),
+        unitId,
+        type,
+        startAt: new Date(startAt).toISOString(),
+        endAt: new Date(endAt).toISOString(),
+        durationMinutes: duration,
+        totalMarks,
+        passMarks,
+        venue: venue.trim(),
+        instructions: instructions.trim(),
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to create practical assessment.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="practical-form" onSubmit={submit}>
+      <h2>Create practical assessment</h2>
+
+      <label>
+        Assessment title
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g. Computer Networking Practical"
+          required
+        />
+      </label>
+
+      <label>
+        Academic unit ID
+        <input
+          value={unitId}
+          onChange={(e) => setUnitId(e.target.value)}
+          placeholder="Select from the unit catalogue"
+          required
+        />
+      </label>
+
+      <label>
+        Assessment type
+        <select
+          value={type}
+          onChange={(e) =>
+            setType(e.target.value as PracticalAssessmentType)
+          }
+        >
+          {assessmentTypes.map((item) => (
+            <option value={item} key={item}>
+              {item.replaceAll("_", " ")}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label>
+        Start date and time
+        <input
+          type="datetime-local"
+          value={startAt}
+          onChange={(e) => setStartAt(e.target.value)}
+          required
+        />
+      </label>
+
+      <label>
+        End date and time
+        <input
+          type="datetime-local"
+          value={endAt}
+          onChange={(e) => setEndAt(e.target.value)}
+          required
+        />
+      </label>
+
+      <label>
+        Duration in minutes
+        <input
+          type="number"
+          min={1}
+          max={1440}
+          value={duration}
+          onChange={(e) => setDuration(Number(e.target.value))}
+        />
+      </label>
+
+      <label>
+        Total marks
+        <input
+          type="number"
+          min={1}
+          value={totalMarks}
+          onChange={(e) => setTotalMarks(Number(e.target.value))}
+        />
+      </label>
+
+      <label>
+        Pass marks
+        <input
+          type="number"
+          min={0}
+          value={passMarks}
+          onChange={(e) => setPassMarks(Number(e.target.value))}
+        />
+      </label>
+
+      <label>
+        Venue or laboratory
+        <input
+          value={venue}
+          onChange={(e) => setVenue(e.target.value)}
+          placeholder="e.g. Computer Laboratory 1"
+        />
+      </label>
+
+      <label className="practical-form__wide">
+        Student instructions
+        <textarea
+          rows={5}
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          placeholder="Explain required equipment, safety rules and assessment instructions."
+        />
+      </label>
+
+      {error && (
+        <p className="practical-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="practical-form__actions">
+        <button type="submit" disabled={busy}>
+          {busy ? "Creating..." : "Create assessment"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+The unit field is a temporary text input. In the integrated application it should become a searchable selector populated from the existing academic unit catalogue.
+
+8F. Digital practical attendance register
+File: src/features/examinations/practical/components/PracticalAttendanceRegister.tsx
+
+import { useEffect, useState } from "react";
+
+import type {
+  PracticalCandidate,
+  PracticalAttendanceStatus,
+} from "../types";
+
+interface Props {
+  assessmentId: string;
+  loadCandidates: (
+    assessmentId: string,
+  ) => Promise<PracticalCandidate[]>;
+
+  saveAttendance: (
+    assessmentId: string,
+    studentId: string,
+    status: PracticalAttendanceStatus,
+    remarks?: string,
+  ) => Promise<void>;
+}
+
+const statuses: PracticalAttendanceStatus[] = [
+  "PRESENT",
+  "ABSENT",
+  "LATE",
+  "EXCUSED",
+];
+
+export default function PracticalAttendanceRegister({
+  assessmentId,
+  loadCandidates,
+  saveAttendance,
+}: Props) {
+  const [candidates, setCandidates] =
+    useState<PracticalCandidate[]>([]);
+  const [changes, setChanges] = useState<
+    Record<string, PracticalAttendanceStatus>
+  >({});
+  const [remarks, setRemarks] = useState<
+    Record<string, string>
+  >({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    loadCandidates(assessmentId)
+      .then((data) => {
+        if (active) setCandidates(data);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load candidates.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [assessmentId, loadCandidates]);
+
+  async function save(studentId: string) {
+    const status =
+      changes[studentId] ??
+      candidates.find((candidate) =>
+        candidate.studentId === studentId,
+      )?.attendanceStatus;
+
+    if (!status) {
+      setError("Select an attendance status.");
+      return;
+    }
+
+    setSaving(studentId);
+    setError("");
+
+    try {
+      await saveAttendance(
+        assessmentId,
+        studentId,
+        status,
+        remarks[studentId],
+      );
+
+      setCandidates((previous) =>
+        previous.map((candidate) =>
+          candidate.studentId === studentId
+            ? {
+                ...candidate,
+                attendanceStatus: status,
+              }
+            : candidate,
+        ),
+      );
+
+      setChanges((previous) => {
+        const next = { ...previous };
+        delete next[studentId];
+        return next;
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save attendance.",
+      );
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  if (loading) {
+    return <p>Loading practical candidates...</p>;
+  }
+
+  return (
+    <section className="practical-attendance">
+      <header>
+        <h2>Practical attendance register</h2>
+        <p>{candidates.length} allocated candidates</p>
+      </header>
+
+      {error && (
+        <p role="alert" className="practical-error">
+          {error}
+        </p>
+      )}
+
+      <div className="practical-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Admission number</th>
+              <th>Student</th>
+              <th>Station</th>
+              <th>Attendance</th>
+              <th>Remarks</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {candidates.map((candidate) => (
+              <tr key={candidate.studentId}>
+                <td>{candidate.admissionNumber}</td>
+                <td>{candidate.fullName}</td>
+                <td>{candidate.stationName ?? "Not allocated"}</td>
+
+                <td>
+                  <select
+                    value={
+                      changes[candidate.studentId] ??
+                      candidate.attendanceStatus ??
+                      ""
+                    }
+                    onChange={(event) =>
+                      setChanges((previous) => ({
+                        ...previous,
+                        [candidate.studentId]:
+                          event.target.value as PracticalAttendanceStatus,
+                      }))
+                    }
+                  >
+                    <option value="">Select</option>
+                    {statuses.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+
+                <td>
+                  <input
+                    value={remarks[candidate.studentId] ?? ""}
+                    onChange={(event) =>
+                      setRemarks((previous) => ({
+                        ...previous,
+                        [candidate.studentId]: event.target.value,
+                      }))
+                    }
+                    placeholder="Optional remarks"
+                  />
+                </td>
+
+                <td>
+                  <button
+                    type="button"
+                    disabled={saving === candidate.studentId}
+                    onClick={() => save(candidate.studentId)}
+                  >
+                    {saving === candidate.studentId
+                      ? "Saving..."
+                      : "Save"}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+The backend should record the staff member who made each attendance change and preserve the original entry in the audit log. Changes after the assessment closes should require an authorised correction process.
+
+8G. Competency-based assessor marking sheet
+File: src/features/examinations/practical/components/PracticalMarkingSheet.tsx
+
+import { useMemo, useState } from "react";
+
+import type {
+  PracticalCompetency,
+  CompetencyMark,
+} from "../types";
+
+import {
+  calculatePracticalResult,
+} from "../rubric";
+
+interface Props {
+  studentName: string;
+  admissionNumber: string;
+  competencies: PracticalCompetency[];
+  passMarks: number;
+
+  onSubmit: (data: {
+    marks: CompetencyMark[];
+    feedback: string;
+  }) => Promise<void>;
+}
+
+export default function PracticalMarkingSheet({
+  studentName,
+  admissionNumber,
+  competencies,
+  passMarks,
+  onSubmit,
+}: Props) {
+  const [marks, setMarks] = useState<
+    Record<string, CompetencyMark>
+  >({});
+  const [feedback, setFeedback] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const markList = useMemo(
+    () => Object.values(marks),
+    [marks],
+  );
+
+  const result = useMemo(() => {
+    try {
+      return calculatePracticalResult(
+        competencies,
+        markList,
+        passMarks,
+      );
+    } catch {
+      return null;
+    }
+  }, [competencies, markList, passMarks]);
+
+  function updateMark(
+    competency: PracticalCompetency,
+    value: number,
+  ) {
+    setMarks((previous) => ({
+      ...previous,
+      [competency.id]: {
+        competencyId: competency.id,
+        awardedMarks: value,
+        assessorComment:
+          previous[competency.id]?.assessorComment,
+      },
+    }));
+  }
+
+  function updateComment(
+    competencyId: string,
+    comment: string,
+  ) {
+    setMarks((previous) => ({
+      ...previous,
+      [competencyId]: {
+        competencyId,
+        awardedMarks:
+          previous[competencyId]?.awardedMarks ?? 0,
+        assessorComment: comment,
+      },
+    }));
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+
+    if (!result || result.incompleteCompetencies.length) {
+      setError("Complete every competency before submitting.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await onSubmit({
+        marks: markList,
+        feedback: feedback.trim(),
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to submit assessment.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="practical-marking-sheet"
+      onSubmit={submit}
+    >
+      <header>
+        <div>
+          <h2>Practical competency assessment</h2>
+          <p>{studentName}</p>
+          <p>{admissionNumber}</p>
+        </div>
+
+        <div className="practical-marking-sheet__summary">
+          <strong>
+            {result?.totalAwardedMarks ?? 0}
+            {" / "}
+            {result?.totalMaximumMarks ?? 0}
+          </strong>
+          <span>
+            {result?.percentage.toFixed(1) ?? "0.0"}%
+          </span>
+        </div>
+      </header>
+
+      {competencies.map((competency, index) => (
+        <article
+          className="practical-competency"
+          key={competency.id}
+        >
+          <div>
+            <span>Competency {index + 1}</span>
+            <h3>{competency.competencyName}</h3>
+            <p>{competency.description}</p>
+            <small>
+              Maximum marks: {competency.maximumMarks}
+            </small>
+          </div>
+
+          <label>
+            Awarded marks
+            <input
+              type="number"
+              min={0}
+              max={competency.maximumMarks}
+              step="0.01"
+              required
+              value={
+                marks[competency.id]?.awardedMarks ?? ""
+              }
+              onChange={(event) =>
+                updateMark(
+                  competency,
+                  Number(event.target.value),
+                )
+              }
+            />
+          </label>
+
+          <label>
+            Assessor observation
+            <textarea
+              rows={2}
+              value={
+                marks[competency.id]?.assessorComment ?? ""
+              }
+              onChange={(event) =>
+                updateComment(
+                  competency.id,
+                  event.target.value,
+                )
+              }
+            />
+          </label>
+        </article>
+      ))}
+
+      <label>
+        Overall assessor feedback
+        <textarea
+          rows={4}
+          value={feedback}
+          onChange={(event) =>
+            setFeedback(event.target.value)
+          }
+          placeholder="Describe the student's overall practical performance."
+        />
+      </label>
+
+      {result && (
+        <p>
+          {result.incompleteCompetencies.length
+            ? `${result.incompleteCompetencies.length} competencies remaining.`
+            : result.passed
+              ? "Pass threshold achieved."
+              : "Pass threshold not achieved."}
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="practical-error">
+          {error}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={
+          busy ||
+          !result ||
+          result.incompleteCompetencies.length > 0
+        }
+      >
+        {busy ? "Submitting..." : "Submit practical marks"}
+      </button>
+    </form>
+  );
+}
+
+This interface supports direct marks and assessor observations. A production assessment should also support rubric performance levels such as Not Yet Competent, Competent and Highly Competent where the relevant awarding body's assessment framework requires them.
+
+8H. Evidence upload policy
+Practical evidence can include:
+
+Photographs of completed work.
+
+PDF assessment reports.
+
+Programming project files.
+
+Network configuration files.
+
+CAD drawings and technical documents.
+
+Workshop or laboratory observation reports.
+
+Assessor comments and verification notes.
+
+Use the college's existing private document storage service rather than creating a public uploads directory.
+
+The upload API should:
+
+Authenticate the student or assessor.
+
+Check that the student belongs to the assessment.
+
+Validate file size and actual file signature.
+
+Reject executable files and unsafe content.
+
+Scan uploaded files before making them available.
+
+Store files privately and return a document reference, not a public filesystem path.
+
+Record who uploaded and verified the evidence.
+
+Prevent deletion of evidence already relied on for an approved result, except through an audited retention process.
+
+8I. Practical assessment page
+File: src/features/examinations/practical/pages/PracticalAssessmentsPage.tsx
+
+import { useCallback, useEffect, useState } from "react";
+
+import { practicalApi } from "../api";
+import type {
+  PracticalAssessment,
+} from "../types";
+
+import PracticalAssessmentForm from "../components/PracticalAssessmentForm";
+
+export default function PracticalAssessmentsPage() {
+  const [assessments, setAssessments] = useState<
+    PracticalAssessment[]
+  >([]);
+  const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setError("");
+
+    try {
+      const data = await practicalApi.list();
+      setAssessments(data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load practical assessments.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function create(input: Record<string, unknown>) {
+    await practicalApi.create(input);
+    setShowForm(false);
+    await load();
+  }
+
+  return (
+    <main className="practical-page">
+      <header className="practical-page__header">
+        <div>
+          <span>HIGHTECH INTERNATIONAL COLLEGE</span>
+          <h1>Practical examinations</h1>
+          <p>
+            Manage laboratory, workshop and competency-based
+            assessments.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowForm((value) => !value)}
+        >
+          {showForm ? "Close form" : "Create assessment"}
+        </button>
+      </header>
+
+      {showForm && (
+        <PracticalAssessmentForm onCreate={create} />
+      )}
+
+      {error && (
+        <p role="alert" className="practical-error">
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <p>Loading assessments...</p>
+      ) : (
+        <section className="practical-assessment-grid">
+          {assessments.map((assessment) => (
+            <article
+              className="practical-assessment-card"
+              key={assessment.id}
+            >
+              <span className="practical-assessment-card__type">
+                {assessment.type.replaceAll("_", " ")}
+              </span>
+
+              <h2>{assessment.title}</h2>
+
+              <p>
+                {assessment.unitName ?? assessment.unitId}
+              </p>
+
+              <p>
+                {new Date(assessment.startAt).toLocaleString()}
+              </p>
+
+              <p>
+                Venue: {assessment.venue ?? "To be confirmed"}
+              </p>
+
+              <div className="practical-assessment-card__footer">
+                <span>{assessment.status}</span>
+                <span>
+                  {assessment.totalMarks} marks
+                </span>
+              </div>
+
+              <a
+                href={`/portal/examinations/practical/${encodeURIComponent(assessment.id)}`}
+              >
+                Open assessment
+              </a>
+            </article>
+          ))}
+
+          {assessments.length === 0 && (
+            <p>No practical assessments have been created.</p>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
+
+8J. Practical assessment API routes
+The following is the required route contract. Connect the handlers to the existing Drizzle repository and the college's authentication middleware.
+
+Method
+
+Endpoint
+
+Permission
+
+Function
+
+GET
+
+/api/examinations/practical
+
+examination.view
+
+List assessments
+
+POST
+
+/api/examinations/practical
+
+examination.create
+
+Create assessment
+
+GET
+
+/api/examinations/practical/:id
+
+examination.view
+
+Assessment details
+
+PATCH
+
+/api/examinations/practical/:id
+
+examination.update
+
+Update assessment
+
+GET
+
+/api/examinations/practical/:id/candidates
+
+examination.view
+
+Candidate register
+
+PUT
+
+/api/examinations/practical/:id/attendance
+
+examination.attendance.manage
+
+Record attendance
+
+GET
+
+/api/examinations/practical/:id/competencies
+
+examination.question.view
+
+Load rubric
+
+POST
+
+/api/examinations/practical/:id/results
+
+examination.marking.submit
+
+Submit assessment marks
+
+POST
+
+/api/examinations/practical/:id/evidence
+
+examination.evidence.upload
+
+Upload evidence
+
+POST
+
+/api/examinations/practical/:id/verify-evidence/:evidenceId
+
+examination.evidence.verify
+
+Verify evidence
+
+POST
+
+/api/examinations/practical/:id/submit-for-moderation
+
+examination.marking.submit
+
+Submit for moderation
+
+Add the new permissions to the existing examination permission definitions:
+
+export type PracticalExaminationPermission =
+  | "examination.attendance.manage"
+  | "examination.evidence.upload"
+  | "examination.evidence.verify"
+  | "examination.practical.manage"
+  | "examination.practical.assess";
+
+Assign them according to the college's actual job responsibilities. For example, students may upload their own permitted evidence, but must not verify their own evidence or submit official marks.
+
+8K. Practical examination styling
+File: src/features/examinations/practical/practical.css
+
+.practical-page {
+  min-height: 100vh;
+  padding: 26px;
+  background: #f8f5ee;
+  color: #172b45;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.practical-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.practical-page__header span {
+  color: #b42332;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.practical-page__header h1 {
+  margin: 8px 0;
+  color: #123b68;
+}
+
+.practical-page button,
+.practical-form button,
+.practical-marking-sheet button,
+.practical-attendance button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 17px;
+  background: #123b68;
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.practical-page button:disabled,
+.practical-form button:disabled,
+.practical-marking-sheet button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.practical-assessment-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.practical-assessment-card {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  background: white;
+  border: 1px solid #e1e6ed;
+  border-radius: 13px;
+}
+
+.practical-assessment-card h2 {
+  color: #123b68;
+  font-size: 18px;
+}
+
+.practical-assessment-card__type {
+  align-self: flex-start;
+  padding: 5px 9px;
+  background: #edf3f9;
+  color: #123b68;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.practical-assessment-card__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 15px 0;
+  font-size: 12px;
+}
+
+.practical-assessment-card a {
+  color: #123b68;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.practical-form,
+.practical-marking-sheet,
+.practical-attendance {
+  margin: 22px 0;
+  padding: 22px;
+  background: white;
+  border: 1px solid #e1e6ed;
+  border-radius: 13px;
+}
+
+.practical-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.practical-form h2,
+.practical-form__wide,
+.practical-form__actions,
+.practical-form .practical-error {
+  grid-column: 1 / -1;
+}
+
+.practical-form label,
+.practical-marking-sheet label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.practical-form input,
+.practical-form select,
+.practical-form textarea,
+.practical-marking-sheet input,
+.practical-marking-sheet textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px;
+  border: 1px solid #d8e0e9;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.practical-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.practical-table-scroll {
+  overflow-x: auto;
+}
+
+.practical-attendance table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+}
+
+.practical-attendance th,
+.practical-attendance td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #e1e6ed;
+}
+
+.practical-attendance th {
+  background: #edf3f9;
+  color: #123b68;
+}
+
+.practical-attendance input,
+.practical-attendance select {
+  min-height: 38px;
+  padding: 7px;
+  border: 1px solid #d8e0e9;
+  border-radius: 6px;
+}
+
+.practical-marking-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.practical-marking-sheet__summary {
+  display: flex;
+  flex-direction: column;
+  color: #123b68;
+  text-align: right;
+}
+
+.practical-marking-sheet__summary strong {
+  font-size: 26px;
+}
+
+.practical-competency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 15px;
+  margin: 16px 0;
+  padding: 17px;
+  border: 1px solid #e1e6ed;
+  border-radius: 9px;
+}
+
+.practical-competency > label:last-child {
+  grid-column: 1 / -1;
+}
+
+.practical-competency h3 {
+  color: #123b68;
+}
+
+.practical-error {
+  color: #b42332;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .practical-assessment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .practical-page {
+    padding: 14px;
+  }
+
+  .practical-page__header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .practical-assessment-grid,
+  .practical-form,
+  .practical-competency {
+    grid-template-columns: 1fr;
+  }
+
+  .practical-competency > label:last-child {
+    grid-column: auto;
+  }
+
+  .practical-marking-sheet header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+Import the stylesheet in the practical examination page:
+
+import "../practical.css";
+
+8L. Kitengela campus directions for practical examinations
+Students should see the examination venue, campus location and directions from their current location. The published campus coordinates are approximately -1.4810, 36.9601. Confirm the pin with college administration before sending examination-day instructions. 
+
+TVET Courses in Kenya
+
+Use two fingers to move the mapUse ctrl + scroll to zoom the map
+Directions: Open Google Maps directions
+
+The student timetable should display:
+
+Examination date and reporting time.
+
+Unit and practical assessment title.
+
+Building, laboratory and station number.
+
+Required equipment and safety clothing.
+
+Assessor or invigilator instructions.
+
+Campus directions and contact information.
+
+8M. Testing requirements
+Before considering Part 8 operational, add automated tests for:
+
+Test
+
+Expected result
+
+Assessment creation
+
+Valid assessment saved
+
+Invalid assessment dates
+
+Request rejected
+
+Pass marks greater than total marks
+
+Request rejected
+
+Duplicate candidate allocation
+
+Request rejected
+
+Duplicate attendance entry
+
+Existing record updated safely
+
+Marks above competency maximum
+
+Request rejected
+
+Missing competency marks
+
+Submission blocked
+
+Student uploading another student's evidence
+
+Request rejected
+
+Unauthorised evidence verification
+
+Request rejected
+
+Published result modification
+
+Blocked or handled through authorised amendment
+
+Important implementation status: These are proposed files and interfaces, not verified changes to your project. The migration and UI have not been run against the actual repository.
+
+Part 9 — Next module
+The next development slice should add:
+
+Online practical examination workspace with virtual laboratory tasks.
+
+Student project submission and version history.
+
+File attachments and private evidence storage integration.
+
+Practical examination marking with multiple assessors.
+
+AI-assisted assessment suggestions with human approval.
+
+Plagiarism and similarity review workflows.
+
+Student practical progress dashboard.
+
+Competency transcripts and downloadable assessment reports.
+
+Integration with the college's academic results and certification modules.
+
+next
+Part 9 — Online practical examinations, projects and digital assessment
+This module extends the HIGHTECH INTERNATIONAL COLLEGE examination platform with a digital practical workspace. Students can complete practical tasks, upload projects, submit revisions and view assessment feedback. Lecturers can assess submissions, compare versions and recommend marks for moderation.
+
+The design supports both online and physical practical examinations.
+
+9A. Online practical workspace
+Student practical workspace
+
+Design specification
+Assessment instructions
+
+Tasks, marks and deadlines
+
+Project submission
+
+Files, evidence and revisions
+
+Practical tasks
+
+Code, documents and exercises
+
+Assessment results
+
+Feedback and competency progress
+
+9B. Database migration — project submissions and revisions
+File: migrations/20261226_practical_projects.sql
+
+This migration adds project tasks, submissions, version history, assessor reviews and similarity-review records.
+
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS practical_project_tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    assessment_id UUID NOT NULL
+        REFERENCES practical_assessments(id)
+        ON DELETE RESTRICT,
+
+    title VARCHAR(200) NOT NULL,
+    instructions TEXT NOT NULL,
+
+    submission_type VARCHAR(30) NOT NULL DEFAULT 'FILE'
+        CHECK (
+            submission_type IN (
+                'FILE',
+                'TEXT',
+                'CODE',
+                'URL',
+                'MULTIPLE_FILES'
+            )
+        ),
+
+    maximum_file_size_mb INTEGER NOT NULL DEFAULT 20
+        CHECK (maximum_file_size_mb > 0),
+
+    allowed_extensions TEXT[] NOT NULL DEFAULT '{}',
+
+    maximum_marks NUMERIC(8,2) NOT NULL
+        CHECK (maximum_marks > 0),
+
+    due_at TIMESTAMPTZ,
+
+    sequence_number INTEGER NOT NULL DEFAULT 1,
+
+    created_by UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (assessment_id, sequence_number)
+);
+
+CREATE TABLE IF NOT EXISTS practical_project_submissions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    task_id UUID NOT NULL
+        REFERENCES practical_project_tasks(id)
+        ON DELETE RESTRICT,
+
+    student_id UUID NOT NULL,
+
+    submission_status VARCHAR(30) NOT NULL DEFAULT 'DRAFT'
+        CHECK (
+            submission_status IN (
+                'DRAFT',
+                'SUBMITTED',
+                'UNDER_REVIEW',
+                'RETURNED',
+                'RESUBMITTED',
+                'ASSESSED',
+                'WITHDRAWN'
+            )
+        ),
+
+    submission_text TEXT,
+    submission_url TEXT,
+
+    latest_version INTEGER NOT NULL DEFAULT 0
+        CHECK (latest_version >= 0),
+
+    submitted_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (task_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS practical_project_versions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    submission_id UUID NOT NULL
+        REFERENCES practical_project_submissions(id)
+        ON DELETE RESTRICT,
+
+    version_number INTEGER NOT NULL
+        CHECK (version_number > 0),
+
+    document_id UUID,
+
+    content_snapshot TEXT,
+
+    change_description TEXT,
+
+    submitted_by UUID NOT NULL,
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (submission_id, version_number)
+);
+
+CREATE TABLE IF NOT EXISTS practical_project_reviews (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    submission_id UUID NOT NULL
+        REFERENCES practical_project_submissions(id)
+        ON DELETE RESTRICT,
+
+    version_id UUID NOT NULL
+        REFERENCES practical_project_versions(id)
+        ON DELETE RESTRICT,
+
+    assessor_id UUID NOT NULL,
+
+    review_status VARCHAR(30) NOT NULL DEFAULT 'PENDING'
+        CHECK (
+            review_status IN (
+                'PENDING',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'RETURNED'
+            )
+        ),
+
+    marks_awarded NUMERIC(8,2)
+        CHECK (marks_awarded >= 0),
+
+    maximum_marks NUMERIC(8,2) NOT NULL
+        CHECK (maximum_marks > 0),
+
+    feedback TEXT,
+
+    reviewed_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (version_id, assessor_id),
+
+    CHECK (
+        marks_awarded IS NULL
+        OR marks_awarded <= maximum_marks
+    )
+);
+
+CREATE TABLE IF NOT EXISTS practical_similarity_reviews (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    submission_id UUID NOT NULL
+        REFERENCES practical_project_submissions(id)
+        ON DELETE RESTRICT,
+
+    version_id UUID NOT NULL
+        REFERENCES practical_project_versions(id)
+        ON DELETE RESTRICT,
+
+    review_status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+        CHECK (
+            review_status IN (
+                'PENDING',
+                'COMPLETED',
+                'FAILED',
+                'DISMISSED'
+            )
+        ),
+
+    similarity_percentage NUMERIC(5,2)
+        CHECK (
+            similarity_percentage IS NULL
+            OR (
+                similarity_percentage >= 0
+                AND similarity_percentage <= 100
+            )
+        ),
+
+    provider VARCHAR(100),
+    external_reference VARCHAR(200),
+
+    reviewed_by UUID,
+    reviewed_at TIMESTAMPTZ,
+
+    reviewer_notes TEXT,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS practical_project_ai_suggestions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    submission_id UUID NOT NULL
+        REFERENCES practical_project_submissions(id)
+        ON DELETE RESTRICT,
+
+    version_id UUID NOT NULL
+        REFERENCES practical_project_versions(id)
+        ON DELETE RESTRICT,
+
+    suggestion_type VARCHAR(40) NOT NULL
+        CHECK (
+            suggestion_type IN (
+                'RUBRIC_ALIGNMENT',
+                'FEEDBACK',
+                'CODE_REVIEW',
+                'DOCUMENT_REVIEW',
+                'SIMILARITY_FLAG'
+            )
+        ),
+
+    suggestion JSONB NOT NULL,
+
+    model_name VARCHAR(120),
+
+    human_review_status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+        CHECK (
+            human_review_status IN (
+                'PENDING',
+                'ACCEPTED',
+                'REJECTED',
+                'MODIFIED'
+            )
+        ),
+
+    reviewed_by UUID,
+    reviewed_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_tasks_assessment
+ON practical_project_tasks(assessment_id);
+
+CREATE INDEX IF NOT EXISTS idx_project_submissions_student
+ON practical_project_submissions(student_id);
+
+CREATE INDEX IF NOT EXISTS idx_project_versions_submission
+ON practical_project_versions(submission_id);
+
+CREATE INDEX IF NOT EXISTS idx_project_reviews_submission
+ON practical_project_reviews(submission_id);
+
+CREATE INDEX IF NOT EXISTS idx_similarity_submission
+ON practical_similarity_reviews(submission_id);
+
+COMMIT;
+
+Important: document_id must be connected to the actual document-storage schema. Project files must use private storage, not public URLs. The similarity and AI tables record review activity; they do not implement a plagiarism detector or AI assessment provider by themselves.
+
+9C. Practical project validation
+File: server/modules/examinations/practical/practical-project.validation.ts
+
+export interface CreatePracticalTaskInput {
+  assessmentId: string;
+  title: string;
+  instructions: string;
+  submissionType:
+    | "FILE"
+    | "TEXT"
+    | "CODE"
+    | "URL"
+    | "MULTIPLE_FILES";
+  maximumFileSizeMb: number;
+  allowedExtensions: string[];
+  maximumMarks: number;
+  dueAt?: string | null;
+  sequenceNumber: number;
+}
+
+export interface CreateSubmissionInput {
+  taskId: string;
+  content?: string;
+  url?: string;
+  changeDescription?: string;
+}
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const ALLOWED_EXTENSIONS = new Set([
+  "pdf", "docx", "xlsx", "pptx",
+  "txt", "csv", "jpg", "jpeg", "png",
+  "zip", "py", "js", "ts", "html",
+  "css", "sql", "json", "drawio",
+]);
+
+export function validateCreateTask(
+  input: CreatePracticalTaskInput,
+): string[] {
+  const errors: string[] = [];
+
+  if (!UUID_PATTERN.test(input.assessmentId)) {
+    errors.push("A valid assessment ID is required.");
+  }
+
+  if (!input.title?.trim()) {
+    errors.push("Task title is required.");
+  }
+
+  if (!input.instructions?.trim()) {
+    errors.push("Task instructions are required.");
+  }
+
+  if (
+    !Number.isInteger(input.maximumFileSizeMb) ||
+    input.maximumFileSizeMb < 1 ||
+    input.maximumFileSizeMb > 100
+  ) {
+    errors.push("Maximum file size must be 1–100 MB.");
+  }
+
+  if (
+    !Number.isFinite(input.maximumMarks) ||
+    input.maximumMarks <= 0
+  ) {
+    errors.push("Maximum marks must be greater than zero.");
+  }
+
+  if (
+    !Number.isInteger(input.sequenceNumber) ||
+    input.sequenceNumber < 1
+  ) {
+    errors.push("Sequence number must be positive.");
+  }
+
+  for (const extension of input.allowedExtensions ?? []) {
+    const normalized = extension
+      .toLowerCase()
+      .replace(/^\./, "");
+
+    if (!ALLOWED_EXTENSIONS.has(normalized)) {
+      errors.push(`File extension not permitted: ${extension}`);
+    }
+  }
+
+  if (input.dueAt && !Number.isFinite(Date.parse(input.dueAt))) {
+    errors.push("Invalid submission deadline.");
+  }
+
+  return errors;
+}
+
+export function validateSubmission(
+  input: CreateSubmissionInput,
+): string[] {
+  const errors: string[] = [];
+
+  if (!UUID_PATTERN.test(input.taskId)) {
+    errors.push("A valid task ID is required.");
+  }
+
+  if (
+    input.content !== undefined &&
+    input.content.length > 100_000
+  ) {
+    errors.push("Text submission is too large.");
+  }
+
+  if (
+    input.url &&
+    !/^https:\/\/[^\s]+$/i.test(input.url)
+  ) {
+    errors.push("Only valid HTTPS URLs are accepted.");
+  }
+
+  if (
+    !input.content?.trim() &&
+    !input.url?.trim()
+  ) {
+    errors.push("Provide submission content or a valid URL.");
+  }
+
+  if (
+    input.changeDescription &&
+    input.changeDescription.length > 1000
+  ) {
+    errors.push("Change description is too long.");
+  }
+
+  return errors;
+}
+
+The extension allowlist is a preliminary restriction, not a security check. Validate actual file signatures and scan uploaded files on the server.
+
+9D. Project submission service contract
+File: server/modules/examinations/practical/practical-project.service.ts
+
+import {
+  validateCreateTask,
+  validateSubmission,
+  type CreatePracticalTaskInput,
+  type CreateSubmissionInput,
+} from "./practical-project.validation";
+
+export interface ProjectActor {
+  id: string;
+  role: string;
+}
+
+export interface ProjectTask {
+  id: string;
+  assessmentId: string;
+  title: string;
+  instructions: string;
+  submissionType: string;
+  maximumMarks: number;
+  dueAt: Date | null;
+  status: string;
+}
+
+export interface ProjectSubmission {
+  id: string;
+  taskId: string;
+  studentId: string;
+  status: string;
+  latestVersion: number;
+}
+
+export interface ProjectRepository {
+  getAssessment(assessmentId: string): Promise<{
+    id: string;
+    status: string;
+  } | null>;
+
+  isAssignedAssessor(
+    actorId: string,
+    assessmentId: string,
+  ): Promise<boolean>;
+
+  isEligibleCandidate(
+    studentId: string,
+    assessmentId: string,
+  ): Promise<boolean>;
+
+  createTask(
+    input: CreatePracticalTaskInput,
+    createdBy: string,
+  ): Promise<ProjectTask>;
+
+  getTask(taskId: string): Promise<{
+    task: ProjectTask;
+    assessmentId: string;
+    allowedExtensions: string[];
+    maximumFileSizeMb: number;
+  } | null>;
+
+  createOrGetSubmission(
+    taskId: string,
+    studentId: string,
+  ): Promise<ProjectSubmission>;
+
+  createVersion(input: {
+    submissionId: string;
+    versionNumber: number;
+    content: string | null;
+    url: string | null;
+    submittedBy: string;
+    changeDescription: string | null;
+  }): Promise<void>;
+
+  updateSubmission(input: {
+    submissionId: string;
+    latestVersion: number;
+    status: string;
+    submittedAt: Date;
+  }): Promise<void>;
+
+  getSubmission(
+    submissionId: string,
+  ): Promise<{
+    submission: ProjectSubmission;
+    assessmentId: string;
+    taskMaximumMarks: number;
+  } | null>;
+
+  saveReview(input: {
+    submissionId: string;
+    versionId: string;
+    assessorId: string;
+    marksAwarded: number | null;
+    maximumMarks: number;
+    feedback: string;
+    status: string;
+  }): Promise<void>;
+
+  createAudit(input: {
+    assessmentId: string;
+    actorId: string;
+    action: string;
+    entityId: string;
+    newValue: Record<string, unknown>;
+  }): Promise<void>;
+}
+
+export class PracticalProjectService {
+  constructor(
+    private readonly repository: ProjectRepository,
+  ) {}
+
+  async createTask(
+    actor: ProjectActor,
+    input: CreatePracticalTaskInput,
+  ) {
+    const errors = validateCreateTask(input);
+
+    if (errors.length) {
+      throw new Error(errors.join(" "));
+    }
+
+    const assessment =
+      await this.repository.getAssessment(input.assessmentId);
+
+    if (!assessment) {
+      throw new Error("Assessment not found.");
+    }
+
+    if (
+      !["DRAFT", "SCHEDULED"].includes(assessment.status)
+    ) {
+      throw new Error(
+        "Tasks cannot be added after an assessment starts.",
+      );
+    }
+
+    if (
+      !(await this.repository.isAssignedAssessor(
+        actor.id,
+        assessment.id,
+      ))
+    ) {
+      throw new Error("You are not assigned to this assessment.");
+    }
+
+    const task = await this.repository.createTask(
+      input,
+      actor.id,
+    );
+
+    await this.repository.createAudit({
+      assessmentId: assessment.id,
+      actorId: actor.id,
+      action: "PRACTICAL_PROJECT_TASK_CREATED",
+      entityId: task.id,
+      newValue: {
+        title: task.title,
+        submissionType: task.submissionType,
+        maximumMarks: task.maximumMarks,
+      },
+    });
+
+    return task;
+  }
+
+  async submit(
+    actor: ProjectActor,
+    input: CreateSubmissionInput,
+  ) {
+    const errors = validateSubmission(input);
+
+    if (errors.length) {
+      throw new Error(errors.join(" "));
+    }
+
+    const task = await this.repository.getTask(input.taskId);
+
+    if (!task) {
+      throw new Error("Project task not found.");
+    }
+
+    if (
+      !(await this.repository.isEligibleCandidate(
+        actor.id,
+        task.assessmentId,
+      ))
+    ) {
+      throw new Error(
+        "You are not registered for this assessment.",
+      );
+    }
+
+    const assessment =
+      await this.repository.getAssessment(task.assessmentId);
+
+    if (
+      !assessment ||
+      !["SCHEDULED", "IN_PROGRESS"].includes(assessment.status)
+    ) {
+      throw new Error("This assessment is not accepting submissions.");
+    }
+
+    if (
+      task.task.dueAt &&
+      Date.now() > task.task.dueAt.getTime()
+    ) {
+      throw new Error("The submission deadline has passed.");
+    }
+
+    const submission =
+      await this.repository.createOrGetSubmission(
+        task.task.id,
+        actor.id,
+      );
+
+    const nextVersion = submission.latestVersion + 1;
+
+    await this.repository.createVersion({
+      submissionId: submission.id,
+      versionNumber: nextVersion,
+      content: input.content?.trim() ?? null,
+      url: input.url?.trim() ?? null,
+      submittedBy: actor.id,
+      changeDescription:
+        input.changeDescription?.trim() ?? null,
+    });
+
+    await this.repository.updateSubmission({
+      submissionId: submission.id,
+      latestVersion: nextVersion,
+      status:
+        nextVersion > 1 ? "RESUBMITTED" : "SUBMITTED",
+      submittedAt: new Date(),
+    });
+
+    await this.repository.createAudit({
+      assessmentId: task.assessmentId,
+      actorId: actor.id,
+      action: "PRACTICAL_PROJECT_SUBMITTED",
+      entityId: submission.id,
+      newValue: {
+        version: nextVersion,
+        taskId: task.task.id,
+      },
+    });
+
+    return {
+      submissionId: submission.id,
+      version: nextVersion,
+      status: nextVersion > 1
+        ? "RESUBMITTED"
+        : "SUBMITTED",
+    };
+  }
+
+  async review(
+    actor: ProjectActor,
+    input: {
+      submissionId: string;
+      versionId: string;
+      marksAwarded: number;
+      feedback: string;
+    },
+  ) {
+    const record =
+      await this.repository.getSubmission(input.submissionId);
+
+    if (!record) {
+      throw new Error("Submission not found.");
+    }
+
+    if (
+      !(await this.repository.isAssignedAssessor(
+        actor.id,
+        record.assessmentId,
+      ))
+    ) {
+      throw new Error("You are not assigned to this assessment.");
+    }
+
+    if (
+      !Number.isFinite(input.marksAwarded) ||
+      input.marksAwarded < 0 ||
+      input.marksAwarded > record.taskMaximumMarks
+    ) {
+      throw new Error("The awarded marks are invalid.");
+    }
+
+    await this.repository.saveReview({
+      submissionId: input.submissionId,
+      versionId: input.versionId,
+      assessorId: actor.id,
+      marksAwarded: input.marksAwarded,
+      maximumMarks: record.taskMaximumMarks,
+      feedback: input.feedback,
+      status: "COMPLETED",
+    });
+
+    await this.repository.createAudit({
+      assessmentId: record.assessmentId,
+      actorId: actor.id,
+      action: "PRACTICAL_PROJECT_REVIEWED",
+      entityId: input.submissionId,
+      newValue: {
+        marksAwarded: input.marksAwarded,
+        maximumMarks: record.taskMaximumMarks,
+      },
+    });
+
+    return { status: "COMPLETED" };
+  }
+}
+
+Repository implementation requirements: createVersion, updateSubmission and createAudit must execute in a single database transaction. The version number must be allocated under a row lock or equivalent concurrency control. versionId must also be checked against the specified submission before a review is saved. The service is an application-layer contract, not yet a working Drizzle implementation.
+
+9E. Student project submission interface
+File: src/features/examinations/practical/components/ProjectSubmissionForm.tsx
+
+import { useState } from "react";
+
+interface Props {
+  taskId: string;
+  submissionType: "FILE" | "TEXT" | "CODE" | "URL";
+  onSubmit: (input: {
+    taskId: string;
+    content?: string;
+    url?: string;
+    changeDescription?: string;
+  }) => Promise<void>;
+}
+
+export default function ProjectSubmissionForm({
+  taskId,
+  submissionType,
+  onSubmit,
+}: Props) {
+  const [content, setContent] = useState("");
+  const [url, setUrl] = useState("");
+  const [changeDescription, setChangeDescription] =
+    useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (
+      ["TEXT", "CODE"].includes(submissionType) &&
+      !content.trim()
+    ) {
+      setError("Enter your project submission.");
+      return;
+    }
+
+    if (submissionType === "URL" && !url.trim()) {
+      setError("Enter your project URL.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await onSubmit({
+        taskId,
+        content:
+          ["TEXT", "CODE"].includes(submissionType)
+            ? content
+            : undefined,
+        url:
+          submissionType === "URL"
+            ? url
+            : undefined,
+        changeDescription:
+          changeDescription.trim() || undefined,
+      });
+
+      setSuccess("Your submission has been recorded.");
+      setContent("");
+      setUrl("");
+      setChangeDescription("");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Submission failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="project-submission" onSubmit={submit}>
+      <h2>Submit practical project</h2>
+
+      {["TEXT", "CODE"].includes(submissionType) && (
+        <label>
+          {submissionType === "CODE"
+            ? "Project code"
+            : "Project response"}
+
+          <textarea
+            rows={12}
+            value={content}
+            onChange={(event) =>
+              setContent(event.target.value)
+            }
+            placeholder="Enter your work here..."
+          />
+        </label>
+      )}
+
+      {submissionType === "URL" && (
+        <label>
+          Project URL
+          <input
+            type="url"
+            value={url}
+            onChange={(event) =>
+              setUrl(event.target.value)
+            }
+            placeholder="https://..."
+          />
+        </label>
+      )}
+
+      {submissionType === "FILE" && (
+        <p>
+          Use the secure project upload area to upload your
+          file. This form does not upload files directly.
+        </p>
+      )}
+
+      <label>
+        Submission notes
+        <textarea
+          rows={3}
+          value={changeDescription}
+          onChange={(event) =>
+            setChangeDescription(event.target.value)
+          }
+          placeholder="Describe what you have completed."
+        />
+      </label>
+
+      {error && (
+        <p className="practical-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {success && (
+        <p role="status">{success}</p>
+      )}
+
+      <button type="submit" disabled={busy}>
+        {busy ? "Submitting..." : "Submit project"}
+      </button>
+    </form>
+  );
+}
+
+9F. Lecturer project review interface
+File: src/features/examinations/practical/components/ProjectReviewPanel.tsx
+
+import { useState } from "react";
+
+interface Props {
+  submissionId: string;
+  versionId: string;
+  maximumMarks: number;
+  onReview: (input: {
+    submissionId: string;
+    versionId: string;
+    marksAwarded: number;
+    feedback: string;
+  }) => Promise<void>;
+}
+
+export default function ProjectReviewPanel({
+  submissionId,
+  versionId,
+  maximumMarks,
+  onReview,
+}: Props) {
+  const [marks, setMarks] = useState(0);
+  const [feedback, setFeedback] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+
+    if (
+      !Number.isFinite(marks) ||
+      marks < 0 ||
+      marks > maximumMarks
+    ) {
+      setError("Enter marks within the permitted range.");
+      return;
+    }
+
+    if (!feedback.trim()) {
+      setError("Provide assessment feedback.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await onReview({
+        submissionId,
+        versionId,
+        marksAwarded: marks,
+        feedback: feedback.trim(),
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Review could not be saved.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="project-review" onSubmit={submit}>
+      <h2>Assess student project</h2>
+
+      <label>
+        Awarded marks
+        <input
+          type="number"
+          min={0}
+          max={maximumMarks}
+          step="0.01"
+          value={marks}
+          onChange={(event) =>
+            setMarks(Number(event.target.value))
+          }
+        />
+      </label>
+
+      <p>Maximum marks: {maximumMarks}</p>
+
+      <label>
+        Lecturer feedback
+        <textarea
+          rows={5}
+          value={feedback}
+          onChange={(event) =>
+            setFeedback(event.target.value)
+          }
+          placeholder="Give constructive feedback and identify areas for improvement."
+        />
+      </label>
+
+      {error && (
+        <p role="alert" className="practical-error">
+          {error}
+        </p>
+      )}
+
+      <button type="submit" disabled={busy}>
+        {busy ? "Saving review..." : "Submit review"}
+      </button>
+    </form>
+  );
+}
+
+The review records must be tied to a specific immutable submission version. A new student revision should not silently replace the version that was assessed.
+
+9G. Project API route contract
+Method
+
+Endpoint
+
+Purpose
+
+POST
+
+/api/examinations/practical/:id/tasks
+
+Create practical project task
+
+GET
+
+/api/examinations/practical/:id/tasks
+
+List tasks
+
+GET
+
+/api/examinations/practical/tasks/:taskId
+
+View task
+
+POST
+
+/api/examinations/practical/tasks/:taskId/submissions
+
+Submit text or URL
+
+POST
+
+/api/examinations/practical/submissions/:id/upload-session
+
+Request private upload session
+
+POST
+
+/api/examinations/practical/submissions/:id/complete-upload
+
+Finalize uploaded file
+
+GET
+
+/api/examinations/practical/submissions/:id/versions
+
+View version history
+
+GET
+
+/api/examinations/practical/submissions/:id
+
+View permitted submission
+
+POST
+
+/api/examinations/practical/submissions/:id/reviews
+
+Submit assessor review
+
+GET
+
+/api/examinations/practical/:id/project-progress
+
+Assessment progress
+
+Every route must enforce candidate ownership or assigned-assessor permissions on the server. Hiding buttons in React is not authorization.
+
+9H. AI-assisted practical assessment
+AI can assist lecturers with feedback and rubric alignment, but must not independently determine official examination marks or academic misconduct.
+
+File: server/modules/examinations/practical/practical-ai.service.ts
+
+export type PracticalAISuggestionType =
+  | "RUBRIC_ALIGNMENT"
+  | "FEEDBACK"
+  | "CODE_REVIEW"
+  | "DOCUMENT_REVIEW"
+  | "SIMILARITY_FLAG";
+
+export interface PracticalAISuggestion {
+  suggestionType: PracticalAISuggestionType;
+  summary: string;
+  observations: string[];
+  rubricAlignment?: Array<{
+    competencyId: string;
+    observation: string;
+    evidenceReference?: string;
+  }>;
+  recommendedFeedback?: string;
+  limitations: string[];
+}
+
+export interface PracticalAIProvider {
+  review(input: {
+    taskInstructions: string;
+    rubric: Array<{
+      id: string;
+      name: string;
+      description?: string;
+      maximumMarks: number;
+    }>;
+    submissionText: string;
+    suggestionType: PracticalAISuggestionType;
+  }): Promise<PracticalAISuggestion>;
+}
+
+export interface PracticalAISuggestionRepository {
+  getReviewContext(submissionId: string): Promise<{
+    submissionId: string;
+    assessmentId: string;
+    versionId: string;
+    studentId: string;
+    taskInstructions: string;
+    rubric: Array<{
+      id: string;
+      name: string;
+      description?: string;
+      maximumMarks: number;
+    }>;
+    submissionText: string;
+  } | null>;
+
+  isAssignedAssessor(
+    assessorId: string,
+    assessmentId: string,
+  ): Promise<boolean>;
+
+  saveSuggestion(input: {
+    submissionId: string;
+    versionId: string;
+    suggestionType: PracticalAISuggestionType;
+    suggestion: PracticalAISuggestion;
+    modelName: string;
+  }): Promise<{ id: string }>;
+
+  reviewSuggestion(input: {
+    suggestionId: string;
+    reviewerId: string;
+    decision: "ACCEPTED" | "REJECTED" | "MODIFIED";
+    reviewerComment: string;
+    modifiedSuggestion?: PracticalAISuggestion;
+  }): Promise<void>;
+}
+
+export class PracticalAIService {
+  constructor(
+    private readonly provider: PracticalAIProvider,
+    private readonly repository: PracticalAISuggestionRepository,
+    private readonly modelName: string,
+  ) {}
+
+  async generateSuggestion(
+    assessorId: string,
+    submissionId: string,
+    type: PracticalAISuggestionType,
+  ) {
+    const context =
+      await this.repository.getReviewContext(submissionId);
+
+    if (!context) {
+      throw new Error("Submission not found.");
+    }
+
+    if (
+      !(await this.repository.isAssignedAssessor(
+        assessorId,
+        context.assessmentId,
+      ))
+    ) {
+      throw new Error("You are not assigned to this assessment.");
+    }
+
+    if (context.submissionText.length > 100_000) {
+      throw new Error("Submission exceeds the review limit.");
+    }
+
+    const suggestion = await this.provider.review({
+      taskInstructions: context.taskInstructions,
+      rubric: context.rubric,
+      submissionText: context.submissionText,
+      suggestionType: type,
+    });
+
+    const saved = await this.repository.saveSuggestion({
+      submissionId,
+      versionId: context.versionId,
+      suggestionType: type,
+      suggestion,
+      modelName: this.modelName,
+    });
+
+    return {
+      suggestionId: saved.id,
+      suggestion,
+      officialMarkAwarded: false,
+      requiresHumanReview: true,
+    };
+  }
+
+  async reviewSuggestion(
+    reviewerId: string,
+    input: {
+      suggestionId: string;
+      decision: "ACCEPTED" | "REJECTED" | "MODIFIED";
+      reviewerComment: string;
+      modifiedSuggestion?: PracticalAISuggestion;
+    },
+  ) {
+    if (!input.reviewerComment.trim()) {
+      throw new Error("A review comment is required.");
+    }
+
+    if (
+      input.decision === "MODIFIED" &&
+      !input.modifiedSuggestion
+    ) {
+      throw new Error(
+        "Provide the revised suggestion before accepting it.",
+      );
+    }
+
+    await this.repository.reviewSuggestion({
+      suggestionId: input.suggestionId,
+      reviewerId,
+      decision: input.decision,
+      reviewerComment: input.reviewerComment,
+      modifiedSuggestion: input.modifiedSuggestion,
+    });
+
+    return { status: "REVIEWED" };
+  }
+}
+
+The AI provider must be configured through the college's approved provider adapter. Do not send student information or examination content to an external AI provider without the college's data-protection approval and appropriate safeguards. AI similarity flags must be treated as review leads, not proof of plagiarism.
+
+9I. Student practical progress dashboard
+File: src/features/examinations/practical/components/PracticalProjectProgress.tsx
+
+interface TaskProgress {
+  id: string;
+  title: string;
+  status:
+    | "NOT_STARTED"
+    | "DRAFT"
+    | "SUBMITTED"
+    | "UNDER_REVIEW"
+    | "RETURNED"
+    | "ASSESSED";
+  dueAt?: string;
+  latestVersion: number;
+  feedbackAvailable: boolean;
+}
+
+interface Props {
+  tasks: TaskProgress[];
+}
+
+const labels: Record<TaskProgress["status"], string> = {
+  NOT_STARTED: "Not started",
+  DRAFT: "Draft",
+  SUBMITTED: "Submitted",
+  UNDER_REVIEW: "Under review",
+  RETURNED: "Returned for revision",
+  ASSESSED: "Assessed",
+};
+
+export default function PracticalProjectProgress({
+  tasks,
+}: Props) {
+  const completed = tasks.filter(
+    (task) => task.status === "ASSESSED",
+  ).length;
+
+  const submitted = tasks.filter((task) =>
+    ["SUBMITTED", "UNDER_REVIEW", "ASSESSED"].includes(
+      task.status,
+    ),
+  ).length;
+
+  const percentage = tasks.length
+    ? Math.round((completed / tasks.length) * 100)
+    : 0;
+
+  return (
+    <section className="practical-progress">
+      <header>
+        <h2>My practical project progress</h2>
+        <strong>{percentage}% assessed</strong>
+      </header>
+
+      <div
+        className="practical-progress__track"
+        role="progressbar"
+        aria-valuenow={percentage}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Practical assessment progress"
+      >
+        <span style={{ width: `${percentage}%` }} />
+      </div>
+
+      <div className="practical-progress__summary">
+        <div>
+          <strong>{tasks.length}</strong>
+          <span>Total tasks</span>
+        </div>
+        <div>
+          <strong>{submitted}</strong>
+          <span>Submitted</span>
+        </div>
+        <div>
+          <strong>{completed}</strong>
+          <span>Assessed</span>
+        </div>
+      </div>
+
+      <div className="practical-progress__tasks">
+        {tasks.map((task) => (
+          <article key={task.id}>
+            <div>
+              <h3>{task.title}</h3>
+              <span>{labels[task.status]}</span>
+            </div>
+
+            <p>Version {task.latestVersion}</p>
+
+            {task.dueAt && (
+              <p>
+                Deadline: {new Date(task.dueAt).toLocaleString()}
+              </p>
+            )}
+
+            {task.feedbackAvailable && (
+              <a
+                href={`/portal/examinations/practical/projects/${encodeURIComponent(task.id)}/feedback`}
+              >
+                View feedback
+              </a>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+9J. Additional project styling
+Append to src/features/examinations/practical/practical.css:
+
+.project-submission,
+.project-review,
+.practical-progress {
+  margin: 20px 0;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e1e6ed;
+  border-radius: 13px;
+}
+
+.project-submission label,
+.project-review label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 15px 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.project-submission input,
+.project-submission textarea,
+.project-review input,
+.project-review textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d8e0e9;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.project-submission textarea {
+  min-height: 180px;
+  font-family: ui-monospace, monospace;
+}
+
+.practical-progress header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.practical-progress header strong {
+  color: #123b68;
+}
+
+.practical-progress__track {
+  height: 12px;
+  overflow: hidden;
+  margin: 16px 0;
+  background: #e8edf3;
+  border-radius: 20px;
+}
+
+.practical-progress__track span {
+  display: block;
+  height: 100%;
+  background: #123b68;
+  border-radius: inherit;
+  transition: width 250ms ease;
+}
+
+.practical-progress__summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.practical-progress__summary div {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  background: #f8f5ee;
+  border-radius: 9px;
+}
+
+.practical-progress__summary strong {
+  color: #123b68;
+  font-size: 23px;
+}
+
+.practical-progress__summary span {
+  font-size: 12px;
+  color: #65748a;
+}
+
+.practical-progress__tasks article {
+  padding: 16px 0;
+  border-bottom: 1px solid #e1e6ed;
+}
+
+.practical-progress__tasks article:last-child {
+  border-bottom: 0;
+}
+
+.practical-progress__tasks h3 {
+  color: #123b68;
+  font-size: 15px;
+}
+
+.practical-progress__tasks a {
+  color: #123b68;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .practical-progress header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .practical-progress__summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+9K. Security and integration requirements
+Before connecting these components to the live college portal, implement the following:
+
+Area
+
+Required control
+
+Project ownership
+
+Students can access only their own submissions
+
+Version history
+
+Previous submissions remain immutable
+
+Deadline
+
+Server checks submission deadline
+
+File storage
+
+Private storage and malware scanning
+
+Assessor access
+
+Only assigned assessors can review
+
+Multiple assessors
+
+Independent reviews and moderation
+
+AI
+
+Human approval required
+
+Plagiarism
+
+Similarity flags require investigation
+
+Marks
+
+Marks must not exceed task maximum
+
+Results
+
+Approved marks flow into the examination results workflow
+
+Audit
+
+Record submission, revision, review and moderation events
+
+Two important backend fixes before deployment:
+
+The project service needs a transaction encompassing version creation, submission updates and audit logging. It also needs concurrency protection for version numbering.
+
+The review repository must verify that the selected version belongs to the selected submission and that the assessor has permission to assess it. The AI suggestion review must independently enforce assessor authorization.
+
+9L. Tests to add
+File: tests/examinations/practical-project.test.ts
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  validateCreateTask,
+  validateSubmission,
+} from "../../server/modules/examinations/practical/practical-project.validation";
+
+const validTask = {
+  assessmentId: "550e8400-e29b-41d4-a716-446655440000",
+  title: "Networking practical project",
+  instructions: "Configure a simulated network.",
+  submissionType: "FILE" as const,
+  maximumFileSizeMb: 20,
+  allowedExtensions: ["pkt", "pdf"],
+  maximumMarks: 100,
+  dueAt: "2027-01-15T10:00:00.000Z",
+  sequenceNumber: 1,
+};
+
+test("rejects invalid assessment ID", () => {
+  const errors = validateCreateTask({
+    ...validTask,
+    assessmentId: "invalid",
+  });
+
+  assert.ok(errors.length > 0);
+});
+
+test("rejects zero maximum marks", () => {
+  const errors = validateCreateTask({
+    ...validTask,
+    maximumMarks: 0,
+  });
+
+  assert.ok(errors.some((error) =>
+    error.includes("Maximum marks"),
+  ));
+});
+
+test("rejects unsupported extensions", () => {
+  const errors = validateCreateTask({
+    ...validTask,
+    allowedExtensions: ["exe"],
+  });
+
+  assert.ok(errors.some((error) =>
+    error.includes("extension"),
+  ));
+});
+
+test("accepts valid text submission", () => {
+  const errors = validateSubmission({
+    taskId: "550e8400-e29b-41d4-a716-446655440000",
+    content: "My completed practical project.",
+  });
+
+  assert.equal(errors.length, 0);
+});
+
+test("rejects submission without content or URL", () => {
+  const errors = validateSubmission({
+    taskId: "550e8400-e29b-41d4-a716-446655440000",
+  });
+
+  assert.ok(errors.length > 0);
+});
+
+test("rejects insecure project URLs", () => {
+  const errors = validateSubmission({
+    taskId: "550e8400-e29b-41d4-a716-446655440000",
+    url: "http://example.com/project",
+  });
+
+  assert.ok(errors.length > 0);
+});
+
+One adjustment is needed in this test: pkt is not currently in the extension allowlist in the validator. Add it only if the college decides to permit Packet Tracer project files, and ensure the upload scanner validates the actual file.
+
+Part 10 — Next module: examination timetable and examination administration
+The next module will cover the complete examination office:
+
+Academic examination calendar.
+
+Examination timetable creation and publishing.
+
+Automatic student examination scheduling.
+
+Room and laboratory allocation.
+
+Examination clashes detection.
+
+Student examination cards.
+
+Invigilator duty allocation.
+
+Examination attendance and incident reporting.
+
+Special examination and deferred examination requests.
+
+Examination clearance and eligibility checks.
+
+Examination office dashboard and reports.
+
+Integration with fees, academic registration and results.
+
+Implementation note: Parts 8 and 9 are code proposals. They have not yet been reconciled with the actual HIGHTECH repository's Drizzle schema, existing authentication, document-storage implementation or migration history.
+
+
+Context window full
+Start a new chat with an automatic summary of this conversation, or upgrade to continue here with more context available in every chat.
+
+next
+

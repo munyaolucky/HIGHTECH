@@ -26,10 +26,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'HI-TECH College Portal',
-          short_name: 'HI-TECH',
+          name: 'HIGHTECH INTERNATIONAL COLLEGE Portal',
+          short_name: 'HIGHTECH',
           description:
-            'Accredited TVET, Computing, Engineering, and Business education portal for HI-TECH College.',
+            'Accredited TVET, Computing, Engineering, and Business education portal for HIGHTECH INTERNATIONAL COLLEGE.',
           theme_color: '#153b70',
           background_color: '#07162c',
           display: 'standalone',

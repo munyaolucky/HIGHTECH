@@ -12,6 +12,7 @@ import {
   logoutRequest,
 } from './auth-api';
 import type { AuthContextValue, AuthState, PortalUser } from './auth-types';
+import { clearOfflineMaterials } from '../modules/learning/services/offlineMaterials';
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -47,11 +48,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return user;
       }
 
+      const expired = Boolean(unauthorized && hadAuthenticatedSessionRef.current);
+      if (expired) {
+        void clearOfflineMaterials();
+      }
       setState({
         user: null,
         isAuthenticated: false,
         isLoading: false,
-        sessionExpired: Boolean(unauthorized && hadAuthenticatedSessionRef.current),
+        sessionExpired: expired,
         error: null,
       });
       return null;
@@ -82,26 +87,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     hadAuthenticatedSessionRef.current = false;
-    await logoutRequest();
-    setState({
-      user: null,
-      isAuthenticated: false,
-      isLoading: false,
-      sessionExpired: false,
-      error: null,
-    });
+    try {
+      await logoutRequest();
+    } finally {
+      await clearOfflineMaterials();
+      setState({
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+        sessionExpired: false,
+        error: null,
+      });
+    }
   }, []);
 
   const signOutAll = useCallback(async () => {
     hadAuthenticatedSessionRef.current = false;
-    await logoutAllRequest();
-    setState({
-      user: null,
-      isAuthenticated: false,
-      isLoading: false,
-      sessionExpired: false,
-      error: null,
-    });
+    try {
+      await logoutAllRequest();
+    } finally {
+      await clearOfflineMaterials();
+      setState({
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+        sessionExpired: false,
+        error: null,
+      });
+    }
   }, []);
 
   const value = useMemo<AuthContextValue>(

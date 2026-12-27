@@ -550,14 +550,14 @@ export default function PortalLoginPage({
                 <div className="flex w-full items-center gap-3.5 rounded-2xl border border-white/20 bg-white/95 dark:bg-slate-900/95 p-2.5 shadow-lg backdrop-blur">
                   <img
                     src={PORTAL_PROMO_URL}
-                    alt="HI-TECH College students and faculty collaborating on campus"
+                    alt="HIGHTECH INTERNATIONAL COLLEGE students and faculty collaborating on campus"
                     referrerPolicy="no-referrer"
                     className="h-20 w-28 shrink-0 rounded-xl object-cover object-top"
                   />
                   <div className="min-w-0 flex-1">
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#102D50] dark:text-slate-200">
                       <ShieldCheck className="h-3 w-3 text-[#B83232]" aria-hidden="true" />
-                      HI-TECH · TVETA · ICDL · KASNEB · NITA
+                      HIGHTECH · TVETA · ICDL · KASNEB · NITA
                     </span>
                     <p className="mt-1 text-xs font-extrabold text-[#102D50] dark:text-white">
                       Role-Routed Institutional Workspace

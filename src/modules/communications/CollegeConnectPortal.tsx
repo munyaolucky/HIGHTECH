@@ -128,6 +128,7 @@ interface ApiResult<T> {
   success: boolean;
   data?: T;
   error?: string;
+  code?: string;
 }
 
 interface CallRecord {
@@ -159,6 +160,17 @@ interface RemoteParticipant {
   stream: MediaStream;
 }
 
+class ConnectApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (!(init?.body instanceof FormData) && !headers.has('Content-Type')) {
@@ -171,7 +183,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const result = (await response.json().catch(() => null)) as ApiResult<T> | null;
   if (!response.ok || !result?.success || result.data === undefined) {
-    throw new Error(result?.error || `Request failed (${response.status}).`);
+    throw new ConnectApiError(
+      result?.error || `Request failed (${response.status}).`,
+      response.status,
+      result?.code
+    );
   }
   return result.data;
 }
@@ -274,6 +290,7 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
   const signaledCallRef = useRef<string | null>(null);
   const historyQueryRef = useRef('');
   const lastTypingAtRef = useRef(0);
+  const schemaUnavailableRef = useRef(false);
 
   const loadBootstrap = useCallback(async () => {
     const data = await api<{
@@ -312,8 +329,13 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
   const reload = useCallback(async () => {
     try {
       setError('');
-      await Promise.all([loadBootstrap(), loadAuxiliary()]);
+      await loadBootstrap();
+      schemaUnavailableRef.current = false;
+      await loadAuxiliary();
     } catch (loadError) {
+      if (loadError instanceof ConnectApiError && loadError.code === 'SCHEMA_NOT_SYNCED') {
+        schemaUnavailableRef.current = true;
+      }
       setError(loadError instanceof Error ? loadError.message : 'Unable to load College Connect.');
     } finally {
       setLoading(false);
@@ -321,16 +343,28 @@ export default function CollegeConnectPortal({ displayName }: { displayName?: st
   }, [loadAuxiliary, loadBootstrap]);
 
   useEffect(() => {
-    void reload();
-    void api('/api/college-connect/presence/heartbeat', { method: 'POST', body: '{}' }).catch(() => {});
-    const timer = window.setInterval(() => {
-      void loadBootstrap().catch((loadError) => {
-        setError(loadError instanceof Error ? loadError.message : 'Could not refresh chats.');
-      });
+    let timer: number | undefined;
+    void reload().then(() => {
+      if (schemaUnavailableRef.current) return;
       void api('/api/college-connect/presence/heartbeat', { method: 'POST', body: '{}' }).catch(() => {});
-    }, 20_000);
+      timer = window.setInterval(() => {
+        if (schemaUnavailableRef.current) {
+          if (timer !== undefined) window.clearInterval(timer);
+          return;
+        }
+        void loadBootstrap().catch((loadError) => {
+          if (loadError instanceof ConnectApiError && loadError.code === 'SCHEMA_NOT_SYNCED') {
+            schemaUnavailableRef.current = true;
+            if (timer !== undefined) window.clearInterval(timer);
+          }
+          setError(loadError instanceof Error ? loadError.message : 'Could not refresh chats.');
+        });
+        void api('/api/college-connect/presence/heartbeat', { method: 'POST', body: '{}' }).catch(() => {});
+      }, 20_000);
+    });
     return () => {
-      window.clearInterval(timer);
+      if (timer !== undefined) window.clearInterval(timer);
+      if (schemaUnavailableRef.current) return;
       void api('/api/college-connect/profile', {
         method: 'PATCH',
         body: JSON.stringify({ presence: 'OFFLINE' }),

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { COLLEGE_INFO } from "../../data/college";
+import CampusDirections from "../../components/campus/CampusDirections";
 import {
   MapPin,
   Phone,
@@ -347,6 +348,10 @@ export default function Contact() {
             )}
           </div>
         </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <CampusDirections title="Visit Kitengela Campus" />
       </div>
     </div>
   );

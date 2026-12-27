@@ -2,8 +2,6 @@ import React, { useMemo, useState } from "react";
 import Hero from "../components/Hero";
 import CourseCard from "../components/CourseCard";
 import SeasonalBannerBar from "../components/SeasonalBannerBar";
-import CelebrationBanner from "../components/CelebrationBanner";
-import CollegeWelcomeGreeting from "../components/CollegeWelcomeGreeting";
 import HomepageMoments from "../components/HomepageMoments";
 import ScrollView from "../../components/ScrollView";
 import { useCollegeCelebration } from "../lib/useCollegeCelebration";
@@ -142,7 +140,7 @@ const CAMPUS_SERVICES = [
     description:
       "Practical computing, programming, networking and ICT training labs.",
     image: computingLabImg,
-    alt: "HI-TECH College students working in the computer laboratory",
+    alt: "HIGHTECH INTERNATIONAL COLLEGE students working in the computer laboratory",
   },
   {
     icon: Library,
@@ -150,7 +148,7 @@ const CAMPUS_SERVICES = [
     description:
       "Academic resources, research materials and digital study commons.",
     image: libraryPromoImg,
-    alt: "Students studying with laptops in the HI-TECH College digital library",
+    alt: "Students studying with laptops in the HIGHTECH INTERNATIONAL COLLEGE digital library",
   },
   {
     icon: Users,
@@ -158,7 +156,7 @@ const CAMPUS_SERVICES = [
     description:
       "Academic guidance, career coaching, student welfare and advisory desks.",
     image: businessFinanceImg,
-    alt: "HI-TECH College students and faculty in a business and advisory session",
+    alt: "HIGHTECH INTERNATIONAL COLLEGE students and faculty in a business and advisory session",
   },
   {
     icon: Network,
@@ -166,7 +164,7 @@ const CAMPUS_SERVICES = [
     description:
       "Connected academic, administrative and communication infrastructure.",
     image: campusBannerImg,
-    alt: "Panoramic view of the HI-TECH College main campus complex",
+    alt: "Panoramic view of the HIGHTECH INTERNATIONAL COLLEGE main campus complex",
   },
 ];
 
@@ -195,7 +193,7 @@ const ADMISSION_STEPS = [
   {
     number: "04",
     icon: GraduationCap,
-    title: "Join HI-TECH",
+    title: "Join HIGHTECH",
     description:
       "Receive your registration number, activate your portal and begin learning.",
   },
@@ -304,7 +302,7 @@ export default function Home({
     error: coursesError,
   } = usePublicProgrammes();
   const { news, loading: newsLoading } = usePublicNews();
-  const { celebration, greeting, todayEvents } = useCollegeCelebration();
+  const { todayEvents } = useCollegeCelebration();
   const { homepage } = usePublicHomepage();
 
   const featuredCourses = useMemo(() => {
@@ -350,20 +348,6 @@ export default function Home({
         statsConfig={homepage.stats}
         liveStats={homepage.liveStats}
       />
-
-      {/* Time-based welcome */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <CollegeWelcomeGreeting greeting={greeting} />
-        </div>
-      </section>
-
-      {/* Automatic national, seasonal and college celebrations */}
-      {celebration && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6">
-          <CelebrationBanner celebration={celebration} />
-        </section>
-      )}
 
       {/* Today's published college events */}
       {todayEvents.length > 0 && (
@@ -482,14 +466,14 @@ export default function Home({
         </div>
       </section>
 
-      {/* 03. About HI-TECH College */}
+      {/* 03. About HIGHTECH INTERNATIONAL COLLEGE */}
       <section className="py-20 sm:py-24 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
           <div className="space-y-6">
             <SectionHeading
-              eyebrow="Welcome to HI-TECH College"
+              eyebrow="Welcome to HIGHTECH INTERNATIONAL COLLEGE"
               title="Learn Today. Innovate Tomorrow. Succeed Always."
-              description="HI-TECH College is committed to delivering quality technical, vocational, business and professional education. Our learning environment emphasises practical competence, digital innovation and career readiness."
+              description="HIGHTECH INTERNATIONAL COLLEGE is committed to delivering quality technical, vocational, business and professional education. Our learning environment emphasises practical competence, digital innovation and career readiness."
             />
 
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-8">
@@ -546,7 +530,7 @@ export default function Home({
             <div className="relative aspect-[5/4] rounded-3xl overflow-hidden bg-slate-100 dark:bg-slate-800 shadow-2xl">
               <img
                 src={innovationCampusImg}
-                alt="HI-TECH College innovation campus courtyard"
+                alt="HIGHTECH INTERNATIONAL COLLEGE innovation campus courtyard"
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
@@ -609,7 +593,7 @@ export default function Home({
 
               <p className="text-sm sm:text-base text-blue-100 leading-7">
                 Explore our accredited academic programmes and submit your
-                application directly through the HI-TECH College admissions
+                application directly through the HIGHTECH INTERNATIONAL COLLEGE admissions
                 system.
               </p>
             </div>
@@ -813,12 +797,12 @@ export default function Home({
         </div>
       </section>
 
-      {/* 06. Why Choose HI-TECH College */}
+      {/* 06. Why Choose HIGHTECH INTERNATIONAL COLLEGE */}
       <section className="py-20 bg-slate-50 dark:bg-slate-900/60 border-y border-slate-200 dark:border-slate-800 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto">
           <SectionHeading
-            eyebrow="The HI-TECH Difference"
-            title="Why Choose HI-TECH College?"
+            eyebrow="The HIGHTECH Difference"
+            title="Why Choose HIGHTECH INTERNATIONAL COLLEGE?"
             description="An educational environment designed to combine academic learning, practical skills, technology and professional growth."
             centered
           />
@@ -925,7 +909,7 @@ export default function Home({
               </h2>
 
               <p className="text-sm text-blue-100 leading-relaxed max-w-xl">
-                The HI-TECH College Smart Portal brings academic services,
+                The HIGHTECH INTERNATIONAL COLLEGE Smart Portal brings academic services,
                 timetables, fee records, transcripts and institutional notices
                 together in one secure digital environment.
               </p>
@@ -958,7 +942,7 @@ export default function Home({
               </div>
 
               <p className="text-xs text-slate-300">
-                Portal access requires an activated HI-TECH College account and
+                Portal access requires an activated HIGHTECH INTERNATIONAL COLLEGE account and
                 authorised credentials.
               </p>
             </div>
@@ -968,7 +952,7 @@ export default function Home({
                 <div className="flex justify-between items-center border-b border-slate-100 pb-5">
                   <div>
                     <p className="text-xs font-bold text-[#153b70]">
-                      HI-TECH COLLEGE
+                      HIGHTECH INTERNATIONAL COLLEGE
                     </p>
                     <h3 className="text-lg font-extrabold mt-1">Smart Portal</h3>
                   </div>
@@ -1029,7 +1013,7 @@ export default function Home({
         <div className="max-w-7xl mx-auto">
           <SectionHeading
             eyebrow="Start Your Journey"
-            title="How to Join HI-TECH College"
+            title="How to Join HIGHTECH INTERNATIONAL COLLEGE"
             description="Follow our four-step admissions process to begin your academic journey."
             centered
           />
@@ -1075,7 +1059,7 @@ export default function Home({
             <SectionHeading
               eyebrow="College Updates"
               title="News, Events & Announcements"
-              description="Stay informed about upcoming events, graduation notices and announcements published by HI-TECH College."
+              description="Stay informed about upcoming events, graduation notices and announcements published by HIGHTECH INTERNATIONAL COLLEGE."
             />
 
             <div className="flex flex-wrap items-center gap-4 shrink-0">
@@ -1239,7 +1223,7 @@ export default function Home({
           <div className="grid grid-cols-2 gap-4">
             <img
               src={libraryPromoImg}
-              alt="Students studying in the digital library at HI-TECH College"
+              alt="Students studying in the digital library at HIGHTECH INTERNATIONAL COLLEGE"
               loading="lazy"
               referrerPolicy="no-referrer"
               className="rounded-2xl aspect-[4/5] w-full object-cover shadow-xl"
@@ -1262,7 +1246,7 @@ export default function Home({
             <SectionHeading
               eyebrow="Student Voices"
               title="Stories From Our Community"
-              description="Verified reflections shared by HI-TECH College students and graduates."
+              description="Verified reflections shared by HIGHTECH INTERNATIONAL COLLEGE students and graduates."
               centered
             />
 
@@ -1300,7 +1284,7 @@ export default function Home({
           <SectionHeading
             eyebrow="Student Information"
             title="Frequently Asked Questions"
-            description="Find answers to common questions about admissions, registration numbers, fees and studying at HI-TECH College."
+            description="Find answers to common questions about admissions, registration numbers, fees and studying at HIGHTECH INTERNATIONAL COLLEGE."
             centered
           />
 
@@ -1388,8 +1372,8 @@ export default function Home({
 
             <p className="text-sm sm:text-base text-blue-100 mt-5 leading-relaxed">
               Discover your potential, develop practical skills and prepare for
-              tomorrow&apos;s opportunities. Start your journey with HI-TECH
-              College.
+              tomorrow&apos;s opportunities. Start your journey with HIGHTECH
+              INTERNATIONAL COLLEGE.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-9">
@@ -1397,7 +1381,7 @@ export default function Home({
                 onClick={() => handleApply()}
                 className="w-full sm:w-auto px-8 py-4"
               >
-                <span>Apply to HI-TECH</span>
+                <span>Apply to HIGHTECH INTERNATIONAL COLLEGE</span>
                 <ArrowRight className="w-4 h-4" />
               </PrimaryButton>
 

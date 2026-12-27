@@ -52,6 +52,7 @@ import campusHeroUrl from '../../assets/images/campus_hero_banner_1794587290452.
 import libraryPromoUrl from '../../assets/images/student_library_promo_1794587291004.jpg';
 import studentAvatarUrl from '../../assets/images/student_profile_portrait_1794587291385.jpg';
 import { AuthContext } from '../../auth/AuthProvider';
+import PortalSeasonalGreeting from '../../components/PortalSeasonalGreeting';
 import { useTheme } from '../../context/ThemeContext';
 import { subscribeErpSync } from '../../services/collegeErpService';
 import { engagementService } from '../../services/engagementService';
@@ -715,7 +716,7 @@ export default function StudentDashboard({
             </div>
             <div className="min-w-0">
               <h1 className="text-sm sm:text-base font-bold text-[#102D50] dark:text-white tracking-tight truncate">
-                HI-TECH COLLEGE
+                HIGHTECH INTERNATIONAL COLLEGE
               </h1>
               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block">
                 Student Portal
@@ -1085,11 +1086,13 @@ export default function StudentDashboard({
               )
             ) : (
               <>
+                <PortalSeasonalGreeting />
+
                 {/* CAMPUS HERO BANNER */}
                 <section className="portal-panel relative min-h-[250px] rounded-2xl overflow-hidden text-white flex items-center bg-[#0a3671]">
                   <img
                     src={campusHeroUrl}
-                    alt="HI-TECH College Nairobi Main Campus"
+                    alt="HIGHTECH INTERNATIONAL COLLEGE Nairobi Main Campus"
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-cover"
                   />
@@ -1838,7 +1841,7 @@ export default function StudentDashboard({
                     <section className="portal-panel relative min-h-[168px] rounded-2xl overflow-hidden text-white p-5 flex items-center bg-[#073b83]">
                       <img
                         src={libraryPromoUrl}
-                        alt="HI-TECH College Innovation Hub"
+                        alt="HIGHTECH INTERNATIONAL COLLEGE Innovation Hub"
                         referrerPolicy="no-referrer"
                         className="absolute inset-0 w-full h-full object-cover"
                       />
@@ -1848,7 +1851,7 @@ export default function StudentDashboard({
                           LEARN • INNOVATE • EXCEL
                         </span>
                         <h3 className="text-lg font-extrabold leading-snug">
-                          Build Your Future with <span className="text-[#E8B44A]">HI-TECH College</span>
+                          Build Your Future with <span className="text-[#E8B44A]">HIGHTECH INTERNATIONAL COLLEGE</span>
                         </h3>
                         <p className="text-[11px] text-blue-100">
                           Explore labs, exam cards &amp; campus facilities ({resources.exams.length} scheduled exams).
@@ -1892,11 +1895,11 @@ export default function StudentDashboard({
             {/* CLEAN PORTAL FOOTER */}
             <footer className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
               <div>
-                <strong className="text-[#102D50] dark:text-white block">HI-TECH COLLEGE</strong>
+                <strong className="text-[#102D50] dark:text-white block">HIGHTECH INTERNATIONAL COLLEGE</strong>
                 <span className="text-[11px]">Learn • Innovate • Excel</span>
               </div>
               <p className="text-[11px]">
-                © {new Date().getFullYear()} HI-TECH College. All rights reserved.
+                © {new Date().getFullYear()} HIGHTECH INTERNATIONAL COLLEGE. All rights reserved.
               </p>
               <div className="flex items-center gap-4 text-[11px]">
                 <button
@@ -2116,7 +2119,7 @@ export default function StudentDashboard({
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {activeModal === 'privacy'
-                ? 'HI-TECH College processes student academic, fee, and biometric/QR attendance records in strict compliance with the Kenya Data Protection Act (2019). Guardian portal sharing requires explicit student consent and may be revoked at any time in Settings.'
+                ? 'HIGHTECH INTERNATIONAL COLLEGE processes student academic, fee, and biometric/QR attendance records in strict compliance with the Kenya Data Protection Act (2019). Guardian portal sharing requires explicit student consent and may be revoked at any time in Settings.'
                 : 'Students have read-only access to Registrar-approved examination marks and verified M-Pesa fee receipts. Final examination hall entry requires at least 75% unit attendance and 100% semester fee clearance.'}
             </p>
             <div className="flex justify-end pt-2">

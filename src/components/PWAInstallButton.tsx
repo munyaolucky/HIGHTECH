@@ -33,7 +33,7 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
       <button
         type="button"
         onClick={() => void handleClick()}
-        aria-label="Install HI-TECH College app"
+        aria-label="Install HIGHTECH INTERNATIONAL COLLEGE app"
         className={
           className ||
           `inline-flex items-center gap-1.5 rounded bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 text-xs font-semibold transition ${
@@ -59,7 +59,7 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[#102D50] dark:text-white">
-                Install HI-TECH College App
+                Install HIGHTECH INTERNATIONAL COLLEGE App
               </h3>
               <button
                 type="button"

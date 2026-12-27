@@ -277,12 +277,12 @@ export async function isUserEnrolledOrAssignedCourse(
 
   if (actor.role === 'STUDENT') {
     const enrolledCodes = await getStudentEnrolledCourseCodes(actor);
-    // If student has explicit registered unit codes, match against course code; if institution hasn't assigned units yet and campus matches, deny unauthorized cross-campus access only
+    const upperCode = courseRow.code.toUpperCase();
     if (enrolledCodes.length > 0) {
-      return enrolledCodes.includes(courseRow.code.toUpperCase());
+      return enrolledCodes.includes(upperCode);
     }
-    // Check if campus matches when student profile has not yet had units assigned
-    return !actor.campusId || !courseRow.campusId || actor.campusId === courseRow.campusId;
+    // Students without registered units may only access explicitly open orientation units
+    return upperCode.startsWith('ORIENT') || upperCode.startsWith('GEN-');
   }
 
   if (actor.role === 'PARENT') {
@@ -341,7 +341,7 @@ export async function assertValidChatRecipients(
   for (const id of uniqueIds) {
     const target = await resolveDirectoryUserById(id);
     if (!target || target.accountStatus !== 'ACTIVE') {
-      throw new LCForbiddenError(`Recipient ${id} is not an active HI-TECH College account.`);
+      throw new LCForbiddenError(`Recipient ${id} is not an active HIGHTECH INTERNATIONAL COLLEGE account.`);
     }
 
     // Parent communication guardrail: parents can only message staff/support/admin, or linked consented student guardianships

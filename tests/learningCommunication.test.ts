@@ -189,7 +189,7 @@ function seedPortalTestUsers(): void {
 
   for (const actor of [STUDENT_ACTOR, PEER_STUDENT_ACTOR]) {
     if (!db.studentAccounts.some((st) => st.id === actor.userId)) {
-      db.studentAccounts.push({
+      const account = {
         id: actor.userId,
         admissionNumber: actor.registrationNumber,
         fullName: actor.fullName,
@@ -197,10 +197,12 @@ function seedPortalTestUsers(): void {
         programme: 'Diploma in ICT',
         campusId: 'campus-main',
         campusName: 'Nairobi Main Campus',
-        status: 'ACTIVE',
+        status: 'ACTIVE' as const,
         createdAt: now,
         createdById: LECTURER_ACTOR.userId,
-      });
+        registeredUnits: ['CSC-399-MOD · Systems Moderation Check'],
+      };
+      db.studentAccounts.push(account as typeof db.studentAccounts[number]);
     }
   }
   saveDb(db);
@@ -369,6 +371,36 @@ test('Examination Centre hides answers from students and enforces human moderati
   await moderateAndPublishAssessment(LECTURER_ACTOR, String(assessment.id), 'MODERATE');
   const published = await moderateAndPublishAssessment(LECTURER_ACTOR, String(assessment.id), 'PUBLISH_RESULTS');
   assert.equal((published as { status: string }).status, 'RESULTS_RELEASED');
+
+  // Unenrolled outsider student must be denied access to this unit's assessment
+  await assert.rejects(
+    () => getAssessmentDetail(OUTSIDER_ACTOR, String(assessment.id)),
+    (err: unknown) => err instanceof LCForbiddenError
+  );
+});
+
+test('Offline materials allowlist permits notes/PDFs/slides and strictly blocks exam papers & answer keys', async () => {
+  const { isMaterialOfflineEligible } = await import('../server/modules/lms/course-workspace.service.ts');
+  const { isOfflineEligibleMaterial } = await import('../src/modules/learning/services/offlineMaterials.ts');
+
+  const cases = [
+    { materialType: 'PDF', title: 'Week 1 Lecture Notes', fileUrl: 'https://cdn.college.ac.ke/notes/w1.pdf', expected: true },
+    { materialType: 'SLIDES', title: 'OSI Model Slides', fileUrl: 'https://cdn.college.ac.ke/slides/osi.pptx', expected: true },
+    { materialType: 'HANDOUT', title: 'Lab 2 Handout', fileUrl: 'https://cdn.college.ac.ke/handouts/lab2.pdf', expected: true },
+    { materialType: 'VIDEO', title: 'Recorded Lecture', fileUrl: 'https://cdn.college.ac.ke/videos/l1.mp4', expected: false },
+    { materialType: 'PDF', title: 'Final Exam Paper 2026', fileUrl: 'https://cdn.college.ac.ke/docs/final.pdf', expected: false },
+    { materialType: 'PDF', title: 'CAT 1 Answer Key', fileUrl: 'https://cdn.college.ac.ke/docs/cat1.pdf', expected: false },
+    { materialType: 'PDF', title: 'Marking Scheme', fileUrl: 'https://cdn.college.ac.ke/docs/scheme.pdf', expected: false },
+    { materialType: 'PDF', title: 'Protected Exam', fileUrl: '/api/student/exam-pdfs/123', expected: false },
+    { materialType: 'PDF', title: 'Bad Scheme', fileUrl: 'javascript:alert(1)', expected: false },
+  ];
+
+  for (const c of cases) {
+    assert.equal(isOfflineEligibleMaterial(c), c.expected, `client check failed for ${c.title}`);
+    if (!c.fileUrl.startsWith('javascript:')) {
+      assert.equal(isMaterialOfflineEligible(c), c.expected, `server check failed for ${c.title}`);
+    }
+  }
 });
 
 test('Chat & Alerts enforce conversation membership and emergency broadcast roles', async () => {

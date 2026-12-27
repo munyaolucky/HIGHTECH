@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { Bell, CalendarDays, CheckCircle, ClipboardList, Home, Menu } from 'lucide-react';
 import { AuthContext } from '../../auth/AuthProvider';
 import CommandPaletteModal, { type CommandPaletteItem } from '../../components/CommandPaletteModal';
+import PortalSeasonalGreeting from '../../components/PortalSeasonalGreeting';
 import { PortalConfirmDialog } from '../../components/ui/PortalUI';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -359,7 +360,7 @@ export default function StaffLayout({
   ]);
 
   return (
-    <div className="min-h-screen bg-[var(--ht-bg)] text-[var(--ht-text)] flex">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[var(--ht-bg)] text-[var(--ht-text)] flex">
       <StaffSidebar
         role={role}
         actualRole={actualRole}
@@ -381,7 +382,7 @@ export default function StaffLayout({
         onToggleFavorite={handleToggleFavorite}
       />
 
-      <div className="flex min-h-screen flex-1 flex-col min-w-0 pb-20 lg:pb-0">
+      <div className="flex min-h-screen lg:min-h-0 lg:h-full lg:overflow-hidden flex-1 flex-col min-w-0 pb-20 lg:pb-0">
         <StaffHeader
           staffName={account?.fullName ?? authCtx?.user?.fullName ?? 'Unconfigured Staff Account'}
           staffRole={role}
@@ -411,32 +412,37 @@ export default function StaffLayout({
         />
 
         <main
-          className={`mx-auto w-full max-w-[1600px] flex-1 ${
-            preferences.density === 'compact' ? 'p-3 md:p-4' : 'p-4 md:p-7'
-          }`}
+          className={`w-full flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain flex flex-col`}
         >
-          <StaffDashboardRouter
-            role={role}
-            actualRole={actualRole}
-            user={account}
-            activePath={activePath}
-            activeCampus={activeCampus}
-            preferences={preferences}
-            badgesByPath={badgesByPath}
-            permittedItems={effectiveItems}
-            onUpdatePreferences={persistPreferences}
-            onNavigationConfigChanged={loadNavigationAndIndicators}
-            onNavigate={handleNavigate}
-            onSwitchPortal={onSwitchPortal}
-            onOpenActivationPage={onOpenActivationPage}
-            onOpenPublicPreview={onOpenPublicPreview}
-            onRequestLogout={() => setLogoutConfirmOpen(true)}
-          />
-        </main>
+          <div
+            className={`mx-auto w-full max-w-[1600px] flex-1 ${
+              preferences.density === 'compact' ? 'p-3 md:p-4' : 'p-4 md:p-7'
+            }`}
+          >
+            <PortalSeasonalGreeting className="mb-5" compact />
+            <StaffDashboardRouter
+              role={role}
+              actualRole={actualRole}
+              user={account}
+              activePath={activePath}
+              activeCampus={activeCampus}
+              preferences={preferences}
+              badgesByPath={badgesByPath}
+              permittedItems={effectiveItems}
+              onUpdatePreferences={persistPreferences}
+              onNavigationConfigChanged={loadNavigationAndIndicators}
+              onNavigate={handleNavigate}
+              onSwitchPortal={onSwitchPortal}
+              onOpenActivationPage={onOpenActivationPage}
+              onOpenPublicPreview={onOpenPublicPreview}
+              onRequestLogout={() => setLogoutConfirmOpen(true)}
+            />
+          </div>
 
-        <footer className="no-print border-t border-[var(--ht-border)] bg-[var(--ht-surface)] px-5 py-4 text-center text-xs text-[var(--ht-text-muted)]">
-          © {new Date().getFullYear()} HI-TECH College · Staff Portal
-        </footer>
+          <footer className="no-print border-t border-[var(--ht-border)] bg-[var(--ht-surface)] px-5 py-4 text-center text-xs text-[var(--ht-text-muted)] shrink-0">
+            © {new Date().getFullYear()} HIGHTECH INTERNATIONAL COLLEGE · Staff Portal
+          </footer>
+        </main>
       </div>
 
       {/* MOBILE STAFF BOTTOM NAVIGATION BAR */}
@@ -520,7 +526,7 @@ export default function StaffLayout({
       <PortalConfirmDialog
         isOpen={logoutConfirmOpen}
         title="Sign out of Staff Portal"
-        message="You will exit your current staff workspace and return to the HI-TECH College public portal."
+        message="You will exit your current staff workspace and return to the HIGHTECH INTERNATIONAL COLLEGE public portal."
         confirmLabel="Sign out"
         cancelLabel="Stay signed in"
         tone="danger"

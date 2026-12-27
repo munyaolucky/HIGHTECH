@@ -452,7 +452,7 @@ export default function StudentLoginPage({
                 <div className="flex w-full items-center gap-3.5 rounded-2xl border border-white/20 bg-white/95 dark:bg-slate-900/95 p-2.5 shadow-lg backdrop-blur">
                   <img
                     src={STUDENT_PROMO_URL}
-                    alt="HI-TECH College students collaborating on campus"
+                    alt="HIGHTECH INTERNATIONAL COLLEGE students collaborating on campus"
                     referrerPolicy="no-referrer"
                     className="h-20 w-28 shrink-0 rounded-xl object-cover object-top"
                   />

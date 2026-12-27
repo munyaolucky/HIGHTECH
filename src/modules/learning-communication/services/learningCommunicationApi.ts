@@ -120,6 +120,7 @@ export interface CourseWorkspaceData {
     fileUrl: string;
     uploadedByName: string;
     createdAt: string;
+    offlineEligible?: boolean;
   }>;
   virtualSessions: Array<{
     id: string;
@@ -163,6 +164,37 @@ export interface CourseWorkspaceData {
     capacity: number;
     equipmentSummary: string;
   }>;
+}
+
+export interface UnifiedCourseWorkspaceData extends CourseWorkspaceData {
+  lecturer: {
+    userId: string;
+    fullName: string;
+    email: string | null;
+    role: string;
+    departmentId: string | null;
+  };
+  assignments: AssessmentItem[];
+  catsAndQuizzes: AssessmentItem[];
+  practicals: AssessmentItem[];
+  examinations: AssessmentItem[];
+  discussions: DiscussionItem[];
+  progress: {
+    totalLessons: number;
+    publishedLessons: number;
+    materialsCount: number;
+    offlineEligibleCount: number;
+    virtualSessionsCount: number;
+    physicalSessionsCount: number;
+    assignmentsCount: number;
+    catsAndQuizzesCount: number;
+    practicalsCount: number;
+    examinationsCount: number;
+    discussionsCount: number;
+    attendanceRecords: number;
+    presentCount: number;
+    attendanceRatePct: number;
+  };
 }
 
 export interface AssessmentItem {
@@ -369,6 +401,10 @@ export const learningCommunicationApi = {
   getCourseWorkspace: (courseId: string) =>
     apiRequest<CourseWorkspaceData>(
       `/api/learning-communication/learning/courses/${encodeURIComponent(courseId)}`
+    ),
+  getUnifiedCourseWorkspace: (courseId: string) =>
+    apiRequest<UnifiedCourseWorkspaceData>(
+      `/api/learning-communication/learning/courses/${encodeURIComponent(courseId)}/unified-workspace`
     ),
   createLesson: (courseId: string, payload: Record<string, unknown>) =>
     apiRequest<unknown>(

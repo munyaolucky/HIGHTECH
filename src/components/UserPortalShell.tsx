@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import CommandPaletteModal, { type CommandPaletteItem } from './CommandPaletteModal';
 import CollegeLogo from './CollegeLogo';
+import PortalSeasonalGreeting from './PortalSeasonalGreeting';
 import ScrollView from './ScrollView';
 import StaffEventFeedPane from './StaffEventFeedPane';
 import StaffIdentityDrawer from './StaffIdentityDrawer';
@@ -801,6 +802,7 @@ export default function UserPortalShell({
         {/* USER PORTAL CONTENT AREA */}
         <main className="flex-1 min-w-0 p-4 sm:p-6">
           <div className="max-w-7xl mx-auto space-y-5">
+            <PortalSeasonalGreeting compact />
             {isOverview ? (
               <div className="space-y-5">
                 {/* PERSONALIZED USER DASHBOARD HERO */}

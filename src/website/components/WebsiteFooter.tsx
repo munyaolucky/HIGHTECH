@@ -486,7 +486,7 @@ export default function WebsiteFooter({
                   {!campusImageError ? (
                     <img
                       src={hitechCampusImg}
-                      alt="HI-TECH College campus and students"
+                      alt="HIGHTECH INTERNATIONAL COLLEGE campus and students"
                       referrerPolicy="no-referrer"
                       loading="lazy"
                       onError={() => setCampusImageError(true)}

@@ -5,22 +5,16 @@ import { getDb } from '../../data/store.ts';
 import { LearningService } from './learning.service.ts';
 import { StoreLearningRepository, resolveLearningStudent } from './learning.store.ts';
 import { createLearningRouter } from './learning.routes.ts';
+import { LEARNING_ROLE_PERMISSION_CATALOG } from './learning.permissions.ts';
 import type { LearningActor } from './learning.repository.ts';
 
-const ROLE_PERMISSIONS: Record<string, string[]> = {
-  'learning.course.view': ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR', 'ACADEMIC_DEAN', 'HOD', 'LECTURER', 'STUDENT', 'PARENT'],
-  'learning.course.create': ['ADMIN', 'SUPER_ADMIN', 'REGISTRAR', 'HOD'],
-  'learning.lesson.view': ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR', 'ACADEMIC_DEAN', 'HOD', 'LECTURER', 'STUDENT', 'PARENT'],
-  'learning.lesson.create': ['ADMIN', 'SUPER_ADMIN', 'REGISTRAR', 'HOD', 'LECTURER'],
-  'learning.lesson.publish': ['ADMIN', 'SUPER_ADMIN', 'REGISTRAR', 'HOD', 'LECTURER'],
-  'learning.material.view': ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR', 'ACADEMIC_DEAN', 'HOD', 'LECTURER', 'STUDENT', 'PARENT'],
-  'learning.virtual_class.view': ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR', 'ACADEMIC_DEAN', 'HOD', 'LECTURER', 'STUDENT', 'PARENT'],
-  'learning.virtual_class.create': ['ADMIN', 'SUPER_ADMIN', 'REGISTRAR', 'HOD', 'LECTURER'],
-  'learning.physical_class.view': ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR', 'ACADEMIC_DEAN', 'HOD', 'LECTURER', 'STUDENT', 'PARENT'],
-  'learning.physical_class.create': ['ADMIN', 'SUPER_ADMIN', 'REGISTRAR', 'HOD', 'LECTURER'],
-  'learning.attendance.record': ['ADMIN', 'SUPER_ADMIN', 'REGISTRAR', 'HOD', 'LECTURER'],
-  'learning.assignment.create': ['ADMIN', 'SUPER_ADMIN', 'REGISTRAR', 'HOD', 'LECTURER'],
-};
+const ROLE_PERMISSIONS: Record<string, string[]> = {};
+for (const [role, perms] of Object.entries(LEARNING_ROLE_PERMISSION_CATALOG)) {
+  for (const perm of perms) {
+    if (!ROLE_PERMISSIONS[perm]) ROLE_PERMISSIONS[perm] = [];
+    ROLE_PERMISSIONS[perm].push(role);
+  }
+}
 
 function resolveActor(req: Request): LearningActor {
   const actor = resolveModuleActor(req);

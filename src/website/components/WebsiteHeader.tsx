@@ -406,7 +406,7 @@ export default function WebsiteHeader({
                   type="button"
                   onClick={onOpenPortalModal}
                   className="inline-flex items-center gap-1.5 bg-[#d92332] hover:bg-[#b81d2a] text-white px-3 py-1 rounded font-semibold text-xs transition shadow-sm"
-                  title="Sign in to your HI-TECH College student or stakeholder portal"
+                  title="Sign in to your HIGHTECH INTERNATIONAL COLLEGE student or stakeholder portal"
                 >
                   <Lock className="w-3 h-3" />
                   <span>Student Portal</span>

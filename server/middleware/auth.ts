@@ -162,6 +162,33 @@ export function parseCookies(cookieHeader: string | undefined): Record<string, s
   return result;
 }
 
+export function isSecureCookieRequest(res: Response): boolean {
+  if (process.env.NODE_ENV === 'production') return true;
+  const req = res.req;
+  if (!req) return false;
+  if (req.secure) return true;
+  const forwardedProto = String(req.headers?.['x-forwarded-proto'] ?? '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return forwardedProto === 'https';
+}
+
+export function resolveSessionCookieOptions(res: Response): {
+  httpOnly: true;
+  secure: boolean;
+  sameSite: 'none' | 'lax';
+  path: '/';
+} {
+  const secure = isSecureCookieRequest(res);
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: secure ? 'none' : 'lax',
+    path: '/',
+  };
+}
+
 export function setSessionCookie(
   res: Response,
   userId: string,
@@ -169,10 +196,7 @@ export function setSessionCookie(
 ): void {
   const token = createSessionToken({ userId, role, iat: Date.now() });
   res.cookie(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
+    ...resolveSessionCookieOptions(res),
     maxAge: STAFF_SESSION_TTL_MS,
   });
 }
@@ -183,17 +207,15 @@ export function setPortalSessionCookie(
   rememberMe: boolean
 ): void {
   res.cookie(PORTAL_SESSION_COOKIE_NAME, rawSessionToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
+    ...resolveSessionCookieOptions(res),
     maxAge: rememberMe ? 1000 * 60 * 60 * 24 * 14 : 1000 * 60 * 60 * 12,
   });
 }
 
 export function clearSessionCookie(res: Response): void {
-  res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
-  res.clearCookie(PORTAL_SESSION_COOKIE_NAME, { path: '/' });
+  const { path, sameSite, secure } = resolveSessionCookieOptions(res);
+  res.clearCookie(SESSION_COOKIE_NAME, { path, sameSite, secure });
+  res.clearCookie(PORTAL_SESSION_COOKIE_NAME, { path, sameSite, secure });
 }
 
 export function resolveDestinationForRole(role: string): string {

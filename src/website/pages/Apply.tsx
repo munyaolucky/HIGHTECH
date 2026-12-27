@@ -66,7 +66,7 @@ export default function Apply({
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const fromUrl = (params.get("ref") || params.get("code") || "").trim().toUpperCase();
-    if (fromUrl && fromUrl !== referralCode) {
+    if (fromUrl) {
       setReferralCode(fromUrl);
       try {
         window.sessionStorage.setItem("ht_referral_code", fromUrl);
@@ -74,7 +74,7 @@ export default function Apply({
         // ignore storage errors
       }
     }
-  }, [referralCode]);
+  }, []);
 
   React.useEffect(() => {
     // Preselect the first live programme once the list has loaded (unless one was chosen already).
@@ -122,7 +122,7 @@ export default function Apply({
           intakeName: `${intake} Intake`,
           studyMode: mode,
           meanGrade,
-          ...(referralCode ? { referralCode } : {}),
+          ...(referralCode.trim() ? { referralCode: referralCode.trim().toUpperCase() } : {}),
         }),
       });
       const json = await res.json().catch(() => null);
@@ -161,7 +161,7 @@ export default function Apply({
             <span>2026 Online Admissions Portal</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Apply for Admission to HI-TECH College
+            Apply for Admission to HIGHTECH INTERNATIONAL COLLEGE
           </h1>
           <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
             Fill in the online application form below. Upon submission, you will receive an official application reference number and an automated admission assessment notification.
@@ -185,7 +185,7 @@ export default function Apply({
                 Congratulations, {fullName}!
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-                Your admission request has been queued in the HI-TECH Admissions &amp; Registrar ERP system.
+                Your admission request has been queued in the HIGHTECH INTERNATIONAL COLLEGE Admissions &amp; Registrar ERP system.
               </p>
             </div>
 
@@ -495,6 +495,37 @@ export default function Apply({
                     <option value="Part-time">Part-time / Weekend</option>
                     <option value="Online">Online / Distance Learning</option>
                   </select>
+                </div>
+
+                <div>
+                  <label htmlFor="apply-referral-code" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    Referral Code <span className="font-normal text-slate-500 dark:text-slate-400">(Optional)</span>
+                  </label>
+                  <input
+                    id="apply-referral-code"
+                    type="text"
+                    value={referralCode}
+                    onChange={(e) => {
+                      const next = e.target.value.toUpperCase().replace(/\s+/g, "");
+                      setReferralCode(next);
+                      try {
+                        if (next) {
+                          window.sessionStorage.setItem("ht_referral_code", next);
+                        } else {
+                          window.sessionStorage.removeItem("ht_referral_code");
+                        }
+                      } catch {
+                        // ignore storage errors
+                      }
+                    }}
+                    maxLength={32}
+                    placeholder="e.g. HTC-2027-001"
+                    autoComplete="off"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Enter a student or ambassador referral code if someone invited you.
+                  </p>
                 </div>
               </div>
             </div>

@@ -1,7 +1,7 @@
 import { GraduationCap } from 'lucide-react';
 
 export function SessionLoading({
-  message = 'Verifying your HI-TECH College portal session...',
+  message = 'Verifying your HIGHTECH INTERNATIONAL COLLEGE portal session...',
 }: {
   message?: string;
 }) {
@@ -18,7 +18,7 @@ export function SessionLoading({
         </div>
         <div className="space-y-2">
           <h1 className="text-lg font-extrabold tracking-tight text-[var(--ht-text)]">
-            HI-TECH College Digital Portal
+            HIGHTECH INTERNATIONAL COLLEGE Digital Portal
           </h1>
           <p className="text-xs text-[var(--ht-text-muted)]">{message}</p>
         </div>

@@ -25,7 +25,10 @@ import {
   verifyTotpCode,
 } from '../../lib/crypto.ts';
 import { ensurePostgresSeeded } from '../../lib/pg-sync.ts';
-import { TRUSTED_DEVICE_COOKIE_NAME } from '../../middleware/auth.ts';
+import {
+  TRUSTED_DEVICE_COOKIE_NAME,
+  resolveSessionCookieOptions,
+} from '../../middleware/auth.ts';
 import { AuthHttpError, issueFullUserSession } from '../auth/auth.service.ts';
 
 const PRIVILEGED_ROLES = new Set([
@@ -335,10 +338,7 @@ export const mfaService = {
         expiresAt,
       });
       res.cookie(TRUSTED_DEVICE_COOKIE_NAME, rawDeviceToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
+        ...resolveSessionCookieOptions(res),
         maxAge: 30 * 24 * 60 * 60 * 1000,
       });
     }

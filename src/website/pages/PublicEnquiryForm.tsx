@@ -51,7 +51,7 @@ export default function PublicEnquiryForm({
     e.preventDefault();
     setError('');
     if (!consentToContact) {
-      setError('Please tick the consent box so HI-TECH College Admissions can contact you about your enquiry.');
+      setError('Please tick the consent box so HIGHTECH INTERNATIONAL COLLEGE Admissions can contact you about your enquiry.');
       return;
     }
 
@@ -97,7 +97,7 @@ export default function PublicEnquiryForm({
           </div>
           <h1 className="mt-4 text-2xl font-black text-[#102D50] dark:text-white">Enquiry Received</h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            Thank you for reaching out to HI-TECH College Admissions. Our team will contact you soon using your preferred details.
+            Thank you for reaching out to HIGHTECH INTERNATIONAL COLLEGE Admissions. Our team will contact you soon using your preferred details.
           </p>
           <div className="mx-auto mt-6 max-w-xs rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Your Enquiry Reference</div>
@@ -128,7 +128,7 @@ export default function PublicEnquiryForm({
           </span>
           <h1 className="text-3xl font-black sm:text-4xl">Ask About Courses, Fees &amp; Upcoming Intakes</h1>
           <p className="max-w-2xl text-sm text-blue-100 sm:text-base">
-            Not ready to submit a full application yet? Leave your enquiry below and a HI-TECH College Admissions officer will guide you through entry requirements and available programmes.
+            Not ready to submit a full application yet? Leave your enquiry below and a HIGHTECH INTERNATIONAL COLLEGE Admissions officer will guide you through entry requirements and available programmes.
           </p>
         </div>
       </section>
@@ -207,7 +207,7 @@ export default function PublicEnquiryForm({
 
           <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 cursor-pointer">
             <input type="checkbox" checked={consentToContact} onChange={(e) => setConsentToContact(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" required />
-            <span>I agree that HI-TECH College Admissions may contact me by phone, SMS, WhatsApp, or email strictly regarding my course enquiry and admission options.</span>
+            <span>I agree that HIGHTECH INTERNATIONAL COLLEGE Admissions may contact me by phone, SMS, WhatsApp, or email strictly regarding my course enquiry and admission options.</span>
           </label>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

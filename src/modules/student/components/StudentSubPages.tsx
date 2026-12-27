@@ -83,6 +83,7 @@ import ExamTimetablePage from '../pages/exams/ExamTimetablePage';
 import MyAssessmentsPage from '../pages/exams/MyAssessmentsPage';
 import OnlineExamsPage from '../pages/exams/OnlineExamsPage';
 import PracticalAssessmentsPage from '../pages/exams/PracticalAssessmentsPage';
+import CampusDirections from '../../../components/campus/CampusDirections';
 import ResultsPage from '../pages/exams/ResultsPage';
 import StudentExamDashboard from '../pages/exams/StudentExamDashboard';
 import CloudSqlAcademicRegistrationCard from './CloudSqlAcademicRegistrationCard';
@@ -459,7 +460,7 @@ const SECTION_META: Record<
     subtitle: 'Complete overview of your student duties, live portal events, identity properties, and authorized scopes',
   },
   'college-information': {
-    title: 'HI-TECH College Campus Directory',
+    title: 'HIGHTECH INTERNATIONAL COLLEGE Campus Directory',
     subtitle: 'Nairobi Main Campus facilities, laboratories, operating hours, and student handbook',
   },
   'mobile-companion': {
@@ -468,7 +469,7 @@ const SECTION_META: Record<
   },
   'apply-admission': {
     title: 'Apply for Admission',
-    subtitle: 'Start a new HI-TECH College application or invite a friend to apply',
+    subtitle: 'Start a new HIGHTECH INTERNATIONAL COLLEGE application or invite a friend to apply',
   },
   'apply-applications': {
     title: 'My Applications',
@@ -905,7 +906,7 @@ export default function StudentSubPages({
     return (
       <div className="space-y-5">
         {SectionShellHeader()}
-        <LearningCommunicationHub initialTab="discussions" />
+        <LearningCommunicationHub initialTab="learning" />
       </div>
     );
   }
@@ -2114,7 +2115,7 @@ export default function StudentSubPages({
 
         <div className="max-w-md bg-[#092c60] text-white rounded-2xl p-6 space-y-5 border border-blue-900">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold tracking-wide text-amber-300">HI-TECH COLLEGE AFRICA</span>
+            <span className="font-bold tracking-wide text-amber-300">HIGHTECH INTERNATIONAL COLLEGE</span>
             <span className="font-mono">{sisProfile?.intakeName || 'OFFICIAL ID'}</span>
           </div>
           <div className="flex items-center gap-4">
@@ -3320,7 +3321,7 @@ export default function StudentSubPages({
         <div className="min-h-[240px]">
           <img
             src={campusHeroUrl}
-            alt="HI-TECH College Nairobi Main Campus"
+            alt="HIGHTECH INTERNATIONAL COLLEGE Nairobi Main Campus"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
@@ -3330,7 +3331,7 @@ export default function StudentSubPages({
             Nairobi Main Campus · Innovation &amp; ICT Centre
           </p>
           <h3 className="text-lg font-bold text-[#092c60] dark:text-white">
-            HI-TECH College Academic &amp; Student Services
+            HIGHTECH INTERNATIONAL COLLEGE Academic &amp; Student Services
           </h3>
           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
             TVET-registered and KNEC/CDACC/KASNEB accredited examination centre equipping learners in Software Engineering, Cybersecurity, Cloud Computing, and Business Systems.
@@ -3348,6 +3349,7 @@ export default function StudentSubPages({
           </div>
         </div>
       </div>
+      <CampusDirections />
     </div>
   );
 }

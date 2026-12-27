@@ -49,11 +49,23 @@ import {
   updateConversationPrefs,
   voteDiscussionPoll,
 } from './learningCommunication.service.ts';
+import { buildUnifiedCourseWorkspace } from '../lms/course-workspace.service.ts';
 
 const router = Router();
 router.use(requirePortalAuth);
 
 function handleError(res: Response, err: unknown): void {
+  const pgCode =
+    (err as { code?: unknown; cause?: { code?: unknown } } | null)?.code ??
+    (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+  if (pgCode === '42P01' || (err as { code?: unknown } | null)?.code === 'SCHEMA_NOT_SYNCED') {
+    res.status(503).json({
+      success: false,
+      code: 'SCHEMA_NOT_SYNCED',
+      error: 'Learning & Communication database tables have not been provisioned yet.',
+    });
+    return;
+  }
   const status =
     typeof (err as { statusCode?: number })?.statusCode === 'number'
       ? (err as { statusCode: number }).statusCode
@@ -254,6 +266,17 @@ router.get('/learning/courses/:courseId', async (req, res) => {
   if (!actor) return;
   try {
     const data = await listCourseWorkspace(actor, req.params.courseId);
+    res.json({ success: true, data });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.get('/learning/courses/:courseId/unified-workspace', async (req, res) => {
+  const actor = getActorOrFail(req, res);
+  if (!actor) return;
+  try {
+    const data = await buildUnifiedCourseWorkspace(actor, req.params.courseId);
     res.json({ success: true, data });
   } catch (err) {
     handleError(res, err);

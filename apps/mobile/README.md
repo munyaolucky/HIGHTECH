@@ -1,4 +1,4 @@
-# HI-TECH Student (Expo)
+# HIGHTECH INTERNATIONAL COLLEGE Student (Expo)
 1. `cd apps/mobile && npm install`
 2. Set `expo.extra.apiBaseUrl` in `app.json` to your HTTPS portal URL.
 3. `npx expo start`, then scan the QR code with Expo Go (or press `a` / `i` for an emulator).

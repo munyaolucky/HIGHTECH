@@ -67,7 +67,7 @@ function Login({ onDone }: { onDone: () => void }) {
   };
   return (
     <SafeAreaView style={s.loginWrap}>
-      <Text style={s.brand}>HI-TECH COLLEGE</Text>
+      <Text style={s.brand}>HIGHTECH INTERNATIONAL COLLEGE</Text>
       <Text style={s.sub}>Student Portal</Text>
       <TextInput
         style={s.input}

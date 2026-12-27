@@ -3,6 +3,7 @@ import { CheckCircle2, RefreshCw } from 'lucide-react';
 import { PortalCard, PortalEmptyState, PortalPageHeader } from '../../../../components/ui/PortalUI';
 import ModuleDocumentRepository from '../../../documents/ModuleDocumentRepository';
 import { ExamWorkspaceProps, examWorkspaceFetch, getStatusTextClasses } from './examWorkspaceUtils';
+import ExamVenueDirections from '../../../../components/campus/ExamVenueDirections';
 
 interface LiveAssessmentRow {
   id: string;
@@ -256,6 +257,11 @@ export default function PracticalAssessmentsPage({
           </div>
         )}
       </PortalCard>
+
+      <ExamVenueDirections
+        venueName="Practical Workshops & Computer Laboratories"
+        sessionTimeLabel="Wear required PPE and bring student ID"
+      />
 
       <ModuleDocumentRepository
         moduleKey="STUDENT"

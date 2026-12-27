@@ -104,29 +104,29 @@ interface LecturerPortalProps {
 }
 
 const LECTURER_SEARCH_ITEMS: { id: LecturerTab; label: string; group: string }[] = [
-  { id: "dashboard", label: "My Teaching & Documents", group: "Overview" },
-  { id: "learning_communication", label: "Learning & Communication", group: "Overview" },
+  { id: "dashboard", label: "Dashboard", group: "Core LMS" },
+  { id: "classes", label: "My Classes", group: "Core LMS" },
+  { id: "courses", label: "My Units", group: "Core LMS" },
+  { id: "learning_communication", label: "Digital Classroom", group: "Core LMS" },
+  { id: "materials", label: "Learning Materials", group: "Core LMS" },
+  { id: "lessons", label: "Lessons", group: "Core LMS" },
+  { id: "assessments", label: "Assessments & Marking Centre", group: "Core LMS" },
+  { id: "create_assessment", label: "Create CAT / Assessment", group: "Core LMS" },
+  { id: "exam_studio", label: "Examination Preparation", group: "Core LMS" },
+  { id: "attendance", label: "Attendance", group: "Core LMS" },
+  { id: "teaching_reports", label: "Reports & Student Progress", group: "Core LMS" },
   { id: "record_lesson", label: "Record Today's Lesson & History", group: "Teaching Operations" },
-  { id: "teaching_documents", label: "Upload Teaching Documents (17 Categories)", group: "Teaching Operations" },
-  { id: "absence_review", label: "Student Absence Reasons & Explanations", group: "Classroom & Academic" },
+  { id: "teaching_documents", label: "Teaching Documents (17 Categories)", group: "Teaching Operations" },
+  { id: "absence_review", label: "Student Absence Reasons", group: "Teaching Operations" },
   { id: "scheme_coverage", label: "Schemes Coverage & Catch-Ups", group: "Teaching Operations" },
-  { id: "teaching_reports", label: "Teaching & Attendance Reports (14)", group: "Teaching Operations" },
-  { id: "profile", label: "Faculty Profile & HR", group: "Overview" },
-  { id: "courses", label: "My Courses & Units", group: "Teaching Operations" },
-  { id: "lessons", label: "Lesson Plans", group: "Teaching Operations" },
   { id: "schemes", label: "Schemes of Work", group: "Teaching Operations" },
-  { id: "materials", label: "Learning Materials", group: "Teaching Operations" },
   { id: "discussions", label: "Academic Discussion Centre", group: "Teaching Operations" },
-  { id: "classes", label: "Classes & Students", group: "Classroom & Academic" },
-  { id: "attendance", label: "Attendance Register", group: "Classroom & Academic" },
-  { id: "timetable", label: "Weekly Timetable", group: "Classroom & Academic" },
-  { id: "assessments", label: "Assessments & CATs", group: "Assessment & Exams" },
-  { id: "create_assessment", label: "Create CAT / Assessment", group: "Assessment & Exams" },
+  { id: "timetable", label: "Weekly Timetable", group: "Facilities & Schedule" },
   { id: "questions", label: "Question Bank (63 Types)", group: "Assessment & Exams" },
-  { id: "exam_studio", label: "PDF Exam Studio", group: "Assessment & Exams" },
-  { id: "classrooms", label: "Classroom Venues", group: "Facilities & Labs" },
-  { id: "laboratories", label: "Lab Equipment & Faults", group: "Facilities & Labs" },
-  { id: "online_classes", label: "Online Classes", group: "Facilities & Labs" },
+  { id: "classrooms", label: "Classroom Venues", group: "Facilities & Schedule" },
+  { id: "laboratories", label: "Practical Labs & Equipment", group: "Facilities & Schedule" },
+  { id: "online_classes", label: "Online Classes", group: "Facilities & Schedule" },
+  { id: "profile", label: "Faculty Profile & HR", group: "Account" },
 ];
 
 export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPortalProps) {
@@ -243,7 +243,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
         <div className="lecturer-brand">
           <div className="brand-logo">HCA</div>
           <div className="min-w-0 flex-1">
-            <strong>HI-TECH COLLEGE</strong>
+            <strong>HIGHTECH INTERNATIONAL COLLEGE</strong>
             <small>Lecturer &amp; Trainer Portal</small>
           </div>
           <button
@@ -257,7 +257,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
         </div>
 
         <nav aria-label="Lecturer portal navigation" className="lecturer-navigation">
-          <div className="nav-section">Overview</div>
+          <div className="nav-section">Teaching Workspace</div>
           <button
             type="button"
             onClick={() => handleNavigate("dashboard")}
@@ -269,24 +269,116 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           </button>
           <button
             type="button"
+            onClick={() => handleNavigate("classes")}
+            aria-current={classesActive ? "page" : undefined}
+            className={`lecturer-nav-link ${classesActive ? "active" : ""}`}
+          >
+            <Users size={16} />
+            <span>My Classes</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("courses")}
+            aria-current={activeTab === "courses" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "courses" ? "active" : ""}`}
+          >
+            <BookOpen size={16} />
+            <span>My Units</span>
+          </button>
+          <button
+            type="button"
             onClick={() => handleNavigate("learning_communication")}
             aria-current={activeTab === "learning_communication" ? "page" : undefined}
             className={`lecturer-nav-link ${activeTab === "learning_communication" ? "active" : ""}`}
           >
             <MessageSquare size={16} />
-            <span>Learning &amp; Communication</span>
+            <span>Digital Classroom</span>
           </button>
           <button
             type="button"
-            onClick={() => handleNavigate("profile")}
-            aria-current={activeTab === "profile" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "profile" ? "active" : ""}`}
+            onClick={() => handleNavigate("materials")}
+            aria-current={activeTab === "materials" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "materials" ? "active" : ""}`}
           >
-            <UserCheck size={16} />
-            <span>Faculty Profile &amp; HR</span>
+            <GraduationCap size={16} />
+            <span>Learning Materials</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("lessons")}
+            aria-current={activeTab === "lessons" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "lessons" ? "active" : ""}`}
+          >
+            <FileText size={16} />
+            <span>Lessons</span>
           </button>
 
-          <div className="nav-section">Teaching Operations</div>
+          <div className="nav-section">Assessments &amp; Progress</div>
+          <button
+            type="button"
+            onClick={() => handleNavigate("assessments")}
+            aria-current={assessmentsActive ? "page" : undefined}
+            className={`lecturer-nav-link ${assessmentsActive ? "active" : ""}`}
+          >
+            <Award size={16} />
+            <span>Assessments</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("laboratories")}
+            aria-current={activeTab === "laboratories" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "laboratories" ? "active" : ""}`}
+          >
+            <Cpu size={16} />
+            <span>Practical Assessments</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("exam_studio")}
+            aria-current={activeTab === "exam_studio" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "exam_studio" ? "active" : ""}`}
+          >
+            <FileText size={16} />
+            <span>Examination Preparation</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("questions")}
+            aria-current={questionsActive ? "page" : undefined}
+            className={`lecturer-nav-link ${questionsActive ? "active" : ""}`}
+          >
+            <HelpCircle size={16} />
+            <span>Marking Centre &amp; Bank</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("attendance")}
+            aria-current={activeTab === "attendance" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "attendance" ? "active" : ""}`}
+          >
+            <ClipboardCheck size={16} />
+            <span>Attendance</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("absence_review")}
+            aria-current={activeTab === "absence_review" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "absence_review" ? "active" : ""}`}
+          >
+            <UserCheck size={16} />
+            <span>Student Progress</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("teaching_reports")}
+            aria-current={activeTab === "teaching_reports" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "teaching_reports" ? "active" : ""}`}
+          >
+            <Award size={16} />
+            <span>Reports</span>
+          </button>
+
+          <div className="nav-section">Operations &amp; Facilities</div>
           <button
             type="button"
             onClick={() => handleNavigate("record_lesson")}
@@ -307,42 +399,6 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           </button>
           <button
             type="button"
-            onClick={() => handleNavigate("scheme_coverage")}
-            aria-current={activeTab === "scheme_coverage" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "scheme_coverage" ? "active" : ""}`}
-          >
-            <Layers size={16} />
-            <span>Schemes &amp; Catch-Ups</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("teaching_reports")}
-            aria-current={activeTab === "teaching_reports" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "teaching_reports" ? "active" : ""}`}
-          >
-            <Award size={16} />
-            <span>Reports &amp; Exports (14)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("courses")}
-            aria-current={activeTab === "courses" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "courses" ? "active" : ""}`}
-          >
-            <BookOpen size={16} />
-            <span>My Courses &amp; Units</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("lessons")}
-            aria-current={activeTab === "lessons" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "lessons" ? "active" : ""}`}
-          >
-            <FileText size={16} />
-            <span>Lesson Plans</span>
-          </button>
-          <button
-            type="button"
             onClick={() => handleNavigate("schemes")}
             aria-current={activeTab === "schemes" ? "page" : undefined}
             className={`lecturer-nav-link ${activeTab === "schemes" ? "active" : ""}`}
@@ -352,12 +408,12 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           </button>
           <button
             type="button"
-            onClick={() => handleNavigate("materials")}
-            aria-current={activeTab === "materials" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "materials" ? "active" : ""}`}
+            onClick={() => handleNavigate("scheme_coverage")}
+            aria-current={activeTab === "scheme_coverage" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "scheme_coverage" ? "active" : ""}`}
           >
-            <GraduationCap size={16} />
-            <span>Learning Materials</span>
+            <Layers size={16} />
+            <span>Catch-Up Lessons</span>
           </button>
           <button
             type="button"
@@ -368,35 +424,6 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
             <MessageCircle size={16} />
             <span>Discussion Centre</span>
           </button>
-
-          <div className="nav-section">Classroom &amp; Academic</div>
-          <button
-            type="button"
-            onClick={() => handleNavigate("absence_review")}
-            aria-current={activeTab === "absence_review" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "absence_review" ? "active" : ""}`}
-          >
-            <Users size={16} />
-            <span>Student Absence Reasons</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("classes")}
-            aria-current={classesActive ? "page" : undefined}
-            className={`lecturer-nav-link ${classesActive ? "active" : ""}`}
-          >
-            <Users size={16} />
-            <span>Classes &amp; Students</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("attendance")}
-            aria-current={activeTab === "attendance" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "attendance" ? "active" : ""}`}
-          >
-            <ClipboardCheck size={16} />
-            <span>Attendance Register</span>
-          </button>
           <button
             type="button"
             onClick={() => handleNavigate("timetable")}
@@ -406,37 +433,6 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
             <CalendarDays size={16} />
             <span>Weekly Timetable</span>
           </button>
-
-          <div className="nav-section">Assessment &amp; Exams</div>
-          <button
-            type="button"
-            onClick={() => handleNavigate("assessments")}
-            aria-current={assessmentsActive ? "page" : undefined}
-            className={`lecturer-nav-link ${assessmentsActive ? "active" : ""}`}
-          >
-            <Award size={16} />
-            <span>Assessments &amp; CATs</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("questions")}
-            aria-current={questionsActive ? "page" : undefined}
-            className={`lecturer-nav-link ${questionsActive ? "active" : ""}`}
-          >
-            <HelpCircle size={16} />
-            <span>Question Bank (63 Types)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavigate("exam_studio")}
-            aria-current={activeTab === "exam_studio" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "exam_studio" ? "active" : ""}`}
-          >
-            <Cpu size={16} />
-            <span>PDF Exam Studio</span>
-          </button>
-
-          <div className="nav-section">Facilities &amp; Labs</div>
           <button
             type="button"
             onClick={() => handleNavigate("classrooms")}
@@ -448,21 +444,21 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
           </button>
           <button
             type="button"
-            onClick={() => handleNavigate("laboratories")}
-            aria-current={activeTab === "laboratories" ? "page" : undefined}
-            className={`lecturer-nav-link ${activeTab === "laboratories" ? "active" : ""}`}
-          >
-            <Cpu size={16} />
-            <span>Lab Equipment &amp; Faults</span>
-          </button>
-          <button
-            type="button"
             onClick={() => handleNavigate("online_classes")}
             aria-current={activeTab === "online_classes" ? "page" : undefined}
             className={`lecturer-nav-link ${activeTab === "online_classes" ? "active" : ""}`}
           >
             <Video size={16} />
             <span>Online Classes</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate("profile")}
+            aria-current={activeTab === "profile" ? "page" : undefined}
+            className={`lecturer-nav-link ${activeTab === "profile" ? "active" : ""}`}
+          >
+            <UserCheck size={16} />
+            <span>Faculty Profile &amp; HR</span>
           </button>
         </nav>
 
@@ -561,7 +557,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
               {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
             <div className="min-w-0">
-              <strong className="truncate">HI-TECH College Faculty Workspace</strong>
+              <strong className="truncate">HIGHTECH INTERNATIONAL COLLEGE Faculty Workspace</strong>
               <small className="truncate">
                 {lecturerTitle} · Staff Reg:{" "}
                 <code className="font-mono text-[#102e57] dark:text-amber-300 font-bold">
@@ -863,7 +859,7 @@ export default function LecturerPortal({ onLogout, onSwitchPortal }: LecturerPor
         <PortalConfirmDialog
           isOpen={logoutModalOpen}
           title="Sign out of Lecturer Portal"
-          message="Return to the HI-TECH College public portal? Any saved lesson plans, registers, and draft questions remain stored."
+          message="Return to the HIGHTECH INTERNATIONAL COLLEGE public portal? Any saved lesson plans, registers, and draft questions remain stored."
           confirmLabel="Sign out"
           cancelLabel="Stay in workspace"
           tone="danger"

@@ -69,17 +69,17 @@ export interface ExamSubmenuItem {
 /* ------------------------------------------------------------------ */
 
 export const STUDENT_EXAM_SUBMENU_ITEMS: ExamSubmenuItem[] = [
-  { label: 'Assessment Overview', page: 'examinations', path: '/portal/student/exams', icon: LayoutDashboard },
-  { label: 'My Assessments', page: 'exams-assessments', path: '/portal/student/exams/assessments', icon: ClipboardList },
+  { label: 'Examinations', page: 'examinations', path: '/portal/student/exams', icon: LayoutDashboard },
+  { label: 'CATs & Tests', page: 'exams-assessments', path: '/portal/student/exams/assessments', icon: ClipboardList },
   { label: 'Assignments', page: 'exams-assignments', path: '/portal/student/exams/assignments', icon: FileText },
+  { label: 'Quizzes & Online', page: 'exams-online', path: '/portal/student/exams/online', icon: Monitor },
+  { label: 'Practicals', page: 'exams-practical', path: '/portal/student/exams/practical', icon: ClipboardCheck },
   { label: 'Exam Timetable', page: 'exams-timetable', path: '/portal/student/exams/timetable', icon: CalendarDays },
-  { label: 'Online Exams', page: 'exams-online', path: '/portal/student/exams/online', icon: Monitor },
-  { label: 'Practical Assessments', page: 'exams-practical', path: '/portal/student/exams/practical', icon: ClipboardCheck },
-  { label: 'Results & Grades', page: 'exams-results', matchPages: ['exams-results', 'results'], path: '/portal/student/exams/results', icon: BarChart3 },
+  { label: 'Results & Progress', page: 'exams-results', matchPages: ['exams-results', 'results'], path: '/portal/student/exams/results', icon: BarChart3 },
+  { label: 'Certificates & Progress', page: 'exams-progress', matchPages: ['exams-progress', 'academic-progress'], path: '/portal/student/exams/progress', icon: Award },
   { label: 'Exam Clearance', page: 'exams-clearance', matchPages: ['exams-clearance', 'clearance'], path: '/portal/student/exams/clearance', icon: FileCheck },
   { label: 'Assessment History', page: 'exams-history', path: '/portal/student/exams/history', icon: History },
   { label: 'Appeals & Remarking', page: 'exams-appeals', matchPages: ['exams-appeals', 'appeals'], path: '/portal/student/exams/appeals', icon: MessageSquare },
-  { label: 'Certificates & Progress', page: 'exams-progress', matchPages: ['exams-progress', 'academic-progress'], path: '/portal/student/exams/progress', icon: Award },
 ];
 
 export const STUDENT_FEES_SUBMENU_ITEMS: ExamSubmenuItem[] = [
@@ -119,18 +119,18 @@ const P = STUDENT_SECTION_PATHS;
 const NAV_GROUPS: NavGroup[] = [
   {
     id: 'learn',
-    label: 'Learn',
+    label: 'My Learning',
     icon: BookOpen,
     items: [
       { label: 'My Learning', page: 'elearning', path: P.elearning, icon: BookOpen, keywords: 'courses lessons video notes e-learning' },
-      { label: 'Learning & Communication', page: 'learning-communication', path: P['learning-communication'], icon: MessageSquare, keywords: 'class chat discussion lecturer' },
-      { label: 'Timetable & Calendar', page: 'timetable', matchPages: ['timetable', 'calendar'], path: P.timetable, icon: CalendarDays, keywords: 'schedule classes calendar' },
+      { label: 'Digital Classroom', page: 'learning-communication', path: P['learning-communication'], icon: MessageSquare, keywords: 'classroom unit notes lessons discussions attendance' },
+      { label: 'Timetable', page: 'timetable', matchPages: ['timetable', 'calendar'], path: P.timetable, icon: CalendarDays, keywords: 'schedule classes calendar' },
       { label: 'Class Attendance', page: 'attendance', path: P.attendance, icon: UserCheck },
       { label: 'Digital Library', page: 'library', path: P.library, icon: BookMarked, keywords: 'books ebooks journals' },
       { label: 'Certification Hub', page: 'certification-hub', path: P['certification-hub'], icon: GraduationCap, badgeText: 'ICDL', keywords: 'icdl cisco certificate' },
     ],
   },
-  { id: 'assess', label: 'Exams & Assessments', icon: ClipboardCheck, items: fromSubmenu(STUDENT_EXAM_SUBMENU_ITEMS) },
+  { id: 'assess', label: 'Assessments', icon: ClipboardCheck, items: fromSubmenu(STUDENT_EXAM_SUBMENU_ITEMS) },
   { id: 'pay', label: 'Fees & Payments', icon: Wallet, items: fromSubmenu(STUDENT_FEES_SUBMENU_ITEMS) },
   {
     id: 'academics',
@@ -149,7 +149,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Campus Life',
     icon: Users,
     items: [
-      { label: 'College Connect', page: 'college-connect', path: P['college-connect'], icon: MessageCircle, keywords: 'chat groups messages' },
+      { label: 'Messages', page: 'college-connect', path: P['college-connect'], icon: MessageCircle, keywords: 'chat groups messages college connect' },
       { label: 'Events & Passes', page: 'events', path: P.events, icon: CalendarCheck, keywords: 'tickets graduation' },
       { label: 'Clubs & SRC Voting', page: 'campus-life', path: P['campus-life'], icon: Vote, keywords: 'elections clubs src' },
       { label: 'Attachment & Careers', page: 'attachment', path: P.attachment, icon: Briefcase, keywords: 'internship placement jobs' },
@@ -185,7 +185,7 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 const HOME_LINK: NavLeaf = { label: 'Dashboard', page: 'dashboard', path: P.dashboard, icon: LayoutDashboard };
-const ALERTS_LINK: NavLeaf = { label: 'Notifications', page: 'notifications', path: P.notifications, icon: Bell };
+const ALERTS_LINK: NavLeaf = { label: 'Announcements', page: 'notifications', path: P.notifications, icon: Bell, keywords: 'notifications alerts announcements' };
 
 const ALL_LEAVES: NavLeaf[] = [HOME_LINK, ALERTS_LINK, ...NAV_GROUPS.flatMap((g) => g.items)];
 const GROUP_OF = new Map<StudentPortalSection, string>();
