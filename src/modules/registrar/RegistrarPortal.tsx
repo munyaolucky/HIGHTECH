@@ -19,6 +19,7 @@ import { portalApiJson } from "../../lib/portalApi";
 import { downloadTranscriptRegisterPdf } from "../student/services/transcriptPdf";
 import SemesterRegistrationTab from "./SemesterRegistrationTab";
 import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
+import RegistrarEnrolmentQueue from "../admissions/RegistrarEnrolmentQueue";
 
 interface RegistrarPortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -73,7 +74,7 @@ interface RegistrarOverviewResponse {
 
 export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps) {
   const [activeTab, setActiveTab] = useSyncedPortalTab<
-    "students" | "academic_reg" | "requests" | "transcripts" | "certificates" | "verification" | "student_records"
+    "students" | "enrolment_queue" | "academic_reg" | "requests" | "transcripts" | "certificates" | "verification" | "student_records"
   >("registrar", "students");
   const [overview, setOverview] = useState<RegistrarOverviewResponse>({
     chiefRegistrarName: "Office of the Academic Registrar",
@@ -308,6 +309,17 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
         </button>
         <button
           type="button"
+          onClick={() => setActiveTab("enrolment_queue")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
+            activeTab === "enrolment_queue"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <ShieldCheck size={16} /> Enrolment Approvals
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveTab("academic_reg")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeTab === "academic_reg"
@@ -373,6 +385,9 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           <FileText size={16} /> Student Records DMS
         </button>
       </div>
+
+      {/* REGISTRAR FINAL ENROLMENT QUEUE TAB */}
+      {activeTab === "enrolment_queue" && <RegistrarEnrolmentQueue mode="registrar" />}
 
       {/* SEMESTER ACADEMIC REGISTRATIONS TAB */}
       {activeTab === "academic_reg" && <SemesterRegistrationTab />}

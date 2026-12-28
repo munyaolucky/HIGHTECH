@@ -69,6 +69,9 @@ import {
 } from '../../../components/ui/PortalUI';
 import AccountRoleWorkspace from '../../../components/portal/AccountRoleWorkspace';
 import UniversalDocumentUploader from '../../documents/UniversalDocumentUploader';
+import StudentAdmissionDocuments from './StudentAdmissionDocuments';
+import StudentAdmissionsStatus from '../../student-onboarding/StudentAdmissionsStatus';
+import StudentProfileCompletion from '../../student-onboarding/StudentProfileCompletion';
 import type { ExamSession } from '../exams/secure/examTypes';
 import { isStudentFeesSection, StudentFeesRouteView } from '../fees/feesRoutes';
 import { getMyRegisteredUnits, type StudentAcademicUnitsResponse } from '../services/studentAcademicApi';
@@ -1030,6 +1033,8 @@ export default function StudentSubPages({
           </PortalButton>
         )}
 
+        <StudentAdmissionsStatus />
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
             <div className="flex items-center gap-4">
@@ -1222,6 +1227,8 @@ export default function StudentSubPages({
             </div>
           )}
         </PortalCard>
+
+        <StudentProfileCompletion />
       </div>
     );
   }
@@ -2188,6 +2195,8 @@ export default function StudentSubPages({
             <UploadCloud size={15} /> {showDocUpload ? 'Close Upload Form' : 'Quick Registry Upload'}
           </PortalButton>
         )}
+
+        <StudentAdmissionDocuments onNotify={onNotify} />
 
         <StudentDmsWorkspace onNotify={onNotify} />
 

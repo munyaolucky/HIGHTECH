@@ -49,7 +49,17 @@ export default function FeePaymentPage({
   // M-Pesa STK state
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('5000');
-  const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey());
+  const [idempotencyKey, setIdempotencyKey] = useState(() => {
+    try {
+      const existing = window.sessionStorage.getItem('hitech_active_stk_idemp_key');
+      if (existing && existing.length >= 8) return existing;
+      const fresh = generateIdempotencyKey();
+      window.sessionStorage.setItem('hitech_active_stk_idemp_key', fresh);
+      return fresh;
+    } catch {
+      return generateIdempotencyKey();
+    }
+  });
   const [stkLoading, setStkLoading] = useState(false);
   const [stkError, setStkError] = useState<string | null>(null);
   const [activeStkPayment, setActiveStkPayment] = useState<FinancePaymentRecord | null>(null);
@@ -178,7 +188,9 @@ export default function FeePaymentPage({
           `Payment confirmed! Official receipt ${res.receipt?.receiptNumber ?? ''} issued.`
         );
         setActiveStkPayment(null);
-        setIdempotencyKey(generateIdempotencyKey());
+        const nextKey = generateIdempotencyKey();
+        try { window.sessionStorage.setItem('hitech_active_stk_idemp_key', nextKey); } catch { /* ignore */ }
+        setIdempotencyKey(nextKey);
         await loadOverview();
         onRefresh?.();
         notifyUser(
@@ -188,7 +200,9 @@ export default function FeePaymentPage({
       } else {
         setStkFeedback(`Transaction ended with status: ${res.status}.`);
         setActiveStkPayment(null);
-        setIdempotencyKey(generateIdempotencyKey());
+        const nextKey = generateIdempotencyKey();
+        try { window.sessionStorage.setItem('hitech_active_stk_idemp_key', nextKey); } catch { /* ignore */ }
+        setIdempotencyKey(nextKey);
         notifyUser('err', `M-Pesa prompt ${res.status.toLowerCase()}.`);
       }
     } catch (err) {

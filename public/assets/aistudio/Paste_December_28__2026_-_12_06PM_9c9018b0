@@ -1,0 +1,1637 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Part 9: Student Sponsorship, Parent Payments, Instalments and Financial Clearance**
+
+This part extends the finance module from Part 8. It supports multiple sponsors per student, parent contributions, instalment arrangements, bursaries, scholarships and financial clearance.
+
+**Important integration rule:** Reuse the college's existing finance ledger, invoice, payment and M-Pesa Daraja services. These files define service contracts; they do not create duplicate finance tables or assume undocumented database columns.
+
+## **1. Module structure**
+
+Create the following files:
+
+```plaintext
+server/modules/finance-management/
+├── sponsors/
+│   ├── sponsor.types.ts
+│   ├── sponsor.repository.ts
+│   ├── sponsor.service.ts
+│   └── sponsor.routes.ts
+├── instalments/
+│   ├── instalment.types.ts
+│   ├── instalment.repository.ts
+│   ├── instalment.service.ts
+│   └── instalment.routes.ts
+├── bursaries/
+│   ├── bursary.types.ts
+│   ├── bursary.repository.ts
+│   └── bursary.service.ts
+├── clearance/
+│   ├── clearance.types.ts
+│   ├── clearance.repository.ts
+│   ├── clearance.service.ts
+│   └── clearance.routes.ts
+└── finance-management.permissions.ts
+
+src/modules/finance-management/
+├── SponsorManagement.tsx
+├── InstalmentPlan.tsx
+├── BursaryManagement.tsx
+└── FinancialClearance.tsx
+```
+
+## **2. Sponsor and parent account management**
+
+### `sponsors/sponsor.types.ts`
+
+```typescript
+export type SponsorType =
+  | "PARENT"
+  | "GUARDIAN"
+  | "EMPLOYER"
+  | "ORGANISATION"
+  | "GOVERNMENT"
+  | "NGO"
+  | "SCHOLARSHIP_PROVIDER"
+  | "OTHER";
+
+export type SponsorStatus =
+  | "PENDING_VERIFICATION"
+  | "ACTIVE"
+  | "SUSPENDED"
+  | "CLOSED";
+
+export type SponsorshipStatus =
+  | "PENDING"
+  | "ACTIVE"
+  | "PAUSED"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type SponsorshipContributionType =
+  | "PERCENTAGE"
+  | "FIXED_AMOUNT"
+  | "FULL_BALANCE";
+
+export interface Sponsor {
+  id: string;
+  sponsorNumber: string;
+  fullName: string;
+  sponsorType: SponsorType;
+  email?: string;
+  phone: string;
+  nationalId?: string;
+  organisationName?: string;
+  postalAddress?: string;
+  status: SponsorStatus;
+  verifiedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface StudentSponsorship {
+  id: string;
+  studentId: string;
+  sponsorId: string;
+  contributionType: SponsorshipContributionType;
+  percentage?: number;
+  fixedAmount?: number;
+  maximumAmount?: number;
+  academicPeriodId: string;
+  startsAt: Date;
+  endsAt?: Date;
+  status: SponsorshipStatus;
+  consentReference?: string;
+  approvedBy?: string;
+  approvedAt?: Date;
+}
+
+export interface SponsorPaymentAuthorization {
+  sponsorId: string;
+  studentId: string;
+  canViewInvoices: boolean;
+  canViewStatements: boolean;
+  canMakePayments: boolean;
+  canReceiveReminders: boolean;
+  canViewAcademicInformation: boolean;
+}
+
+export interface CreateSponsorInput {
+  fullName: string;
+  sponsorType: SponsorType;
+  email?: string;
+  phone: string;
+  nationalId?: string;
+  organisationName?: string;
+  postalAddress?: string;
+}
+
+export interface AssignSponsorInput {
+  studentId: string;
+  sponsorId: string;
+  academicPeriodId: string;
+  contributionType: SponsorshipContributionType;
+  percentage?: number;
+  fixedAmount?: number;
+  maximumAmount?: number;
+  startsAt: Date;
+  endsAt?: Date;
+  consentReference?: string;
+}
+```
+
+### `sponsors/sponsor.repository.ts`
+
+```typescript
+import {
+  Sponsor,
+  StudentSponsorship,
+  SponsorPaymentAuthorization,
+  CreateSponsorInput,
+  AssignSponsorInput,
+} from "./sponsor.types";
+
+export interface SponsorRepository {
+  findById(id: string): Promise<Sponsor | null>;
+
+  findByPhone(phone: string): Promise<Sponsor | null>;
+
+  create(input: CreateSponsorInput): Promise<Sponsor>;
+
+  updateStatus(
+    sponsorId: string,
+    status: Sponsor["status"],
+  ): Promise<void>;
+
+  findStudentSponsorships(
+    studentId: string,
+    academicPeriodId: string,
+  ): Promise<StudentSponsorship[]>;
+
+  createAssignment(
+    input: AssignSponsorInput,
+    approvedBy: string,
+  ): Promise<StudentSponsorship>;
+
+  updateAssignmentStatus(
+    assignmentId: string,
+    status: StudentSponsorship["status"],
+  ): Promise<void>;
+
+  saveAuthorization(
+    authorization: SponsorPaymentAuthorization,
+  ): Promise<void>;
+
+  getAuthorization(
+    sponsorId: string,
+    studentId: string,
+  ): Promise<SponsorPaymentAuthorization | null>;
+
+  appendAudit(input: {
+    actorId: string;
+    action: string;
+    entityId: string;
+    details: Record<string, unknown>;
+  }): Promise<void>;
+
+  transaction<T>(
+    operation: (repository: SponsorRepository) => Promise<T>,
+  ): Promise<T>;
+}
+```
+
+### `sponsors/sponsor.service.ts`
+
+```typescript
+import {
+  AssignSponsorInput,
+  CreateSponsorInput,
+  SponsorPaymentAuthorization,
+} from "./sponsor.types";
+
+import { SponsorRepository } from "./sponsor.repository";
+
+export class SponsorService {
+  constructor(
+    private readonly repository: SponsorRepository,
+  ) {}
+
+  async createSponsor(
+    input: CreateSponsorInput,
+    actorId: string,
+  ) {
+    if (!input.fullName.trim()) {
+      throw new Error("Sponsor name is required.");
+    }
+
+    if (!input.phone.trim()) {
+      throw new Error("Sponsor phone number is required.");
+    }
+
+    const existing = await this.repository.findByPhone(
+      input.phone.trim(),
+    );
+
+    if (existing) {
+      throw new Error("A sponsor with this phone number already exists.");
+    }
+
+    const sponsor = await this.repository.create({
+      ...input,
+      fullName: input.fullName.trim(),
+      phone: input.phone.trim(),
+    });
+
+    await this.repository.appendAudit({
+      actorId,
+      action: "SPONSOR_CREATED",
+      entityId: sponsor.id,
+      details: {
+        sponsorType: sponsor.sponsorType,
+      },
+    });
+
+    return sponsor;
+  }
+
+  async assignSponsor(
+    input: AssignSponsorInput,
+    actorId: string,
+  ) {
+    const sponsor = await this.repository.findById(input.sponsorId);
+
+    if (!sponsor) {
+      throw new Error("Sponsor not found.");
+    }
+
+    if (sponsor.status !== "ACTIVE") {
+      throw new Error("Only verified active sponsors can be assigned.");
+    }
+
+    this.validateContribution(input);
+
+    return this.repository.transaction(async (tx) => {
+      const existing = await tx.findStudentSponsorships(
+        input.studentId,
+        input.academicPeriodId,
+      );
+
+      const active = existing.filter(
+        (item) =>
+          item.status === "ACTIVE" &&
+          item.sponsorId === input.sponsorId,
+      );
+
+      if (active.length > 0) {
+        throw new Error(
+          "This sponsor already has an active assignment for this student and academic period.",
+        );
+      }
+
+      const assignment = await tx.createAssignment(
+        input,
+        actorId,
+      );
+
+      await tx.appendAudit({
+        actorId,
+        action: "STUDENT_SPONSOR_ASSIGNED",
+        entityId: assignment.id,
+        details: {
+          studentId: input.studentId,
+          sponsorId: input.sponsorId,
+          academicPeriodId: input.academicPeriodId,
+          contributionType: input.contributionType,
+          percentage: input.percentage,
+          fixedAmount: input.fixedAmount,
+        },
+      });
+
+      return assignment;
+    });
+  }
+
+  async setSponsorAuthorization(
+    authorization: SponsorPaymentAuthorization,
+    actorId: string,
+  ) {
+    const sponsor = await this.repository.findById(
+      authorization.sponsorId,
+    );
+
+    if (!sponsor || sponsor.status !== "ACTIVE") {
+      throw new Error("An active sponsor is required.");
+    }
+
+    await this.repository.saveAuthorization(authorization);
+
+    await this.repository.appendAudit({
+      actorId,
+      action: "SPONSOR_AUTHORIZATION_UPDATED",
+      entityId: authorization.sponsorId,
+      details: {
+        studentId: authorization.studentId,
+        canViewInvoices: authorization.canViewInvoices,
+        canViewStatements: authorization.canViewStatements,
+        canMakePayments: authorization.canMakePayments,
+        canReceiveReminders: authorization.canReceiveReminders,
+        canViewAcademicInformation:
+          authorization.canViewAcademicInformation,
+      },
+    });
+  }
+
+  async canMakePayment(
+    sponsorId: string,
+    studentId: string,
+  ): Promise<boolean> {
+    const authorization =
+      await this.repository.getAuthorization(
+        sponsorId,
+        studentId,
+      );
+
+    return authorization?.canMakePayments === true;
+  }
+
+  private validateContribution(input: AssignSponsorInput) {
+    if (input.contributionType === "PERCENTAGE") {
+      if (
+        input.percentage === undefined ||
+        input.percentage <= 0 ||
+        input.percentage > 100
+      ) {
+        throw new Error(
+          "Sponsor contribution percentage must be between 0 and 100.",
+        );
+      }
+    }
+
+    if (input.contributionType === "FIXED_AMOUNT") {
+      if (
+        input.fixedAmount === undefined ||
+        input.fixedAmount <= 0
+      ) {
+        throw new Error(
+          "Sponsor fixed contribution must be greater than zero.",
+        );
+      }
+    }
+
+    if (
+      input.maximumAmount !== undefined &&
+      input.maximumAmount <= 0
+    ) {
+      throw new Error("Maximum sponsorship amount must be positive.");
+    }
+
+    if (
+      input.endsAt &&
+      input.endsAt.getTime() < input.startsAt.getTime()
+    ) {
+      throw new Error("Sponsorship end date cannot precede its start date.");
+    }
+  }
+}
+```
+
+**Business rules**
+
+- A student may have more than one sponsor.
+- Total percentage sponsorship must not exceed 100%.
+- Fixed contributions must be capped by the remaining eligible invoice balance.
+- Sponsor access to financial information must be explicitly authorized.
+- A parent must not automatically receive access to academic records merely because they pay fees.
+- Changes to sponsorship assignments must be audited.
+
+The repository must enforce the percentage total inside a transaction to prevent two simultaneous assignments from exceeding 100%.
+
+## **3. Instalment plans**
+
+A student should be able to pay fees in agreed instalments rather than being forced to pay the entire invoice at once.
+
+### `instalments/instalment.types.ts`
+
+```typescript
+export type InstalmentPlanStatus =
+  | "DRAFT"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "DEFAULTED"
+  | "CANCELLED";
+
+export type InstalmentStatus =
+  | "UPCOMING"
+  | "DUE"
+  | "PARTIALLY_PAID"
+  | "PAID"
+  | "OVERDUE"
+  | "CANCELLED";
+
+export interface Instalment {
+  id: string;
+  planId: string;
+  sequence: number;
+  amount: number;
+  dueDate: Date;
+  amountPaid: number;
+  status: InstalmentStatus;
+}
+
+export interface InstalmentPlan {
+  id: string;
+  studentId: string;
+  invoiceId: string;
+  academicPeriodId: string;
+  totalAmount: number;
+  numberOfInstalments: number;
+  status: InstalmentPlanStatus;
+  createdBy: string;
+  approvedBy?: string;
+  approvedAt?: Date;
+  createdAt: Date;
+  instalments: Instalment[];
+}
+
+export interface CreateInstalmentPlanInput {
+  studentId: string;
+  invoiceId: string;
+  academicPeriodId: string;
+  instalments: Array<{
+    amount: number;
+    dueDate: Date;
+  }>;
+  reason?: string;
+}
+```
+
+### `instalments/instalment.repository.ts`
+
+```typescript
+import {
+  InstalmentPlan,
+  CreateInstalmentPlanInput,
+} from "./instalment.types";
+
+export interface InstalmentRepository {
+  getInvoiceBalance(invoiceId: string): Promise<{
+    studentId: string;
+    academicPeriodId: string;
+    invoiceTotal: number;
+    verifiedPayments: number;
+    approvedCredits: number;
+    outstandingBalance: number;
+  } | null>;
+
+  createPlan(
+    input: CreateInstalmentPlanInput,
+    createdBy: string,
+    totalAmount: number,
+  ): Promise<InstalmentPlan>;
+
+  getPlan(planId: string): Promise<InstalmentPlan | null>;
+
+  findActivePlanForInvoice(
+    invoiceId: string,
+  ): Promise<InstalmentPlan | null>;
+
+  updatePlanStatus(
+    planId: string,
+    status: InstalmentPlan["status"],
+    actorId: string,
+  ): Promise<void>;
+
+  appendAudit(input: {
+    actorId: string;
+    action: string;
+    entityId: string;
+    details: Record<string, unknown>;
+  }): Promise<void>;
+
+  transaction<T>(
+    operation: (repository: InstalmentRepository) => Promise<T>,
+  ): Promise<T>;
+}
+```
+
+### `instalments/instalment.service.ts`
+
+```typescript
+import {
+  CreateInstalmentPlanInput,
+  InstalmentPlan,
+} from "./instalment.types";
+
+import { InstalmentRepository } from "./instalment.repository";
+
+export class InstalmentService {
+  constructor(
+    private readonly repository: InstalmentRepository,
+  ) {}
+
+  async createPlan(
+    input: CreateInstalmentPlanInput,
+    actorId: string,
+  ): Promise<InstalmentPlan> {
+    if (input.instalments.length < 2) {
+      throw new Error(
+        "An instalment plan must contain at least two instalments.",
+      );
+    }
+
+    if (input.instalments.length > 24) {
+      throw new Error(
+        "An instalment plan cannot exceed 24 instalments.",
+      );
+    }
+
+    const invoice = await this.repository.getInvoiceBalance(
+      input.invoiceId,
+    );
+
+    if (!invoice) {
+      throw new Error("Invoice not found.");
+    }
+
+    if (invoice.studentId !== input.studentId) {
+      throw new Error("Invoice does not belong to this student.");
+    }
+
+    if (invoice.academicPeriodId !== input.academicPeriodId) {
+      throw new Error("Invoice academic period does not match.");
+    }
+
+    if (invoice.outstandingBalance <= 0) {
+      throw new Error("There is no outstanding invoice balance.");
+    }
+
+    const existing =
+      await this.repository.findActivePlanForInvoice(
+        input.invoiceId,
+      );
+
+    if (existing) {
+      throw new Error("An active instalment plan already exists.");
+    }
+
+    const ordered = [...input.instalments].sort(
+      (a, b) => a.dueDate.getTime() - b.dueDate.getTime(),
+    );
+
+    for (let i = 0; i < ordered.length; i++) {
+      const item = ordered[i];
+
+      if (!Number.isFinite(item.amount) || item.amount <= 0) {
+        throw new Error("Every instalment must have a positive amount.");
+      }
+
+      if (i > 0 && item.dueDate <= ordered[i - 1].dueDate) {
+        throw new Error("Instalment dates must be strictly increasing.");
+      }
+    }
+
+    const total = this.toMinorUnits(
+      ordered.reduce((sum, item) => sum + item.amount, 0),
+    );
+
+    const balance = this.toMinorUnits(invoice.outstandingBalance);
+
+    if (total !== balance) {
+      throw new Error(
+        `Instalment total must equal the outstanding balance of KES ${(
+          balance / 100
+        ).toFixed(2)}.`,
+      );
+    }
+
+    return this.repository.transaction(async (tx) => {
+      // Recheck inside the transaction to prevent concurrent plans.
+      const currentInvoice = await tx.getInvoiceBalance(
+        input.invoiceId,
+      );
+
+      if (
+        !currentInvoice ||
+        this.toMinorUnits(currentInvoice.outstandingBalance) !== balance
+      ) {
+        throw new Error(
+          "Invoice balance changed. Refresh and create the plan again.",
+        );
+      }
+
+      const currentPlan =
+        await tx.findActivePlanForInvoice(input.invoiceId);
+
+      if (currentPlan) {
+        throw new Error("An active instalment plan already exists.");
+      }
+
+      const plan = await tx.createPlan(
+        {
+          ...input,
+          instalments: ordered,
+        },
+        actorId,
+        balance / 100,
+      );
+
+      await tx.appendAudit({
+        actorId,
+        action: "INSTALMENT_PLAN_CREATED",
+        entityId: plan.id,
+        details: {
+          invoiceId: input.invoiceId,
+          instalmentCount: ordered.length,
+          totalAmount: balance / 100,
+        },
+      });
+
+      return plan;
+    });
+  }
+
+  async approvePlan(
+    planId: string,
+    actorId: string,
+  ): Promise<void> {
+    const plan = await this.repository.getPlan(planId);
+
+    if (!plan) {
+      throw new Error("Instalment plan not found.");
+    }
+
+    if (plan.status !== "PENDING_APPROVAL" &&
+        plan.status !== "DRAFT") {
+      throw new Error("This plan cannot be approved in its current state.");
+    }
+
+    await this.repository.updatePlanStatus(
+      planId,
+      "APPROVED",
+      actorId,
+    );
+
+    await this.repository.appendAudit({
+      actorId,
+      action: "INSTALMENT_PLAN_APPROVED",
+      entityId: planId,
+      details: {},
+    });
+  }
+
+  private toMinorUnits(amount: number): number {
+    return Math.round(amount * 100);
+  }
+}
+```
+
+**Important:** Approval must be performed by a user with the appropriate finance approval permission. The repository should also prevent approval by the same user who created the plan if college policy requires separation of duties.
+
+## **4. Scholarship and bursary management**
+
+Bursaries and scholarships should create approved credit entries against student accounts. They should not rewrite historical invoices or payment records.
+
+### `bursaries/bursary.types.ts`
+
+```typescript
+export type BursaryType =
+  | "SCHOLARSHIP"
+  | "GOVERNMENT_BURSARY"
+  | "COUNTY_BURSARY"
+  | "NGO_SUPPORT"
+  | "DONOR_SUPPORT"
+  | "STAFF_DISCOUNT"
+  | "OTHER";
+
+export type BursaryStatus =
+  | "DRAFT"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "REJECTED"
+  | "APPLIED"
+  | "CANCELLED";
+
+export interface BursaryAward {
+  id: string;
+  studentId: string;
+  sponsorId?: string;
+  awardName: string;
+  bursaryType: BursaryType;
+  academicPeriodId: string;
+  amount: number;
+  status: BursaryStatus;
+  referenceNumber: string;
+  createdBy: string;
+  approvedBy?: string;
+  approvedAt?: Date;
+  appliedAt?: Date;
+}
+
+export interface CreateBursaryInput {
+  studentId: string;
+  sponsorId?: string;
+  awardName: string;
+  bursaryType: BursaryType;
+  academicPeriodId: string;
+  amount: number;
+  referenceNumber: string;
+  supportingDocumentId?: string;
+}
+```
+
+### `bursaries/bursary.repository.ts`
+
+```typescript
+import {
+  BursaryAward,
+  CreateBursaryInput,
+} from "./bursary.types";
+
+export interface BursaryRepository {
+  create(
+    input: CreateBursaryInput,
+    actorId: string,
+  ): Promise<BursaryAward>;
+
+  getById(id: string): Promise<BursaryAward | null>;
+
+  getStudentAwards(
+    studentId: string,
+    academicPeriodId: string,
+  ): Promise<BursaryAward[]>;
+
+  approve(
+    awardId: string,
+    actorId: string,
+  ): Promise<void>;
+
+  reject(
+    awardId: string,
+    actorId: string,
+    reason: string,
+  ): Promise<void>;
+
+  getInvoiceBalance(
+    studentId: string,
+    academicPeriodId: string,
+  ): Promise<number>;
+
+  applyCredit(input: {
+    awardId: string;
+    studentId: string;
+    academicPeriodId: string;
+    amount: number;
+    referenceNumber: string;
+    actorId: string;
+  }): Promise<void>;
+
+  appendAudit(input: {
+    actorId: string;
+    action: string;
+    entityId: string;
+    details: Record<string, unknown>;
+  }): Promise<void>;
+
+  transaction<T>(
+    operation: (repository: BursaryRepository) => Promise<T>,
+  ): Promise<T>;
+}
+```
+
+### `bursaries/bursary.service.ts`
+
+```typescript
+import {
+  BursaryRepository,
+} from "./bursary.repository";
+
+import {
+  CreateBursaryInput,
+} from "./bursary.types";
+
+export class BursaryService {
+  constructor(
+    private readonly repository: BursaryRepository,
+  ) {}
+
+  async createAward(
+    input: CreateBursaryInput,
+    actorId: string,
+  ) {
+    if (!input.awardName.trim()) {
+      throw new Error("Award name is required.");
+    }
+
+    if (!input.referenceNumber.trim()) {
+      throw new Error("Award reference is required.");
+    }
+
+    if (!Number.isFinite(input.amount) || input.amount <= 0) {
+      throw new Error("Award amount must be greater than zero.");
+    }
+
+    return this.repository.transaction(async (tx) => {
+      const existing = await tx.getStudentAwards(
+        input.studentId,
+        input.academicPeriodId,
+      );
+
+      if (
+        existing.some(
+          (award) =>
+            award.referenceNumber === input.referenceNumber,
+        )
+      ) {
+        throw new Error("This bursary reference already exists.");
+      }
+
+      const award = await tx.create(input, actorId);
+
+      await tx.appendAudit({
+        actorId,
+        action: "BURSARY_AWARD_CREATED",
+        entityId: award.id,
+        details: {
+          studentId: input.studentId,
+          amount: input.amount,
+          type: input.bursaryType,
+        },
+      });
+
+      return award;
+    });
+  }
+
+  async approveAward(
+    awardId: string,
+    actorId: string,
+  ) {
+    const award = await this.repository.getById(awardId);
+
+    if (!award) {
+      throw new Error("Bursary award not found.");
+    }
+
+    if (award.status !== "PENDING_APPROVAL") {
+      throw new Error("Only pending bursary awards can be approved.");
+    }
+
+    if (award.createdBy === actorId) {
+      throw new Error(
+        "The award creator cannot approve their own award.",
+      );
+    }
+
+    await this.repository.approve(awardId, actorId);
+  }
+
+  async applyAward(
+    awardId: string,
+    actorId: string,
+  ) {
+    return this.repository.transaction(async (tx) => {
+      const award = await tx.getById(awardId);
+
+      if (!award) {
+        throw new Error("Bursary award not found.");
+      }
+
+      if (award.status !== "APPROVED") {
+        throw new Error("Only approved awards can be applied.");
+      }
+
+      const balance = await tx.getInvoiceBalance(
+        award.studentId,
+        award.academicPeriodId,
+      );
+
+      if (balance <= 0) {
+        throw new Error("Student has no outstanding fee balance.");
+      }
+
+      const creditAmount = Math.min(award.amount, balance);
+
+      await tx.applyCredit({
+        awardId: award.id,
+        studentId: award.studentId,
+        academicPeriodId: award.academicPeriodId,
+        amount: creditAmount,
+        referenceNumber: award.referenceNumber,
+        actorId,
+      });
+
+      await tx.appendAudit({
+        actorId,
+        action: "BURSARY_CREDIT_APPLIED",
+        entityId: award.id,
+        details: {
+          awardedAmount: award.amount,
+          appliedAmount: creditAmount,
+        },
+      });
+
+      return {
+        awardId: award.id,
+        awardedAmount: award.amount,
+        appliedAmount: creditAmount,
+        remainingAwardAmount: award.amount - creditAmount,
+      };
+    });
+  }
+}
+```
+
+A remaining bursary balance should remain recorded against the award. It must not silently disappear when the student's invoice balance is smaller than the award.
+
+## **5. Financial clearance**
+
+The college should distinguish financial clearance from academic clearance.
+
+- **Financial clearance:** Finance confirms the student's financial obligations have been met or formally settled.
+- **Academic clearance:** The Registrar or authorized academic office confirms academic requirements.
+- **Graduation clearance:** A separate process that can combine financial, academic, library, property and administrative clearance.
+
+Do not automatically block access to learning materials or examination results merely because an account has an outstanding balance. Any examination or graduation restriction must be configurable, approved by the college and applied consistently with its policies.
+
+### `clearance/clearance.types.ts`
+
+```typescript
+export type ClearanceType =
+  | "FINANCIAL"
+  | "ACADEMIC"
+  | "GRADUATION"
+  | "EXAMINATION";
+
+export type ClearanceStatus =
+  | "NOT_REQUESTED"
+  | "PENDING_REVIEW"
+  | "CLEARED"
+  | "NOT_CLEARED"
+  | "EXPIRED";
+
+export interface FinancialClearanceRecord {
+  id: string;
+  studentId: string;
+  academicPeriodId: string;
+  clearanceType: ClearanceType;
+  status: ClearanceStatus;
+  totalInvoiced: number;
+  verifiedPayments: number;
+  approvedCredits: number;
+  outstandingBalance: number;
+  reviewedBy?: string;
+  reviewedAt?: Date;
+  remarks?: string;
+}
+
+export interface ClearanceEvaluation {
+  studentId: string;
+  academicPeriodId: string;
+  totalInvoiced: number;
+  verifiedPayments: number;
+  approvedCredits: number;
+  outstandingBalance: number;
+  isCleared: boolean;
+  reasons: string[];
+}
+```
+
+### `clearance/clearance.repository.ts`
+
+```typescript
+import {
+  FinancialClearanceRecord,
+  ClearanceEvaluation,
+} from "./clearance.types";
+
+export interface ClearanceRepository {
+  getFinancialPosition(
+    studentId: string,
+    academicPeriodId: string,
+  ): Promise<{
+    totalInvoiced: number;
+    verifiedPayments: number;
+    approvedCredits: number;
+    outstandingBalance: number;
+    disputedAmount: number;
+    unappliedPayments: number;
+  }>;
+
+  getExistingClearance(
+    studentId: string,
+    academicPeriodId: string,
+    clearanceType: string,
+  ): Promise<FinancialClearanceRecord | null>;
+
+  saveEvaluation(
+    evaluation: ClearanceEvaluation,
+    clearanceType: string,
+  ): Promise<FinancialClearanceRecord>;
+
+  reviewClearance(input: {
+    clearanceId: string;
+    status: "CLEARED" | "NOT_CLEARED";
+    reviewerId: string;
+    remarks?: string;
+  }): Promise<void>;
+
+  appendAudit(input: {
+    actorId: string;
+    action: string;
+    entityId: string;
+    details: Record<string, unknown>;
+  }): Promise<void>;
+}
+```
+
+### `clearance/clearance.service.ts`
+
+```typescript
+import {
+  ClearanceEvaluation,
+  ClearanceType,
+} from "./clearance.types";
+
+import {
+  ClearanceRepository,
+} from "./clearance.repository";
+
+export class ClearanceService {
+  constructor(
+    private readonly repository: ClearanceRepository,
+  ) {}
+
+  async evaluateFinancialClearance(
+    studentId: string,
+    academicPeriodId: string,
+  ): Promise<ClearanceEvaluation> {
+    const position = await this.repository.getFinancialPosition(
+      studentId,
+      academicPeriodId,
+    );
+
+    const reasons: string[] = [];
+
+    if (position.disputedAmount > 0) {
+      reasons.push("There are disputed financial transactions.");
+    }
+
+    if (position.unappliedPayments > 0) {
+      reasons.push("There are payments awaiting allocation.");
+    }
+
+    if (position.outstandingBalance > 0.01) {
+      reasons.push(
+        `Outstanding balance: KES ${position.outstandingBalance.toFixed(2)}.`,
+      );
+    }
+
+    const evaluation: ClearanceEvaluation = {
+      studentId,
+      academicPeriodId,
+      totalInvoiced: position.totalInvoiced,
+      verifiedPayments: position.verifiedPayments,
+      approvedCredits: position.approvedCredits,
+      outstandingBalance: position.outstandingBalance,
+      isCleared: reasons.length === 0,
+      reasons,
+    };
+
+    await this.repository.saveEvaluation(
+      evaluation,
+      "FINANCIAL",
+    );
+
+    return evaluation;
+  }
+
+  async requestClearance(
+    studentId: string,
+    academicPeriodId: string,
+    clearanceType: ClearanceType,
+  ) {
+    if (clearanceType !== "FINANCIAL") {
+      throw new Error(
+        "This service only evaluates financial clearance.",
+      );
+    }
+
+    return this.evaluateFinancialClearance(
+      studentId,
+      academicPeriodId,
+    );
+  }
+
+  async reviewFinancialClearance(input: {
+    clearanceId: string;
+    status: "CLEARED" | "NOT_CLEARED";
+    reviewerId: string;
+    remarks?: string;
+  }) {
+    if (
+      input.status === "NOT_CLEARED" &&
+      !input.remarks?.trim()
+    ) {
+      throw new Error(
+        "A reason is required when financial clearance is declined.",
+      );
+    }
+
+    await this.repository.reviewClearance(input);
+
+    await this.repository.appendAudit({
+      actorId: input.reviewerId,
+      action: "FINANCIAL_CLEARANCE_REVIEWED",
+      entityId: input.clearanceId,
+      details: {
+        status: input.status,
+        remarks: input.remarks,
+      },
+    });
+  }
+}
+```
+
+The evaluation should be recalculated whenever a verified payment, approved bursary credit, reversal or invoice adjustment changes the financial position.
+
+## **6. Permissions**
+
+Add to `finance-management.permissions.ts`:
+
+```typescript
+export const FINANCE_SPONSOR_PERMISSIONS = {
+  SPONSOR_VIEW: "finance.sponsor.view",
+  SPONSOR_CREATE: "finance.sponsor.create",
+  SPONSOR_VERIFY: "finance.sponsor.verify",
+  SPONSOR_ASSIGN: "finance.sponsor.assign",
+  SPONSOR_MANAGE_AUTHORIZATION:
+    "finance.sponsor.authorization.manage",
+
+  INSTALMENT_VIEW: "finance.instalment.view",
+  INSTALMENT_CREATE: "finance.instalment.create",
+  INSTALMENT_APPROVE: "finance.instalment.approve",
+
+  BURSARY_VIEW: "finance.bursary.view",
+  BURSARY_CREATE: "finance.bursary.create",
+  BURSARY_APPROVE: "finance.bursary.approve",
+  BURSARY_APPLY: "finance.bursary.apply",
+
+  FINANCIAL_CLEARANCE_VIEW: "finance.clearance.view",
+  FINANCIAL_CLEARANCE_REVIEW: "finance.clearance.review",
+} as const;
+```
+
+Suggested role allocation:
+
+| Role            | Access                                                 |
+| --------------- | ------------------------------------------------------ |
+| Finance Officer | Create sponsors, instalments and bursary requests      |
+| Finance Manager | Approve instalments, bursaries and clearance           |
+| Registrar       | View clearance status                                  |
+| Student         | View own account and clearance status                  |
+| Parent/Sponsor  | View authorized student financial information          |
+| Auditor         | Read-only audit records                                |
+| Super Admin     | Platform configuration, not routine financial approval |
+
+## **7. API contracts**
+
+Use the existing authentication middleware and permission-checking system. The following are the intended endpoints; implement them through the existing Express route conventions and repository adapters.
+
+| Method | Endpoint                                              | Purpose                      |
+| ------ | ----------------------------------------------------- | ---------------------------- |
+| POST   | `/api/finance/sponsors`                               | Create sponsor               |
+| GET    | `/api/finance/sponsors/:id`                           | View sponsor                 |
+| POST   | `/api/finance/sponsors/assignments`                   | Assign sponsor to student    |
+| PUT    | `/api/finance/sponsors/assignments/:id/authorization` | Set access permissions       |
+| GET    | `/api/finance/students/:studentId/sponsors`           | List student sponsors        |
+| POST   | `/api/finance/instalments`                            | Create instalment plan       |
+| GET    | `/api/finance/instalments/:id`                        | View plan                    |
+| POST   | `/api/finance/instalments/:id/approve`                | Approve plan                 |
+| POST   | `/api/finance/bursaries`                              | Create bursary               |
+| POST   | `/api/finance/bursaries/:id/approve`                  | Approve award                |
+| POST   | `/api/finance/bursaries/:id/apply`                    | Apply approved credit        |
+| GET    | `/api/finance/clearance/:studentId/:periodId`         | Evaluate financial clearance |
+| POST   | `/api/finance/clearance/:id/review`                   | Review clearance             |
+
+**Security:** Never accept `studentId`, sponsor identity or reviewer identity as proof of authorization. Derive the logged-in user from the authenticated request, verify their role and check that they are permitted to access the specific student account.
+
+## **8. Student and parent portal screens**
+
+### **Student financial dashboard**
+
+[Rachel Hollowgrass](https://images.openai.com/static-rsc-4/ZbS8eqSvp1KQLzt3rFj0SaqQiMeKzX2gS7WBWER3_hg2Hq5NUC76pfG3J_2p5nLcg5D0IlJGkE5QxeW_Q-zPJnmRbz9w4ObozUqXoyvFpY0fMfz1diOv8Vihnsm2QO3x9RrQ3yJuFgQKpbpzvzjdM05vofXPPJo49oFwaRHVtPg?purpose=inline)
+
+[rachelhollowgrass.com](https://www.rachelhollowgrass.com/html-css-js/html/project-3.html?utm_source=chatgpt.com)
+
+Display:
+
+- Total fees charged.
+- Verified payments.
+- Approved scholarships and bursaries.
+- Outstanding balance.
+- Next instalment due date.
+- Downloadable receipts.
+- Financial clearance status.
+- Authorized sponsor information.
+
+### **Parent and sponsor dashboard**
+
+[学費管理システム｜CRM・顧客管理システム「クライゼル」](https://images.openai.com/static-rsc-4/6fTqLs_qx6VSO0lNghZr5cZyvB9L4D7KpVbyPX-FQV1PI9Lsd91URARrlRrHKWMGedfF205rUDsqpJYJlssDQWZZfvo_MjYvecEI2bUFJcueGx6CjjtBXczx3fjHIZNQ45FG1djSsxFLYjkiqImga6VPCK1QF4PNUqTdmbdBYjQ?purpose=inline)
+
+[kreisel.krs.bz](https://kreisel.krs.bz/use/school/tuition-fee?utm_source=chatgpt.com)
+
+Display only authorized information:
+
+- Student name and registration number.
+- Invoice and outstanding balance.
+- Sponsor contribution.
+- Instalment schedule.
+- Payment history.
+- Receipt downloads.
+- Payment initiation.
+
+### **Finance Officer dashboard**
+
+[g2.com](https://www.g2.com/products/kalvisalai-college-erp/reviews?utm_source=chatgpt.com)
+
+Display:
+
+- Sponsor registrations awaiting verification.
+- Pending instalment approvals.
+- Bursary applications.
+- Unallocated payments.
+- Students awaiting financial clearance.
+- Overdue instalments.
+
+## **9. Frontend implementation**
+
+### `src/modules/finance-management/InstalmentPlan.tsx`
+
+```typescript
+import { useEffect, useState } from "react";
+
+type InstalmentInput = {
+  amount: number;
+  dueDate: string;
+};
+
+type Invoice = {
+  id: string;
+  invoiceNumber: string;
+  outstandingBalance: number;
+};
+
+type Props = {
+  studentId: string;
+  academicPeriodId: string;
+  invoices: Invoice[];
+};
+
+export default function InstalmentPlan({
+  studentId,
+  academicPeriodId,
+  invoices,
+}: Props) {
+  const [invoiceId, setInvoiceId] = useState("");
+  const [instalments, setInstalments] = useState<InstalmentInput[]>([
+    { amount: 0, dueDate: "" },
+    { amount: 0, dueDate: "" },
+  ]);
+  const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const selectedInvoice = invoices.find(
+    (invoice) => invoice.id === invoiceId,
+  );
+
+  const total = instalments.reduce(
+    (sum, item) => sum + Number(item.amount || 0),
+    0,
+  );
+
+  const balance = selectedInvoice?.outstandingBalance ?? 0;
+
+  function updateInstalment(
+    index: number,
+    field: keyof InstalmentInput,
+    value: string,
+  ) {
+    setInstalments((current) =>
+      current.map((item, i) =>
+        i === index
+          ? {
+              ...item,
+              [field]:
+                field === "amount" ? Number(value) : value,
+            }
+          : item,
+      ),
+    );
+  }
+
+  function addInstalment() {
+    if (instalments.length >= 24) {
+      setMessage("Maximum of 24 instalments reached.");
+      return;
+    }
+
+    setInstalments((current) => [
+      ...current,
+      { amount: 0, dueDate: "" },
+    ]);
+  }
+
+  function removeInstalment(index: number) {
+    if (instalments.length <= 2) return;
+
+    setInstalments((current) =>
+      current.filter((_, i) => i !== index),
+    );
+  }
+
+  async function submit() {
+    setMessage("");
+
+    if (!invoiceId) {
+      setMessage("Select an invoice.");
+      return;
+    }
+
+    if (Math.round(total * 100) !== Math.round(balance * 100)) {
+      setMessage(
+        "The instalment total must equal the outstanding balance.",
+      );
+      return;
+    }
+
+    if (
+      instalments.some(
+        (item) => item.amount <= 0 || !item.dueDate,
+      )
+    ) {
+      setMessage("Complete every instalment amount and due date.");
+      return;
+    }
+
+    const dates = instalments.map(
+      (item) => new Date(item.dueDate).getTime(),
+    );
+
+    if (dates.some((date, index) =>
+      index > 0 && date <= dates[index - 1]
+    )) {
+      setMessage("Due dates must be in chronological order.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/finance/instalments", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          studentId,
+          invoiceId,
+          academicPeriodId,
+          reason,
+          instalments,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Could not create instalment plan.",
+        );
+      }
+
+      setMessage("Instalment plan submitted for approval.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "An unexpected error occurred.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="space-y-5 rounded-xl bg-white p-5 shadow-sm">
+      <div>
+        <h2 className="text-xl font-semibold text-slate-900">
+          Create Instalment Plan
+        </h2>
+        <p className="text-sm text-slate-500">
+          Arrange payments for an outstanding student invoice.
+        </p>
+      </div>
+
+      <div>
+        <label className="mb-2 block text-sm font-medium">
+          Select invoice
+        </label>
+
+        <select
+          className="w-full rounded-lg border p-3"
+          value={invoiceId}
+          onChange={(event) => setInvoiceId(event.target.value)}
+        >
+          <option value="">Choose invoice</option>
+
+          {invoices.map((invoice) => (
+            <option key={invoice.id} value={invoice.id}>
+              {invoice.invoiceNumber} — KES{" "}
+              {invoice.outstandingBalance.toLocaleString()}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="rounded-lg bg-slate-50 p-4">
+        <p className="text-sm text-slate-500">
+          Outstanding balance
+        </p>
+
+        <p className="text-2xl font-bold text-blue-900">
+          KES {balance.toLocaleString()}
+        </p>
+
+        <p className="mt-2 text-sm text-slate-500">
+          Planned instalments: KES {total.toLocaleString()}
+        </p>
+      </div>
+
+      <div className="space-y-3">
+        {instalments.map((item, index) => (
+          <div
+            key={index}
+            className="grid grid-cols-1 gap-3 rounded-lg border p-3 md:grid-cols-[1fr_1fr_auto]"
+          >
+            <div>
+              <label className="mb-1 block text-sm">
+                Instalment {index + 1} — Amount (KES)
+              </label>
+
+              <input
+                type="number"
+                min="1"
+                step="0.01"
+                value={item.amount || ""}
+                onChange={(event) =>
+                  updateInstalment(
+                    index,
+                    "amount",
+                    event.target.value,
+                  )
+                }
+                className="w-full rounded-lg border p-2"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-sm">
+                Due date
+              </label>
+
+              <input
+                type="date"
+                value={item.dueDate}
+                onChange={(event) =>
+                  updateInstalment(
+                    index,
+                    "dueDate",
+                    event.target.value,
+                  )
+                }
+                className="w-full rounded-lg border p-2"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => removeInstalment(index)}
+              disabled={instalments.length <= 2}
+              className="self-end rounded-lg border px-3 py-2 text-red-600 disabled:opacity-40"
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={addInstalment}
+        className="rounded-lg border px-4 py-2"
+      >
+        + Add instalment
+      </button>
+
+      <div>
+        <label className="mb-2 block text-sm font-medium">
+          Reason or arrangement notes
+        </label>
+
+        <textarea
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          className="w-full rounded-lg border p-3"
+          rows={3}
+          placeholder="Enter payment arrangement details"
+        />
+      </div>
+
+      {message && (
+        <p className="rounded-lg bg-slate-100 p-3 text-sm">
+          {message}
+        </p>
+      )}
+
+      <button
+        type="button"
+        disabled={loading || !invoiceId}
+        onClick={submit}
+        className="rounded-lg bg-blue-900 px-5 py-3 font-medium text-white disabled:opacity-50"
+      >
+        {loading ? "Submitting..." : "Submit for Approval"}
+      </button>
+    </section>
+  );
+}
+```
+
+## **10. Payment and notification integration**
+
+Use the existing M-Pesa Daraja service and payment ledger.
+
+The correct payment sequence is:
+
+1. Student or sponsor chooses an invoice or instalment.
+2. Server checks the user's payment authorization.
+3. Server creates a payment request.
+4. Daraja STK Push is initiated by the server.
+5. Daraja sends its callback.
+6. The server validates and processes the callback.
+7. The existing payment ledger records the verified transaction.
+8. The allocation service allocates the payment.
+9. Instalment and clearance balances are recalculated.
+10. Notifications are sent to the student and authorized sponsor.
+
+**Never mark an invoice as paid from a browser success message.** The verified provider callback and ledger transaction are authoritative. Callback processing must be idempotent to prevent duplicate payments.
+
+## **11. Required automated tests**
+
+| Test                                                   | Expected result                      |
+| ------------------------------------------------------ | ------------------------------------ |
+| Assign two sponsors with 40% each                      | Accepted                             |
+| Assign another sponsor with 30%                        | Rejected; total would exceed 100%    |
+| Assign an unverified sponsor                           | Rejected                             |
+| Sponsor attempts unauthorized student account access   | 403 Forbidden                        |
+| Create instalments totalling less than invoice balance | Rejected                             |
+| Create instalments totalling more than invoice balance | Rejected                             |
+| Duplicate active instalment plan                       | Rejected                             |
+| Creator attempts to approve own bursary                | Rejected                             |
+| Apply unapproved bursary                               | Rejected                             |
+| Apply bursary above outstanding balance                | Only outstanding balance is credited |
+| Unverified payment                                     | Not included in clearance            |
+| Outstanding balance remains                            | Not financially cleared              |
+| Verified payment covers full balance                   | Eligible for financial clearance     |
+| Duplicate Daraja callback                              | No duplicate ledger entry            |
+
+## **12. Integration checklist**
+
+Before connecting this module to live finance records:
+
+- Map sponsor records to existing student/parent relationship records where available.
+- Map instalment plans to existing invoice and ledger records.
+- Map bursary awards to existing credit/adjustment transactions.
+- Ensure all monetary calculations use decimal-safe or integer minor-unit arithmetic.
+- Enforce approval permissions on the server.
+- Use database transactions for sponsor limits, plan creation and credit allocation.
+- Add audit logs for creation, approval, cancellation and adjustment.
+- Connect notifications to existing notification preferences.
+- Test Daraja callbacks and duplicate callback handling.
+- Confirm the college's approved financial clearance policy.
+
+## **Part 10 — Refunds, payment reversals and financial reporting**
+
+The next module should cover:
+
+1. Student refund requests.
+2. Refund eligibility and overpayment checks.
+3. Finance Officer review.
+4. Finance Manager approval.
+5. M-Pesa reversal or bank refund processing.
+6. Partial refunds and multiple payment sources.
+7. Reversal of incorrect payment allocations.
+8. Daily cashbook and payment reports.
+9. Fee collection by programme, intake and campus.
+10. Financial audit trails and downloadable reports.

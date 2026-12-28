@@ -799,25 +799,25 @@ export function StaffTasksPage({
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Assigned to Me</p>
             <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#102D50] dark:text-white">
-              {summary.assignedToMe}
+              {Number(summary.assignedToMe ?? 0)}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Open Queue</p>
             <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#1769AA] dark:text-blue-400">
-              {summary.open}
+              {Number(summary.open ?? 0)}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Awaiting Review</p>
             <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
-              {summary.submitted + summary.underReview}
+              {Number(summary.submitted ?? 0)}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Overdue</p>
             <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-red-700 dark:text-red-400">
-              {summary.overdue}
+              {Number(summary.overdue ?? 0)}
             </p>
           </div>
         </div>

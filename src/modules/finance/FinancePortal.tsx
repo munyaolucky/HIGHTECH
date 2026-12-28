@@ -15,6 +15,9 @@ import {
   ShieldCheck,
   Smartphone,
   TrendingUp,
+  Users,
+  BookOpen,
+  LayoutDashboard,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { FeeTransaction, PortalRole } from '../../types';
@@ -41,6 +44,10 @@ import {
   buildFinancialSummaryFilename,
   downloadFinancialSummaryPdf,
 } from './financeSummaryPdf';
+import { FinanceWorkspaceSummary } from '../finance-management/FinanceWorkspaceSummary';
+import { FeeStructureApprovalPanel } from '../finance-management/FeeStructureApprovalPanel';
+import { SponsorAndClearancePanel } from '../finance-management/SponsorAndClearancePanel';
+import { RefundsAndReversalsPanel } from '../finance-management/RefundsAndReversalsPanel';
 
 interface FinancePortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -172,6 +179,10 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
     | 'stk_push'
     | 'finance_docs'
     | 'audit'
+    | 'workspace'
+    | 'structure_approvals'
+    | 'sponsors_clearance'
+    | 'cashbook_refunds'
   >('finance', 'overview');
 
   const [staffData, setStaffData] = useState<StaffFinanceDashboardPayload | null>(null);
@@ -1022,6 +1033,10 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
             ['stk_push', 'M-Pesa STK Desk', Smartphone],
             ['finance_docs', 'Financial Documents', FileText],
             ['audit', 'Finance Audit Trail', ScrollText],
+            ['workspace', 'Manager Workspace', LayoutDashboard],
+            ['structure_approvals', 'Structures & Bursaries', ShieldCheck],
+            ['sponsors_clearance', 'Sponsors & Clearance', Users],
+            ['cashbook_refunds', 'Cashbook & Refunds', BookOpen],
           ] as const
         ).map(([key, label, Icon]) => (
           <button
@@ -2225,6 +2240,12 @@ export default function FinancePortal({ onSwitchPortal }: FinancePortalProps) {
           description="Audited Finance repository for bank deposit slips, M-Pesa confirmation evidence, fee statements, bursary letters, and refund support files."
         />
       )}
+
+      {/* CONSOLIDATED FINANCE MANAGEMENT TABS */}
+      {activeTab === 'workspace' && <FinanceWorkspaceSummary />}
+      {activeTab === 'structure_approvals' && <FeeStructureApprovalPanel />}
+      {activeTab === 'sponsors_clearance' && <SponsorAndClearancePanel />}
+      {activeTab === 'cashbook_refunds' && <RefundsAndReversalsPanel />}
 
       {/* SAFARICOM M-PESA STK PHONE PROMPT MODAL */}
       <MpesaStkPromptModal

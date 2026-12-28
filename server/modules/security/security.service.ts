@@ -44,12 +44,47 @@ import type {
   ConfigDataType,
 } from './security.types.ts';
 
+export class SecuritySchemaNotSyncedError extends Error {
+  readonly code = 'SCHEMA_NOT_SYNCED';
+  readonly statusCode = 503;
+
+  constructor(tableName: string) {
+    super(`Security table "${tableName}" has not been provisioned yet.`);
+    this.name = 'SecuritySchemaNotSyncedError';
+  }
+}
+
+const MISSING_TABLE_RECHECK_MS = 60_000;
+let securityEventsTableState: { exists: boolean; checkedAt: number } | null = null;
+
+async function ensureSecurityEventsTableAvailable(): Promise<boolean> {
+  if (!isPostgresConfigured()) return true;
+  if (securityEventsTableState?.exists) return true;
+  if (
+    securityEventsTableState &&
+    !securityEventsTableState.exists &&
+    Date.now() - securityEventsTableState.checkedAt < MISSING_TABLE_RECHECK_MS
+  ) {
+    return false;
+  }
+  const result = await db.execute(sql`SELECT to_regclass('public.security_events') AS tbl`);
+  const row = (result as { rows?: Array<{ tbl?: string | null }> }).rows?.[0];
+  const exists = Boolean(row?.tbl);
+  securityEventsTableState = { exists, checkedAt: Date.now() };
+  return exists;
+}
+
 function generateId(prefix: string): string {
   return `${prefix}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
 }
 
 async function recordSecurityEventInternal(input: SecurityEventInput, req?: Request): Promise<SecurityEventRecord> {
   await ensurePostgresSeeded();
+
+  const available = await ensureSecurityEventsTableAvailable();
+  if (!available) {
+    throw new SecuritySchemaNotSyncedError('security_events');
+  }
 
   const id = generateId('sevt');
   const now = new Date();

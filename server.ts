@@ -24,6 +24,12 @@ import platformRoutes, {
 import publicWebsiteRoutes from './server/modules/website/public.routes.ts';
 import websiteCmsRoutes from './server/modules/website/website.routes.ts';
 import admissionsRoutes from './server/modules/admissions/admissions.routes.ts';
+import studentActivationRoutes from './server/modules/admissions/student-activation.routes.ts';
+import studentOnboardingRoutes from './server/modules/student-onboarding/student-onboarding.routes.ts';
+import studentEnrolmentRoutes, {
+  studentAdmissionsStatusRouter,
+} from './server/modules/student-enrolment/student-enrolment.routes.ts';
+import studentDashboardRoutes from './server/modules/student-dashboard/student-dashboard.routes.ts';
 import executiveRoutes from './server/modules/executive/executive.routes.ts';
 import {
   publicEventsRoutes,
@@ -47,6 +53,11 @@ import {
   staffFinanceRoutes,
   studentFeesRoutes,
 } from './server/modules/finance/finance.routes.ts';
+import {
+  financeManagementRoutes,
+  studentFinanceSummaryRoutes,
+} from './server/modules/finance-management/finance-management.routes.ts';
+import { studentFinanceRoutes } from './server/modules/student-finance/student-finance.routes.ts';
 import { studentAcademicRoutes } from './server/modules/student/studentAcademic.routes.ts';
 import portalCapabilitiesRoutes from './server/modules/portal/capabilities.routes.ts';
 import portalNavigationRoutes from './server/modules/portal/navigation.routes.ts';
@@ -137,6 +148,12 @@ async function startServer() {
   app.disable('x-powered-by');
   app.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
   app.use(securityHeaders());
+  app.use('/activate-student', (_req, res, next) => {
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
+  });
 
   // Initialize database (Cloud SQL or regular PostgreSQL)
   if (isPostgresConfigured()) {
@@ -219,6 +236,11 @@ async function startServer() {
   app.use('/api/website', websiteCmsRoutes);
   app.use('/api/events', staffEventsRoutes);
   app.use('/api/admissions', admissionsRoutes);
+  app.use('/api/student-activation', studentActivationRoutes);
+  app.use('/api/student-onboarding', studentOnboardingRoutes);
+  app.use('/api/student-enrolment', studentEnrolmentRoutes);
+  app.use('/api/student-admissions-status', studentAdmissionsStatusRouter);
+  app.use('/api/student-dashboard', studentDashboardRoutes);
   app.use('/api/executive', executiveRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/mfa', mfaRoutes);
@@ -259,6 +281,9 @@ async function startServer() {
   app.use('/api/student/academic', studentAcademicRoutes);
   app.use('/api/payments', mpesaWebhookRoutes);
   app.use('/api/finance', staffFinanceRoutes);
+  app.use('/api/finance-management', financeManagementRoutes);
+  app.use('/api/student-finance', studentFinanceSummaryRoutes);
+  app.use('/api/student-finance', studentFinanceRoutes);
   app.use('/api/qr-codes', qrCodesRouter);
   app.use('/api/awarding-bodies', awardingBodiesRoutes);
   app.use('/api/qualifications', qualificationsRoutes);
@@ -320,12 +345,12 @@ async function startServer() {
     const pgCode =
       (err as { code?: unknown; cause?: { code?: unknown } } | null)?.code ??
       (err as { cause?: { code?: unknown } } | null)?.cause?.code;
-    if (pgCode === '42P01') {
+    if (pgCode === '42P01' || pgCode === 'SCHEMA_NOT_SYNCED') {
       const detail =
         (err as { cause?: { message?: unknown }; message?: unknown } | null)?.cause?.message ??
         (err as { message?: unknown } | null)?.message ??
         'Missing database relation';
-      console.warn('Database schema not synced (42P01):', String(detail));
+      console.warn('Database schema not synced:', String(detail));
       if (res.headersSent) return;
       res.status(503).json({
         success: false,

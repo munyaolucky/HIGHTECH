@@ -1,0 +1,1106 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Part 11: Complete Finance Officer and Finance Manager Workspace**
+
+This part brings together the finance functions from Parts 8–10 into one role-based workspace.
+
+The goal is to make the finance system easy to operate: staff should not need to open separate modules to manage invoices, payments, sponsors, refunds and student accounts.
+
+## **1. Finance workspace navigation**
+
+[University ERP Dashboards by Erick Ayara on Dribbble](https://images.openai.com/static-rsc-4/Efj-b_QUGk4Ppe1Jd58DygrEjy0Z8gZEg9VRCMqbMYVp5KPHhrggWFSQlLAHnbFIMjVa3H7UjdweqCuKlMnT3DK92kYvg0n1zNornQRhDftj64YcudCpUknoxrjXB2ZqH5W9qg_FaJpHy4axB4Cq8tpw-TcuELX3OEIhxl82Kvg?purpose=inline)
+
+[dribbble.com](https://dribbble.com/shots/21260979-University-ERP-Dashboards?utm_source=chatgpt.com)
+
+The finance module should have the following navigation:
+
+```plaintext
+FINANCE
+│
+├── Dashboard
+│
+├── Student Accounts
+│   ├── Search Students
+│   ├── Account Statements
+│   ├── Fee Balances
+│   ├── Payment History
+│   └── Financial Clearance
+│
+├── Fees and Invoices
+│   ├── Fee Structures
+│   ├── Fee Items
+│   ├── Generate Invoices
+│   ├── Invoice Management
+│   └── Credit Notes
+│
+├── Payments
+│   ├── Record Payment
+│   ├── M-Pesa Payments
+│   ├── Bank Payments
+│   ├── Cash Payments
+│   ├── Payment Allocation
+│   └── Receipts
+│
+├── Sponsors and Parents
+│   ├── Sponsor Accounts
+│   ├── Parent Accounts
+│   ├── Student Sponsorships
+│   └── Sponsor Statements
+│
+├── Payment Plans
+│   ├── Instalment Plans
+│   ├── Pending Approvals
+│   └── Overdue Instalments
+│
+├── Scholarships and Bursaries
+│   ├── Applications
+│   ├── Awards
+│   └── Credit Allocation
+│
+├── Refunds and Reversals
+│   ├── Refund Requests
+│   ├── Refund Approvals
+│   └── Payment Reversals
+│
+├── Reconciliation
+│   ├── M-Pesa Reconciliation
+│   ├── Bank Reconciliation
+│   └── Unmatched Transactions
+│
+├── Cashbook
+│   ├── Daily Cashbook
+│   ├── Cashier Sessions
+│   └── Cash Collection
+│
+├── Reports
+│   ├── Fee Collection
+│   ├── Outstanding Balances
+│   ├── Income by Programme
+│   ├── Payment Methods
+│   └── Financial Performance
+│
+└── Settings
+    ├── Finance Permissions
+    ├── Payment Providers
+    ├── Approval Limits
+    └── Finance Audit Logs
+```
+
+## **2. Role-based dashboards**
+
+Different finance staff should see different dashboards.
+
+**Finance Officer**
+
+Operational workspace
+
+- Search students and accounts.
+- Generate invoices.
+- Record and allocate payments.
+- Manage sponsor information.
+- Review refund requests.
+- Reconcile transactions.
+- Print receipts and statements.
+
+**Finance Manager**
+
+Approval workspace
+
+- Approve fee structures.
+- Approve instalment plans.
+- Approve bursaries and scholarships.
+- Approve refunds.
+- Approve payment reversals.
+- Review financial reports.
+- Monitor cashbook and reconciliation.
+
+## **3. Dashboard API contracts**
+
+Create:
+
+`server/modules/finance-management/workspace/finance-workspace.types.ts`
+
+```typescript
+export interface FinanceDashboardSummary {
+  totalInvoiced: number;
+  totalCollected: number;
+  totalOutstanding: number;
+  totalApprovedCredits: number;
+
+  pendingPayments: number;
+  unallocatedPayments: number;
+  pendingRefunds: number;
+  pendingReconciliations: number;
+
+  pendingInstalmentApprovals: number;
+  pendingBursaryApprovals: number;
+  pendingClearanceReviews: number;
+}
+
+export interface FinanceDashboardFilters {
+  campusId?: string;
+  academicPeriodId?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface FinanceActivity {
+  id: string;
+  reference: string;
+  activityType:
+    | "PAYMENT"
+    | "INVOICE"
+    | "REFUND"
+    | "REVERSAL"
+    | "BURSARY"
+    | "RECONCILIATION";
+  description: string;
+  amount?: number;
+  createdAt: Date;
+  actorName?: string;
+}
+
+export interface FinanceDashboardData {
+  summary: FinanceDashboardSummary;
+  recentActivities: FinanceActivity[];
+}
+```
+
+### `workspace/finance-workspace.repository.ts`
+
+```typescript
+import {
+  FinanceDashboardData,
+  FinanceDashboardFilters,
+} from "./finance-workspace.types";
+
+export interface FinanceWorkspaceRepository {
+  getDashboard(
+    filters: FinanceDashboardFilters,
+  ): Promise<FinanceDashboardData>;
+
+  getPendingApprovals(filters: FinanceDashboardFilters): Promise<{
+    feeStructures: number;
+    instalments: number;
+    bursaries: number;
+    refunds: number;
+    reversals: number;
+    clearance: number;
+  }>;
+
+  getCollectionByDay(filters: FinanceDashboardFilters): Promise<
+    Array<{
+      date: string;
+      amount: number;
+    }>
+  >;
+}
+```
+
+### `workspace/finance-workspace.service.ts`
+
+```typescript
+import {
+  FinanceWorkspaceRepository,
+} from "./finance-workspace.repository";
+
+import {
+  FinanceDashboardFilters,
+} from "./finance-workspace.types";
+
+export class FinanceWorkspaceService {
+  constructor(
+    private readonly repository: FinanceWorkspaceRepository,
+  ) {}
+
+  async dashboard(filters: FinanceDashboardFilters) {
+    const data = await this.repository.getDashboard(filters);
+
+    const summary = data.summary;
+
+    const values = [
+      summary.totalInvoiced,
+      summary.totalCollected,
+      summary.totalOutstanding,
+      summary.totalApprovedCredits,
+    ];
+
+    if (values.some(
+      (value) => !Number.isFinite(value) || value < 0,
+    )) {
+      throw new Error("Finance summary contains invalid amounts.");
+    }
+
+    return data;
+  }
+
+  async approvals(filters: FinanceDashboardFilters) {
+    return this.repository.getPendingApprovals(filters);
+  }
+
+  async collectionTrend(filters: FinanceDashboardFilters) {
+    return this.repository.getCollectionByDay(filters);
+  }
+}
+```
+
+The repository must aggregate from the existing finance ledger and operational tables. Do not calculate collections by summing payment requests or unverified M-Pesa callbacks.
+
+## **4. Workspace API routes**
+
+`workspace/finance-workspace.routes.ts`
+
+```typescript
+import { Router, Request, Response, NextFunction } from "express";
+
+import {
+  FinanceWorkspaceService,
+} from "./finance-workspace.service";
+
+type AuthenticatedRequest = Request & {
+  user?: {
+    id: string;
+    campusIds?: string[];
+    permissions?: string[];
+  };
+};
+
+interface WorkspaceRouteDependencies {
+  service: FinanceWorkspaceService;
+
+  authorize: (
+    userId: string,
+    permission: string,
+  ) => Promise<boolean>;
+
+  resolveCampusScope: (
+    userId: string,
+    requestedCampusId?: string,
+  ) => Promise<string | undefined>;
+}
+
+export function createFinanceWorkspaceRoutes(
+  dependencies: WorkspaceRouteDependencies,
+) {
+  const router = Router();
+
+  async function requirePermission(
+    req: AuthenticatedRequest,
+    permission: string,
+  ) {
+    if (!req.user?.id) {
+      throw new Error("UNAUTHENTICATED");
+    }
+
+    const allowed = await dependencies.authorize(
+      req.user.id,
+      permission,
+    );
+
+    if (!allowed) {
+      throw new Error("FORBIDDEN");
+    }
+
+    return req.user.id;
+  }
+
+  router.get(
+    "/dashboard",
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const userId = await requirePermission(
+          req,
+          "finance.dashboard.view",
+        );
+
+        const campusId =
+          await dependencies.resolveCampusScope(
+            userId,
+            typeof req.query.campusId === "string"
+              ? req.query.campusId
+              : undefined,
+          );
+
+        const result = await dependencies.service.dashboard({
+          campusId,
+          academicPeriodId:
+            typeof req.query.academicPeriodId === "string"
+              ? req.query.academicPeriodId
+              : undefined,
+          from:
+            typeof req.query.from === "string"
+              ? req.query.from
+              : undefined,
+          to:
+            typeof req.query.to === "string"
+              ? req.query.to
+              : undefined,
+        });
+
+        res.json({ success: true, data: result });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "";
+
+        const status =
+          message === "UNAUTHENTICATED" ? 401 :
+          message === "FORBIDDEN" ? 403 : 400;
+
+        res.status(status).json({
+          success: false,
+          message: status === 403
+            ? "You do not have permission to view this dashboard."
+            : message,
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/pending-approvals",
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const userId = await requirePermission(
+          req,
+          "finance.approvals.view",
+        );
+
+        const campusId =
+          await dependencies.resolveCampusScope(
+            userId,
+            typeof req.query.campusId === "string"
+              ? req.query.campusId
+              : undefined,
+          );
+
+        const result =
+          await dependencies.service.approvals({ campusId });
+
+        res.json({ success: true, data: result });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "";
+
+        res.status(
+          message === "UNAUTHENTICATED" ? 401 :
+          message === "FORBIDDEN" ? 403 : 400,
+        ).json({
+          success: false,
+          message,
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/collection-trend",
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const userId = await requirePermission(
+          req,
+          "finance.report.view",
+        );
+
+        const campusId =
+          await dependencies.resolveCampusScope(
+            userId,
+            typeof req.query.campusId === "string"
+              ? req.query.campusId
+              : undefined,
+          );
+
+        const from = String(req.query.from ?? "");
+        const to = String(req.query.to ?? "");
+
+        const result =
+          await dependencies.service.collectionTrend({
+            campusId,
+            from,
+            to,
+          });
+
+        res.json({ success: true, data: result });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "";
+
+        res.status(
+          message === "UNAUTHENTICATED" ? 401 :
+          message === "FORBIDDEN" ? 403 : 400,
+        ).json({
+          success: false,
+          message,
+        });
+      }
+    },
+  );
+
+  return router;
+}
+```
+
+**Mounting:** Add this router to the existing `server.ts` using the existing authentication middleware and the actual repository/service instances. Do not create a second authentication system.
+
+```typescript
+app.use(
+  "/api/finance/workspace",
+  financeWorkspaceRoutes,
+);
+```
+
+The variable `financeWorkspaceRoutes` must be instantiated using your existing dependency container.
+
+## **5. Main Finance Dashboard**
+
+Create:
+
+`src/modules/finance-management/FinanceWorkspace.tsx`
+
+```typescript
+import { useEffect, useState } from "react";
+
+type Summary = {
+  totalInvoiced: number;
+  totalCollected: number;
+  totalOutstanding: number;
+  totalApprovedCredits: number;
+  pendingPayments: number;
+  unallocatedPayments: number;
+  pendingRefunds: number;
+  pendingReconciliations: number;
+  pendingInstalmentApprovals: number;
+  pendingBursaryApprovals: number;
+  pendingClearanceReviews: number;
+};
+
+type Activity = {
+  id: string;
+  reference: string;
+  activityType: string;
+  description: string;
+  amount?: number;
+  createdAt: string;
+};
+
+type Dashboard = {
+  summary: Summary;
+  recentActivities: Activity[];
+};
+
+const currency = (value: number) =>
+  new Intl.NumberFormat("en-KE", {
+    style: "currency",
+    currency: "KES",
+    maximumFractionDigits: 2,
+  }).format(value);
+
+const cards = [
+  {
+    key: "totalInvoiced",
+    label: "Total invoiced",
+    icon: "receipt",
+  },
+  {
+    key: "totalCollected",
+    label: "Verified collections",
+    icon: "wallet",
+  },
+  {
+    key: "totalOutstanding",
+    label: "Outstanding fees",
+    icon: "clock",
+  },
+  {
+    key: "totalApprovedCredits",
+    label: "Approved credits",
+    icon: "badge-check",
+  },
+] as const;
+
+export default function FinanceWorkspace() {
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch(
+          "/api/finance/workspace/dashboard",
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || "Unable to load finance dashboard.",
+          );
+        }
+
+        setData(result.data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load dashboard.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void load();
+
+    return () => controller.abort();
+  }, []);
+
+  if (loading) {
+    return <div className="p-6">Loading finance workspace...</div>;
+  }
+
+  if (error || !data) {
+    return (
+      <div className="rounded-lg bg-red-50 p-4 text-red-700">
+        {error || "No finance dashboard data is available."}
+      </div>
+    );
+  }
+
+  const s = data.summary;
+
+  const approvals = [
+    ["Instalment plans", s.pendingInstalmentApprovals],
+    ["Bursary awards", s.pendingBursaryApprovals],
+    ["Refund requests", s.pendingRefunds],
+    ["Reconciliations", s.pendingReconciliations],
+    ["Financial clearances", s.pendingClearanceReviews],
+  ] as const;
+
+  return (
+    <main className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-slate-500">
+            HIGHTECH INTERNATIONAL COLLEGE
+          </p>
+          <h1 className="text-2xl font-bold text-slate-900">
+            Finance Workspace
+          </h1>
+          <p className="text-sm text-slate-500">
+            Finance operations, payments and account management.
+          </p>
+        </div>
+
+        <a
+          href="/portal/finance/payments/new"
+          className="rounded-lg bg-blue-900 px-4 py-3 text-white"
+        >
+          + Record Payment
+        </a>
+      </header>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((card) => {
+          const amount = s[card.key];
+
+          return (
+            <article
+              key={card.key}
+              className="rounded-xl border bg-white p-5 shadow-sm"
+            >
+              <p className="text-sm text-slate-500">
+                {card.label}
+              </p>
+
+              <p className="mt-3 text-2xl font-bold text-blue-950">
+                {currency(amount)}
+              </p>
+            </article>
+          );
+        })}
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-3">
+        <div className="rounded-xl border bg-white p-5 lg:col-span-2">
+          <h2 className="text-lg font-semibold">
+            Recent Finance Activities
+          </h2>
+
+          <div className="mt-4 divide-y">
+            {data.recentActivities.map((activity) => (
+              <div
+                key={activity.id}
+                className="flex flex-wrap justify-between gap-3 py-3"
+              >
+                <div>
+                  <p className="font-medium">
+                    {activity.description}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {activity.reference} · {activity.activityType}
+                  </p>
+                </div>
+
+                <div className="text-right">
+                  <p className="font-medium">
+                    {activity.amount === undefined
+                      ? "—"
+                      : currency(activity.amount)}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {new Date(activity.createdAt).toLocaleString(
+                      "en-KE",
+                    )}
+                  </p>
+                </div>
+              </div>
+            ))}
+
+            {!data.recentActivities.length && (
+              <p className="py-5 text-sm text-slate-500">
+                No recent activities.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border bg-white p-5">
+          <h2 className="text-lg font-semibold">
+            Pending Approvals
+          </h2>
+
+          <div className="mt-4 space-y-4">
+            {approvals.map(([label, count]) => (
+              <div
+                key={label}
+                className="flex justify-between gap-3"
+              >
+                <span className="text-sm text-slate-600">
+                  {label}
+                </span>
+
+                <span className="font-bold text-blue-900">
+                  {count}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <a
+          href="/portal/finance/students"
+          className="rounded-xl border bg-white p-4 hover:bg-slate-50"
+        >
+          **Student Accounts**
+          <p className="mt-1 text-sm text-slate-500">
+            Search accounts and view balances.
+          </p>
+        </a>
+
+        <a
+          href="/portal/finance/invoices"
+          className="rounded-xl border bg-white p-4 hover:bg-slate-50"
+        >
+          **Invoices**
+          <p className="mt-1 text-sm text-slate-500">
+            Manage fee structures and invoices.
+          </p>
+        </a>
+
+        <a
+          href="/portal/finance/reconciliation"
+          className="rounded-xl border bg-white p-4 hover:bg-slate-50"
+        >
+          **Reconciliation**
+          <p className="mt-1 text-sm text-slate-500">
+            Match provider transactions.
+          </p>
+        </a>
+
+        <a
+          href="/portal/finance/reports"
+          className="rounded-xl border bg-white p-4 hover:bg-slate-50"
+        >
+          **Financial Reports**
+          <p className="mt-1 text-sm text-slate-500">
+            View collections and outstanding fees.
+          </p>
+        </a>
+      </section>
+
+      <section className="rounded-xl border bg-white p-5">
+        <h2 className="font-semibold">Other finance indicators</h2>
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <p className="text-sm text-slate-500">
+              Pending payments
+            </p>
+            <p className="text-xl font-bold">
+              {s.pendingPayments}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-sm text-slate-500">
+              Unallocated payments
+            </p>
+            <p className="text-xl font-bold">
+              {s.unallocatedPayments}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-sm text-slate-500">
+              Pending clearance reviews
+            </p>
+            <p className="text-xl font-bold">
+              {s.pendingClearanceReviews}
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+```
+
+## **6. Student account search**
+
+The Finance Officer should be able to search using:
+
+- Registration number.
+- Student name.
+- National ID, subject to access permissions.
+- Invoice number.
+- M-Pesa transaction reference.
+- Sponsor name or phone number.
+
+The search endpoint should return a compact result, not sensitive student records.
+
+Suggested contract:
+
+`GET /api/finance/students/search?q=...`
+
+```typescript
+export interface FinanceStudentSearchResult {
+  studentId: string;
+  registrationNumber: string;
+  fullName: string;
+  programmeName: string;
+  campusName: string;
+  accountStatus: string;
+  outstandingBalance: number;
+  academicPeriodId: string;
+}
+```
+
+The account details page should contain:
+
+[Student Portal](https://images.openai.com/static-rsc-4/z9DAfZ7pRmBpKOROaAKuhs83TBvv_tKgmPBYGtdOtgHsoI5sqn7HCHLTv1LDyQ0OyguIVsB63h8-w8qFCpecTrTgfa0B5y-QxUKCU631ruHTdpvjgkwQsUSEDrJkm0F7UrKKPRSV7bJpMBxh2BDdzcCn0uq-VD5o4FFFSIH9fnk?purpose=inline)
+
+[docs.frappe.io](https://docs.frappe.io/education/student-portal?utm_source=chatgpt.com)
+
+1. Student profile summary.
+2. Active programme and academic period.
+3. Invoices.
+4. Payment history.
+5. Payment allocations.
+6. Credit notes and bursaries.
+7. Sponsors and parent contributions.
+8. Instalment plans.
+9. Refund history.
+10. Financial clearance.
+
+### `src/modules/finance-management/StudentAccountSearch.tsx`
+
+```typescript
+import { useState } from "react";
+
+type StudentResult = {
+  studentId: string;
+  registrationNumber: string;
+  fullName: string;
+  programmeName: string;
+  campusName: string;
+  accountStatus: string;
+  outstandingBalance: number;
+};
+
+export default function StudentAccountSearch() {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<StudentResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function search(event: React.FormEvent) {
+    event.preventDefault();
+
+    if (query.trim().length < 2) {
+      setError("Enter at least two characters.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `/api/finance/students/search?q=${encodeURIComponent(
+          query.trim(),
+        )}`,
+        { credentials: "include" },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Search failed.");
+      }
+
+      setResults(result.items ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Search failed.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="space-y-5">
+      <h2 className="text-xl font-bold">
+        Student Account Search
+      </h2>
+
+      <form onSubmit={search} className="flex gap-2">
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Registration number, name or invoice..."
+          className="min-w-0 flex-1 rounded-lg border p-3"
+        />
+
+        <button
+          disabled={loading}
+          className="rounded-lg bg-blue-900 px-5 text-white"
+        >
+          {loading ? "Searching..." : "Search"}
+        </button>
+      </form>
+
+      {error && (
+        <p className="text-sm text-red-600">{error}</p>
+      )}
+
+      <div className="overflow-x-auto rounded-xl border bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50">
+            <tr>
+              <th className="p-3">Registration</th>
+              <th className="p-3">Student</th>
+              <th className="p-3">Programme</th>
+              <th className="p-3">Campus</th>
+              <th className="p-3">Balance</th>
+              <th className="p-3">Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {results.map((student) => (
+              <tr key={student.studentId} className="border-t">
+                <td className="p-3">
+                  {student.registrationNumber}
+                </td>
+                <td className="p-3">{student.fullName}</td>
+                <td className="p-3">{student.programmeName}</td>
+                <td className="p-3">{student.campusName}</td>
+                <td className="p-3 font-semibold">
+                  KES {student.outstandingBalance.toLocaleString()}
+                </td>
+                <td className="p-3">
+                  <a
+                    href={`/portal/finance/students/${encodeURIComponent(
+                      student.studentId,
+                    )}`}
+                    className="font-medium text-blue-800 underline"
+                  >
+                    Open account
+                  </a>
+                </td>
+              </tr>
+            ))}
+
+            {!results.length && !loading && (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="p-6 text-center text-slate-500"
+                >
+                  Search for a student to view their account.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+```
+
+## **7. Approval centre**
+
+All approvals should be accessible from one page.
+
+[Approval Workflow Module for Perfex CRM by ticempresarial | CodeCanyon](https://images.openai.com/static-rsc-4/w-rRwlRAgzFrPJK49AufS_G0gj0V2y11fzkI6tnQnG8wm_WuxxPNMTh-yJlIuu8oGVm67IONWYkEsdrtnNjtOvlgVQFFQc8WW1SARGr1ptQczwPVLJ-BcDWeT3CMHaLG2AAD4Dw4HAeISeOt2NmRxVwXgTBdqKtHLKjxph3n7wk?purpose=inline)
+
+[codecanyon.net](https://codecanyon.net/item/approval-workflow-module-for-perfex-crm/63426623?utm_source=chatgpt.com)
+
+Approval categories:
+
+| Category              | Approver                        |
+| --------------------- | ------------------------------- |
+| Fee structures        | Finance Manager                 |
+| Instalment plans      | Finance Manager                 |
+| Bursary awards        | Authorized Finance Manager      |
+| Refund requests       | Finance Manager                 |
+| Payment reversals     | Authorized Finance Manager      |
+| Financial clearance   | Finance Manager                 |
+| Financial adjustments | Authorized independent approver |
+
+Each approval record should show:
+
+- Reference number.
+- Student or account.
+- Amount.
+- Requesting officer.
+- Date submitted.
+- Supporting documents.
+- Previous actions.
+- Approve, reject or request changes.
+
+Every approval action must be recorded in the audit trail.
+
+## **8. Finance menu permissions**
+
+Add these permission identifiers:
+
+```typescript
+export const FINANCE_WORKSPACE_PERMISSIONS = {
+  DASHBOARD_VIEW: "finance.dashboard.view",
+  APPROVALS_VIEW: "finance.approvals.view",
+
+  STUDENT_SEARCH: "finance.student.search",
+  STUDENT_ACCOUNT_VIEW: "finance.student.account.view",
+
+  INVOICE_VIEW: "finance.invoice.view",
+  INVOICE_CREATE: "finance.invoice.create",
+
+  PAYMENT_VIEW: "finance.payment.view",
+  PAYMENT_RECORD: "finance.payment.record",
+  PAYMENT_ALLOCATE: "finance.payment.allocate",
+
+  RECONCILIATION_VIEW: "finance.reconciliation.view",
+
+  REPORT_VIEW: "finance.report.view",
+  REPORT_EXPORT: "finance.report.export",
+} as const;
+```
+
+The frontend can hide unauthorized menu items, but server-side authorization is mandatory.
+
+## **9. Route integration**
+
+The following are frontend route examples. Add them to the college's existing route configuration and wrap them with the existing permission guard.
+
+```typescript
+<Route
+  path="/portal/finance"
+  element={<FinanceWorkspace />}
+/>
+
+<Route
+  path="/portal/finance/students"
+  element={<StudentAccountSearch />}
+/>
+
+<Route
+  path="/portal/finance/refunds"
+  element={<RefundManagement />}
+/>
+
+<Route
+  path="/portal/finance/refunds/new"
+  element={<StudentRefundRequest />}
+/>
+
+<Route
+  path="/portal/finance/instalments"
+  element={<InstalmentPlan />}
+/>
+```
+
+These are integration examples, not a drop-in route file: the current project may require loaders, authenticated layouts and different component props.
+
+## **10. Finance workflow test checklist**
+
+- Finance Officer can search a student.
+- Finance Officer can view an authorized student account.
+- Finance Officer can generate an invoice using an approved fee structure.
+- Finance Officer can record permitted payments.
+- M-Pesa payment status is confirmed by the provider callback.
+- Finance Officer can allocate verified payments.
+- Finance Officer can create an instalment plan.
+- Finance Manager can approve the plan.
+- Finance Manager can approve bursaries and refunds.
+- Finance Manager cannot approve their own requests where separation of duties applies.
+- Cashbook excludes unverified transactions.
+- Student can only see their own account.
+- Sponsor can only see authorized financial information.
+- Campus restrictions apply to dashboard totals and exports.
+- All sensitive actions have audit records.
+
+## **11. What remains to integrate**
+
+The workspace above provides the UI and service contracts. It is not yet a verified integration with the live HIGHTECH repository. Before production use, the following must be mapped to the existing codebase:
+
+1. Existing user/role permission model.
+2. Actual finance database tables and ledger transaction fields.
+3. Existing student and parent identifiers.
+4. Existing M-Pesa and bank payment providers.
+5. Existing notification service.
+6. Actual router and frontend navigation conventions.
+7. Existing campus and academic-period filters.
+
+Do not create duplicate tables just to match the example interfaces.
+
+## **Part 12 — Student Finance Portal**
+
+The next module will build the student-facing finance experience:
+
+1. Student fee dashboard.
+2. Fee structure and invoice viewing.
+3. M-Pesa STK Push payment.
+4. Paybill and account-number instructions.
+5. Bank payment submission and proof upload.
+6. Automatic payment allocation.
+7. Receipts and downloadable statements.
+8. Instalment payment schedules.
+9. Parent and sponsor payment tracking.
+10. Scholarship and bursary visibility.
+11. Refund requests and tracking.
+12. Financial clearance status.
+13. Payment reminders and notifications.
+14. Mobile-first student finance interface.

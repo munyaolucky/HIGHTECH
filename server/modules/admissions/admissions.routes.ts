@@ -42,6 +42,8 @@ import {
   normalizeStudentReferralCode,
 } from '../referrals/student-referrals.policy.ts';
 import { isReferralsPgReady } from '../referrals/ensure-tables.ts';
+import { generateRegistrationNumber } from './registration-number.service.ts';
+import onboardingRoutes, { getOnboardingDashboardData } from './onboarding.routes.ts';
 
 const router = Router();
 const memoryAdmissions = createMemoryAdmissionStore();
@@ -126,38 +128,11 @@ export function canTransitionAdmissionStatus(
 
 const TERMINAL_STATUSES = new Set<AdmissionWorkflowStatus>(['REJECTED', 'WITHDRAWN', 'REGISTERED']);
 
-async function allocateStudentRegNumber(): Promise<string> {
-  const year = 2026;
-  if (isPostgresConfigured()) {
-    await ensurePostgresSeeded();
-    const seq = await db.transaction(async (tx) => {
-      const updated = await tx
-        .update(registrationNumberSequences)
-        .set({
-          lastSequence: sql`${registrationNumberSequences.lastSequence} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(registrationNumberSequences.category, 'STU'),
-            eq(registrationNumberSequences.academicYear, year)
-          )
-        )
-        .returning();
-      if (updated[0]) return updated[0].lastSequence;
-      const [inserted] = await tx
-        .insert(registrationNumberSequences)
-        .values({ category: 'STU', academicYear: year, lastSequence: 25 })
-        .returning();
-      return inserted.lastSequence;
-    });
-    return `HCA/STU/${year}/${String(seq).padStart(4, '0')}`;
-  }
-
-  const store = getDb();
-  store.sequences.studentSeq += 1;
-  saveDb(store);
-  return `HCA/STU/${year}/${String(store.sequences.studentSeq).padStart(4, '0')}`;
+async function allocateStudentRegNumber(programmeName?: string): Promise<string> {
+  return generateRegistrationNumber({
+    programmeName,
+    admissionYear: new Date().getFullYear(),
+  });
 }
 
 async function createApplicationFromBody(
@@ -1118,7 +1093,7 @@ router.post(
         return;
       }
 
-      const registrationNumber = await allocateStudentRegNumber();
+      const registrationNumber = await allocateStudentRegNumber(app.programmeName);
       let linkedStudentId: string | null = null;
 
       const initialPassword =
@@ -1618,5 +1593,25 @@ router.get(
     }
   }
 );
+
+router.get(
+  '/onboarding-dashboard',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.ADMISSIONS_MANAGE),
+  async (_req, res) => {
+    try {
+      const data = await getOnboardingDashboardData();
+      res.json({ success: true, data });
+    } catch (err) {
+      console.error('Onboarding dashboard error:', err);
+      res.status(500).json({
+        success: false,
+        error: 'Unable to load the onboarding dashboard.',
+      });
+    }
+  }
+);
+
+router.use('/onboarding', onboardingRoutes);
 
 export default router;

@@ -1,0 +1,1139 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Complete Admissions & Student Registration System**
+
+We will write the implementation directly here, in code installments. No replacement framework and no invented claim that the code has already been integrated or tested.
+
+**Architecture:** React + Vite + TypeScript, Express + TypeScript, PostgreSQL + Drizzle, existing authentication and document management.
+
+**Part 1:** Admissions domain types, registration number generator, validation, application lifecycle and API routes.
+
+The registration workflow deliberately separates application approval, registration number allocation, portal activation and final enrolment.
+
+## **Part 1A — Admissions domain types**
+
+Create `server/modules/admissions/admissions.types.ts`.
+
+```typescript
+
+export type AdmissionApplicationStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'INFORMATION_REQUIRED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'WITHDRAWN';
+
+export type RegistrationStatus =
+  | 'NOT_ALLOCATED'
+  | 'ALLOCATED'
+  | 'PORTAL_PENDING'
+  | 'PORTAL_ACTIVE'
+  | 'ENROLLED'
+  | 'CANCELLED';
+
+export type AdmissionDocumentStatus =
+  | 'MISSING'
+  | 'UPLOADED'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'CHANGES_REQUESTED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export type AdmissionActorRole =
+  | 'SUPER_ADMIN'
+  | 'ADMIN'
+  | 'PRINCIPAL'
+  | 'REGISTRAR'
+  | 'ADMISSIONS_OFFICER'
+  | 'FINANCE_OFFICER'
+  | 'STUDENT'
+  | 'PARENT';
+
+export interface AdmissionActor {
+  userId: string;
+  role: AdmissionActorRole;
+  permissions: string[];
+}
+
+export interface ApplicantDetails {
+  firstName: string;
+  middleName?: string | null;
+  lastName: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  email: string;
+  phone: string;
+  nationalId?: string | null;
+  postalAddress?: string | null;
+  county?: string | null;
+  subCounty?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+}
+
+export interface AdmissionApplication {
+  id: string;
+  applicationNumber: string;
+  applicant: ApplicantDetails;
+  programmeId: string;
+  intakeId: string;
+  campusId: string;
+  status: AdmissionApplicationStatus;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  decisionComment: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RegistrationRecord {
+  id: string;
+  applicationId: string;
+  studentProfileId: string;
+  registrationNumber: string;
+  programmeId: string;
+  intakeId: string;
+  campusId: string;
+  status: RegistrationStatus;
+  allocatedAt: string;
+  allocatedBy: string;
+  portalActivatedAt: string | null;
+  enrolledAt: string | null;
+}
+
+export interface AdmissionDecisionInput {
+  decision: 'APPROVE' | 'REJECT' | 'REQUEST_INFORMATION';
+  comment: string;
+}
+
+export interface RegistrationAllocationInput {
+  applicationId: string;
+  registrationNumber?: string;
+}
+
+export interface AdmissionDocumentChecklistItem {
+  code: string;
+  label: string;
+  required: boolean;
+  status: AdmissionDocumentStatus;
+  documentId: string | null;
+  feedback: string | null;
+}
+
+export interface AdmissionDashboardSummary {
+  totalApplications: number;
+  drafts: number;
+  submitted: number;
+  underReview: number;
+  informationRequired: number;
+  approved: number;
+  rejected: number;
+  registrationsAllocated: number;
+  portalActivated: number;
+  enrolled: number;
+  documentsAwaitingReview: number;
+  documentsRequiringCorrection: number;
+  documentsVerified: number;
+}
+
+```
+
+## **Part 1B — Input validation**
+
+Create `server/modules/admissions/admissions.validation.ts`.
+
+```typescript
+
+import type {
+  ApplicantDetails,
+  AdmissionDecisionInput,
+} from './admissions.types.ts';
+
+export interface ValidationResult<T> {
+  valid: boolean;
+  data?: T;
+  errors: Record<string, string>;
+}
+
+function clean(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function validEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function validPhone(value: string): boolean {
+  const normalized = value.replace(/[\s()-]/g, '');
+  return /^\+?[0-9]{9,15}$/.test(normalized);
+}
+
+export function validateApplicant(
+  input: unknown
+): ValidationResult<ApplicantDetails> {
+  const body = (input && typeof input === 'object')
+    ? input as Record<string, unknown>
+    : {};
+
+  const applicant: ApplicantDetails = {
+    firstName: clean(body.firstName),
+    middleName: clean(body.middleName) || null,
+    lastName: clean(body.lastName),
+    dateOfBirth: clean(body.dateOfBirth) || null,
+    gender: clean(body.gender) || null,
+    email: clean(body.email).toLowerCase(),
+    phone: clean(body.phone),
+    nationalId: clean(body.nationalId) || null,
+    postalAddress: clean(body.postalAddress) || null,
+    county: clean(body.county) || null,
+    subCounty: clean(body.subCounty) || null,
+    emergencyContactName: clean(body.emergencyContactName) || null,
+    emergencyContactPhone: clean(body.emergencyContactPhone) || null,
+  };
+
+  const errors: Record<string, string> = {};
+
+  if (applicant.firstName.length < 2) {
+    errors.firstName = 'Enter a valid first name.';
+  }
+
+  if (applicant.lastName.length < 2) {
+    errors.lastName = 'Enter a valid last name.';
+  }
+
+  if (!validEmail(applicant.email)) {
+    errors.email = 'Enter a valid email address.';
+  }
+
+  if (!validPhone(applicant.phone)) {
+    errors.phone = 'Enter a valid phone number.';
+  }
+
+  if (
+    applicant.dateOfBirth &&
+    !/^\d{4}-\d{2}-\d{2}$/.test(applicant.dateOfBirth)
+  ) {
+    errors.dateOfBirth = 'Date of birth must use YYYY-MM-DD.';
+  }
+
+  if (
+    applicant.emergencyContactPhone &&
+    !validPhone(applicant.emergencyContactPhone)
+  ) {
+    errors.emergencyContactPhone = 'Enter a valid emergency contact number.';
+  }
+
+  return Object.keys(errors).length
+    ? { valid: false, errors }
+    : { valid: true, data: applicant, errors: {} };
+}
+
+export function validateApplicationSubmission(
+  input: unknown
+): ValidationResult<{
+  programmeId: string;
+  intakeId: string;
+  campusId: string;
+}> {
+  const body = (input && typeof input === 'object')
+    ? input as Record<string, unknown>
+    : {};
+
+  const data = {
+    programmeId: clean(body.programmeId),
+    intakeId: clean(body.intakeId),
+    campusId: clean(body.campusId),
+  };
+
+  const errors: Record<string, string> = {};
+
+  if (!data.programmeId) errors.programmeId = 'Select a programme.';
+  if (!data.intakeId) errors.intakeId = 'Select an intake.';
+  if (!data.campusId) errors.campusId = 'Select a campus.';
+
+  return Object.keys(errors).length
+    ? { valid: false, errors }
+    : { valid: true, data, errors: {} };
+}
+
+export function validateAdmissionDecision(
+  input: unknown
+): ValidationResult<AdmissionDecisionInput> {
+  const body = (input && typeof input === 'object')
+    ? input as Record<string, unknown>
+    : {};
+
+  const decision = clean(body.decision).toUpperCase();
+  const comment = clean(body.comment);
+
+  const errors: Record<string, string> = {};
+
+  if (
+    !['APPROVE', 'REJECT', 'REQUEST_INFORMATION'].includes(decision)
+  ) {
+    errors.decision = 'Select a valid admission decision.';
+  }
+
+  if (
+    ['REJECT', 'REQUEST_INFORMATION'].includes(decision) &&
+    comment.length < 5
+  ) {
+    errors.comment = 'Provide a meaningful explanation.';
+  }
+
+  return Object.keys(errors).length
+    ? { valid: false, errors }
+    : {
+        valid: true,
+        data: {
+          decision: decision as AdmissionDecisionInput['decision'],
+          comment,
+        },
+        errors: {},
+      };
+}
+
+```
+
+## **Part 1C — Registration number engine**
+
+Create `server/modules/admissions/registration-number.service.ts`.
+
+This engine generates numbers in a consistent format. The database must enforce uniqueness and allocate numbers transactionally to prevent two staff members receiving the same number.
+
+Example format:
+
+`HTIC/KIT/2027/00001`
+
+```typescript
+
+export interface RegistrationNumberConfig {
+  institutionCode: string;
+  campusCode: string;
+  year: number;
+  sequence: number;
+  sequenceLength?: number;
+}
+
+export function generateRegistrationNumber(
+  config: RegistrationNumberConfig
+): string {
+  const institutionCode = config.institutionCode.trim().toUpperCase();
+  const campusCode = config.campusCode.trim().toUpperCase();
+
+  if (!/^[A-Z0-9]{2,12}$/.test(institutionCode)) {
+    throw new Error('Invalid institution registration code.');
+  }
+
+  if (!/^[A-Z0-9]{2,12}$/.test(campusCode)) {
+    throw new Error('Invalid campus registration code.');
+  }
+
+  if (
+    !Number.isInteger(config.year) ||
+    config.year < 2000 ||
+    config.year > 2200
+  ) {
+    throw new Error('Invalid registration year.');
+  }
+
+  if (!Number.isSafeInteger(config.sequence) || config.sequence < 1) {
+    throw new Error('Registration sequence must be a positive integer.');
+  }
+
+  const sequenceLength = config.sequenceLength ?? 5;
+
+  if (!Number.isInteger(sequenceLength) || sequenceLength < 3 || sequenceLength > 10) {
+    throw new Error('Invalid registration sequence length.');
+  }
+
+  const sequence = String(config.sequence).padStart(sequenceLength, '0');
+
+  return `${institutionCode}/${campusCode}/${config.year}/${sequence}`;
+}
+
+export function parseRegistrationNumber(value: string): {
+  institutionCode: string;
+  campusCode: string;
+  year: number;
+  sequence: number;
+} {
+  const match = value.trim().toUpperCase().match(
+    /^([A-Z0-9]{2,12})\/([A-Z0-9]{2,12})\/(20\d{2}|21\d{2}|2200)\/(\d{3,10})$/
+  );
+
+  if (!match) {
+    throw new Error('Invalid registration number format.');
+  }
+
+  return {
+    institutionCode: match[1],
+    campusCode: match[2],
+    year: Number(match[3]),
+    sequence: Number(match[4]),
+  };
+}
+
+```
+
+## **Part 1D — Admissions repository contract**
+
+This separates business logic from database implementation. It allows the admissions service to use the existing Drizzle database without creating duplicate student or application tables.
+
+Create `server/modules/admissions/admissions.repository.ts`.
+
+```typescript
+
+import type {
+  AdmissionApplication,
+  AdmissionApplicationStatus,
+  AdmissionActor,
+  ApplicantDetails,
+  RegistrationRecord,
+} from './admissions.types.ts';
+
+export interface CreateApplicationRecord {
+  applicant: ApplicantDetails;
+  programmeId: string;
+  intakeId: string;
+  campusId: string;
+  createdBy: string;
+}
+
+export interface ApplicationUpdate {
+  status?: AdmissionApplicationStatus;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  reviewedBy?: string | null;
+  decisionComment?: string | null;
+}
+
+export interface AllocateRegistrationRecord {
+  applicationId: string;
+  registrationNumber: string;
+  allocatedBy: string;
+}
+
+export interface AdmissionsTransaction {
+  getApplication(id: string): Promise<AdmissionApplication | null>;
+
+  createApplication(
+    input: CreateApplicationRecord
+  ): Promise<AdmissionApplication>;
+
+  updateApplication(
+    id: string,
+    update: ApplicationUpdate
+  ): Promise<AdmissionApplication>;
+
+  allocateRegistration(
+    input: AllocateRegistrationRecord
+  ): Promise<RegistrationRecord>;
+
+  getRegistrationByApplication(
+    applicationId: string
+  ): Promise<RegistrationRecord | null>;
+
+  getNextRegistrationSequence(
+    campusId: string,
+    year: number
+  ): Promise<number>;
+
+  getApplicantByEmail(email: string): Promise<AdmissionApplication | null>;
+}
+
+export interface AdmissionsRepository {
+  transaction<T>(
+    callback: (tx: AdmissionsTransaction) => Promise<T>
+  ): Promise<T>;
+
+  listApplications(filters: {
+    status?: AdmissionApplicationStatus;
+    programmeId?: string;
+    intakeId?: string;
+    campusId?: string;
+    search?: string;
+    limit: number;
+    offset: number;
+  }): Promise<AdmissionApplication[]>;
+
+  getApplication(id: string): Promise<AdmissionApplication | null>;
+
+  getRegistrationByApplication(
+    applicationId: string
+  ): Promise<RegistrationRecord | null>;
+
+  getDashboardCounts(): Promise<{
+    totalApplications: number;
+    drafts: number;
+    submitted: number;
+    underReview: number;
+    informationRequired: number;
+    approved: number;
+    rejected: number;
+    registrationsAllocated: number;
+    portalActivated: number;
+    enrolled: number;
+    documentsAwaitingReview: number;
+    documentsRequiringCorrection: number;
+    documentsVerified: number;
+  }>;
+}
+
+export function assertAdmissionPermission(
+  actor: AdmissionActor,
+  permission: string
+): void {
+  if (!actor.userId) {
+    throw new Error('Authentication required.');
+  }
+
+  if (!actor.permissions.includes(permission)) {
+    throw new Error('You do not have permission to perform this operation.');
+  }
+}
+
+```
+
+## **Part 1E — Admissions service**
+
+Create `server/modules/admissions/admissions.service.ts`.
+
+```typescript
+
+import type {
+  AdmissionActor,
+  AdmissionApplication,
+  AdmissionApplicationStatus,
+  AdmissionDashboardSummary,
+  AdmissionDecisionInput,
+  RegistrationRecord,
+} from './admissions.types.ts';
+
+import {
+  validateApplicant,
+  validateApplicationSubmission,
+} from './admissions.validation.ts';
+
+import {
+  generateRegistrationNumber,
+} from './registration-number.service.ts';
+
+import {
+  assertAdmissionPermission,
+  type AdmissionsRepository,
+} from './admissions.repository.ts';
+
+const PERMISSIONS = {
+  CREATE: 'admissions.application.create',
+  VIEW: 'admissions.application.view',
+  REVIEW: 'admissions.application.review',
+  APPROVE: 'admissions.application.approve',
+  REJECT: 'admissions.application.reject',
+  REGISTER: 'admissions.registration.allocate',
+  DASHBOARD: 'admissions.dashboard.view',
+} as const;
+
+const TRANSITIONS: Record<
+  AdmissionApplicationStatus,
+  AdmissionApplicationStatus[]
+> = {
+  DRAFT: ['SUBMITTED', 'WITHDRAWN'],
+  SUBMITTED: ['UNDER_REVIEW', 'INFORMATION_REQUIRED', 'APPROVED', 'REJECTED'],
+  UNDER_REVIEW: ['INFORMATION_REQUIRED', 'APPROVED', 'REJECTED'],
+  INFORMATION_REQUIRED: ['SUBMITTED', 'WITHDRAWN'],
+  APPROVED: [],
+  REJECTED: [],
+  WITHDRAWN: [],
+};
+
+export class AdmissionsService {
+  constructor(
+    private readonly repository: AdmissionsRepository,
+    private readonly registrationConfig: {
+      institutionCode: string;
+      campusCodes: Record<string, string>;
+    }
+  ) {}
+
+  async createApplication(
+    actor: AdmissionActor,
+    body: unknown
+  ): Promise<AdmissionApplication> {
+    assertAdmissionPermission(actor, PERMISSIONS.CREATE);
+
+    const validation = validateApplicant(body);
+
+    if (!validation.valid || !validation.data) {
+      throw new Error(
+        JSON.stringify({
+          message: 'Applicant information is invalid.',
+          errors: validation.errors,
+        })
+      );
+    }
+
+    const data = body as Record<string, unknown>;
+
+    const programmeId = String(data.programmeId ?? '').trim();
+    const intakeId = String(data.intakeId ?? '').trim();
+    const campusId = String(data.campusId ?? '').trim();
+
+    const applicationValidation = validateApplicationSubmission({
+      programmeId,
+      intakeId,
+      campusId,
+    });
+
+    if (!applicationValidation.valid || !applicationValidation.data) {
+      throw new Error(
+        JSON.stringify({
+          message: 'Application details are incomplete.',
+          errors: applicationValidation.errors,
+        })
+      );
+    }
+
+    return this.repository.transaction(async (tx) => {
+      const existing = await tx.getApplicantByEmail(
+        validation.data!.email
+      );
+
+      if (existing) {
+        throw new Error(
+          'An application already exists for this email address.'
+        );
+      }
+
+      return tx.createApplication({
+        applicant: validation.data!,
+        programmeId,
+        intakeId,
+        campusId,
+        createdBy: actor.userId,
+      });
+    });
+  }
+
+  async submitApplication(
+    actor: AdmissionActor,
+    applicationId: string
+  ): Promise<AdmissionApplication> {
+    if (!applicationId.trim()) {
+      throw new Error('Application ID is required.');
+    }
+
+    return this.repository.transaction(async (tx) => {
+      const application = await tx.getApplication(applicationId);
+
+      if (!application) {
+        throw new Error('Application not found.');
+      }
+
+      const isOwner = application.createdBy === actor.userId;
+
+      if (!isOwner) {
+        assertAdmissionPermission(actor, PERMISSIONS.REVIEW);
+      }
+
+      if (!TRANSITIONS[application.status].includes('SUBMITTED')) {
+        throw new Error(
+          `An application in ${application.status} status cannot be submitted.`
+        );
+      }
+
+      return tx.updateApplication(applicationId, {
+        status: 'SUBMITTED',
+        submittedAt: new Date().toISOString(),
+      });
+    });
+  }
+
+  async reviewApplication(
+    actor: AdmissionActor,
+    applicationId: string,
+    decision: AdmissionDecisionInput
+  ): Promise<AdmissionApplication> {
+    assertAdmissionPermission(actor, PERMISSIONS.REVIEW);
+
+    if (
+      decision.decision === 'APPROVE' &&
+      !actor.permissions.includes(PERMISSIONS.APPROVE)
+    ) {
+      throw new Error('You do not have permission to approve applications.');
+    }
+
+    if (
+      decision.decision === 'REJECT' &&
+      !actor.permissions.includes(PERMISSIONS.REJECT)
+    ) {
+      throw new Error('You do not have permission to reject applications.');
+    }
+
+    return this.repository.transaction(async (tx) => {
+      const application = await tx.getApplication(applicationId);
+
+      if (!application) {
+        throw new Error('Application not found.');
+      }
+
+      const nextStatus: AdmissionApplicationStatus =
+        decision.decision === 'APPROVE'
+          ? 'APPROVED'
+          : decision.decision === 'REJECT'
+            ? 'REJECTED'
+            : 'INFORMATION_REQUIRED';
+
+      if (!TRANSITIONS[application.status].includes(nextStatus)) {
+        throw new Error(
+          `Cannot change application status from ${application.status} to ${nextStatus}.`
+        );
+      }
+
+      return tx.updateApplication(applicationId, {
+        status: nextStatus,
+        reviewedAt: new Date().toISOString(),
+        reviewedBy: actor.userId,
+        decisionComment: decision.comment || null,
+      });
+    });
+  }
+
+  async allocateRegistration(
+    actor: AdmissionActor,
+    applicationId: string
+  ): Promise<RegistrationRecord> {
+    assertAdmissionPermission(actor, PERMISSIONS.REGISTER);
+
+    return this.repository.transaction(async (tx) => {
+      const application = await tx.getApplication(applicationId);
+
+      if (!application) {
+        throw new Error('Application not found.');
+      }
+
+      if (application.status !== 'APPROVED') {
+        throw new Error(
+          'Only approved applicants can receive registration numbers.'
+        );
+      }
+
+      const existing = await tx.getRegistrationByApplication(applicationId);
+
+      if (existing) {
+        return existing;
+      }
+
+      const campusCode = this.registrationConfig.campusCodes[
+        application.campusId
+      ];
+
+      if (!campusCode) {
+        throw new Error(
+          'Registration code has not been configured for this campus.'
+        );
+      }
+
+      const year = new Date().getFullYear();
+
+      const sequence = await tx.getNextRegistrationSequence(
+        application.campusId,
+        year
+      );
+
+      const registrationNumber = generateRegistrationNumber({
+        institutionCode: this.registrationConfig.institutionCode,
+        campusCode,
+        year,
+        sequence,
+      });
+
+      return tx.allocateRegistration({
+        applicationId,
+        registrationNumber,
+        allocatedBy: actor.userId,
+      });
+    });
+  }
+
+  async getApplication(
+    actor: AdmissionActor,
+    applicationId: string
+  ): Promise<AdmissionApplication> {
+    assertAdmissionPermission(actor, PERMISSIONS.VIEW);
+
+    const application = await this.repository.getApplication(applicationId);
+
+    if (!application) {
+      throw new Error('Application not found.');
+    }
+
+    return application;
+  }
+
+  async listApplications(
+    actor: AdmissionActor,
+    filters: {
+      status?: AdmissionApplicationStatus;
+      programmeId?: string;
+      intakeId?: string;
+      campusId?: string;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    }
+  ): Promise<{
+    items: AdmissionApplication[];
+    page: number;
+    pageSize: number;
+  }> {
+    assertAdmissionPermission(actor, PERMISSIONS.VIEW);
+
+    const page = Math.max(1, Math.floor(filters.page ?? 1));
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Math.floor(filters.pageSize ?? 20))
+    );
+
+    const items = await this.repository.listApplications({
+      status: filters.status,
+      programmeId: filters.programmeId,
+      intakeId: filters.intakeId,
+      campusId: filters.campusId,
+      search: filters.search?.trim(),
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    });
+
+    return { items, page, pageSize };
+  }
+
+  async getDashboard(
+    actor: AdmissionActor
+  ): Promise<AdmissionDashboardSummary> {
+    assertAdmissionPermission(actor, PERMISSIONS.DASHBOARD);
+
+    return this.repository.getDashboardCounts();
+  }
+}
+
+```
+
+**Repository integration note:** The repository contract above is a new abstraction, not an existing Drizzle adapter. The actual database adapter must map your current application and student tables to these methods. In particular, `createdBy` must be included in the application domain mapping. The unique registration-number constraint must be enforced by PostgreSQL, not just by this service.
+
+## **Part 1F — Admissions API routes**
+
+Create `server/modules/admissions/admissions.api.routes.ts`.
+
+This uses dependency injection for authentication because your existing portal authentication middleware should remain authoritative.
+
+```typescript
+
+import {
+  Router,
+  type Request,
+  type Response,
+  type NextFunction,
+  type RequestHandler,
+} from 'express';
+
+import type {
+  AdmissionActor,
+  AdmissionApplicationStatus,
+} from './admissions.types.ts';
+
+import { AdmissionsService } from './admissions.service.ts';
+import { validateAdmissionDecision } from './admissions.validation.ts';
+
+export interface AdmissionsRouteDependencies {
+  service: AdmissionsService;
+  requirePortalAuth: RequestHandler;
+  getActor: (req: Request) => AdmissionActor | null;
+}
+
+function sendError(res: Response, error: unknown): void {
+  const message = error instanceof Error
+    ? error.message
+    : 'An unexpected error occurred.';
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(message);
+  } catch {
+    parsed = null;
+  }
+
+  if (parsed && typeof parsed === 'object') {
+    res.status(400).json({
+      success: false,
+      error: parsed,
+    });
+    return;
+  }
+
+  const status =
+    message === 'Application not found.' ? 404 :
+    message.includes('permission') ||
+    message.includes('Authentication') ? 403 :
+    message.includes('already exists') ? 409 :
+    message.includes('cannot') ||
+    message.includes('Only approved') ? 409 :
+    400;
+
+  res.status(status).json({
+    success: false,
+    error: message,
+  });
+}
+
+export function createAdmissionsApiRoutes(
+  dependencies: AdmissionsRouteDependencies
+): Router {
+  const router = Router();
+  const { service, requirePortalAuth, getActor } = dependencies;
+
+  const authenticate: RequestHandler = (req, res, next) => {
+    const actor = getActor(req);
+
+    if (!actor) {
+      res.status(401).json({
+        success: false,
+        error: 'Authentication required.',
+      });
+      return;
+    }
+
+    next();
+  };
+
+  const run = (
+    handler: (
+      req: Request,
+      res: Response,
+      actor: AdmissionActor
+    ) => Promise<unknown>
+  ): RequestHandler => {
+    return async (req, res, next: NextFunction) => {
+      try {
+        const actor = getActor(req);
+
+        if (!actor) {
+          res.status(401).json({
+            success: false,
+            error: 'Authentication required.',
+          });
+          return;
+        }
+
+        const result = await handler(req, res, actor);
+
+        if (!res.headersSent) {
+          res.json({
+            success: true,
+            data: result,
+          });
+        }
+      } catch (error) {
+        if (!res.headersSent) {
+          sendError(res, error);
+        } else {
+          next(error);
+        }
+      }
+    };
+  };
+
+  router.use(requirePortalAuth);
+  router.use(authenticate);
+
+  // Create an application.
+  router.post(
+    '/applications',
+    run(async (req, _res, actor) => {
+      return service.createApplication(actor, req.body);
+    })
+  );
+
+  // Submit an existing application.
+  router.post(
+    '/applications/:id/submit',
+    run(async (req, _res, actor) => {
+      return service.submitApplication(actor, String(req.params.id));
+    })
+  );
+
+  // List applications.
+  router.get(
+    '/applications',
+    run(async (req, _res, actor) => {
+      const allowedStatuses: AdmissionApplicationStatus[] = [
+        'DRAFT',
+        'SUBMITTED',
+        'UNDER_REVIEW',
+        'INFORMATION_REQUIRED',
+        'APPROVED',
+        'REJECTED',
+        'WITHDRAWN',
+      ];
+
+      const rawStatus = String(req.query.status ?? '');
+
+      if (
+        rawStatus &&
+        !allowedStatuses.includes(rawStatus as AdmissionApplicationStatus)
+      ) {
+        throw new Error('Invalid application status filter.');
+      }
+
+      const page = Number(req.query.page ?? 1);
+      const pageSize = Number(req.query.pageSize ?? 20);
+
+      if (
+        !Number.isInteger(page) ||
+        !Number.isInteger(pageSize) ||
+        page < 1 ||
+        pageSize < 1
+      ) {
+        throw new Error('Invalid pagination parameters.');
+      }
+
+      return service.listApplications(actor, {
+        status: rawStatus
+          ? rawStatus as AdmissionApplicationStatus
+          : undefined,
+        programmeId: String(req.query.programmeId ?? '') || undefined,
+        intakeId: String(req.query.intakeId ?? '') || undefined,
+        campusId: String(req.query.campusId ?? '') || undefined,
+        search: String(req.query.search ?? '') || undefined,
+        page,
+        pageSize,
+      });
+    })
+  );
+
+  // Read an application.
+  router.get(
+    '/applications/:id',
+    run(async (req, _res, actor) => {
+      return service.getApplication(actor, String(req.params.id));
+    })
+  );
+
+  // Make an admissions decision.
+  router.post(
+    '/applications/:id/decision',
+    run(async (req, _res, actor) => {
+      const validation = validateAdmissionDecision(req.body);
+
+      if (!validation.valid || !validation.data) {
+        throw new Error(
+          JSON.stringify({
+            message: 'Invalid admissions decision.',
+            errors: validation.errors,
+          })
+        );
+      }
+
+      return service.reviewApplication(
+        actor,
+        String(req.params.id),
+        validation.data
+      );
+    })
+  );
+
+  // Allocate a registration number.
+  router.post(
+    '/applications/:id/allocate-registration',
+    run(async (req, _res, actor) => {
+      return service.allocateRegistration(
+        actor,
+        String(req.params.id)
+      );
+    })
+  );
+
+  // Dashboard metrics.
+  router.get(
+    '/dashboard',
+    run(async (_req, _res, actor) => {
+      return service.getDashboard(actor);
+    })
+  );
+
+  return router;
+}
+
+```
+
+## **Part 1G — Correct the application domain mapping**
+
+In `server/modules/admissions/admissions.types.ts`, add the following property to `AdmissionApplication`:
+
+```typescript
+createdBy: string;
+```
+
+This supports ownership checks when applicants submit their own applications.
+
+## **Part 1H — Registration number examples**
+
+```typescript
+
+import {
+  generateRegistrationNumber,
+  parseRegistrationNumber,
+} from './registration-number.service.ts';
+
+const registrationNumber = generateRegistrationNumber({
+  institutionCode: 'HTIC',
+  campusCode: 'KIT',
+  year: 2027,
+  sequence: 1,
+});
+
+console.log(registrationNumber);
+// HTIC/KIT/2027/00001
+
+console.log(parseRegistrationNumber(registrationNumber));
+// {
+//   institutionCode: 'HTIC',
+//   campusCode: 'KIT',
+//   year: 2027,
+//   sequence: 1
+// }
+
+```
+
+## **Part 1I — Minimum API contract**
+
+| Method | Endpoint                                                 | Purpose                            |
+| ------ | -------------------------------------------------------- | ---------------------------------- |
+| POST   | `/api/admissions/applications`                           | Create application                 |
+| POST   | `/api/admissions/applications/:id/submit`                | Submit application                 |
+| GET    | `/api/admissions/applications`                           | List applications                  |
+| GET    | `/api/admissions/applications/:id`                       | View application                   |
+| POST   | `/api/admissions/applications/:id/decision`              | Approve/reject/request information |
+| POST   | `/api/admissions/applications/:id/allocate-registration` | Allocate REG NO                    |
+| GET    | `/api/admissions/dashboard`                              | Dashboard metrics                  |
+
+**Do not mount these routes yet** until the Drizzle repository adapter and existing route compatibility are completed. Mounting duplicate `/applications` endpoints alongside the existing admissions router could create conflicts.
+
+## **Next: Part 2 — PostgreSQL and Drizzle integration**
+
+The next installment will implement:
+
+- Drizzle schema mapping to existing tables.
+- Unique application number generation.
+- Atomic REG NO sequence allocation.
+- PostgreSQL transactions and row locking.
+- Duplicate applicant detection.
+- Student profile creation or reuse.
+- Registration audit history.
+- Migration and rollback scripts.
+- Repository adapter implementing `AdmissionsRepository`.
+
+This is the foundation needed before connecting the new API to your live admissions portal.

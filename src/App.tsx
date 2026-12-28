@@ -25,6 +25,7 @@ import QualityReportsPortal from "./modules/quality/QualityReportsPortal";
 import AISupportCentrePortal from "./modules/ai-support/AISupportCentrePortal";
 import CampusServicesPortal from "./modules/campus-services/CampusServicesPortal";
 import ActivateAccountPage from "./modules/activation/ActivateAccountPage";
+import StudentAccountActivation from "./modules/admissions/pages/StudentAccountActivation";
 import PortalLoginPage from "./modules/auth/PortalLoginPage";
 import StudentLoginPage from "./modules/auth/StudentLoginPage";
 import ForgotPasswordPage from "./modules/auth/ForgotPasswordPage";
@@ -138,6 +139,7 @@ interface RouteState {
     | "website"
     | "portal"
     | "activate"
+    | "activate-student"
     | "login"
     | "student-login"
     | "forgot-password"
@@ -175,6 +177,17 @@ function parseLocationToRoute(): RouteState {
 
   const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
   const params = new URLSearchParams(window.location.search);
+
+  if (pathname === "/activate-student") {
+    return {
+      mode: "activate-student",
+      role: "website",
+      websitePage: "home",
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+      activationToken: params.get("token") ?? undefined,
+    };
+  }
 
   if (pathname === "/activate-account" || pathname === "/activate") {
     return {
@@ -896,7 +909,13 @@ export default function App() {
             <ScrollProgressBar />
 
             <div className="flex-1">
-              {route.mode === "activate" ? (
+              {route.mode === "activate-student" ? (
+                <StudentAccountActivation
+                  initialToken={route.activationToken}
+                  onNavigateToLogin={() => navigateToPortal("student-login")}
+                  onNavigateHome={() => navigateToWebsite("home", false)}
+                />
+              ) : route.mode === "activate" ? (
                 <ActivateAccountPage
                   initialToken={route.activationToken}
                   onNavigateToLogin={() => navigateToPortal("portal-login")}

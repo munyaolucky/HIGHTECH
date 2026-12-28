@@ -14,6 +14,8 @@ import {
 import type { StudentPortalSection } from '../../../../types/studentPortal';
 import { formatKes, studentFeesApi } from '../feesApi';
 import type { StudentFeesOverviewDto } from '../fees.types';
+import { StudentFinanceExtrasCard } from '../components/StudentFinanceExtrasCard';
+import StudentFinanceHub from '../../../student-finance/StudentFinanceHub';
 
 export interface StudentFeesPageProps {
   onNavigate?: (section: StudentPortalSection) => void;
@@ -397,6 +399,8 @@ export default function StudentFeesDashboard({
           </table>
         </div>
       </section>
+      <StudentFinanceExtrasCard />
+      <StudentFinanceHub />
     </main>
   );
 }

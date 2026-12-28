@@ -1,0 +1,1427 @@
+# **Phase 2 — Next code installment: Secure document preview, downloads and verification history**
+
+This installment adds the missing review tools to the Admissions Office workflow:
+
+1. Secure document preview using the existing DMS signed-download mechanism.
+2. Document version history.
+3. Review and audit history.
+4. Student-facing verification feedback.
+5. Better handling of documents that need correction.
+
+The important rule is that private admission files must never be exposed through a public `/uploads` directory or an unrestricted file URL.
+
+## **1. Fix the existing upload response bug first**
+
+The current `onboarding.routes.ts` expects `uploaded.id`, but the actual DMS service returns:
+
+```typescript
+{
+  document,
+  checksumSha256,
+  scanStatus
+}
+```
+
+That means the current onboarding upload handler can return undefined document identifiers.
+
+In `server/modules/admissions/onboarding.routes.ts`, replace:
+
+```typescript
+res.status(201).json({
+  success: true,
+  data: {
+    id: uploaded.id,
+    status: uploaded.status,
+    fileName: uploaded.originalFileName
+  }
+});
+```
+
+with:
+
+```typescript
+res.status(201).json({
+  success: true,
+  data: {
+    id: uploaded.document.id,
+    status: uploaded.document.status,
+    fileName: uploaded.document.originalFileName,
+    version: uploaded.document.currentVersion,
+    checksumSha256: uploaded.checksumSha256,
+    scanStatus: uploaded.scanStatus
+  }
+});
+```
+
+Also, when adding replacement support, use the existing DMS `addNewVersion()` method. Do not create a second unrelated document record for every correction.
+
+## **2. Secure document preview API**
+
+The existing DMS already exposes:
+
+- `GET /api/documents/:id` — document detail, versions, approvals, comments and permitted audit history.
+- `GET /api/documents/:id/download-url` — time-limited signed download URL.
+- `GET /api/documents/download?token=...` — signed private-file stream.
+
+We can use those routes directly.
+
+**File:** `src/modules/admissions/services/admissionDocumentReview.api.ts`
+
+```typescript
+
+export interface AdmissionDocumentVersion {
+  id: string;
+  documentId: string;
+  versionNumber: number;
+  fileName?: string | null;
+  mimeType?: string | null;
+  fileSizeBytes?: number;
+  checksumSha256?: string | null;
+  editedByName: string;
+  changeNote: string;
+  createdAt: string;
+}
+
+export interface AdmissionDocumentApproval {
+  id: string;
+  documentId: string;
+  stepOrder: number;
+  reviewerName: string;
+  reviewerRole: string;
+  status: string;
+  comment: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+}
+
+export interface AdmissionDocumentComment {
+  id: string;
+  documentId: string;
+  authorName: string;
+  authorRole: string;
+  body: string;
+  isInternal: boolean;
+  createdAt: string;
+}
+
+export interface AdmissionDocumentAudit {
+  id: string;
+  documentId: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  detail: string;
+  createdAt: string;
+}
+
+export interface AdmissionDocumentDetail {
+  document: {
+    id: string;
+    title: string;
+    category: string;
+    moduleKey?: string;
+    originalFileName?: string | null;
+    mimeType?: string | null;
+    fileSizeBytes?: number;
+    checksumSha256?: string | null;
+    status: string;
+    confidentiality: string;
+    currentVersion: number;
+    ownerName: string;
+    relatedEntityType?: string | null;
+    relatedEntityId?: string | null;
+    relatedStudentOrStaffId?: string | null;
+    uploadedAt?: string;
+    createdAt: string;
+    updatedAt: string;
+    description?: string;
+  };
+  versions: AdmissionDocumentVersion[];
+  approvals: AdmissionDocumentApproval[];
+  comments: AdmissionDocumentComment[];
+  auditLogs: AdmissionDocumentAudit[];
+  allowedActions: {
+    canApprove: boolean;
+    canRequestChanges: boolean;
+    canReject: boolean;
+    canExport: boolean;
+    canEdit: boolean;
+  };
+}
+
+interface ApiEnvelope<T> {
+  success: boolean;
+  data: T;
+  error?: string;
+}
+
+async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    credentials: "include",
+    headers: {
+      ...(init.body
+        ? { "Content-Type": "application/json" }
+        : {}),
+      ...init.headers,
+    },
+  });
+
+  const result = (await response.json()) as ApiEnvelope<T>;
+
+  if (!response.ok || !result.success) {
+    throw new Error(
+      result.error || `Request failed with status ${response.status}`
+    );
+  }
+
+  return result.data;
+}
+
+export const admissionDocumentReviewApi = {
+  getDetail(documentId: string) {
+    return apiRequest<AdmissionDocumentDetail>(
+      `/api/documents/${encodeURIComponent(documentId)}`
+    );
+  },
+
+  async getPreview(
+    documentId: string,
+    versionNumber?: number
+  ): Promise<{
+    objectUrl: string;
+    mimeType: string;
+    fileName: string;
+  }> {
+    const query = new URLSearchParams();
+
+    if (versionNumber !== undefined) {
+      query.set("version", String(versionNumber));
+    }
+
+    const suffix = query.size ? `?${query.toString()}` : "";
+
+    const signed = await apiRequest<{
+      url: string;
+      expiresAt: string;
+      fileName: string;
+      mimeType: string;
+    }>(
+      `/api/documents/${encodeURIComponent(documentId)}/download-url${suffix}`
+    );
+
+    const fileResponse = await fetch(signed.url, {
+      credentials: "include",
+    });
+
+    if (!fileResponse.ok) {
+      throw new Error(
+        "The secure document preview could not be loaded."
+      );
+    }
+
+    const blob = await fileResponse.blob();
+
+    const allowedPreviewTypes = [
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    const mimeType =
+      blob.type || signed.mimeType || "application/octet-stream";
+
+    if (!allowedPreviewTypes.includes(mimeType)) {
+      throw new Error(
+        "This file type cannot be previewed. Use the secure download option."
+      );
+    }
+
+    return {
+      objectUrl: URL.createObjectURL(blob),
+      mimeType,
+      fileName: signed.fileName,
+    };
+  },
+
+  addComment(
+    documentId: string,
+    body: string,
+    internal = false
+  ) {
+    return apiRequest<AdmissionDocumentComment>(
+      `/api/documents/${encodeURIComponent(documentId)}/comments`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          body,
+          isInternal: internal,
+        }),
+      }
+    );
+  },
+
+  approve(documentId: string, comment: string) {
+    return apiRequest<unknown>(
+      `/api/documents/${encodeURIComponent(documentId)}/approve`,
+      {
+        method: "POST",
+        body: JSON.stringify({ comment }),
+      }
+    );
+  },
+
+  requestChanges(documentId: string, comment: string) {
+    return apiRequest<unknown>(
+      `/api/documents/${encodeURIComponent(documentId)}/request-changes`,
+      {
+        method: "POST",
+        body: JSON.stringify({ comment }),
+      }
+    );
+  },
+
+  reject(documentId: string, comment: string) {
+    return apiRequest<unknown>(
+      `/api/documents/${encodeURIComponent(documentId)}/reject`,
+      {
+        method: "POST",
+        body: JSON.stringify({ comment }),
+      }
+    );
+  },
+};
+
+```
+
+## **3. Admissions document review panel**
+
+**File:** `src/modules/admissions/components/AdmissionDocumentReviewPanel.tsx`
+
+This panel opens from the verification queue. It shows the actual document, submission metadata, version history, review decisions and comments.
+
+```typescript
+
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+
+import {
+  admissionDocumentReviewApi,
+  type AdmissionDocumentDetail,
+  type AdmissionDocumentVersion,
+} from "../services/admissionDocumentReview.api";
+
+interface Props {
+  documentId: string;
+  onClose: () => void;
+  onUpdated?: () => void;
+}
+
+type ReviewAction =
+  | "approve"
+  | "requestChanges"
+  | "reject";
+
+function formatDate(value?: string | null): string {
+  if (!value) return "Not recorded";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Not recorded";
+  }
+
+  return new Intl.DateTimeFormat("en-KE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function formatBytes(value?: number): string {
+  if (!value) return "Unknown size";
+
+  if (value < 1024) return `${value} bytes`;
+
+  if (value < 1024 * 1024) {
+    return `${(value / 1024).toFixed(1)} KB`;
+  }
+
+  return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function statusStyle(status: string): string {
+  switch (status) {
+    case "APPROVED":
+    case "ISSUED":
+      return "bg-emerald-100 text-emerald-800";
+
+    case "REJECTED":
+      return "bg-red-100 text-red-800";
+
+    case "CHANGES_REQUESTED":
+    case "REQUIRES_CORRECTION":
+      return "bg-amber-100 text-amber-800";
+
+    default:
+      return "bg-blue-100 text-blue-800";
+  }
+}
+
+export default function AdmissionDocumentReviewPanel({
+  documentId,
+  onClose,
+  onUpdated,
+}: Props) {
+  const [detail, setDetail] =
+    useState<AdmissionDocumentDetail | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const [selectedVersion, setSelectedVersion] =
+    useState<number | undefined>(undefined);
+
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewMime, setPreviewMime] = useState("");
+  const [previewName, setPreviewName] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const [comment, setComment] = useState("");
+  const [internalComment, setInternalComment] =
+    useState(false);
+
+  const [reviewAction, setReviewAction] =
+    useState<ReviewAction | null>(null);
+
+  const loadDetail = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const data =
+        await admissionDocumentReviewApi.getDetail(
+          documentId
+        );
+
+      setDetail(data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load document details."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [documentId]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
+  const loadPreview = async (
+    version?: AdmissionDocumentVersion
+  ) => {
+    setPreviewLoading(true);
+    setError("");
+
+    try {
+      const preview =
+        await admissionDocumentReviewApi.getPreview(
+          documentId,
+          version?.versionNumber
+        );
+
+      setPreviewUrl((previous) => {
+        if (previous) URL.revokeObjectURL(previous);
+        return preview.objectUrl;
+      });
+
+      setPreviewMime(preview.mimeType);
+      setPreviewName(preview.fileName);
+      setSelectedVersion(version?.versionNumber);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to preview this document."
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const submitReview = async () => {
+    if (!reviewAction || !detail) return;
+
+    const cleanComment = comment.trim();
+
+    if (
+      reviewAction !== "approve" &&
+      cleanComment.length < 5
+    ) {
+      setError(
+        "Enter a reason of at least five characters."
+      );
+      return;
+    }
+
+    setProcessing(true);
+    setError("");
+    setMessage("");
+
+    try {
+      if (reviewAction === "approve") {
+        await admissionDocumentReviewApi.approve(
+          documentId,
+          cleanComment || "Admission document verified."
+        );
+      }
+
+      if (reviewAction === "requestChanges") {
+        await admissionDocumentReviewApi.requestChanges(
+          documentId,
+          cleanComment
+        );
+      }
+
+      if (reviewAction === "reject") {
+        await admissionDocumentReviewApi.reject(
+          documentId,
+          cleanComment
+        );
+      }
+
+      setMessage(
+        reviewAction === "approve"
+          ? "Document successfully verified."
+          : reviewAction === "reject"
+            ? "Document rejected."
+            : "Correction request recorded."
+      );
+
+      setReviewAction(null);
+      setComment("");
+
+      await loadDetail();
+      onUpdated?.();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Review action could not be completed."
+      );
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const submitComment = async () => {
+    if (comment.trim().length < 2) {
+      setError("Enter a comment before submitting.");
+      return;
+    }
+
+    setProcessing(true);
+    setError("");
+
+    try {
+      await admissionDocumentReviewApi.addComment(
+        documentId,
+        comment.trim(),
+        internalComment
+      );
+
+      setComment("");
+      setInternalComment(false);
+      setMessage("Comment recorded.");
+      await loadDetail();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not save the comment."
+      );
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <section className="rounded-2xl border bg-white p-8">
+        <p className="text-sm text-slate-500">
+          Loading secure document record...
+        </p>
+      </section>
+    );
+  }
+
+  if (!detail) {
+    return (
+      <section className="rounded-2xl border bg-white p-6">
+        <p className="text-sm text-red-700">
+          {error || "Document details are unavailable."}
+        </p>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-4 rounded-lg border px-4 py-2 text-sm"
+        >
+          Close
+        </button>
+      </section>
+    );
+  }
+
+  const doc = detail.document;
+  const permissions = detail.allowedActions;
+
+  return (
+    <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+            Admissions document review
+          </p>
+
+          <h2 className="mt-1 text-xl font-bold text-slate-900">
+            {doc.title}
+          </h2>
+
+          <p className="mt-1 break-all text-sm text-slate-500">
+            {doc.originalFileName || "File name unavailable"}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(
+              doc.status
+            )}`}
+          >
+            {doc.status.replaceAll("_", " ")}
+          </span>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50"
+          >
+            Close
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {message && (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
+        >
+          {message}
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="text-xs text-slate-500">Student</p>
+          <p className="mt-1 font-semibold text-slate-900">
+            {doc.ownerName}
+          </p>
+        </div>
+
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="text-xs text-slate-500">Current version</p>
+          <p className="mt-1 font-semibold text-slate-900">
+            v{doc.currentVersion}
+          </p>
+        </div>
+
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="text-xs text-slate-500">File size</p>
+          <p className="mt-1 font-semibold text-slate-900">
+            {formatBytes(doc.fileSizeBytes)}
+          </p>
+        </div>
+
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="text-xs text-slate-500">Submitted</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">
+            {formatDate(doc.uploadedAt || doc.createdAt)}
+          </p>
+        </div>
+      </div>
+
+      <section className="overflow-hidden rounded-xl border border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 p-3">
+          <div>
+            <h3 className="font-semibold text-slate-900">
+              Secure document preview
+            </h3>
+            <p className="text-xs text-slate-500">
+              Access is controlled by the existing document permissions.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={previewLoading || !permissions.canExport}
+            onClick={() => void loadPreview()}
+            className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            {previewLoading ? "Loading..." : "Preview latest version"}
+          </button>
+        </div>
+
+        <div className="min-h-[320px] bg-slate-100">
+          {previewLoading ? (
+            <div className="flex min-h-[320px] items-center justify-center text-sm text-slate-500">
+              Loading secure preview...
+            </div>
+          ) : !previewUrl ? (
+            <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 p-6 text-center">
+              <p className="font-medium text-slate-700">
+                No preview loaded
+              </p>
+              <p className="text-sm text-slate-500">
+                Select a version or preview the latest submission.
+              </p>
+            </div>
+          ) : previewMime === "application/pdf" ? (
+            <iframe
+              title={`Preview ${previewName}`}
+              src={previewUrl}
+              className="h-[600px] w-full bg-white"
+              sandbox="allow-scripts"
+            />
+          ) : previewMime.startsWith("image/") ? (
+            <div className="flex min-h-[320px] items-center justify-center p-4">
+              <img
+                src={previewUrl}
+                alt={previewName}
+                className="max-h-[600px] max-w-full rounded-lg object-contain shadow-sm"
+              />
+            </div>
+          ) : (
+            <p className="p-8 text-center text-sm text-slate-600">
+              This file type cannot be previewed here.
+            </p>
+          )}
+        </div>
+
+        {previewName && (
+          <p className="border-t border-slate-200 bg-white p-3 text-xs text-slate-500">
+            Previewing: {previewName}
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-slate-200 p-4">
+        <h3 className="font-semibold text-slate-900">
+          Document version history
+        </h3>
+
+        <div className="mt-3 space-y-3">
+          <button
+            type="button"
+            onClick={() => void loadPreview()}
+            className="flex w-full items-start justify-between rounded-lg bg-blue-50 p-3 text-left hover:bg-blue-100"
+          >
+            <span>
+              <strong className="block text-sm text-blue-900">
+                Current version — v{doc.currentVersion}
+              </strong>
+              <span className="mt-1 block text-xs text-blue-700">
+                {doc.originalFileName || "Current file"}
+              </span>
+            </span>
+
+            <span className="text-xs font-semibold text-blue-800">
+              Preview
+            </span>
+          </button>
+
+          {detail.versions.map((version) => (
+            <VersionRow
+              key={version.id}
+              version={version}
+              selected={selectedVersion === version.versionNumber}
+              onPreview={() => void loadPreview(version)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 p-4">
+        <h3 className="font-semibold text-slate-900">
+          Verification history
+        </h3>
+
+        {detail.approvals.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">
+            No approval decisions have been recorded yet.
+          </p>
+        ) : (
+          <ol className="mt-3 space-y-3">
+            {detail.approvals.map((approval) => (
+              <li
+                key={approval.id}
+                className="rounded-lg bg-slate-50 p-3"
+              >
+                <div className="flex flex-wrap justify-between gap-2">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {approval.reviewerName}
+                  </p>
+
+                  <span className="text-xs text-slate-500">
+                    {approval.status}
+                  </span>
+                </div>
+
+                <p className="mt-1 text-xs text-slate-500">
+                  {approval.reviewerRole} ·{" "}
+                  {formatDate(approval.decidedAt || approval.createdAt)}
+                </p>
+
+                {approval.comment && (
+                  <p className="mt-2 text-sm text-slate-700">
+                    {approval.comment}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-slate-200 p-4">
+        <h3 className="font-semibold text-slate-900">
+          Document comments
+        </h3>
+
+        <div className="mt-3 space-y-3">
+          {detail.comments.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              No comments recorded.
+            </p>
+          ) : (
+            detail.comments.map((entry) => (
+              <article
+                key={entry.id}
+                className="rounded-lg bg-slate-50 p-3"
+              >
+                <div className="flex flex-wrap justify-between gap-2">
+                  <strong className="text-sm text-slate-900">
+                    {entry.authorName}
+                  </strong>
+
+                  <span className="text-xs text-slate-500">
+                    {formatDate(entry.createdAt)}
+                  </span>
+                </div>
+
+                <p className="mt-1 text-sm text-slate-700">
+                  {entry.body}
+                </p>
+
+                {entry.isInternal && (
+                  <span className="mt-2 inline-block rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">
+                    Internal note
+                  </span>
+                )}
+              </article>
+            ))
+          )}
+        </div>
+
+        <label className="mt-4 block text-sm font-semibold text-slate-700">
+          Add a comment
+        </label>
+
+        <textarea
+          rows={3}
+          maxLength={1000}
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+          className="mt-2 w-full rounded-lg border border-slate-300 p-3 text-sm outline-none focus:border-blue-600"
+          placeholder="Write feedback or an internal note..."
+        />
+
+        <label className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+          <input
+            type="checkbox"
+            checked={internalComment}
+            onChange={(event) =>
+              setInternalComment(event.target.checked)
+            }
+          />
+          Internal note — visible only to authorized staff
+        </label>
+
+        <button
+          type="button"
+          disabled={processing || comment.trim().length < 2}
+          onClick={() => void submitComment()}
+          className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+        >
+          Save comment
+        </button>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 p-4">
+        <h3 className="font-semibold text-slate-900">
+          Record verification decision
+        </h3>
+
+        <p className="mt-1 text-xs text-slate-500">
+          Every decision is subject to the DMS permission and self-approval checks.
+        </p>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {permissions.canApprove && (
+            <button
+              type="button"
+              disabled={processing}
+              onClick={() => setReviewAction("approve")}
+              className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Verify document
+            </button>
+          )}
+
+          {permissions.canRequestChanges && (
+            <button
+              type="button"
+              disabled={processing}
+              onClick={() => setReviewAction("requestChanges")}
+              className="rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Request correction
+            </button>
+          )}
+
+          {permissions.canReject && (
+            <button
+              type="button"
+              disabled={processing}
+              onClick={() => setReviewAction("reject")}
+              className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Reject document
+            </button>
+          )}
+        </div>
+
+        {reviewAction && (
+          <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <p className="text-sm font-semibold text-blue-900">
+              {reviewAction === "approve"
+                ? "Confirm document verification"
+                : reviewAction === "reject"
+                  ? "Confirm document rejection"
+                  : "Request a corrected document"}
+            </p>
+
+            <p className="mt-1 text-xs text-blue-800">
+              {reviewAction === "approve"
+                ? "Check that the document is legible and belongs to the student."
+                : "Provide clear instructions explaining the issue."}
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => void submitReview()}
+                className="rounded-lg bg-blue-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {processing ? "Processing..." : "Confirm decision"}
+              </button>
+
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => setReviewAction(null)}
+                className="rounded-lg border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-900"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </section>
+  );
+}
+
+function VersionRow({
+  version,
+  selected,
+  onPreview,
+}: {
+  version: AdmissionDocumentVersion;
+  selected: boolean;
+  onPreview: () => void;
+}) {
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 ${
+        selected
+          ? "border-blue-300 bg-blue-50"
+          : "border-slate-200"
+      }`}
+    >
+      <div className="min-w-0">
+        <p className="font-semibold text-slate-900">
+          Version {version.versionNumber}
+        </p>
+
+        <p className="mt-1 break-all text-xs text-slate-500">
+          {version.fileName || "File"}
+        </p>
+
+        <p className="mt-1 text-xs text-slate-500">
+          Uploaded by {version.editedByName} ·{" "}
+          {formatDate(version.createdAt)}
+        </p>
+
+        <p className="mt-1 text-xs text-slate-600">
+          {version.changeNote}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={onPreview}
+        className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+      >
+        Preview version
+      </button>
+    </div>
+  );
+}
+
+```
+
+## **4. Connect the review panel to the existing verification queue**
+
+The project already has `src/modules/admissions/AdmissionsDocumentVerification.tsx`. Extend that component instead of replacing its existing workflow.
+
+### **4.1 Add the import**
+
+```typescript
+import AdmissionDocumentReviewPanel
+  from "./components/AdmissionDocumentReviewPanel";
+```
+
+### **4.2 Add selected-document state**
+
+Inside `AdmissionsDocumentVerification()` add:
+
+```typescript
+const [selectedDocumentId, setSelectedDocumentId] =
+  useState<string | null>(null);
+```
+
+### **4.3 Add a preview button to each queue item**
+
+Inside the existing button group for each document, add:
+
+```typescript
+<button
+  type="button"
+  onClick={() => setSelectedDocumentId(item.id)}
+  className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+>
+  Open full review
+</button>
+```
+
+### **4.4 Render the panel**
+
+Place this immediately before the queue's closing `</section>`:
+
+```typescript
+{selectedDocumentId && (
+  <div className="mt-6">
+    <AdmissionDocumentReviewPanel
+      documentId={selectedDocumentId}
+      onClose={() => setSelectedDocumentId(null)}
+      onUpdated={() => void refresh()}
+    />
+  </div>
+)}
+```
+
+Now the Admissions Office can open a document and inspect its versions, preview and review history without leaving the verification queue.
+
+## **5. Student verification feedback timeline**
+
+Students should see why a document was rejected or returned for correction. They should not see internal staff notes.
+
+**File:** `src/modules/admissions/components/StudentAdmissionDocumentTimeline.tsx`
+
+```typescript
+
+import React, { useEffect, useState } from "react";
+
+interface StudentAdmissionDocument {
+  code: string;
+  label: string;
+  required: boolean;
+  status: "MISSING" | "UNDER_REVIEW" | "VERIFIED" | "CHANGES_REQUIRED";
+  documentId: string | null;
+  feedback: string | null;
+  fileName: string | null;
+}
+
+interface OnboardingResponse {
+  student: {
+    id: string;
+    fullName: string;
+    registrationNumber: string;
+    programmeName: string;
+    intakeName: string;
+  };
+  documents: StudentAdmissionDocument[];
+  progress: {
+    verified: number;
+    required: number;
+    percentage: number;
+  };
+  complete: boolean;
+}
+
+const STATUS_CONFIG = {
+  MISSING: {
+    label: "Not submitted",
+    style: "bg-slate-100 text-slate-700",
+    description: "Upload this document to continue.",
+  },
+  UNDER_REVIEW: {
+    label: "Under review",
+    style: "bg-blue-100 text-blue-800",
+    description: "The Admissions Office is reviewing this document.",
+  },
+  VERIFIED: {
+    label: "Verified",
+    style: "bg-emerald-100 text-emerald-800",
+    description: "This document has been approved.",
+  },
+  CHANGES_REQUIRED: {
+    label: "Correction required",
+    style: "bg-amber-100 text-amber-800",
+    description: "Review the officer's feedback and upload a corrected copy.",
+  },
+};
+
+export default function StudentAdmissionDocumentTimeline() {
+  const [data, setData] = useState<OnboardingResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function load() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(
+        "/api/admissions/onboarding/me",
+        { credentials: "include" }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.error || "Unable to load document status."
+        );
+      }
+
+      setData(result.data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load document status."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="rounded-xl border bg-white p-5 text-sm text-slate-500">
+        Loading admission progress...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        {error}
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="ml-3 font-semibold underline"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  return (
+    <section className="space-y-5">
+      <header>
+        <h2 className="text-xl font-bold text-slate-900">
+          Admission verification progress
+        </h2>
+
+        <p className="mt-1 text-sm text-slate-500">
+          {data.student.registrationNumber} ·{" "}
+          {data.student.programmeName}
+        </p>
+      </header>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="font-semibold text-slate-900">
+              Required documents verified
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              {data.progress.verified} of {data.progress.required}
+            </p>
+          </div>
+
+          <strong className="text-2xl text-emerald-700">
+            {data.progress.percentage}%
+          </strong>
+        </div>
+
+        <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-100">
+          <div
+            className="h-full rounded-full bg-emerald-600 transition-all"
+            style={{
+              width: `${data.progress.percentage}%`,
+            }}
+          />
+        </div>
+      </div>
+
+      {data.complete && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <h3 className="font-semibold text-emerald-900">
+            Required documents completed
+          </h3>
+          <p className="mt-1 text-sm text-emerald-800">
+            All required admission documents have been verified.
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {data.documents.map((document) => {
+          const config = STATUS_CONFIG[document.status];
+
+          return (
+            <article
+              key={document.code}
+              className="rounded-xl border border-slate-200 bg-white p-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold text-slate-900">
+                    {document.label}
+                  </h3>
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    {document.required ? "Required" : "Optional"}
+                  </p>
+                </div>
+
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${config.style}`}
+                >
+                  {config.label}
+                </span>
+              </div>
+
+              <p className="mt-3 text-sm text-slate-600">
+                {config.description}
+              </p>
+
+              {document.fileName && (
+                <p className="mt-2 break-all text-xs text-slate-500">
+                  Submitted file: {document.fileName}
+                </p>
+              )}
+
+              {document.status === "CHANGES_REQUIRED" &&
+                document.feedback && (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                    <p className="text-xs font-semibold text-amber-900">
+                      Admissions Office feedback
+                    </p>
+
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-amber-900">
+                      {document.feedback}
+                    </p>
+                  </div>
+                )}
+            </article>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => void load()}
+        className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        Refresh verification status
+      </button>
+    </section>
+  );
+}
+
+```
+
+## **6. Make sure the onboarding API is actually mounted**
+
+I found another important integration issue in the repository: `server/modules/admissions/onboarding.routes.ts` exists, but `server.ts` mounts only `admissions.routes.ts`.
+
+Mount the onboarding router through the admissions router.
+
+**File:** `server/modules/admissions/admissions.routes.ts`
+
+Add:
+
+```typescript
+import onboardingRoutes from "./onboarding.routes.ts";
+```
+
+Immediately after:
+
+```typescript
+const router = Router();
+```
+
+add:
+
+```typescript
+router.use(onboardingRoutes);
+```
+
+This exposes the existing endpoints through `/api/admissions`:
+
+| Endpoint                                               | Purpose                       |
+| ------------------------------------------------------ | ----------------------------- |
+| `GET /api/admissions/onboarding/me`                    | Student onboarding checklist  |
+| `POST /api/admissions/onboarding/documents`            | Upload admission document     |
+| `GET /api/admissions/onboarding/verification-queue`    | Admissions verification queue |
+| `POST /api/admissions/onboarding/documents/:id/review` | Record review decision        |
+
+Do not mount this router at `/onboarding` as well: its own routes already contain the `/onboarding` prefix.
+
+## **7. Display audit history in the review panel**
+
+Add this section to `AdmissionDocumentReviewPanel.tsx`, after the verification history section:
+
+```typescript
+<section className="rounded-xl border border-slate-200 p-4">
+  <h3 className="font-semibold text-slate-900">
+    Document audit trail
+  </h3>
+
+  {!detail.auditLogs?.length ? (
+    <p className="mt-3 text-sm text-slate-500">
+      No audit events are available to this account.
+    </p>
+  ) : (
+    <ol className="mt-3 space-y-3">
+      {detail.auditLogs.map((entry) => (
+        <li
+          key={entry.id}
+          className="border-l-2 border-blue-200 pl-4"
+        >
+          <p className="text-sm font-semibold text-slate-900">
+            {entry.action.replaceAll("_", " ")}
+          </p>
+
+          <p className="mt-1 text-sm text-slate-600">
+            {entry.detail}
+          </p>
+
+          <p className="mt-1 text-xs text-slate-500">
+            {entry.actorName} · {entry.actorRole} ·{" "}
+            {formatDate(entry.createdAt)}
+          </p>
+        </li>
+      ))}
+    </ol>
+  )}
+</section>
+```
+
+Audit history is permission-controlled by the existing DMS. An empty list does not necessarily mean that no audit events exist.
+
+## **8. Phase 2 progress**
+
+**Implemented in this installment**
+
+- Secure preview using signed download URLs.
+- Historical document version preview.
+- Verification decision history.
+- Internal and student-visible comments.
+- Student admission feedback timeline.
+- Onboarding route mounting correction.
+- Correction to the DMS upload response handling.
+
+**Still outstanding**
+
+- Actual ClamAV antivirus integration.
+- Email, SMS and in-portal notification delivery.
+- Automated API and frontend tests.
+- Production PostgreSQL document repository migration.
+- Final end-to-end build and deployment verification.
+
+**Next code installment:** notification service for document submission, approval, rejection and correction requests; student replacement uploads; and an admissions dashboard showing incomplete student files and outstanding verification tasks.
+
+I have not run a build or test suite for these new code sections, so they should be integrated and checked against the repository before deployment.

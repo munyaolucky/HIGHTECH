@@ -1,0 +1,1653 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Part 10: Refunds, Payment Reversals, Cashbook and Financial Reporting**
+
+This module extends Parts 8 and 9. It handles student overpayments, refund applications, incorrect allocations, M-Pesa reversals, bank refunds, daily cashbook reporting and financial audit trails.
+
+**Architecture:** Reuse the existing finance ledger, invoice, payment, Daraja integration and reconciliation services. Refunds and reversals must create new financial transactions; never delete or overwrite historical payment records.
+
+## **1. Module structure**
+
+```plaintext
+server/modules/finance-management/
+├── refunds/
+│   ├── refund.types.ts
+│   ├── refund.validation.ts
+│   ├── refund.repository.ts
+│   ├── refund.service.ts
+│   └── refund.routes.ts
+├── reversals/
+│   ├── reversal.types.ts
+│   ├── reversal.repository.ts
+│   ├── reversal.service.ts
+│   └── reversal.routes.ts
+├── cashbook/
+│   ├── cashbook.types.ts
+│   ├── cashbook.repository.ts
+│   └── cashbook.service.ts
+├── reports/
+│   ├── finance-report.types.ts
+│   ├── finance-report.repository.ts
+│   └── finance-report.service.ts
+└── finance-management.permissions.ts
+
+src/modules/finance-management/
+├── RefundManagement.tsx
+├── PaymentReversals.tsx
+├── DailyCashbook.tsx
+├── FinancialReports.tsx
+└── StudentRefundRequest.tsx
+```
+
+## **2. Refund management**
+
+### **Refund workflow**
+
+1. **Student submits refund request**
+
+   Selects payment, provides reason and supporting documents.
+2. **Finance Officer reviews**
+
+   Confirms payment, student account and refundable amount.
+3. **Finance Manager approves**
+
+   Independent approval and policy checks.
+4. **Refund is processed**
+
+   Through the approved M-Pesa, bank or other payment provider.
+5. **Finance records confirmation**
+
+   Refund transaction is reconciled and receipt issued.
+
+### `refunds/refund.types.ts`
+
+```typescript
+export type RefundStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "UNDER_REVIEW"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "REJECTED"
+  | "PROCESSING"
+  | "PROCESSED"
+  | "FAILED"
+  | "CANCELLED";
+
+export type RefundMethod =
+  | "MPESA"
+  | "BANK_TRANSFER"
+  | "ORIGINAL_PAYMENT_METHOD"
+  | "OTHER";
+
+export interface RefundRequest {
+  id: string;
+  refundNumber: string;
+
+  studentId: string;
+  paymentId: string;
+  invoiceId?: string;
+
+  requestedAmount: number;
+  approvedAmount?: number;
+
+  reason: string;
+  status: RefundStatus;
+  refundMethod: RefundMethod;
+
+  destinationName?: string;
+  destinationPhone?: string;
+  bankName?: string;
+  bankAccountReference?: string;
+
+  createdBy: string;
+  reviewedBy?: string;
+  approvedBy?: string;
+  processedBy?: string;
+
+  rejectionReason?: string;
+  providerReference?: string;
+
+  createdAt: Date;
+  approvedAt?: Date;
+  processedAt?: Date;
+}
+
+export interface CreateRefundInput {
+  studentId: string;
+  paymentId: string;
+  invoiceId?: string;
+  requestedAmount: number;
+  reason: string;
+  refundMethod: RefundMethod;
+  destinationName?: string;
+  destinationPhone?: string;
+  bankName?: string;
+  bankAccountReference?: string;
+}
+
+export interface RefundEligibility {
+  eligible: boolean;
+  paymentId: string;
+  originalPaymentAmount: number;
+  previouslyRefunded: number;
+  maximumRefundable: number;
+  reasons: string[];
+}
+```
+
+### `refunds/refund.validation.ts`
+
+```typescript
+import { CreateRefundInput } from "./refund.types";
+
+export function validateRefundInput(
+  input: CreateRefundInput,
+): void {
+  if (!input.studentId) {
+    throw new Error("Student is required.");
+  }
+
+  if (!input.paymentId) {
+    throw new Error("Payment reference is required.");
+  }
+
+  if (
+    !Number.isFinite(input.requestedAmount) ||
+    input.requestedAmount <= 0
+  ) {
+    throw new Error("Refund amount must be positive.");
+  }
+
+  if (!input.reason?.trim()) {
+    throw new Error("Refund reason is required.");
+  }
+
+  if (
+    input.refundMethod === "MPESA" &&
+    !input.destinationPhone?.trim()
+  ) {
+    throw new Error("M-Pesa destination phone is required.");
+  }
+
+  if (
+    input.refundMethod === "BANK_TRANSFER" &&
+    (!input.bankName?.trim() ||
+      !input.bankAccountReference?.trim())
+  ) {
+    throw new Error(
+      "Bank name and account reference are required.",
+    );
+  }
+}
+```
+
+### `refunds/refund.repository.ts`
+
+The repository adapter must read the existing payment ledger and create refund transactions using its existing transaction mechanism.
+
+```typescript
+import {
+  RefundRequest,
+  CreateRefundInput,
+  RefundEligibility,
+} from "./refund.types";
+
+export interface RefundRepository {
+  getPayment(paymentId: string): Promise<{
+    id: string;
+    studentId: string;
+    amount: number;
+    currency: string;
+    status: string;
+    providerReference?: string;
+  } | null>;
+
+  getRefundEligibility(
+    paymentId: string,
+  ): Promise<RefundEligibility>;
+
+  createRefundRequest(
+    input: CreateRefundInput,
+    actorId: string,
+  ): Promise<RefundRequest>;
+
+  getRefundById(id: string): Promise<RefundRequest | null>;
+
+  updateRefundStatus(input: {
+    refundId: string;
+    status: RefundRequest["status"];
+    actorId: string;
+    reason?: string;
+  }): Promise<void>;
+
+  saveApprovedAmount(
+    refundId: string,
+    amount: number,
+    approverId: string,
+  ): Promise<void>;
+
+  recordRefundTransaction(input: {
+    refundId: string;
+    paymentId: string;
+    studentId: string;
+    amount: number;
+    providerReference: string;
+    actorId: string;
+  }): Promise<void>;
+
+  appendAudit(input: {
+    actorId: string;
+    action: string;
+    entityId: string;
+    details: Record<string, unknown>;
+  }): Promise<void>;
+
+  transaction<T>(
+    operation: (repository: RefundRepository) => Promise<T>,
+  ): Promise<T>;
+}
+```
+
+### `refunds/refund.service.ts`
+
+```typescript
+import {
+  RefundRepository,
+} from "./refund.repository";
+
+import {
+  CreateRefundInput,
+} from "./refund.types";
+
+import {
+  validateRefundInput,
+} from "./refund.validation";
+
+export interface RefundProvider {
+  processRefund(input: {
+    refundId: string;
+    paymentId: string;
+    amount: number;
+    method: string;
+    destinationPhone?: string;
+    bankName?: string;
+    bankAccountReference?: string;
+    idempotencyKey: string;
+  }): Promise<{
+    status: "ACCEPTED" | "FAILED" | "PENDING";
+    providerReference?: string;
+    message?: string;
+  }>;
+}
+
+export class RefundService {
+  constructor(
+    private readonly repository: RefundRepository,
+    private readonly provider: RefundProvider,
+  ) {}
+
+  async checkEligibility(
+    paymentId: string,
+  ) {
+    const eligibility =
+      await this.repository.getRefundEligibility(paymentId);
+
+    if (!eligibility.eligible) {
+      throw new Error(
+        eligibility.reasons.join(" "),
+      );
+    }
+
+    return eligibility;
+  }
+
+  async submitRequest(
+    input: CreateRefundInput,
+    actorId: string,
+  ) {
+    validateRefundInput(input);
+
+    const payment = await this.repository.getPayment(
+      input.paymentId,
+    );
+
+    if (!payment) {
+      throw new Error("Payment not found.");
+    }
+
+    if (payment.studentId !== input.studentId) {
+      throw new Error("Payment does not belong to this student.");
+    }
+
+    if (payment.status !== "VERIFIED") {
+      throw new Error("Only verified payments can be refunded.");
+    }
+
+    return this.repository.transaction(async (tx) => {
+      const eligibility = await tx.getRefundEligibility(
+        input.paymentId,
+      );
+
+      if (!eligibility.eligible) {
+        throw new Error(
+          eligibility.reasons.join(" "),
+        );
+      }
+
+      const requested = Math.round(
+        input.requestedAmount * 100,
+      );
+
+      const maximum = Math.round(
+        eligibility.maximumRefundable * 100,
+      );
+
+      if (requested > maximum) {
+        throw new Error(
+          "Requested refund exceeds the refundable payment balance.",
+        );
+      }
+
+      const refund = await tx.createRefundRequest(
+        input,
+        actorId,
+      );
+
+      await tx.updateRefundStatus({
+        refundId: refund.id,
+        status: "SUBMITTED",
+        actorId,
+      });
+
+      await tx.appendAudit({
+        actorId,
+        action: "REFUND_REQUEST_SUBMITTED",
+        entityId: refund.id,
+        details: {
+          paymentId: input.paymentId,
+          requestedAmount: input.requestedAmount,
+        },
+      });
+
+      return refund;
+    });
+  }
+
+  async approveRefund(
+    refundId: string,
+    approvedAmount: number,
+    approverId: string,
+  ) {
+    const refund = await this.repository.getRefundById(
+      refundId,
+    );
+
+    if (!refund) {
+      throw new Error("Refund request not found.");
+    }
+
+    if (refund.createdBy === approverId) {
+      throw new Error(
+        "The person who created a refund cannot approve it.",
+      );
+    }
+
+    if (
+      !["SUBMITTED", "UNDER_REVIEW", "PENDING_APPROVAL"].includes(
+        refund.status,
+      )
+    ) {
+      throw new Error("Refund is not awaiting approval.");
+    }
+
+    if (
+      !Number.isFinite(approvedAmount) ||
+      approvedAmount <= 0 ||
+      approvedAmount > refund.requestedAmount
+    ) {
+      throw new Error("Invalid approved refund amount.");
+    }
+
+    const eligibility =
+      await this.repository.getRefundEligibility(
+        refund.paymentId,
+      );
+
+    if (
+      Math.round(approvedAmount * 100) >
+      Math.round(eligibility.maximumRefundable * 100)
+    ) {
+      throw new Error(
+        "The approved amount exceeds the remaining refundable balance.",
+      );
+    }
+
+    await this.repository.transaction(async (tx) => {
+      await tx.saveApprovedAmount(
+        refundId,
+        approvedAmount,
+        approverId,
+      );
+
+      await tx.updateRefundStatus({
+        refundId,
+        status: "APPROVED",
+        actorId: approverId,
+      });
+
+      await tx.appendAudit({
+        actorId: approverId,
+        action: "REFUND_APPROVED",
+        entityId: refundId,
+        details: { approvedAmount },
+      });
+    });
+  }
+
+  async processApprovedRefund(
+    refundId: string,
+    actorId: string,
+  ) {
+    const refund = await this.repository.getRefundById(
+      refundId,
+    );
+
+    if (!refund) {
+      throw new Error("Refund request not found.");
+    }
+
+    if (refund.status !== "APPROVED") {
+      throw new Error("Only approved refunds can be processed.");
+    }
+
+    if (!refund.approvedAmount) {
+      throw new Error("Approved refund amount is missing.");
+    }
+
+    await this.repository.updateRefundStatus({
+      refundId,
+      status: "PROCESSING",
+      actorId,
+    });
+
+    const result = await this.provider.processRefund({
+      refundId,
+      paymentId: refund.paymentId,
+      amount: refund.approvedAmount,
+      method: refund.refundMethod,
+      destinationPhone: refund.destinationPhone,
+      bankName: refund.bankName,
+      bankAccountReference: refund.bankAccountReference,
+      idempotencyKey: `refund:${refundId}`,
+    });
+
+    if (result.status === "FAILED") {
+      await this.repository.updateRefundStatus({
+        refundId,
+        status: "FAILED",
+        actorId,
+        reason: result.message,
+      });
+
+      return result;
+    }
+
+    // ACCEPTED or PENDING is not proof that money has been received.
+    // A provider confirmation/reconciliation step must finalize it.
+    await this.repository.appendAudit({
+      actorId,
+      action: "REFUND_PROVIDER_REQUESTED",
+      entityId: refundId,
+      details: {
+        providerStatus: result.status,
+        providerReference: result.providerReference,
+      },
+    });
+
+    return result;
+  }
+
+  async confirmRefund(
+    refundId: string,
+    providerReference: string,
+    actorId: string,
+  ) {
+    if (!providerReference.trim()) {
+      throw new Error("Provider reference is required.");
+    }
+
+    await this.repository.transaction(async (tx) => {
+      const refund = await tx.getRefundById(refundId);
+
+      if (!refund || refund.status !== "PROCESSING") {
+        throw new Error("Refund is not awaiting confirmation.");
+      }
+
+      if (!refund.approvedAmount) {
+        throw new Error("Approved refund amount is missing.");
+      }
+
+      await tx.recordRefundTransaction({
+        refundId,
+        paymentId: refund.paymentId,
+        studentId: refund.studentId,
+        amount: refund.approvedAmount,
+        providerReference,
+        actorId,
+      });
+
+      await tx.updateRefundStatus({
+        refundId,
+        status: "PROCESSED",
+        actorId,
+      });
+
+      await tx.appendAudit({
+        actorId,
+        action: "REFUND_CONFIRMED",
+        entityId: refundId,
+        details: { providerReference },
+      });
+    });
+  }
+}
+```
+
+**Production requirement:** `getRefundEligibility` and `recordRefundTransaction` must coordinate through a database transaction and lock or otherwise serialize access to the refundable payment balance. A provider callback must be authenticated and idempotent. A manual confirmation must not be used as a substitute for provider evidence.
+
+## **3. Payment reversal management**
+
+Refunds and reversals are different:
+
+- **Refund:** Returning money to a student or sponsor.
+- **Payment reversal:** Correcting or reversing a payment transaction or its allocation.
+- **Allocation reversal:** Removing an incorrect invoice allocation without necessarily returning the money.
+
+### `reversals/reversal.types.ts`
+
+```typescript
+export type ReversalType =
+  | "PROVIDER_REVERSAL"
+  | "DUPLICATE_PAYMENT"
+  | "WRONG_STUDENT"
+  | "WRONG_INVOICE"
+  | "INCORRECT_ALLOCATION"
+  | "FRAUD_REVIEW"
+  | "OTHER";
+
+export type ReversalStatus =
+  | "REQUESTED"
+  | "UNDER_REVIEW"
+  | "APPROVED"
+  | "REJECTED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED";
+
+export interface PaymentReversal {
+  id: string;
+  reversalNumber: string;
+  paymentId: string;
+  studentId: string;
+  reversalType: ReversalType;
+  amount: number;
+  reason: string;
+  status: ReversalStatus;
+  requestedBy: string;
+  approvedBy?: string;
+  providerReference?: string;
+  createdAt: Date;
+}
+
+export interface CreateReversalInput {
+  paymentId: string;
+  reversalType: ReversalType;
+  amount: number;
+  reason: string;
+}
+```
+
+### `reversals/reversal.repository.ts`
+
+```typescript
+import {
+  PaymentReversal,
+  CreateReversalInput,
+} from "./reversal.types";
+
+export interface ReversalRepository {
+  getPayment(paymentId: string): Promise<{
+    id: string;
+    studentId: string;
+    amount: number;
+    status: string;
+  } | null>;
+
+  create(
+    input: CreateReversalInput,
+    studentId: string,
+    actorId: string,
+  ): Promise<PaymentReversal>;
+
+  getById(id: string): Promise<PaymentReversal | null>;
+
+  updateStatus(
+    id: string,
+    status: PaymentReversal["status"],
+    actorId: string,
+  ): Promise<void>;
+
+  applyLedgerReversal(input: {
+    reversalId: string;
+    paymentId: string;
+    amount: number;
+    actorId: string;
+  }): Promise<void>;
+
+  appendAudit(input: {
+    actorId: string;
+    action: string;
+    entityId: string;
+    details: Record<string, unknown>;
+  }): Promise<void>;
+
+  transaction<T>(
+    operation: (repository: ReversalRepository) => Promise<T>,
+  ): Promise<T>;
+}
+```
+
+### `reversals/reversal.service.ts`
+
+```typescript
+import {
+  ReversalRepository,
+} from "./reversal.repository";
+
+import {
+  CreateReversalInput,
+} from "./reversal.types";
+
+export class ReversalService {
+  constructor(
+    private readonly repository: ReversalRepository,
+  ) {}
+
+  async request(
+    input: CreateReversalInput,
+    actorId: string,
+  ) {
+    if (!input.paymentId || !input.reason.trim()) {
+      throw new Error(
+        "Payment and reversal reason are required.",
+      );
+    }
+
+    if (
+      !Number.isFinite(input.amount) ||
+      input.amount <= 0
+    ) {
+      throw new Error("Reversal amount must be positive.");
+    }
+
+    const payment = await this.repository.getPayment(
+      input.paymentId,
+    );
+
+    if (!payment) {
+      throw new Error("Payment not found.");
+    }
+
+    if (payment.status !== "VERIFIED") {
+      throw new Error(
+        "Only verified payments can be considered for reversal.",
+      );
+    }
+
+    return this.repository.transaction(async (tx) => {
+      const reversal = await tx.create(
+        input,
+        payment.studentId,
+        actorId,
+      );
+
+      await tx.appendAudit({
+        actorId,
+        action: "PAYMENT_REVERSAL_REQUESTED",
+        entityId: reversal.id,
+        details: {
+          paymentId: payment.id,
+          amount: input.amount,
+          reversalType: input.reversalType,
+        },
+      });
+
+      return reversal;
+    });
+  }
+
+  async approve(
+    reversalId: string,
+    approverId: string,
+  ) {
+    return this.repository.transaction(async (tx) => {
+      const reversal = await tx.getById(reversalId);
+
+      if (!reversal) {
+        throw new Error("Reversal not found.");
+      }
+
+      if (reversal.requestedBy === approverId) {
+        throw new Error(
+          "The requester cannot approve their own reversal.",
+        );
+      }
+
+      if (
+        !["REQUESTED", "UNDER_REVIEW"].includes(
+          reversal.status,
+        )
+      ) {
+        throw new Error(
+          "Reversal cannot be approved in its current state.",
+        );
+      }
+
+      await tx.updateStatus(
+        reversalId,
+        "APPROVED",
+        approverId,
+      );
+
+      await tx.appendAudit({
+        actorId: approverId,
+        action: "PAYMENT_REVERSAL_APPROVED",
+        entityId: reversalId,
+        details: {},
+      });
+    });
+  }
+
+  async completeInternalReversal(
+    reversalId: string,
+    actorId: string,
+  ) {
+    return this.repository.transaction(async (tx) => {
+      const reversal = await tx.getById(reversalId);
+
+      if (!reversal || reversal.status !== "APPROVED") {
+        throw new Error("Approved reversal not found.");
+      }
+
+      // The repository must validate the remaining reversible
+      // amount and create a compensating ledger entry atomically.
+      await tx.applyLedgerReversal({
+        reversalId,
+        paymentId: reversal.paymentId,
+        amount: reversal.amount,
+        actorId,
+      });
+
+      await tx.updateStatus(
+        reversalId,
+        "COMPLETED",
+        actorId,
+      );
+
+      await tx.appendAudit({
+        actorId,
+        action: "PAYMENT_REVERSAL_COMPLETED",
+        entityId: reversalId,
+        details: {
+          paymentId: reversal.paymentId,
+          amount: reversal.amount,
+        },
+      });
+    });
+  }
+}
+```
+
+Provider reversals must use the relevant payment-provider integration and confirmation workflow. Do not use `completeInternalReversal` to pretend that money was returned by M-Pesa.
+
+## **4. Daily cashbook**
+
+The daily cashbook gives the Finance Officer a view of money received, refunds, reversals and outstanding reconciliation items.
+
+### `cashbook/cashbook.types.ts`
+
+```typescript
+export type CashbookTransactionType =
+  | "PAYMENT_RECEIVED"
+  | "REFUND"
+  | "PAYMENT_REVERSAL"
+  | "ADJUSTMENT"
+  | "SPONSOR_PAYMENT"
+  | "BURSARY_CREDIT";
+
+export interface CashbookEntry {
+  id: string;
+  transactionDate: Date;
+  reference: string;
+  studentNumber?: string;
+  studentName?: string;
+  description: string;
+  transactionType: CashbookTransactionType;
+  paymentMethod?: string;
+  debit: number;
+  credit: number;
+  runningBalance: number;
+  verified: boolean;
+}
+
+export interface CashbookSummary {
+  date: string;
+  openingBalance: number;
+  totalReceipts: number;
+  totalRefunds: number;
+  totalReversals: number;
+  closingBalance: number;
+  transactionCount: number;
+}
+```
+
+### `cashbook/cashbook.repository.ts`
+
+```typescript
+import {
+  CashbookEntry,
+  CashbookSummary,
+} from "./cashbook.types";
+
+export interface CashbookRepository {
+  getOpeningBalance(date: string): Promise<number>;
+
+  getEntries(input: {
+    from: string;
+    to: string;
+    campusId?: string;
+    paymentMethod?: string;
+  }): Promise<CashbookEntry[]>;
+
+  saveDailySummary(
+    summary: CashbookSummary,
+  ): Promise<void>;
+}
+```
+
+### `cashbook/cashbook.service.ts`
+
+```typescript
+import {
+  CashbookRepository,
+} from "./cashbook.repository";
+
+export class CashbookService {
+  constructor(
+    private readonly repository: CashbookRepository,
+  ) {}
+
+  async getDailyCashbook(input: {
+    date: string;
+    campusId?: string;
+  }) {
+    this.validateDate(input.date);
+
+    const openingBalance =
+      await this.repository.getOpeningBalance(input.date);
+
+    const entries = await this.repository.getEntries({
+      from: `${input.date}T00:00:00.000Z`,
+      to: `${input.date}T23:59:59.999Z`,
+      campusId: input.campusId,
+    });
+
+    let runningBalance = openingBalance;
+    let receipts = 0;
+    let refunds = 0;
+    let reversals = 0;
+
+    const verifiedEntries = entries
+      .filter((entry) => entry.verified)
+      .sort(
+        (a, b) =>
+          a.transactionDate.getTime() -
+          b.transactionDate.getTime(),
+      );
+
+    const rows = verifiedEntries.map((entry) => {
+      runningBalance += entry.credit - entry.debit;
+
+      receipts += entry.credit;
+
+      if (entry.transactionType === "REFUND") {
+        refunds += entry.debit;
+      }
+
+      if (
+        entry.transactionType === "PAYMENT_REVERSAL"
+      ) {
+        reversals += entry.debit;
+      }
+
+      return {
+        ...entry,
+        runningBalance,
+      };
+    });
+
+    const summary = {
+      date: input.date,
+      openingBalance,
+      totalReceipts: receipts,
+      totalRefunds: refunds,
+      totalReversals: reversals,
+      closingBalance: runningBalance,
+      transactionCount: rows.length,
+    };
+
+    await this.repository.saveDailySummary(summary);
+
+    return { summary, entries: rows };
+  }
+
+  private validateDate(date: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new Error("Date must use YYYY-MM-DD format.");
+    }
+
+    const parsed = new Date(`${date}T00:00:00.000Z`);
+
+    if (
+      Number.isNaN(parsed.getTime()) ||
+      parsed.toISOString().slice(0, 10) !== date
+    ) {
+      throw new Error("Invalid calendar date.");
+    }
+  }
+}
+```
+
+**Accounting note:** A cashbook is not the same as the full student receivables ledger. Bursary credits and invoice adjustments should not be treated as cash received. The repository should distinguish cash movements from non-cash accounting entries. The example above is a basic cash-movement view, and its opening balance must come from the reconciled prior balance.
+
+## **5. Financial reports**
+
+### `reports/finance-report.types.ts`
+
+```typescript
+export interface FinanceReportFilters {
+  from: string;
+  to: string;
+  campusId?: string;
+  departmentId?: string;
+  programmeId?: string;
+  academicPeriodId?: string;
+}
+
+export interface CollectionByProgramme {
+  programmeId: string;
+  programmeName: string;
+  invoiced: number;
+  collected: number;
+  outstanding: number;
+}
+
+export interface CollectionByMethod {
+  paymentMethod: string;
+  transactionCount: number;
+  totalAmount: number;
+}
+
+export interface FinanceReport {
+  period: {
+    from: string;
+    to: string;
+  };
+
+  totalInvoiced: number;
+  verifiedCollections: number;
+  approvedCredits: number;
+  refunds: number;
+  reversals: number;
+  outstandingBalance: number;
+
+  byProgramme: CollectionByProgramme[];
+  byPaymentMethod: CollectionByMethod[];
+}
+```
+
+### `reports/finance-report.repository.ts`
+
+```typescript
+import {
+  FinanceReportFilters,
+  FinanceReport,
+} from "./finance-report.types";
+
+export interface FinanceReportRepository {
+  generateCollectionReport(
+    filters: FinanceReportFilters,
+  ): Promise<FinanceReport>;
+
+  getOutstandingStudents(
+    filters: FinanceReportFilters,
+  ): Promise<Array<{
+    studentId: string;
+    studentNumber: string;
+    studentName: string;
+    programmeName: string;
+    totalInvoiced: number;
+    totalPaid: number;
+    outstanding: number;
+  }>>;
+
+  getDailyCollectionTrend(
+    filters: FinanceReportFilters,
+  ): Promise<Array<{
+    date: string;
+    amount: number;
+    transactionCount: number;
+  }>>;
+}
+```
+
+### `reports/finance-report.service.ts`
+
+```typescript
+import {
+  FinanceReportRepository,
+} from "./finance-report.repository";
+
+import {
+  FinanceReportFilters,
+} from "./finance-report.types";
+
+export class FinanceReportService {
+  constructor(
+    private readonly repository: FinanceReportRepository,
+  ) {}
+
+  async collectionReport(
+    filters: FinanceReportFilters,
+  ) {
+    this.validateFilters(filters);
+
+    return this.repository.generateCollectionReport(filters);
+  }
+
+  async outstandingStudents(
+    filters: FinanceReportFilters,
+  ) {
+    this.validateFilters(filters);
+
+    const students =
+      await this.repository.getOutstandingStudents(filters);
+
+    return students.sort(
+      (a, b) => b.outstanding - a.outstanding,
+    );
+  }
+
+  async dailyTrend(
+    filters: FinanceReportFilters,
+  ) {
+    this.validateFilters(filters);
+
+    return this.repository.getDailyCollectionTrend(filters);
+  }
+
+  private validateFilters(filters: FinanceReportFilters) {
+    const from = new Date(`${filters.from}T00:00:00.000Z`);
+    const to = new Date(`${filters.to}T00:00:00.000Z`);
+
+    if (
+      Number.isNaN(from.getTime()) ||
+      Number.isNaN(to.getTime()) ||
+      from > to
+    ) {
+      throw new Error("Invalid report date range.");
+    }
+
+    const days =
+      (to.getTime() - from.getTime()) /
+      (1000 * 60 * 60 * 24);
+
+    if (days > 366) {
+      throw new Error(
+        "Report date range cannot exceed 366 days.",
+      );
+    }
+  }
+}
+```
+
+## **6. API endpoint design**
+
+| Method | Endpoint                              | Purpose                     |
+| ------ | ------------------------------------- | --------------------------- |
+| POST   | `/api/finance/refunds`                | Submit refund request       |
+| GET    | `/api/finance/refunds`                | List refund requests        |
+| GET    | `/api/finance/refunds/:id`            | View refund details         |
+| POST   | `/api/finance/refunds/:id/review`     | Review refund               |
+| POST   | `/api/finance/refunds/:id/approve`    | Approve refund              |
+| POST   | `/api/finance/refunds/:id/process`    | Initiate refund             |
+| POST   | `/api/finance/refunds/:id/confirm`    | Confirm provider settlement |
+| POST   | `/api/finance/reversals`              | Request payment reversal    |
+| POST   | `/api/finance/reversals/:id/approve`  | Approve reversal            |
+| POST   | `/api/finance/reversals/:id/complete` | Complete internal reversal  |
+| GET    | `/api/finance/cashbook/daily`         | Daily cashbook              |
+| GET    | `/api/finance/reports/collections`    | Collection report           |
+| GET    | `/api/finance/reports/outstanding`    | Outstanding balances        |
+| GET    | `/api/finance/reports/daily-trend`    | Collection trend            |
+
+Every endpoint must check server-side permissions, validate request bodies, scope records to the authenticated user's permitted campus and prevent unauthorized student account access.
+
+## **7. Finance permissions**
+
+Add to `finance-management.permissions.ts`:
+
+```typescript
+export const FINANCE_REFUND_PERMISSIONS = {
+  REFUND_VIEW: "finance.refund.view",
+  REFUND_CREATE: "finance.refund.create",
+  REFUND_REVIEW: "finance.refund.review",
+  REFUND_APPROVE: "finance.refund.approve",
+  REFUND_PROCESS: "finance.refund.process",
+
+  REVERSAL_VIEW: "finance.reversal.view",
+  REVERSAL_CREATE: "finance.reversal.create",
+  REVERSAL_APPROVE: "finance.reversal.approve",
+  REVERSAL_COMPLETE: "finance.reversal.complete",
+
+  CASHBOOK_VIEW: "finance.cashbook.view",
+  CASHBOOK_EXPORT: "finance.cashbook.export",
+
+  FINANCE_REPORT_VIEW: "finance.report.view",
+  FINANCE_REPORT_EXPORT: "finance.report.export",
+} as const;
+```
+
+Recommended segregation of duties:
+
+| Role            | Permissions                                            |
+| --------------- | ------------------------------------------------------ |
+| Finance Officer | Create refund requests, review payments, view cashbook |
+| Finance Manager | Approve refunds and reversals                          |
+| Finance Cashier | Record permitted cash transactions                     |
+| Principal       | View approved management reports                       |
+| Registrar       | View student financial clearance                       |
+| Auditor         | Read-only financial audit access                       |
+| Student         | Submit and track own refund request                    |
+
+## **8. Refund management screen**
+
+### `src/modules/finance-management/RefundManagement.tsx`
+
+```typescript
+import { useEffect, useState } from "react";
+
+type Refund = {
+  id: string;
+  refundNumber: string;
+  studentId: string;
+  paymentId: string;
+  requestedAmount: number;
+  approvedAmount?: number;
+  reason: string;
+  status: string;
+  refundMethod: string;
+  createdAt: string;
+};
+
+export default function RefundManagement() {
+  const [refunds, setRefunds] = useState<Refund[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function loadRefunds() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(
+        "/api/finance/refunds",
+        { credentials: "include" },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load refunds.");
+      }
+
+      setRefunds(data.items ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Request failed.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadRefunds();
+  }, []);
+
+  return (
+    <main className="space-y-5">
+      <header>
+        <h1 className="text-2xl font-bold text-slate-900">
+          Refund Management
+        </h1>
+        <p className="text-sm text-slate-500">
+          Review, approve and track student refund requests.
+        </p>
+      </header>
+
+      {error && (
+        <div className="rounded-lg bg-red-50 p-3 text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {
+            label: "Total Requests",
+            value: refunds.length,
+          },
+          {
+            label: "Pending Review",
+            value: refunds.filter(
+              (r) => r.status === "SUBMITTED",
+            ).length,
+          },
+          {
+            label: "Approved",
+            value: refunds.filter(
+              (r) => r.status === "APPROVED",
+            ).length,
+          },
+          {
+            label: "Processed",
+            value: refunds.filter(
+              (r) => r.status === "PROCESSED",
+            ).length,
+          },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="rounded-xl border bg-white p-4"
+          >
+            <p className="text-sm text-slate-500">
+              {item.label}
+            </p>
+            <p className="mt-2 text-2xl font-bold">
+              {item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border bg-white">
+        {loading ? (
+          <p className="p-6">Loading refund requests...</p>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50">
+              <tr>
+                <th className="p-3">Refund number</th>
+                <th className="p-3">Student</th>
+                <th className="p-3">Amount</th>
+                <th className="p-3">Method</th>
+                <th className="p-3">Status</th>
+                <th className="p-3">Date</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {refunds.map((refund) => (
+                <tr key={refund.id} className="border-t">
+                  <td className="p-3 font-medium">
+                    {refund.refundNumber}
+                  </td>
+
+                  <td className="p-3">
+                    {refund.studentId}
+                  </td>
+
+                  <td className="p-3">
+                    KES{" "}
+                    {refund.requestedAmount.toLocaleString()}
+                  </td>
+
+                  <td className="p-3">
+                    {refund.refundMethod}
+                  </td>
+
+                  <td className="p-3">
+                    <span className="rounded-full bg-slate-100 px-3 py-1">
+                      {refund.status}
+                    </span>
+                  </td>
+
+                  <td className="p-3">
+                    {new Date(
+                      refund.createdAt,
+                    ).toLocaleDateString("en-KE")}
+                  </td>
+                </tr>
+              ))}
+
+              {!refunds.length && (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="p-6 text-center text-slate-500"
+                  >
+                    No refund requests found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <button
+        onClick={() => void loadRefunds()}
+        className="rounded-lg bg-blue-900 px-4 py-2 text-white"
+      >
+        Refresh
+      </button>
+    </main>
+  );
+}
+```
+
+## **9. Student refund request screen**
+
+### `src/modules/finance-management/StudentRefundRequest.tsx`
+
+```typescript
+import { useState } from "react";
+
+type Props = {
+  studentId: string;
+  payments: Array<{
+    id: string;
+    reference: string;
+    amount: number;
+    status: string;
+  }>;
+};
+
+export default function StudentRefundRequest({
+  studentId,
+  payments,
+}: Props) {
+  const [paymentId, setPaymentId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [method, setMethod] = useState("ORIGINAL_PAYMENT_METHOD");
+  const [phone, setPhone] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setMessage("");
+
+    if (!paymentId || !amount || !reason.trim()) {
+      setMessage("Complete all required fields.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        "/api/finance/refunds",
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            studentId,
+            paymentId,
+            requestedAmount: Number(amount),
+            reason,
+            refundMethod: method,
+            destinationPhone:
+              method === "MPESA" ? phone : undefined,
+          }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Refund request failed.",
+        );
+      }
+
+      setMessage(
+        "Your refund request has been submitted.",
+      );
+
+      setPaymentId("");
+      setAmount("");
+      setReason("");
+    } catch (err) {
+      setMessage(
+        err instanceof Error
+          ? err.message
+          : "Unable to submit request.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="max-w-2xl space-y-4 rounded-xl border bg-white p-5"
+    >
+      <h2 className="text-xl font-bold">
+        Request a Fee Refund
+      </h2>
+
+      <div>
+        <label className="mb-1 block text-sm font-medium">
+          Select payment
+        </label>
+
+        <select
+          value={paymentId}
+          onChange={(e) => setPaymentId(e.target.value)}
+          className="w-full rounded-lg border p-3"
+          required
+        >
+          <option value="">Select verified payment</option>
+
+          {payments
+            .filter((payment) => payment.status === "VERIFIED")
+            .map((payment) => (
+              <option key={payment.id} value={payment.id}>
+                {payment.reference} — KES{" "}
+                {payment.amount.toLocaleString()}
+              </option>
+            ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="mb-1 block text-sm font-medium">
+          Requested amount (KES)
+        </label>
+
+        <input
+          type="number"
+          min="1"
+          step="0.01"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          className="w-full rounded-lg border p-3"
+          required
+        />
+      </div>
+
+      <div>
+        <label className="mb-1 block text-sm font-medium">
+          Reason for refund
+        </label>
+
+        <textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          rows={4}
+          className="w-full rounded-lg border p-3"
+          required
+        />
+      </div>
+
+      <div>
+        <label className="mb-1 block text-sm font-medium">
+          Refund method
+        </label>
+
+        <select
+          value={method}
+          onChange={(e) => setMethod(e.target.value)}
+          className="w-full rounded-lg border p-3"
+        >
+          <option value="ORIGINAL_PAYMENT_METHOD">
+            Original payment method
+          </option>
+          <option value="MPESA">M-Pesa</option>
+          <option value="BANK_TRANSFER">
+            Bank transfer
+          </option>
+        </select>
+      </div>
+
+      {method === "MPESA" && (
+        <div>
+          <label className="mb-1 block text-sm font-medium">
+            M-Pesa phone number
+          </label>
+
+          <input
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="w-full rounded-lg border p-3"
+            placeholder="07XXXXXXXX"
+            required
+          />
+        </div>
+      )}
+
+      {message && (
+        <p className="rounded-lg bg-slate-100 p-3 text-sm">
+          {message}
+        </p>
+      )}
+
+      <button
+        disabled={loading}
+        className="rounded-lg bg-blue-900 px-5 py-3 text-white disabled:opacity-50"
+      >
+        {loading ? "Submitting..." : "Submit Refund Request"}
+      </button>
+    </form>
+  );
+}
+```
+
+The server must derive the actual student identity from the authenticated session. The submitted `studentId` is not authorization evidence.
+
+## **10. Finance dashboard reporting widgets**
+
+The management dashboard should include:
+
+**Total collections**
+
+# **KES —**
+
+Verified payments only
+
+**Outstanding fees**
+
+# **KES —**
+
+Current student balances
+
+**Refunds**
+
+# **—**
+
+Pending and completed
+
+**Reconciliation**
+
+# **—**
+
+Unmatched transactions
+
+Do not display fabricated financial totals. Load each value from the finance reporting API and apply campus and date filters.
+
+## **11. Required tests**
+
+| Scenario                                     | Expected outcome                 |
+| -------------------------------------------- | -------------------------------- |
+| Refund exceeds original payment              | Rejected                         |
+| Refund exceeds remaining refundable amount   | Rejected                         |
+| Refund for unverified payment                | Rejected                         |
+| Two simultaneous refunds against one payment | Cannot exceed refundable balance |
+| Refund requester approves own request        | Rejected                         |
+| Refund provider returns pending              | Remains processing               |
+| Provider confirms refund twice               | One ledger transaction           |
+| Incorrect invoice allocation                 | Compensating allocation entry    |
+| Duplicate payment reversal                   | No duplicate reversal            |
+| Unverified payment in cashbook               | Excluded                         |
+| Bursary credit in cashbook receipts          | Excluded                         |
+| User requests report for unauthorized campus | Rejected                         |
+| Student views another student's refund       | 403 Forbidden                    |
+
+## **12. Additional finance controls**
+
+Before going live, implement:
+
+- Idempotency keys for all refund and reversal processing.
+- Database locking or serializable transactions for refundable balances.
+- Approval thresholds for high-value refunds.
+- Independent approval and processing permissions.
+- Provider callback signature and authenticity checks.
+- Refund receipts and reversal references.
+- Immutable audit records.
+- Daily reconciliation between the ledger, M-Pesa and bank statements.
+- Export permissions and audit logs for CSV/PDF reports.
+- Africa/Nairobi timezone handling for finance reporting dates.
+
+## **Part 11 — Finance Officer and Finance Manager complete workspace**
+
+The next part will bring the previous finance modules into one interface:
+
+1. Finance Officer dashboard.
+2. Finance Manager dashboard.
+3. Cashier and payment collection workspace.
+4. Student account search and statements.
+5. Fee structure and invoice management.
+6. M-Pesa and bank reconciliation.
+7. Sponsor and parent accounts.
+8. Instalment and bursary approvals.
+9. Refund and reversal approvals.
+10. Financial clearance.
+11. Cashbook and reports.
+12. Audit trail and finance configuration.
+
+This will consolidate the existing modules rather than create another finance system.

@@ -1,10 +1,27 @@
 import { securityService } from './security.service.ts';
 import type { SecurityEventInput } from './security.types.ts';
 
+let warnedMissingSecurityEventsTable = false;
+
+function isSchemaNotSyncedError(err: unknown): boolean {
+  const code =
+    (err as { code?: unknown; cause?: { code?: unknown } } | null)?.code ??
+    (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+  return code === '42P01' || code === 'SCHEMA_NOT_SYNCED';
+}
+
 export async function logSecurityEvent(input: SecurityEventInput): Promise<void> {
   try {
     await securityService.recordEvent(input);
+    warnedMissingSecurityEventsTable = false;
   } catch (err) {
+    if (isSchemaNotSyncedError(err)) {
+      if (!warnedMissingSecurityEventsTable) {
+        warnedMissingSecurityEventsTable = true;
+        console.warn('Security event logging skipped: "security_events" table has not been provisioned yet (run npm run db:push).');
+      }
+      return;
+    }
     console.error('Security event logging failed:', err);
   }
 }

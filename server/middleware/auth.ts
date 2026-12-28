@@ -520,6 +520,7 @@ const SECURITY_GATE_ALLOWED_PREFIXES = [
   '/auth',
   '/mfa',
   '/registrations/activation',
+  '/student-activation/activation',
   '/payments/mpesa',
 ];
 

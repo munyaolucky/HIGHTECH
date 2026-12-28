@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   FileText,
   GraduationCap,
+  LayoutDashboard,
   Megaphone,
   Plus,
   Search,
@@ -26,6 +27,9 @@ import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
 import AdmissionsBulkUploadPanel from "./AdmissionsBulkUploadPanel";
 import StudentReferralAdminPanel from "./StudentReferralAdminPanel";
 import RecruitmentCentrePanel from "./RecruitmentCentrePanel";
+import AdmissionsVerificationPanel from "./AdmissionsVerificationPanel";
+import AdmissionsOnboardingDashboard from "./AdmissionsOnboardingDashboard";
+import RegistrarEnrolmentQueue from "./RegistrarEnrolmentQueue";
 
 interface AdmissionsPortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -115,6 +119,9 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
     | "new_apply"
     | "bulk_upload"
     | "conversion"
+    | "lifecycle"
+    | "onboarding"
+    | "verification_queue"
     | "admissions_docs"
     | "referrals"
     | "recruitment"
@@ -469,6 +476,39 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
           }`}
         >
           <FileSpreadsheet size={16} /> Bulk CSV / Excel Upload
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("onboarding")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            activeTab === "onboarding"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <LayoutDashboard size={16} /> Student Onboarding
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("lifecycle")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            activeTab === "lifecycle"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Send size={16} /> Portal Activation
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("verification_queue")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            activeTab === "verification_queue"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <UserCheck size={16} /> Document Verification
         </button>
         <button
           type="button"
@@ -1044,6 +1084,16 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
       )}
 
       {/* APPLICANT DOCUMENTS DMS TAB */}
+      {activeTab === "onboarding" && (
+        <AdmissionsOnboardingDashboard
+          onOpenVerificationQueue={() => setActiveTab("verification_queue")}
+        />
+      )}
+
+      {activeTab === "lifecycle" && <RegistrarEnrolmentQueue mode="admissions" />}
+
+      {activeTab === "verification_queue" && <AdmissionsVerificationPanel />}
+
       {activeTab === "admissions_docs" && (
         <ModuleDocumentRepository
           moduleKey="ADMISSIONS_REGISTRAR"

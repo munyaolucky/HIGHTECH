@@ -1,0 +1,1533 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Part 4**
+
+## **Student first-login dashboard, profile completion and document submission**
+
+This stage begins immediately after account activation. The student signs in using the existing authentication system and is directed to a guided onboarding dashboard.
+
+The workflow is:
+
+\#chatgpt-mermaid-\_r_1pn\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_1pn\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_1pn\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_1pn\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_1pn\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1pn\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_1pn\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_1pn\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_1pn\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_1pn\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_1pn\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_1pn\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1pn\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1pn\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_1pn\_ p{margin:0;}#chatgpt-mermaid-\_r_1pn\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1pn\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1pn\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1pn\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_1pn\_ .label text,#chatgpt-mermaid-\_r_1pn\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1pn\_ .node rect,#chatgpt-mermaid-\_r_1pn\_ .node circle,#chatgpt-mermaid-\_r_1pn\_ .node ellipse,#chatgpt-mermaid-\_r_1pn\_ .node polygon,#chatgpt-mermaid-\_r_1pn\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_1pn\_ .rough-node .label text,#chatgpt-mermaid-\_r_1pn\_ .node .label text,#chatgpt-mermaid-\_r_1pn\_ .image-shape .label,#chatgpt-mermaid-\_r_1pn\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_1pn\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_1pn\_ .rough-node .label,#chatgpt-mermaid-\_r_1pn\_ .node .label,#chatgpt-mermaid-\_r_1pn\_ .image-shape .label,#chatgpt-mermaid-\_r_1pn\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_1pn\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_1pn\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1pn\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1pn\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_1pn\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_1pn\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_1pn\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_1pn\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_1pn\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_1pn\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_1pn\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1pn\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1pn\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_1pn\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_1pn\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_1pn\_ .icon-shape,#chatgpt-mermaid-\_r_1pn\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_1pn\_ .icon-shape p,#chatgpt-mermaid-\_r_1pn\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_1pn\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_1pn\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_1pn\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_1pn\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_1pn\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_1pn\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_1pn\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_1pn\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_1pn\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1pn\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_1pn\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_1pn\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_1pn\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_1pn\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_1pn\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_1pn\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_1pn\_ .node rect,#chatgpt-mermaid-\_r_1pn\_ .node circle,#chatgpt-mermaid-\_r_1pn\_ .node ellipse,#chatgpt-mermaid-\_r_1pn\_ .node polygon,#chatgpt-mermaid-\_r_1pn\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_1pn\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_1pn\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_1pn\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_1pn\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_1pn\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Student signs inLoad student registrationProfile complete?Complete personalinformationAdd emergency contactUpload required documentsReview and submit profileAdmissions Office verifiesDocuments accepted?Student corrects documentsRegistrar confirms enrolmentFull student dashboardNoNoYes
+
+**Important implementation boundary:** the code below uses repository and service adapters. It does not assume that your existing Drizzle tables have particular column names. Connect these adapters to your existing student, registration, authentication and DMS modules rather than creating duplicate student or document tables.
+
+## **4A. Profile completion types**
+
+Create `server/modules/student-onboarding/student-onboarding.types.ts`.
+
+```typescript
+
+export type StudentProfileStatus =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED'
+  | 'CORRECTION_REQUIRED'
+  | 'VERIFIED';
+
+export type StudentDocumentType =
+  | 'NATIONAL_ID'
+  | 'PASSPORT_PHOTO'
+  | 'KCSE_RESULT'
+  | 'ACADEMIC_TRANSCRIPT'
+  | 'BIRTH_CERTIFICATE'
+  | 'OTHER';
+
+export type StudentDocumentReviewStatus =
+  | 'NOT_UPLOADED'
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'CORRECTION_REQUIRED'
+  | 'REJECTED';
+
+export interface StudentEmergencyContact {
+  fullName: string;
+  relationship: string;
+  phoneNumber: string;
+  email?: string | null;
+}
+
+export interface StudentProfileInput {
+  firstName: string;
+  middleName?: string | null;
+  lastName: string;
+  dateOfBirth: string;
+  gender: 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
+  nationality: string;
+  nationalIdNumber?: string | null;
+  passportNumber?: string | null;
+  phoneNumber: string;
+  alternatePhoneNumber?: string | null;
+  email: string;
+  county: string;
+  subCounty?: string | null;
+  town?: string | null;
+  postalAddress?: string | null;
+  physicalAddress?: string | null;
+  emergencyContact: StudentEmergencyContact;
+}
+
+export interface StudentOnboardingDocument {
+  id: string;
+  type: StudentDocumentType;
+  status: StudentDocumentReviewStatus;
+  originalFileName: string;
+  uploadedAt: Date | null;
+  reviewComment?: string | null;
+}
+
+export interface StudentOnboardingSummary {
+  studentProfileId: string;
+  registrationNumber: string;
+  programmeName: string;
+  intakeName: string;
+  profileStatus: StudentProfileStatus;
+  completionPercentage: number;
+  missingFields: string[];
+  documents: StudentOnboardingDocument[];
+  canSubmit: boolean;
+}
+
+export interface AuthenticatedStudent {
+  userId: string;
+  studentProfileId: string;
+  role: 'STUDENT';
+}
+
+```
+
+## **4B. Profile validation**
+
+Create `server/modules/student-onboarding/student-onboarding.validation.ts`.
+
+```typescript
+
+import type {
+  StudentProfileInput,
+  StudentEmergencyContact,
+} from './student-onboarding.types.ts';
+
+const KENYAN_PHONE = /^(?:\+254|254|0)?[17]\d{8}$/;
+
+function requiredString(
+  value: unknown,
+  field: string,
+  maxLength = 120
+): string {
+  if (typeof value !== 'string') {
+    throw new Error(`${field} is required.`);
+  }
+
+  const normalized = value.trim();
+
+  if (!normalized) {
+    throw new Error(`${field} is required.`);
+  }
+
+  if (normalized.length > maxLength) {
+    throw new Error(`${field} is too long.`);
+  }
+
+  return normalized;
+}
+
+function optionalString(
+  value: unknown,
+  field: string,
+  maxLength = 120
+): string | null {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+
+  if (typeof value !== 'string') {
+    throw new Error(`${field} must be text.`);
+  }
+
+  const normalized = value.trim();
+
+  if (normalized.length > maxLength) {
+    throw new Error(`${field} is too long.`);
+  }
+
+  return normalized || null;
+}
+
+function validatePhone(value: unknown, field: string): string {
+  const phone = requiredString(value, field, 20);
+
+  if (!KENYAN_PHONE.test(phone)) {
+    throw new Error(`${field} must be a valid Kenyan mobile number.`);
+  }
+
+  return phone;
+}
+
+function validateEmail(value: unknown, field: string): string {
+  const email = requiredString(value, field, 254).toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error(`${field} must be a valid email address.`);
+  }
+
+  return email;
+}
+
+function validateDateOfBirth(value: unknown): string {
+  const date = requiredString(value, 'Date of birth', 10);
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error('Date of birth must use YYYY-MM-DD.');
+  }
+
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date
+  ) {
+    throw new Error('Date of birth is invalid.');
+  }
+
+  const today = new Date();
+  const todayDate = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
+  );
+
+  if (parsed.getTime() > todayDate.getTime()) {
+    throw new Error('Date of birth cannot be in the future.');
+  }
+
+  return date;
+}
+
+export function validateEmergencyContact(
+  value: unknown
+): StudentEmergencyContact {
+  if (!value || typeof value !== 'object') {
+    throw new Error('Emergency contact details are required.');
+  }
+
+  const contact = value as Record<string, unknown>;
+
+  return {
+    fullName: requiredString(contact.fullName, 'Emergency contact name'),
+    relationship: requiredString(
+      contact.relationship,
+      'Emergency contact relationship',
+      80
+    ),
+    phoneNumber: validatePhone(
+      contact.phoneNumber,
+      'Emergency contact phone number'
+    ),
+    email: contact.email
+      ? validateEmail(contact.email, 'Emergency contact email')
+      : null,
+  };
+}
+
+export function validateStudentProfile(
+  value: unknown
+): StudentProfileInput {
+  if (!value || typeof value !== 'object') {
+    throw new Error('Profile details are required.');
+  }
+
+  const data = value as Record<string, unknown>;
+
+  const gender = requiredString(data.gender, 'Gender', 30);
+
+  if (!['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY'].includes(gender)) {
+    throw new Error('Select a valid gender option.');
+  }
+
+  const nationality = requiredString(data.nationality, 'Nationality');
+
+  return {
+    firstName: requiredString(data.firstName, 'First name'),
+    middleName: optionalString(data.middleName, 'Middle name'),
+    lastName: requiredString(data.lastName, 'Last name'),
+    dateOfBirth: validateDateOfBirth(data.dateOfBirth),
+    gender: gender as StudentProfileInput['gender'],
+    nationality,
+    nationalIdNumber: optionalString(
+      data.nationalIdNumber,
+      'National ID number',
+      40
+    ),
+    passportNumber: optionalString(
+      data.passportNumber,
+      'Passport number',
+      40
+    ),
+    phoneNumber: validatePhone(data.phoneNumber, 'Phone number'),
+    alternatePhoneNumber: data.alternatePhoneNumber
+      ? validatePhone(data.alternatePhoneNumber, 'Alternate phone number')
+      : null,
+    email: validateEmail(data.email, 'Email address'),
+    county: requiredString(data.county, 'County'),
+    subCounty: optionalString(data.subCounty, 'Sub-county'),
+    town: optionalString(data.town, 'Town'),
+    postalAddress: optionalString(data.postalAddress, 'Postal address'),
+    physicalAddress: optionalString(data.physicalAddress, 'Physical address'),
+    emergencyContact: validateEmergencyContact(data.emergencyContact),
+  };
+}
+
+```
+
+## **4C. Student onboarding repository**
+
+Create `server/modules/student-onboarding/student-onboarding.repository.ts`.
+
+```typescript
+
+import type {
+  StudentDocumentType,
+  StudentOnboardingDocument,
+  StudentProfileInput,
+  StudentProfileStatus,
+  StudentOnboardingSummary,
+} from './student-onboarding.types.ts';
+
+export interface StudentRegistrationContext {
+  registrationId: string;
+  studentProfileId: string;
+  registrationNumber: string;
+  programmeName: string;
+  intakeName: string;
+  registrationStatus: string;
+}
+
+export interface StudentProfileRecord {
+  id: string;
+  userId: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+  profileStatus: StudentProfileStatus;
+  submittedAt: Date | null;
+  verifiedAt: Date | null;
+}
+
+export interface StudentOnboardingRepository {
+  getRegistrationForStudent(
+    userId: string
+  ): Promise<StudentRegistrationContext | null>;
+
+  getStudentProfile(
+    studentProfileId: string
+  ): Promise<StudentProfileRecord | null>;
+
+  updateStudentProfile(
+    studentProfileId: string,
+    userId: string,
+    data: StudentProfileInput
+  ): Promise<void>;
+
+  getEmergencyContact(
+    studentProfileId: string
+  ): Promise<{
+    fullName: string;
+    relationship: string;
+    phoneNumber: string;
+    email: string | null;
+  } | null>;
+
+  getStudentDocuments(
+    studentProfileId: string
+  ): Promise<StudentOnboardingDocument[]>;
+
+  createStudentProfileAudit(input: {
+    studentProfileId: string;
+    userId: string;
+    action: string;
+    metadata?: Record<string, unknown>;
+  }): Promise<void>;
+
+  updateProfileStatus(
+    studentProfileId: string,
+    status: StudentProfileStatus,
+    submittedAt?: Date | null
+  ): Promise<void>;
+
+  getOnboardingSummary(
+    studentProfileId: string
+  ): Promise<StudentOnboardingSummary | null>;
+}
+
+export interface StudentDocumentUploadInput {
+  studentProfileId: string;
+  userId: string;
+  documentType: StudentDocumentType;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentBase64: string;
+}
+
+export interface StudentDocumentUploadResult {
+  documentId: string;
+  status: StudentDocumentReviewStatus;
+}
+
+export type StudentDocumentReviewStatus =
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'CORRECTION_REQUIRED'
+  | 'REJECTED';
+
+export interface StudentDocumentService {
+  uploadStudentDocument(
+    input: StudentDocumentUploadInput
+  ): Promise<StudentDocumentUploadResult>;
+}
+
+```
+
+## **4D. Profile completion service**
+
+Create `server/modules/student-onboarding/student-onboarding.service.ts`.
+
+The required document list is configurable. National ID, passport photo and KCSE result are required in this example. A transcript and birth certificate are optional unless the college's admissions policy makes them compulsory for a particular programme.
+
+```typescript
+
+import type {
+  StudentOnboardingRepository,
+} from './student-onboarding.repository.ts';
+
+import type {
+  StudentOnboardingSummary,
+  StudentProfileInput,
+  StudentDocumentType,
+} from './student-onboarding.types.ts';
+
+const REQUIRED_DOCUMENTS: StudentDocumentType[] = [
+  'NATIONAL_ID',
+  'PASSPORT_PHOTO',
+  'KCSE_RESULT',
+];
+
+export class StudentOnboardingService {
+  constructor(
+    private readonly repository: StudentOnboardingRepository
+  ) {}
+
+  async getMyOnboarding(userId: string): Promise<StudentOnboardingSummary> {
+    const registration =
+      await this.repository.getRegistrationForStudent(userId);
+
+    if (!registration) {
+      throw new Error('No student registration is linked to this account.');
+    }
+
+    const summary = await this.repository.getOnboardingSummary(
+      registration.studentProfileId
+    );
+
+    if (!summary) {
+      throw new Error('Student onboarding record not found.');
+    }
+
+    return summary;
+  }
+
+  async saveMyProfile(
+    userId: string,
+    data: StudentProfileInput
+  ): Promise<void> {
+    const registration =
+      await this.repository.getRegistrationForStudent(userId);
+
+    if (!registration) {
+      throw new Error('Student registration not found.');
+    }
+
+    if (registration.registrationStatus === 'CANCELLED') {
+      throw new Error('A cancelled registration cannot be updated.');
+    }
+
+    const profile = await this.repository.getStudentProfile(
+      registration.studentProfileId
+    );
+
+    if (!profile || profile.userId !== userId) {
+      throw new Error('Student profile access denied.');
+    }
+
+    // Email is the account identifier. A student cannot change it
+    // through ordinary profile editing.
+    if (data.email.toLowerCase() !== profile.email.toLowerCase()) {
+      throw new Error(
+        'Contact the Admissions Office to change your portal email.'
+      );
+    }
+
+    await this.repository.updateStudentProfile(
+      profile.id,
+      userId,
+      data
+    );
+
+    await this.repository.createStudentProfileAudit({
+      studentProfileId: profile.id,
+      userId,
+      action: 'STUDENT_PROFILE_UPDATED',
+      metadata: {
+        fieldsUpdated: Object.keys(data),
+      },
+    });
+
+    await this.repository.updateProfileStatus(
+      profile.id,
+      'IN_PROGRESS'
+    );
+  }
+
+  async submitMyProfile(userId: string): Promise<void> {
+    const registration =
+      await this.repository.getRegistrationForStudent(userId);
+
+    if (!registration) {
+      throw new Error('Student registration not found.');
+    }
+
+    const profile = await this.repository.getStudentProfile(
+      registration.studentProfileId
+    );
+
+    if (!profile || profile.userId !== userId) {
+      throw new Error('Student profile access denied.');
+    }
+
+    const summary = await this.repository.getOnboardingSummary(
+      profile.id
+    );
+
+    if (!summary) {
+      throw new Error('Student onboarding summary not found.');
+    }
+
+    if (summary.completionPercentage < 100) {
+      throw new Error(
+        `Complete all required information before submitting. Missing: ${
+          summary.missingFields.join(', ')
+        }`
+      );
+    }
+
+    const requiredDocumentsPresent = REQUIRED_DOCUMENTS.every((type) =>
+      summary.documents.some(
+        (document) =>
+          document.type === type &&
+          ['PENDING', 'VERIFIED'].includes(document.status)
+      )
+    );
+
+    if (!requiredDocumentsPresent) {
+      throw new Error('Upload all required documents before submission.');
+    }
+
+    const rejectedDocument = summary.documents.find(
+      (document) =>
+        document.status === 'REJECTED' ||
+        document.status === 'CORRECTION_REQUIRED'
+    );
+
+    if (rejectedDocument) {
+      throw new Error(
+        'Correct the documents returned by Admissions before submitting.'
+      );
+    }
+
+    await this.repository.updateProfileStatus(
+      profile.id,
+      'SUBMITTED',
+      new Date()
+    );
+
+    await this.repository.createStudentProfileAudit({
+      studentProfileId: profile.id,
+      userId,
+      action: 'STUDENT_PROFILE_SUBMITTED',
+      metadata: {
+        registrationNumber: registration.registrationNumber,
+      },
+    });
+  }
+}
+
+```
+
+## **4E. Completion calculation**
+
+Create `server/modules/student-onboarding/student-onboarding-completion.ts`.
+
+This helper is intended for the repository adapter when constructing the summary. It makes the completion calculation consistent across the API and frontend.
+
+```typescript
+
+import type {
+  StudentProfileInput,
+  StudentOnboardingDocument,
+} from './student-onboarding.types.ts';
+
+const REQUIRED_PROFILE_FIELDS: Array<keyof StudentProfileInput> = [
+  'firstName',
+  'lastName',
+  'dateOfBirth',
+  'gender',
+  'nationality',
+  'phoneNumber',
+  'email',
+  'county',
+];
+
+const REQUIRED_DOCUMENTS = [
+  'NATIONAL_ID',
+  'PASSPORT_PHOTO',
+  'KCSE_RESULT',
+] as const;
+
+export interface CompletionResult {
+  percentage: number;
+  missingFields: string[];
+  canSubmit: boolean;
+}
+
+export function calculateStudentProfileCompletion(
+  profile: Partial<StudentProfileInput>,
+  documents: StudentOnboardingDocument[]
+): CompletionResult {
+  const missingFields: string[] = [];
+
+  for (const field of REQUIRED_PROFILE_FIELDS) {
+    const value = profile[field];
+
+    if (value === undefined || value === null || value === '') {
+      missingFields.push(field);
+    }
+  }
+
+  const contact = profile.emergencyContact;
+
+  if (!contact?.fullName) {
+    missingFields.push('emergencyContact.fullName');
+  }
+
+  if (!contact?.relationship) {
+    missingFields.push('emergencyContact.relationship');
+  }
+
+  if (!contact?.phoneNumber) {
+    missingFields.push('emergencyContact.phoneNumber');
+  }
+
+  const missingDocuments = REQUIRED_DOCUMENTS.filter((type) => {
+    return !documents.some(
+      (document) =>
+        document.type === type &&
+        ['PENDING', 'VERIFIED'].includes(document.status)
+    );
+  });
+
+  for (const documentType of missingDocuments) {
+    missingFields.push(`document.${documentType}`);
+  }
+
+  const totalItems =
+    REQUIRED_PROFILE_FIELDS.length + 3 + REQUIRED_DOCUMENTS.length;
+
+  const completedItems = totalItems - missingFields.length;
+
+  const percentage = Math.round(
+    (completedItems / totalItems) * 100
+  );
+
+  const hasReturnedDocuments = documents.some(
+    (document) =>
+      document.status === 'REJECTED' ||
+      document.status === 'CORRECTION_REQUIRED'
+  );
+
+  return {
+    percentage: Math.max(0, Math.min(100, percentage)),
+    missingFields,
+    canSubmit: missingFields.length === 0 && !hasReturnedDocuments,
+  };
+}
+
+```
+
+## **4F. Student onboarding API routes**
+
+Create `server/modules/student-onboarding/student-onboarding.routes.ts`.
+
+All these routes require an authenticated student. The student's `userId` must come from the verified authentication middleware, never from the request body.
+
+```typescript
+
+import { Router, type RequestHandler } from 'express';
+
+import type {
+  StudentOnboardingService,
+} from './student-onboarding.service.ts';
+
+import {
+  validateStudentProfile,
+} from './student-onboarding.validation.ts';
+
+export interface StudentOnboardingRouteDependencies {
+  service: StudentOnboardingService;
+  requireStudentAuth: RequestHandler;
+  getStudentUserId: (req: Express.Request) => string | null;
+}
+
+export function createStudentOnboardingRoutes(
+  dependencies: StudentOnboardingRouteDependencies
+) {
+  const router = Router();
+
+  router.use(dependencies.requireStudentAuth);
+
+  router.get('/me', async (req, res) => {
+    try {
+      const userId = dependencies.getStudentUserId(req);
+
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          error: 'Student authentication required.',
+        });
+        return;
+      }
+
+      const data = await dependencies.service.getMyOnboarding(userId);
+
+      res.json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        error: error instanceof Error
+          ? error.message
+          : 'Could not load student profile.',
+      });
+    }
+  });
+
+  router.put('/me/profile', async (req, res) => {
+    try {
+      const userId = dependencies.getStudentUserId(req);
+
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          error: 'Student authentication required.',
+        });
+        return;
+      }
+
+      const profile = validateStudentProfile(req.body);
+
+      await dependencies.service.saveMyProfile(userId, profile);
+
+      res.json({
+        success: true,
+        message: 'Your profile has been saved.',
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        error: error instanceof Error
+          ? error.message
+          : 'Could not save your profile.',
+      });
+    }
+  });
+
+  router.post('/me/submit', async (req, res) => {
+    try {
+      const userId = dependencies.getStudentUserId(req);
+
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          error: 'Student authentication required.',
+        });
+        return;
+      }
+
+      await dependencies.service.submitMyProfile(userId);
+
+      res.json({
+        success: true,
+        message: 'Your profile has been submitted to Admissions.',
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        error: error instanceof Error
+          ? error.message
+          : 'Profile submission failed.',
+      });
+    }
+  });
+
+  return router;
+}
+
+```
+
+Mount the router in your existing Express application after the existing authentication middleware:
+
+```typescript
+app.use(
+  '/api/student-onboarding',
+  studentOnboardingRoutes
+);
+```
+
+Do not mount a second authentication system. Use the existing portal authentication middleware and role permissions.
+
+## **4G. Document upload adapter**
+
+The college already has a document-management module. Student onboarding should reuse it rather than store a second copy of uploaded documents.
+
+Create `server/modules/student-onboarding/student-document-upload.service.ts`.
+
+This adapter deliberately separates the onboarding workflow from the existing DMS implementation. Connect `uploadToExistingDms` to the actual `documentsService.uploadDocument()` signature in your repository.
+
+```typescript
+
+import type {
+  StudentDocumentService,
+  StudentDocumentUploadInput,
+  StudentDocumentUploadResult,
+} from './student-onboarding.repository.ts';
+
+interface ExistingDmsUploadInput {
+  ownerUserId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentBase64: string;
+  category: string;
+  metadata: {
+    studentProfileId: string;
+    documentType: string;
+    source: 'STUDENT_ONBOARDING';
+  };
+}
+
+interface ExistingDmsUploadResult {
+  document: {
+    id: string;
+    status: string;
+    originalFileName: string;
+  };
+}
+
+export class StudentDocumentUploadService
+  implements StudentDocumentService {
+
+  constructor(
+    private readonly uploadToExistingDms: (
+      input: ExistingDmsUploadInput
+    ) => Promise<ExistingDmsUploadResult>
+  ) {}
+
+  async uploadStudentDocument(
+    input: StudentDocumentUploadInput
+  ): Promise<StudentDocumentUploadResult> {
+    const allowedTypes = [
+      'NATIONAL_ID',
+      'PASSPORT_PHOTO',
+      'KCSE_RESULT',
+      'ACADEMIC_TRANSCRIPT',
+      'BIRTH_CERTIFICATE',
+      'OTHER',
+    ];
+
+    if (!allowedTypes.includes(input.documentType)) {
+      throw new Error('Unsupported student document type.');
+    }
+
+    if (!input.fileName || input.fileName.length > 180) {
+      throw new Error('Invalid file name.');
+    }
+
+    if (
+      !Number.isInteger(input.sizeBytes) ||
+      input.sizeBytes <= 0 ||
+      input.sizeBytes > 10 * 1024 * 1024
+    ) {
+      throw new Error('Maximum upload size is 10 MB.');
+    }
+
+    if (!input.contentBase64 || input.contentBase64.length > 15_000_000) {
+      throw new Error('Invalid file content.');
+    }
+
+    const result = await this.uploadToExistingDms({
+      ownerUserId: input.userId,
+      fileName: input.fileName,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      contentBase64: input.contentBase64,
+      category: 'STUDENT_ADMISSIONS',
+      metadata: {
+        studentProfileId: input.studentProfileId,
+        documentType: input.documentType,
+        source: 'STUDENT_ONBOARDING',
+      },
+    });
+
+    return {
+      documentId: result.document.id,
+      status: 'PENDING',
+    };
+  }
+}
+
+```
+
+The adapter assumes the DMS upload operation accepts this normalized input. Map it to the real DMS parameters, including its permission checks and file validation. Do not trust the browser-provided MIME type or extension: the DMS must inspect the actual file signature.
+
+## **4H. Student document upload route**
+
+Create `server/modules/student-onboarding/student-documents.routes.ts`.
+
+```typescript
+
+import { Router, type RequestHandler } from 'express';
+
+import type {
+  StudentDocumentService,
+  StudentOnboardingRepository,
+} from './student-onboarding.repository.ts';
+
+import type {
+  StudentDocumentType,
+} from './student-onboarding.types.ts';
+
+const DOCUMENT_TYPES: StudentDocumentType[] = [
+  'NATIONAL_ID',
+  'PASSPORT_PHOTO',
+  'KCSE_RESULT',
+  'ACADEMIC_TRANSCRIPT',
+  'BIRTH_CERTIFICATE',
+  'OTHER',
+];
+
+interface Dependencies {
+  requireStudentAuth: RequestHandler;
+  getStudentUserId: (req: Express.Request) => string | null;
+  repository: StudentOnboardingRepository;
+  documentService: StudentDocumentService;
+}
+
+export function createStudentDocumentsRoutes(
+  dependencies: Dependencies
+) {
+  const router = Router();
+
+  router.use(dependencies.requireStudentAuth);
+
+  router.post('/upload', async (req, res) => {
+    try {
+      const userId = dependencies.getStudentUserId(req);
+
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          error: 'Student authentication required.',
+        });
+        return;
+      }
+
+      const registration =
+        await dependencies.repository.getRegistrationForStudent(userId);
+
+      if (!registration) {
+        res.status(404).json({
+          success: false,
+          error: 'Student registration not found.',
+        });
+        return;
+      }
+
+      const documentType = String(req.body?.documentType ?? '');
+
+      if (!DOCUMENT_TYPES.includes(documentType as StudentDocumentType)) {
+        res.status(400).json({
+          success: false,
+          error: 'Select a valid document type.',
+        });
+        return;
+      }
+
+      const result = await dependencies.documentService.uploadStudentDocument({
+        studentProfileId: registration.studentProfileId,
+        userId,
+        documentType: documentType as StudentDocumentType,
+        fileName: String(req.body?.fileName ?? ''),
+        mimeType: String(req.body?.mimeType ?? ''),
+        sizeBytes: Number(req.body?.sizeBytes),
+        contentBase64: String(req.body?.contentBase64 ?? ''),
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Document uploaded for verification.',
+        data: result,
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        error: error instanceof Error
+          ? error.message
+          : 'Document upload failed.',
+      });
+    }
+  });
+
+  return router;
+}
+
+```
+
+Mount it:
+
+```typescript
+app.use('/api/student-documents', studentDocumentsRoutes);
+```
+
+For larger uploads, use your existing multipart upload middleware and private file storage instead of JSON/base64. The route above illustrates the service contract, not a replacement for the existing DMS upload transport.
+
+## **4I. Student profile completion page**
+
+Create `src/modules/student-onboarding/StudentProfileCompletion.tsx`.
+
+```typescript
+
+import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  Save,
+  Send,
+  UserRound,
+} from 'lucide-react';
+
+interface OnboardingSummary {
+  registrationNumber: string;
+  programmeName: string;
+  intakeName: string;
+  completionPercentage: number;
+  profileStatus: string;
+  missingFields: string[];
+  canSubmit: boolean;
+}
+
+interface ProfileForm {
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  dateOfBirth: string;
+  gender: string;
+  nationality: string;
+  nationalIdNumber: string;
+  phoneNumber: string;
+  email: string;
+  county: string;
+  subCounty: string;
+  town: string;
+  emergencyContact: {
+    fullName: string;
+    relationship: string;
+    phoneNumber: string;
+    email: string;
+  };
+}
+
+const initialForm: ProfileForm = {
+  firstName: '',
+  middleName: '',
+  lastName: '',
+  dateOfBirth: '',
+  gender: '',
+  nationality: 'Kenyan',
+  nationalIdNumber: '',
+  phoneNumber: '',
+  email: '',
+  county: '',
+  subCounty: '',
+  town: '',
+  emergencyContact: {
+    fullName: '',
+    relationship: '',
+    phoneNumber: '',
+    email: '',
+  },
+};
+
+const inputClass =
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100';
+
+function Field({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  required = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  required?: boolean;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-slate-700">
+        {label} {required && <span className="text-red-600">*</span>}
+      </span>
+      <input
+        className={inputClass}
+        type={type}
+        value={value}
+        required={required}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+export default function StudentProfileCompletion() {
+  const [summary, setSummary] = useState<OnboardingSummary | null>(null);
+  const [form, setForm] = useState<ProfileForm>(initialForm);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  async function loadProfile() {
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch('/api/student-onboarding/me', {
+        credentials: 'include',
+      });
+
+      const json = await response.json();
+
+      if (!response.ok || !json.success) {
+        throw new Error(json.error || 'Unable to load student profile.');
+      }
+
+      setSummary(json.data);
+
+      // A production API should return a profile object alongside the
+      // onboarding summary. Keep the initial form until it is supplied.
+      if (json.data.profile) {
+        setForm((current) => ({
+          ...current,
+          ...json.data.profile,
+          emergencyContact: {
+            ...current.emergencyContact,
+            ...json.data.profile.emergencyContact,
+          },
+        }));
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to load profile.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadProfile();
+  }, []);
+
+  function updateField(
+    field: keyof Omit<ProfileForm, 'emergencyContact'>,
+    value: string
+  ) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function updateEmergency(
+    field: keyof ProfileForm['emergencyContact'],
+    value: string
+  ) {
+    setForm((current) => ({
+      ...current,
+      emergencyContact: {
+        ...current.emergencyContact,
+        [field]: value,
+      },
+    }));
+  }
+
+  async function saveProfile(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await fetch('/api/student-onboarding/me/profile', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+
+      const json = await response.json();
+
+      if (!response.ok || !json.success) {
+        throw new Error(json.error || 'Profile could not be saved.');
+      }
+
+      setMessage('Your profile has been saved.');
+      await loadProfile();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Profile could not be saved.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitProfile() {
+    setSubmitting(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await fetch('/api/student-onboarding/me/submit', {
+        method: 'POST',
+        credentials: 'include',
+      });
+
+      const json = await response.json();
+
+      if (!response.ok || !json.success) {
+        throw new Error(json.error || 'Profile submission failed.');
+      }
+
+      setMessage('Your profile has been submitted to Admissions.');
+      await loadProfile();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Profile submission failed.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-64 items-center justify-center gap-3">
+        <Loader2 className="animate-spin text-blue-800" />
+        <span>Loading your student profile…</span>
+      </div>
+    );
+  }
+
+  if (!summary) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-800">
+        {error || 'Your student registration could not be found.'}
+      </div>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-7">
+      <header>
+        <p className="text-sm font-semibold uppercase tracking-wide text-blue-800">
+          HIGHTECH INTERNATIONAL COLLEGE
+        </p>
+        <h1 className="mt-2 text-2xl font-bold text-slate-900">
+          Complete your student profile
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Confirm your details and submit your documents for verification.
+        </p>
+      </header>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs text-slate-500">Registration number</p>
+            <p className="mt-1 font-bold text-slate-900">
+              {summary.registrationNumber}
+            </p>
+            <p className="mt-2 text-sm text-slate-600">
+              {summary.programmeName} · {summary.intakeName}
+            </p>
+          </div>
+
+          <div className="min-w-40">
+            <div className="flex justify-between text-sm">
+              <span className="font-medium">Profile completion</span>
+              <span className="font-bold">
+                {summary.completionPercentage}%
+              </span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-emerald-600 transition-all"
+                style={{
+                  width: `${summary.completionPercentage}%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-lg bg-red-50 p-4 text-sm text-red-800">
+          <AlertCircle size={18} className="shrink-0" />
+          {error}
+        </div>
+      )}
+
+      {message && (
+        <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">
+          <CheckCircle2 size={18} />
+          {message}
+        </div>
+      )}
+
+      <form onSubmit={saveProfile} className="space-y-6">
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="mb-5 flex items-center gap-3">
+            <UserRound className="text-blue-800" />
+            <h2 className="text-lg font-bold">Personal information</h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field
+              label="First name"
+              required
+              value={form.firstName}
+              onChange={(value) => updateField('firstName', value)}
+            />
+            <Field
+              label="Middle name"
+              value={form.middleName}
+              onChange={(value) => updateField('middleName', value)}
+            />
+            <Field
+              label="Last name"
+              required
+              value={form.lastName}
+              onChange={(value) => updateField('lastName', value)}
+            />
+            <Field
+              label="Date of birth"
+              required
+              type="date"
+              value={form.dateOfBirth}
+              onChange={(value) => updateField('dateOfBirth', value)}
+            />
+
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium">
+                Gender <span className="text-red-600">*</span>
+              </span>
+              <select
+                className={inputClass}
+                required
+                value={form.gender}
+                onChange={(event) => updateField('gender', event.target.value)}
+              >
+                <option value="">Select gender</option>
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
+                <option value="OTHER">Other</option>
+                <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+              </select>
+            </label>
+
+            <Field
+              label="Nationality"
+              required
+              value={form.nationality}
+              onChange={(value) => updateField('nationality', value)}
+            />
+            <Field
+              label="National ID number"
+              value={form.nationalIdNumber}
+              onChange={(value) => updateField('nationalIdNumber', value)}
+            />
+            <Field
+              label="Phone number"
+              required
+              value={form.phoneNumber}
+              onChange={(value) => updateField('phoneNumber', value)}
+            />
+            <Field
+              label="Email address"
+              required
+              type="email"
+              value={form.email}
+              onChange={(value) => updateField('email', value)}
+            />
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="mb-5 flex items-center gap-3">
+            <FileText className="text-blue-800" />
+            <h2 className="text-lg font-bold">Address information</h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field
+              label="County"
+              required
+              value={form.county}
+              onChange={(value) => updateField('county', value)}
+            />
+            <Field
+              label="Sub-county"
+              value={form.subCounty}
+              onChange={(value) => updateField('subCounty', value)}
+            />
+            <Field
+              label="Town"
+              value={form.town}
+              onChange={(value) => updateField('town', value)}
+            />
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="mb-5 text-lg font-bold">Emergency contact</h2>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field
+              label="Full name"
+              required
+              value={form.emergencyContact.fullName}
+              onChange={(value) => updateEmergency('fullName', value)}
+            />
+            <Field
+              label="Relationship"
+              required
+              value={form.emergencyContact.relationship}
+              onChange={(value) => updateEmergency('relationship', value)}
+            />
+            <Field
+              label="Phone number"
+              required
+              value={form.emergencyContact.phoneNumber}
+              onChange={(value) => updateEmergency('phoneNumber', value)}
+            />
+            <Field
+              label="Email address"
+              type="email"
+              value={form.emergencyContact.email}
+              onChange={(value) => updateEmergency('email', value)}
+            />
+          </div>
+        </section>
+
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 disabled:opacity-50"
+          >
+            {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+            Save profile
+          </button>
+
+          <button
+            type="button"
+            disabled={!summary.canSubmit || submitting}
+            onClick={submitProfile}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123b68] px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {submitting ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
+            Submit to Admissions
+          </button>
+        </div>
+      </form>
+    </main>
+  );
+}
+
+```
+
+**Frontend integration note:** the `/api/student-onboarding/me` response must include the editable profile object as `data.profile` for the form to prefill existing information. Add that field to the repository's summary response. Do not return confidential document contents in the profile response.
+
+## **4J. Student onboarding navigation**
+
+Add this item to the existing student portal navigation:
+
+```typescript
+{
+  label: 'Complete My Profile',
+  path: '/portal/student/onboarding',
+  icon: 'user-round',
+  permission: 'student.profile.edit',
+  showWhen: [
+    'NOT_STARTED',
+    'IN_PROGRESS',
+    'CORRECTION_REQUIRED'
+  ]
+}
+```
+
+Register the page:
+
+```typescript
+<Route
+  path="/portal/student/onboarding"
+  element={
+    <RequireAuth roles={['STUDENT']}>
+      <StudentProfileCompletion />
+    </RequireAuth>
+  }
+/>
+```
+
+Adapt `RequireAuth` to the guard already used in your portal.
+
+## **4K. Required API contract**
+
+| Method | Endpoint                             | Purpose                             |
+| ------ | ------------------------------------ | ----------------------------------- |
+| GET    | `/api/student-onboarding/me`         | Load profile and completion summary |
+| PUT    | `/api/student-onboarding/me/profile` | Save personal information           |
+| POST   | `/api/student-documents/upload`      | Upload supporting documents         |
+| POST   | `/api/student-onboarding/me/submit`  | Submit profile for verification     |
+
+## **4L. Critical workflow rules**
+
+1. Students can edit their profiles while onboarding is `NOT_STARTED`, `IN_PROGRESS` or `CORRECTION_REQUIRED`.
+2. Once submitted, the profile becomes read-only until Admissions requests corrections or an authorized officer reopens it.
+3. A document marked `PENDING` is not yet verified.
+4. A document marked `CORRECTION_REQUIRED` must be replaced or corrected before final submission.
+5. The student cannot change their registration number, programme, intake or linked user account.
+6. The Admissions Office verifies documents; students cannot approve their own uploads.
+7. The Registrar controls final enrolment. Profile submission alone does not make a student fully enrolled.
+
+**Next: Part 5 — Admissions verification and Registrar enrolment.** It will connect the student's uploads to the existing verification queue, add correction requests and resubmission, provide a Registrar approval workflow, and enforce the distinction between an active portal account and a fully enrolled student.

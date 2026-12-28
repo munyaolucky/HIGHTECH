@@ -32,7 +32,10 @@ securityRoutes.get('/events', requirePermission('security.events.read'), asyncRo
 
 securityRoutes.get('/events/:id', requirePermission('security.events.read'), asyncRoute(async (req: Request, res: Response) => {
   const event = await securityService.getEventById(req.params.id);
-  if (!event) res.status(404).json({ success: false, error: 'Security event not found' }); return;
+  if (!event) {
+    res.status(404).json({ success: false, error: 'Security event not found' });
+    return;
+  }
   res.json({ success: true, data: event });
 }));
 
@@ -59,7 +62,10 @@ securityRoutes.get('/incidents', requirePermission('security.incidents.read'), a
 
 securityRoutes.get('/incidents/:id', requirePermission('security.incidents.read'), asyncRoute(async (req: Request, res: Response) => {
   const incident = await securityService.getIncidentById(req.params.id);
-  if (!incident) res.status(404).json({ success: false, error: 'Security incident not found' }); return;
+  if (!incident) {
+    res.status(404).json({ success: false, error: 'Security incident not found' });
+    return;
+  }
   const timeline = await securityService.getIncidentTimeline(req.params.id);
   res.json({ success: true, data: { incident, timeline } });
 }));
@@ -73,7 +79,10 @@ securityRoutes.post('/incidents', requirePermission('security.incidents.create')
 securityRoutes.patch('/incidents/:id', requirePermission('security.incidents.manage'), asyncRoute(async (req: Request, res: Response) => {
   const user = req.staffUser! as any;
   const incident = await securityService.updateIncident(req.params.id, req.body, user.id, user.fullName);
-  if (!incident) res.status(404).json({ success: false, error: 'Security incident not found' }); return;
+  if (!incident) {
+    res.status(404).json({ success: false, error: 'Security incident not found' });
+    return;
+  }
   res.json({ success: true, data: incident });
 }));
 
@@ -99,7 +108,10 @@ securityRoutes.get('/backups', requirePermission('security.backups.read'), async
 
 securityRoutes.get('/backups/:id', requirePermission('security.backups.read'), asyncRoute(async (req: Request, res: Response) => {
   const backup = await securityService.getBackupRecordById(req.params.id);
-  if (!backup) res.status(404).json({ success: false, error: 'Backup record not found' }); return;
+  if (!backup) {
+    res.status(404).json({ success: false, error: 'Backup record not found' });
+    return;
+  }
   res.json({ success: true, data: backup });
 }));
 
@@ -111,7 +123,10 @@ securityRoutes.post('/backups', requirePermission('security.backups.create'), as
 
 securityRoutes.patch('/backups/:id', requirePermission('security.backups.manage'), asyncRoute(async (req: Request, res: Response) => {
   const backup = await securityService.updateBackupRecord(req.params.id, req.body);
-  if (!backup) res.status(404).json({ success: false, error: 'Backup record not found' }); return;
+  if (!backup) {
+    res.status(404).json({ success: false, error: 'Backup record not found' });
+    return;
+  }
   res.json({ success: true, data: backup });
 }));
 
@@ -129,7 +144,10 @@ securityRoutes.post('/backup-schedules', requirePermission('security.backups.man
 
 securityRoutes.patch('/backup-schedules/:id', requirePermission('security.backups.manage'), asyncRoute(async (req: Request, res: Response) => {
   const schedule = await securityService.updateBackupSchedule(req.params.id, req.body);
-  if (!schedule) res.status(404).json({ success: false, error: 'Backup schedule not found' }); return;
+  if (!schedule) {
+    res.status(404).json({ success: false, error: 'Backup schedule not found' });
+    return;
+  }
   res.json({ success: true, data: schedule });
 }));
 
@@ -142,7 +160,10 @@ securityRoutes.get('/restores', requirePermission('security.backups.read'), asyn
 
 securityRoutes.get('/restores/:id', requirePermission('security.backups.read'), asyncRoute(async (req: Request, res: Response) => {
   const restore = await securityService.getRestoreRecordById(req.params.id);
-  if (!restore) res.status(404).json({ success: false, error: 'Restore record not found' }); return;
+  if (!restore) {
+    res.status(404).json({ success: false, error: 'Restore record not found' });
+    return;
+  }
   res.json({ success: true, data: restore });
 }));
 
@@ -154,7 +175,10 @@ securityRoutes.post('/restores', requirePermission('security.backups.restore'), 
 
 securityRoutes.patch('/restores/:id', requirePermission('security.backups.restore'), asyncRoute(async (req: Request, res: Response) => {
   const restore = await securityService.updateRestoreRecord(req.params.id, req.body);
-  if (!restore) res.status(404).json({ success: false, error: 'Restore record not found' }); return;
+  if (!restore) {
+    res.status(404).json({ success: false, error: 'Restore record not found' });
+    return;
+  }
   res.json({ success: true, data: restore });
 }));
 
@@ -172,7 +196,10 @@ securityRoutes.post('/disaster-recovery', requirePermission('security.compliance
 
 securityRoutes.patch('/disaster-recovery/:id', requirePermission('security.compliance.manage'), asyncRoute(async (req: Request, res: Response) => {
   const plan = await securityService.updateDisasterRecoveryPlan(req.params.id, req.body);
-  if (!plan) res.status(404).json({ success: false, error: 'Disaster recovery plan not found' }); return;
+  if (!plan) {
+    res.status(404).json({ success: false, error: 'Disaster recovery plan not found' });
+    return;
+  }
   res.json({ success: true, data: plan });
 }));
 
@@ -190,7 +217,10 @@ securityRoutes.post('/compliance/policies', requirePermission('security.complian
 
 securityRoutes.patch('/compliance/policies/:id', requirePermission('security.compliance.manage'), asyncRoute(async (req: Request, res: Response) => {
   const policy = await securityService.updateCompliancePolicy(req.params.id, req.body);
-  if (!policy) res.status(404).json({ success: false, error: 'Compliance policy not found' }); return;
+  if (!policy) {
+    res.status(404).json({ success: false, error: 'Compliance policy not found' });
+    return;
+  }
   res.json({ success: true, data: policy });
 }));
 
@@ -216,14 +246,20 @@ securityRoutes.get('/config', requirePermission('security.policies.read'), async
 
 securityRoutes.get('/config/:key', requirePermission('security.policies.read'), asyncRoute(async (req: Request, res: Response) => {
   const config = await securityService.getSecurityConfiguration(req.params.key);
-  if (!config) res.status(404).json({ success: false, error: 'Security configuration not found' }); return;
+  if (!config) {
+    res.status(404).json({ success: false, error: 'Security configuration not found' });
+    return;
+  }
   res.json({ success: true, data: config });
 }));
 
 securityRoutes.patch('/config/:key', requirePermission('security.policies.manage'), asyncRoute(async (req: Request, res: Response) => {
   const user = req.staffUser! as any;
   const config = await securityService.updateSecurityConfiguration(req.params.key, req.body.value, user.id, user.fullName);
-  if (!config) res.status(404).json({ success: false, error: 'Security configuration not found' }); return;
+  if (!config) {
+    res.status(404).json({ success: false, error: 'Security configuration not found' });
+    return;
+  }
   res.json({ success: true, data: config });
 }));
 

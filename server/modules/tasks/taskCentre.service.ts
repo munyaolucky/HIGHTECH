@@ -1285,35 +1285,30 @@ export const taskCentreService = {
         !TERMINAL.has(task.status),
     );
 
+    const submittedOnly = tasks.filter((task) => task.status === 'SUBMITTED').length;
+    const underReviewOnly = tasks.filter((task) => task.status === 'UNDER_REVIEW').length;
+    const pendingCount = tasks.filter(
+      (task) => task.status === 'PENDING' || task.status === 'URGENT',
+    ).length;
+    const inProgressCount = tasks.filter((task) => task.status === 'IN_PROGRESS').length;
+    const assignedToMeCount = tasks.filter((task) => task.assignedToId === actor.id).length;
+    const createdByMeCount = tasks.filter((task) => task.createdById === actor.id).length;
+    const openCount = tasks.filter((task) => !TERMINAL.has(task.status)).length;
+
     return {
       total: tasks.length,
-
-      pending: tasks.filter(
-        (task) =>
-          task.status === 'PENDING' ||
-          task.status === 'URGENT',
-      ).length,
-
-      inProgress: tasks.filter(
-        (task) => task.status === 'IN_PROGRESS',
-      ).length,
-
-      submitted: tasks.filter(
-        (task) =>
-          task.status === 'SUBMITTED' ||
-          task.status === 'UNDER_REVIEW',
-      ).length,
-
-      completed: tasks.filter(
-        (task) => task.status === 'COMPLETED',
-      ).length,
-
+      totalVisible: tasks.length,
+      assignedToMe: assignedToMeCount,
+      createdByMe: createdByMeCount,
+      open: openCount,
+      pending: pendingCount,
+      inProgress: inProgressCount,
+      submitted: submittedOnly + underReviewOnly,
+      underReview: underReviewOnly,
+      completed: tasks.filter((task) => task.status === 'COMPLETED').length,
       overdue: overdue.length,
-
       critical: tasks.filter(
-        (task) =>
-          task.priority === 'CRITICAL' &&
-          !TERMINAL.has(task.status),
+        (task) => task.priority === 'CRITICAL' && !TERMINAL.has(task.status),
       ).length,
     };
   },

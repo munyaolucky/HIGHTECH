@@ -1,0 +1,2567 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Phase 2: Admission Documents & Verification**
+
+We will build Phase 2 directly in the existing project architecture: **React + TypeScript, Express + TypeScript, PostgreSQL and Drizzle ORM**.
+
+This phase covers the full student document submission and admissions-office verification workflow. It will reuse the existing authentication, student profiles and document-management infrastructure rather than introduce a second database or a separate portal.
+
+A 10,000+ line implementation is too large to deliver reliably in one message. I’ll deliver it in ordered code sections, with exact file paths and integration instructions. The code below is the first substantial backend installment—not a claim that the entire phase is already installed or tested.
+
+## **1. Phase 2 folder structure**
+
+```plaintext
+HIGHTECH/
+├── server/
+│   └── modules/
+│       └── admissions/
+│           └── documents/
+│               ├── documents.types.ts
+│               ├── documents.constants.ts
+│               ├── documents.validation.ts
+│               ├── documents.repository.ts
+│               ├── documents.storage.ts
+│               ├── documents.security.ts
+│               ├── documents.audit.ts
+│               ├── documents.service.ts
+│               ├── documents.controller.ts
+│               ├── documents.routes.ts
+│               └── documents.permissions.ts
+├── src/
+│   └── modules/
+│       └── admissions/
+│           └── documents/
+│               ├── types/
+│               ├── services/
+│               ├── hooks/
+│               ├── components/
+│               └── pages/
+└── src/db/
+    └── schema.ts
+```
+
+## **2. Document types**
+
+**File:** `server/modules/admissions/documents/documents.types.ts`
+
+```typescript
+
+export type AdmissionDocumentType =
+  | "national_id"
+  | "birth_certificate"
+  | "passport_photo"
+  | "kcse_certificate"
+  | "kcse_result_slip"
+  | "school_leaving_certificate"
+  | "academic_transcript"
+  | "previous_college_certificate"
+  | "guardian_id"
+  | "guardian_consent"
+  | "medical_form"
+  | "fee_payment_receipt"
+  | "other";
+
+export type AdmissionDocumentStatus =
+  | "missing"
+  | "uploaded"
+  | "scanning"
+  | "pending_review"
+  | "under_review"
+  | "verified"
+  | "rejected"
+  | "correction_requested"
+  | "quarantined"
+  | "archived";
+
+export type AdmissionDocumentDecision =
+  | "approve"
+  | "reject"
+  | "request_correction";
+
+export type AdmissionDocumentActorType =
+  | "student"
+  | "admissions_officer"
+  | "registrar"
+  | "system";
+
+export interface AdmissionDocumentActor {
+  userId: number;
+  actorType: AdmissionDocumentActorType;
+  registrationNumber?: string | null;
+  fullName?: string | null;
+}
+
+export interface AdmissionDocument {
+  id: string;
+  studentId: number;
+  documentType: AdmissionDocumentType;
+  originalFileName: string;
+  storedFileName: string;
+  mimeType: string;
+  fileSize: number;
+  checksum: string;
+  status: AdmissionDocumentStatus;
+  version: number;
+  uploadedBy: number;
+  uploadedAt: Date;
+  reviewedBy?: number | null;
+  reviewedAt?: Date | null;
+  rejectionReason?: string | null;
+}
+
+export interface AdmissionDocumentUploadInput {
+  documentType: AdmissionDocumentType;
+  studentId: number;
+  originalFileName: string;
+  mimeType: string;
+  fileSize: number;
+  checksum: string;
+}
+
+export interface AdmissionDocumentReviewInput {
+  decision: AdmissionDocumentDecision;
+  reason?: string;
+  remarks?: string;
+}
+
+export interface AdmissionDocumentListFilters {
+  studentId?: number;
+  documentType?: AdmissionDocumentType;
+  status?: AdmissionDocumentStatus;
+  search?: string;
+  page: number;
+  limit: number;
+}
+
+```
+
+## **3. Document configuration**
+
+**File:** `server/modules/admissions/documents/documents.constants.ts`
+
+```typescript
+
+import type {
+  AdmissionDocumentType,
+  AdmissionDocumentStatus,
+} from "./documents.types";
+
+export const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
+
+export const ALLOWED_DOCUMENT_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+] as const;
+
+export const ALLOWED_DOCUMENT_EXTENSIONS = [
+  ".pdf",
+  ".jpg",
+  ".jpeg",
+  ".png",
+] as const;
+
+export const DOCUMENT_TYPES: Record<
+  AdmissionDocumentType,
+  {
+    label: string;
+    required: boolean;
+    description: string;
+  }
+> = {
+  national_id: {
+    label: "National ID",
+    required: true,
+    description: "Upload a clear copy of your national identity card.",
+  },
+  birth_certificate: {
+    label: "Birth Certificate",
+    required: true,
+    description: "Upload your birth certificate.",
+  },
+  passport_photo: {
+    label: "Passport Photograph",
+    required: true,
+    description: "Upload a recent passport-size photograph.",
+  },
+  kcse_certificate: {
+    label: "KCSE Certificate",
+    required: false,
+    description: "Upload your KCSE certificate where applicable.",
+  },
+  kcse_result_slip: {
+    label: "KCSE Result Slip",
+    required: true,
+    description: "Upload your examination result slip.",
+  },
+  school_leaving_certificate: {
+    label: "School Leaving Certificate",
+    required: false,
+    description: "Upload your previous school's leaving certificate.",
+  },
+  academic_transcript: {
+    label: "Academic Transcript",
+    required: false,
+    description: "Upload your academic transcript.",
+  },
+  previous_college_certificate: {
+    label: "Previous College Certificate",
+    required: false,
+    description: "Upload a relevant certificate from a previous college.",
+  },
+  guardian_id: {
+    label: "Guardian ID",
+    required: true,
+    description: "Upload your parent or guardian's identification.",
+  },
+  guardian_consent: {
+    label: "Guardian Consent",
+    required: false,
+    description: "Upload the signed guardian consent form.",
+  },
+  medical_form: {
+    label: "Medical Form",
+    required: false,
+    description: "Upload the completed medical form if requested.",
+  },
+  fee_payment_receipt: {
+    label: "Fee Payment Receipt",
+    required: false,
+    description: "Upload a payment receipt if requested.",
+  },
+  other: {
+    label: "Other Document",
+    required: false,
+    description: "Additional documents requested by admissions.",
+  },
+};
+
+export const TERMINAL_DOCUMENT_STATUSES:
+  AdmissionDocumentStatus[] = [
+    "verified",
+    "rejected",
+    "quarantined",
+    "archived",
+  ];
+
+export const DOCUMENT_STATUS_LABELS: Record<
+  AdmissionDocumentStatus,
+  string
+> = {
+  missing: "Missing",
+  uploaded: "Uploaded",
+  scanning: "Scanning",
+  pending_review: "Pending Review",
+  under_review: "Under Review",
+  verified: "Verified",
+  rejected: "Rejected",
+  correction_requested: "Correction Requested",
+  quarantined: "Quarantined",
+  archived: "Archived",
+};
+
+export const DOCUMENT_UPLOAD_BUCKET =
+  "private/admissions/documents";
+
+```
+
+## **4. Input validation**
+
+**File:** `server/modules/admissions/documents/documents.validation.ts`
+
+```typescript
+
+import {
+  ALLOWED_DOCUMENT_EXTENSIONS,
+  ALLOWED_DOCUMENT_MIME_TYPES,
+  MAX_DOCUMENT_SIZE,
+  DOCUMENT_TYPES,
+} from "./documents.constants";
+
+import type {
+  AdmissionDocumentType,
+  AdmissionDocumentReviewInput,
+} from "./documents.types";
+
+export class DocumentValidationError extends Error {
+  constructor(
+    message: string,
+    public readonly code: string,
+  ) {
+    super(message);
+    this.name = "DocumentValidationError";
+  }
+}
+
+export function validateDocumentType(
+  value: unknown,
+): AdmissionDocumentType {
+  if (
+    typeof value !== "string" ||
+    !(value in DOCUMENT_TYPES)
+  ) {
+    throw new DocumentValidationError(
+      "Unsupported document type.",
+      "INVALID_DOCUMENT_TYPE",
+    );
+  }
+
+  return value as AdmissionDocumentType;
+}
+
+export function validateFileMetadata(input: {
+  originalFileName: string;
+  mimeType: string;
+  fileSize: number;
+}): void {
+  const fileName = input.originalFileName.trim();
+
+  if (!fileName || fileName.length > 255) {
+    throw new DocumentValidationError(
+      "Invalid file name.",
+      "INVALID_FILE_NAME",
+    );
+  }
+
+  if (
+    fileName.includes("/") ||
+    fileName.includes("\\") ||
+    fileName.includes("\0")
+  ) {
+    throw new DocumentValidationError(
+      "Invalid file name.",
+      "INVALID_FILE_NAME",
+    );
+  }
+
+  const extension = fileName
+    .slice(fileName.lastIndexOf("."))
+    .toLowerCase();
+
+  if (
+    !ALLOWED_DOCUMENT_EXTENSIONS.includes(
+      extension as (typeof ALLOWED_DOCUMENT_EXTENSIONS)[number],
+    )
+  ) {
+    throw new DocumentValidationError(
+      "Only PDF, JPG and PNG files are accepted.",
+      "INVALID_FILE_EXTENSION",
+    );
+  }
+
+  if (
+    !ALLOWED_DOCUMENT_MIME_TYPES.includes(
+      input.mimeType as (typeof ALLOWED_DOCUMENT_MIME_TYPES)[number],
+    )
+  ) {
+    throw new DocumentValidationError(
+      "Unsupported file type.",
+      "INVALID_MIME_TYPE",
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(input.fileSize) ||
+    input.fileSize <= 0 ||
+    input.fileSize > MAX_DOCUMENT_SIZE
+  ) {
+    throw new DocumentValidationError(
+      "File size must be between 1 byte and 10 MB.",
+      "INVALID_FILE_SIZE",
+    );
+  }
+
+  const expectedMimeByExtension: Record<string, string[]> = {
+    ".pdf": ["application/pdf"],
+    ".jpg": ["image/jpeg"],
+    ".jpeg": ["image/jpeg"],
+    ".png": ["image/png"],
+  };
+
+  if (
+    !expectedMimeByExtension[extension]?.includes(
+      input.mimeType,
+    )
+  ) {
+    throw new DocumentValidationError(
+      "File extension does not match its MIME type.",
+      "MIME_EXTENSION_MISMATCH",
+    );
+  }
+}
+
+export function validateReviewInput(
+  input: unknown,
+): AdmissionDocumentReviewInput {
+  if (!input || typeof input !== "object") {
+    throw new DocumentValidationError(
+      "Review data is required.",
+      "INVALID_REVIEW_DATA",
+    );
+  }
+
+  const value = input as Record<string, unknown>;
+
+  const decisions = [
+    "approve",
+    "reject",
+    "request_correction",
+  ];
+
+  if (
+    typeof value.decision !== "string" ||
+    !decisions.includes(value.decision)
+  ) {
+    throw new DocumentValidationError(
+      "Invalid verification decision.",
+      "INVALID_DECISION",
+    );
+  }
+
+  const reason =
+    typeof value.reason === "string"
+      ? value.reason.trim()
+      : "";
+
+  const remarks =
+    typeof value.remarks === "string"
+      ? value.remarks.trim()
+      : "";
+
+  if (
+    value.decision !== "approve" &&
+    reason.length < 5
+  ) {
+    throw new DocumentValidationError(
+      "A reason of at least five characters is required.",
+      "REASON_REQUIRED",
+    );
+  }
+
+  if (reason.length > 2000 || remarks.length > 4000) {
+    throw new DocumentValidationError(
+      "Review text is too long.",
+      "REVIEW_TEXT_TOO_LONG",
+    );
+  }
+
+  return {
+    decision: value.decision as AdmissionDocumentReviewInput["decision"],
+    reason,
+    remarks,
+  };
+}
+
+export function parsePagination(
+  pageValue: unknown,
+  limitValue: unknown,
+) {
+  const page = Number(pageValue ?? 1);
+  const limit = Number(limitValue ?? 20);
+
+  return {
+    page:
+      Number.isSafeInteger(page) && page > 0
+        ? Math.min(page, 100000)
+        : 1,
+    limit:
+      Number.isSafeInteger(limit) && limit > 0
+        ? Math.min(limit, 100)
+        : 20,
+  };
+}
+
+```
+
+## **5. Integrate with the existing Document Management System**
+
+I inspected the project. It already has a private DMS storage service, file validation, checksum generation, document versions, approval workflow, access policies and audit logging.
+
+Therefore, **do not create another&#x20;**`documents`**&#x20;table or another file-storage engine**. The admissions module should call the existing `documentsService`.
+
+The existing API is mounted at `/api/documents`; the new admissions-specific endpoints will be mounted under `/api/admissions/documents`.
+
+**File:** `server/modules/admissions/documents/documents.admissions.routes.ts`
+
+This route layer maps admission document types to the existing DMS category and restricts student access to their own records.
+
+### **5.1 Admissions document routes**
+
+**File:** `server/modules/admissions/documents/documents.admissions.routes.ts`
+
+```typescript
+
+import { Router, type Request, type Response } from "express";
+import { requirePortalAuth } from "../../../middleware/auth.ts";
+import {
+  resolveDocumentActor,
+  type DocumentActor,
+} from "../../documents/documents.policy.ts";
+import {
+  DocumentAccessError,
+  documentsService,
+} from "../../documents/documents.service.ts";
+import {
+  DOCUMENT_PERMISSIONS,
+} from "../../documents/documents.permissions.ts";
+import {
+  validateDocumentType,
+  validateFileMetadata,
+  DocumentValidationError,
+} from "./documents.validation.ts";
+import {
+  DOCUMENT_TYPES,
+} from "./documents.constants.ts";
+
+const router = Router();
+
+const ADMISSIONS_REVIEW_ROLES = new Set([
+  "ADMISSIONS_OFFICER",
+  "REGISTRAR",
+  "PRINCIPAL",
+]);
+
+function getActor(req: Request): DocumentActor {
+  const actor = resolveDocumentActor(req);
+
+  if (!actor) {
+    throw new DocumentAccessError(401, "Authentication required.");
+  }
+
+  return actor;
+}
+
+function requireStudent(actor: DocumentActor): void {
+  if (actor.role !== "STUDENT") {
+    throw new DocumentAccessError(
+      403,
+      "This operation is available to student accounts only."
+    );
+  }
+
+  if (!actor.registrationNumber) {
+    throw new DocumentAccessError(
+      403,
+      "Your student registration number is not available."
+    );
+  }
+}
+
+function requireAdmissionsReviewer(actor: DocumentActor): void {
+  if (!ADMISSIONS_REVIEW_ROLES.has(actor.role)) {
+    throw new DocumentAccessError(
+      403,
+      "Only authorized admissions officers can review admission documents."
+    );
+  }
+
+  if (
+    !actor.documentPermissions.includes(
+      DOCUMENT_PERMISSIONS.DOCUMENT_APPROVE
+    )
+  ) {
+    throw new DocumentAccessError(
+      403,
+      "Your account does not have document approval permission."
+    );
+  }
+}
+
+function sendError(res: Response, error: unknown): void {
+  if (error instanceof DocumentAccessError) {
+    res.status(error.statusCode).json({
+      success: false,
+      error: error.message,
+    });
+    return;
+  }
+
+  if (error instanceof DocumentValidationError) {
+    res.status(400).json({
+      success: false,
+      code: error.code,
+      error: error.message,
+    });
+    return;
+  }
+
+  console.error("Admissions document operation failed:", error);
+
+  res.status(500).json({
+    success: false,
+    error: "The document operation could not be completed.",
+  });
+}
+
+function getDocumentId(req: Request): string {
+  const id = String(req.params.id ?? "").trim();
+
+  if (!id || id.length > 100) {
+    throw new DocumentValidationError(
+      "Invalid document identifier.",
+      "INVALID_DOCUMENT_ID"
+    );
+  }
+
+  return id;
+}
+
+/**
+ * STUDENT: List only the signed-in student's own admission documents.
+ */
+router.get(
+  "/mine",
+  requirePortalAuth,
+  (req: Request, res: Response): void => {
+    try {
+      const actor = getActor(req);
+      requireStudent(actor);
+
+      const result = documentsService.listDocuments(actor, {
+        view: "mine",
+        category: "ADMISSION_LETTER",
+        moduleKey: "ADMISSIONS_REGISTRAR",
+        page: Number(req.query.page ?? 1),
+        pageSize: Number(req.query.pageSize ?? 30),
+      });
+
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+);
+
+/**
+ * STUDENT: Upload a document to the existing private DMS.
+ *
+ * The DMS performs file signature checks, checksum generation,
+ * private storage and its existing approval workflow.
+ */
+router.post(
+  "/upload",
+  requirePortalAuth,
+  (req: Request, res: Response): void => {
+    try {
+      const actor = getActor(req);
+      requireStudent(actor);
+
+      const body = req.body as Record<string, unknown>;
+
+      const documentType = validateDocumentType(
+        body.documentType
+      );
+
+      const fileName = String(body.fileName ?? "").trim();
+      const mimeType = String(body.mimeType ?? "").trim();
+      const contentBase64 = String(
+        body.contentBase64 ?? ""
+      ).trim();
+
+      const sizeBytes = Number(body.sizeBytes);
+
+      validateFileMetadata({
+        originalFileName: fileName,
+        mimeType,
+        fileSize: sizeBytes,
+      });
+
+      if (!contentBase64) {
+        throw new DocumentValidationError(
+          "The uploaded file content is missing.",
+          "FILE_CONTENT_REQUIRED"
+        );
+      }
+
+      if (!/^[A-Za-z0-9+/]*={0,2}$/.test(contentBase64)) {
+        throw new DocumentValidationError(
+          "The file content is not valid Base64.",
+          "INVALID_FILE_CONTENT"
+        );
+      }
+
+      const decoded = Buffer.from(
+        contentBase64,
+        "base64"
+      );
+
+      if (
+        decoded.length !== sizeBytes ||
+        decoded.length === 0
+      ) {
+        throw new DocumentValidationError(
+          "The uploaded file size does not match its content.",
+          "FILE_SIZE_MISMATCH"
+        );
+      }
+
+      const documentConfig = DOCUMENT_TYPES[documentType];
+
+      const document = documentsService.uploadDocument(
+        actor,
+        {
+          title: documentConfig.label,
+          fileName,
+          mimeType,
+          sizeBytes,
+          contentBase64,
+          category: "ADMISSION_LETTER",
+          moduleKey: "ADMISSIONS_REGISTRAR",
+          confidentiality: "CONFIDENTIAL",
+          recipientLabel: "HIGHTECH INTERNATIONAL COLLEGE Admissions Office",
+          description: [
+            `Admission document type: ${documentType}`,
+            `Student registration number: ${actor.registrationNumber}`,
+            `Student submission: ${documentConfig.label}`,
+          ].join("\n"),
+          relatedEntityType: "STUDENT",
+          relatedEntityId: actor.registrationNumber!,
+          relatedStudentOrStaffId: actor.registrationNumber!,
+          submitNow: true,
+        }
+      );
+
+      res.status(201).json({
+        success: true,
+        message: "Your document has been submitted for verification.",
+        data: {
+          id: document.id,
+          title: document.title,
+          fileName: document.originalFileName,
+          status: document.status,
+          uploadedAt: document.uploadedAt,
+        },
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+);
+
+/**
+ * ADMISSIONS: List admission documents awaiting review.
+ */
+router.get(
+  "/verification-queue",
+  requirePortalAuth,
+  (req: Request, res: Response): void => {
+    try {
+      const actor = getActor(req);
+      requireAdmissionsReviewer(actor);
+
+      const result = documentsService.listDocuments(actor, {
+        view: "verification",
+        category: "ADMISSION_LETTER",
+        moduleKey: "ADMISSIONS_REGISTRAR",
+        search: req.query.search
+          ? String(req.query.search).slice(0, 100)
+          : undefined,
+        page: Number(req.query.page ?? 1),
+        pageSize: Number(req.query.pageSize ?? 30),
+      });
+
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+);
+
+/**
+ * ADMISSIONS: View one admission document.
+ */
+router.get(
+  "/:id",
+  requirePortalAuth,
+  (req: Request, res: Response): void => {
+    try {
+      const actor = getActor(req);
+      const id = getDocumentId(req);
+
+      if (actor.role === "STUDENT") {
+        requireStudent(actor);
+      } else {
+        requireAdmissionsReviewer(actor);
+      }
+
+      const document = documentsService.getDocumentDetail(
+        actor,
+        id
+      );
+
+      if (
+        document.category !== "ADMISSION_LETTER" ||
+        document.moduleKey !== "ADMISSIONS_REGISTRAR"
+      ) {
+        throw new DocumentAccessError(
+          404,
+          "Admission document not found."
+        );
+      }
+
+      res.json({
+        success: true,
+        data: document,
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+);
+
+/**
+ * ADMISSIONS: Approve a submitted admission document.
+ */
+router.post(
+  "/:id/approve",
+  requirePortalAuth,
+  (req: Request, res: Response): void => {
+    try {
+      const actor = getActor(req);
+      requireAdmissionsReviewer(actor);
+
+      const id = getDocumentId(req);
+      const comment = String(
+        req.body?.comment ?? "Document verified."
+      ).trim();
+
+      const document = documentsService.getDocumentDetail(
+        actor,
+        id
+      );
+
+      if (
+        document.category !== "ADMISSION_LETTER" ||
+        document.moduleKey !== "ADMISSIONS_REGISTRAR"
+      ) {
+        throw new DocumentAccessError(
+          404,
+          "Admission document not found."
+        );
+      }
+
+      const approved = documentsService.approveDocument(
+        actor,
+        id,
+        comment
+      );
+
+      res.json({
+        success: true,
+        message: "Admission document approved.",
+        data: approved,
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+);
+
+/**
+ * ADMISSIONS: Request a corrected replacement document.
+ */
+router.post(
+  "/:id/request-corrections",
+  requirePortalAuth,
+  (req: Request, res: Response): void => {
+    try {
+      const actor = getActor(req);
+      requireAdmissionsReviewer(actor);
+
+      const id = getDocumentId(req);
+      const reason = String(
+        req.body?.reason ?? ""
+      ).trim();
+
+      if (reason.length < 5 || reason.length > 2000) {
+        throw new DocumentValidationError(
+          "Provide a correction reason between 5 and 2,000 characters.",
+          "INVALID_CORRECTION_REASON"
+        );
+      }
+
+      const document = documentsService.getDocumentDetail(
+        actor,
+        id
+      );
+
+      if (
+        document.category !== "ADMISSION_LETTER" ||
+        document.moduleKey !== "ADMISSIONS_REGISTRAR"
+      ) {
+        throw new DocumentAccessError(
+          404,
+          "Admission document not found."
+        );
+      }
+
+      const updated = documentsService.requestChanges(
+        actor,
+        id,
+        reason
+      );
+
+      res.json({
+        success: true,
+        message: "Correction requested. The student must upload a replacement.",
+        data: updated,
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+);
+
+/**
+ * ADMISSIONS: Reject an invalid admission document.
+ */
+router.post(
+  "/:id/reject",
+  requirePortalAuth,
+  (req: Request, res: Response): void => {
+    try {
+      const actor = getActor(req);
+      requireAdmissionsReviewer(actor);
+
+      const id = getDocumentId(req);
+      const reason = String(
+        req.body?.reason ?? ""
+      ).trim();
+
+      if (reason.length < 5 || reason.length > 2000) {
+        throw new DocumentValidationError(
+          "A rejection reason between 5 and 2,000 characters is required.",
+          "INVALID_REJECTION_REASON"
+        );
+      }
+
+      const document = documentsService.getDocumentDetail(
+        actor,
+        id
+      );
+
+      if (
+        document.category !== "ADMISSION_LETTER" ||
+        document.moduleKey !== "ADMISSIONS_REGISTRAR"
+      ) {
+        throw new DocumentAccessError(
+          404,
+          "Admission document not found."
+        );
+      }
+
+      const rejected = documentsService.rejectDocument(
+        actor,
+        id,
+        reason
+      );
+
+      res.json({
+        success: true,
+        message: "Admission document rejected.",
+        data: rejected,
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+);
+
+export default router;
+
+```
+
+### **5.2 Mount the new routes**
+
+Open `server/modules/admissions/admissions.routes.ts`.
+
+Add this import near the other imports:
+
+```typescript
+import admissionDocumentsRoutes from "./documents/documents.admissions.routes.ts";
+```
+
+Immediately after:
+
+```typescript
+const router = Router();
+```
+
+add:
+
+```typescript
+router.use("/documents", admissionDocumentsRoutes);
+```
+
+The admissions document endpoints are now registered through the existing `/api/admissions` mount.
+
+### **5.3 Resulting API**
+
+| Method | Endpoint                                            | Access              |
+| ------ | --------------------------------------------------- | ------------------- |
+| GET    | `/api/admissions/documents/mine`                    | Student             |
+| POST   | `/api/admissions/documents/upload`                  | Student             |
+| GET    | `/api/admissions/documents/verification-queue`      | Admissions reviewer |
+| GET    | `/api/admissions/documents/:id`                     | Owner or reviewer   |
+| POST   | `/api/admissions/documents/:id/approve`             | Admissions reviewer |
+| POST   | `/api/admissions/documents/:id/request-corrections` | Admissions reviewer |
+| POST   | `/api/admissions/documents/:id/reject`              | Admissions reviewer |
+
+**Important integration detail:** the existing DMS has a shared category called `ADMISSION_LETTER`. The admission document type is currently recorded in the document description. A later database enhancement can give each document a dedicated structured `admissionDocumentType` field rather than relying on description text.
+
+## **6. Student document centre**
+
+The student interface needs to support four things without sending students to a different application:
+
+1. See the documents required for admission.
+2. Upload a new document.
+3. See the verification status and officer's feedback.
+4. Replace a document when corrections are requested.
+
+### **6.1 Frontend API service**
+
+**File:** `src/modules/admissions/documents/services/admissionDocuments.api.ts`
+
+```typescript
+
+export type AdmissionDocumentType =
+  | "national_id"
+  | "birth_certificate"
+  | "passport_photo"
+  | "kcse_certificate"
+  | "kcse_result_slip"
+  | "school_leaving_certificate"
+  | "academic_transcript"
+  | "previous_college_certificate"
+  | "guardian_id"
+  | "guardian_consent"
+  | "medical_form"
+  | "fee_payment_receipt"
+  | "other";
+
+export type AdmissionDocumentStatus =
+  | "DRAFT"
+  | "UPLOADED"
+  | "SUBMITTED"
+  | "PENDING_REVIEW"
+  | "UNDER_REVIEW"
+  | "UNDER_VERIFICATION"
+  | "APPROVED"
+  | "REQUIRES_CORRECTION"
+  | "CHANGES_REQUESTED"
+  | "REJECTED"
+  | "ISSUED"
+  | "ARCHIVED";
+
+export interface AdmissionDocumentRecord {
+  id: string;
+  title: string;
+  category: string;
+  moduleKey: string;
+  originalFileName: string | null;
+  mimeType: string | null;
+  fileSizeBytes: number;
+  status: AdmissionDocumentStatus;
+  currentVersion: number;
+  uploadedAt: string;
+  updatedAt: string;
+  description?: string;
+  approvalOfficerName?: string | null;
+  approvalDate?: string | null;
+  ownerName?: string;
+  referenceNumber?: string | null;
+}
+
+interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  message?: string;
+  error?: string;
+}
+
+export interface AdmissionDocumentList {
+  items: AdmissionDocumentRecord[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  stats?: {
+    totalAccessible: number;
+    pendingVerification: number;
+    pendingApprovals: number;
+    totalBytes: number;
+  };
+}
+
+async function request<T>(
+  url: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    credentials: "include",
+    headers: {
+      ...(init.body instanceof FormData
+        ? {}
+        : { "Content-Type": "application/json" }),
+      ...init.headers,
+    },
+  });
+
+  const payload = (await response.json()) as ApiResponse<T>;
+
+  if (!response.ok || !payload.success) {
+    throw new Error(
+      payload.error || "The document request failed."
+    );
+  }
+
+  return payload.data as T;
+}
+
+export const admissionDocumentsApi = {
+  listMine(page = 1): Promise<AdmissionDocumentList> {
+    return request(
+      `/api/admissions/documents/mine?page=${page}&pageSize=30`
+    );
+  },
+
+  upload(input: {
+    documentType: AdmissionDocumentType;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    contentBase64: string;
+  }): Promise<AdmissionDocumentRecord> {
+    return request(
+      "/api/admissions/documents/upload",
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  approve(
+    documentId: string,
+    comment: string
+  ): Promise<AdmissionDocumentRecord> {
+    return request(
+      `/api/admissions/documents/${encodeURIComponent(documentId)}/approve`,
+      {
+        method: "POST",
+        body: JSON.stringify({ comment }),
+      }
+    );
+  },
+
+  requestCorrections(
+    documentId: string,
+    reason: string
+  ): Promise<AdmissionDocumentRecord> {
+    return request(
+      `/api/admissions/documents/${encodeURIComponent(documentId)}/request-corrections`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }
+    );
+  },
+
+  reject(
+    documentId: string,
+    reason: string
+  ): Promise<AdmissionDocumentRecord> {
+    return request(
+      `/api/admissions/documents/${encodeURIComponent(documentId)}/reject`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }
+    );
+  },
+};
+
+export function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const result = reader.result;
+
+      if (typeof result !== "string") {
+        reject(new Error("Could not read the selected file."));
+        return;
+      }
+
+      const separator = result.indexOf(",");
+
+      if (separator === -1) {
+        reject(new Error("Invalid file encoding."));
+        return;
+      }
+
+      resolve(result.slice(separator + 1));
+    };
+
+    reader.onerror = () => {
+      reject(new Error("The selected file could not be read."));
+    };
+
+    reader.readAsDataURL(file);
+  });
+}
+
+```
+
+### **6.2 Student upload component**
+
+**File:** `src/modules/admissions/documents/components/StudentAdmissionDocumentCentre.tsx`
+
+```typescript
+
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import {
+  admissionDocumentsApi,
+  readFileAsBase64,
+  type AdmissionDocumentRecord,
+  type AdmissionDocumentType,
+} from "../services/admissionDocuments.api";
+
+const DOCUMENTS: {
+  type: AdmissionDocumentType;
+  title: string;
+  description: string;
+  required: boolean;
+}[] = [
+  {
+    type: "national_id",
+    title: "National ID",
+    description: "Your national identity card.",
+    required: true,
+  },
+  {
+    type: "birth_certificate",
+    title: "Birth Certificate",
+    description: "A clear copy of your birth certificate.",
+    required: true,
+  },
+  {
+    type: "passport_photo",
+    title: "Passport Photograph",
+    description: "A recent passport-size photograph.",
+    required: true,
+  },
+  {
+    type: "kcse_result_slip",
+    title: "KCSE Result Slip",
+    description: "Your examination result slip.",
+    required: true,
+  },
+  {
+    type: "kcse_certificate",
+    title: "KCSE Certificate",
+    description: "Upload when available or requested.",
+    required: false,
+  },
+  {
+    type: "school_leaving_certificate",
+    title: "School Leaving Certificate",
+    description: "Certificate from your previous school.",
+    required: false,
+  },
+  {
+    type: "academic_transcript",
+    title: "Academic Transcript",
+    description: "Previous academic records.",
+    required: false,
+  },
+  {
+    type: "guardian_id",
+    title: "Parent / Guardian ID",
+    description: "Identification of your parent or guardian.",
+    required: true,
+  },
+  {
+    type: "guardian_consent",
+    title: "Guardian Consent",
+    description: "Signed guardian consent where required.",
+    required: false,
+  },
+  {
+    type: "medical_form",
+    title: "Medical Form",
+    description: "Completed medical form where requested.",
+    required: false,
+  },
+];
+
+const STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  UPLOADED: "Uploaded",
+  SUBMITTED: "Submitted",
+  PENDING_REVIEW: "Pending verification",
+  UNDER_REVIEW: "Under review",
+  UNDER_VERIFICATION: "Under verification",
+  APPROVED: "Verified",
+  REQUIRES_CORRECTION: "Correction required",
+  CHANGES_REQUESTED: "Correction required",
+  REJECTED: "Rejected",
+  ISSUED: "Verified",
+  ARCHIVED: "Archived",
+};
+
+function statusClass(status: string): string {
+  if (["APPROVED", "ISSUED"].includes(status)) {
+    return "bg-emerald-50 text-emerald-700";
+  }
+
+  if (
+    ["REJECTED", "REQUIRES_CORRECTION", "CHANGES_REQUESTED"].includes(
+      status
+    )
+  ) {
+    return "bg-red-50 text-red-700";
+  }
+
+  if (
+    ["SUBMITTED", "PENDING_REVIEW", "UNDER_REVIEW", "UNDER_VERIFICATION"].includes(
+      status
+    )
+  ) {
+    return "bg-amber-50 text-amber-700";
+  }
+
+  return "bg-slate-100 text-slate-700";
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatDate(value?: string): string {
+  if (!value) return "Not available";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Not available";
+  }
+
+  return new Intl.DateTimeFormat("en-KE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function getLatestDocument(
+  documents: AdmissionDocumentRecord[],
+  title: string
+): AdmissionDocumentRecord | undefined {
+  return documents
+    .filter((document) => document.title === title)
+    .sort(
+      (a, b) =>
+        new Date(b.uploadedAt).getTime() -
+        new Date(a.uploadedAt).getTime()
+    )[0];
+}
+
+export default function StudentAdmissionDocumentCentre() {
+  const [documents, setDocuments] = useState<
+    AdmissionDocumentRecord[]
+  >([]);
+
+  const [loading, setLoading] = useState(true);
+  const [uploadingType, setUploadingType] =
+    useState<AdmissionDocumentType | null>(null);
+
+  const [selectedFiles, setSelectedFiles] = useState<
+    Partial<Record<AdmissionDocumentType, File>>
+  >({});
+
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const loadDocuments = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const result = await admissionDocumentsApi.listMine();
+      setDocuments(result.items ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load your admission documents."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDocuments();
+  }, [loadDocuments]);
+
+  const latestDocuments = useMemo(() => {
+    return DOCUMENTS.map((definition) => ({
+      ...definition,
+      document: getLatestDocument(
+        documents,
+        definition.title
+      ),
+    }));
+  }, [documents]);
+
+  const requiredCount = DOCUMENTS.filter(
+    (item) => item.required
+  ).length;
+
+  const verifiedCount = latestDocuments.filter(
+    (item) =>
+      item.required &&
+      ["APPROVED", "ISSUED"].includes(
+        item.document?.status ?? ""
+      )
+  ).length;
+
+  const completion = requiredCount
+    ? Math.round((verifiedCount / requiredCount) * 100)
+    : 0;
+
+  function selectFile(
+    type: AdmissionDocumentType,
+    file?: File
+  ) {
+    setSelectedFiles((previous) => ({
+      ...previous,
+      [type]: file,
+    }));
+
+    setMessage("");
+    setError("");
+  }
+
+  async function uploadDocument(
+    type: AdmissionDocumentType,
+    title: string
+  ) {
+    const file = selectedFiles[type];
+
+    if (!file) {
+      setError(`Choose a file for ${title} first.`);
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setError("The maximum upload size is 10 MB.");
+      return;
+    }
+
+    const acceptedTypes = [
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+    ];
+
+    if (!acceptedTypes.includes(file.type)) {
+      setError("Only PDF, JPG and PNG files are accepted.");
+      return;
+    }
+
+    setUploadingType(type);
+    setError("");
+    setMessage("");
+
+    try {
+      const contentBase64 = await readFileAsBase64(file);
+
+      await admissionDocumentsApi.upload({
+        documentType: type,
+        fileName: file.name,
+        mimeType: file.type,
+        sizeBytes: file.size,
+        contentBase64,
+      });
+
+      setSelectedFiles((previous) => {
+        const next = { ...previous };
+        delete next[type];
+        return next;
+      });
+
+      setMessage(`${title} submitted successfully.`);
+      await loadDocuments();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Unable to upload ${title}.`
+      );
+    } finally {
+      setUploadingType(null);
+    }
+  }
+
+  if (loading) {
+    return (
+      <section className="rounded-2xl border border-slate-200 bg-white p-8">
+        <div className="animate-pulse space-y-4">
+          <div className="h-6 w-64 rounded bg-slate-200" />
+          <div className="h-3 w-full rounded bg-slate-100" />
+          <div className="h-20 rounded bg-slate-100" />
+          <div className="h-20 rounded bg-slate-100" />
+        </div>
+        <p className="mt-4 text-sm text-slate-500">
+          Loading your admission documents...
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <main className="space-y-6">
+      <header>
+        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">
+          Student onboarding
+        </p>
+
+        <h1 className="mt-1 text-2xl font-bold text-slate-900">
+          Admission Documents
+        </h1>
+
+        <p className="mt-2 max-w-3xl text-sm text-slate-600">
+          Upload the documents required by HIGHTECH INTERNATIONAL
+          COLLEGE. The Admissions Office will review each submission
+          and update its verification status.
+        </p>
+      </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {message && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"
+        >
+          {message}
+        </div>
+      )}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-slate-900">
+              Required document progress
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {verifiedCount} of {requiredCount} required documents verified
+            </p>
+          </div>
+
+          <strong className="text-2xl text-emerald-700">
+            {completion}%
+          </strong>
+        </div>
+
+        <div
+          className="mt-4 h-3 overflow-hidden rounded-full bg-slate-100"
+          role="progressbar"
+          aria-valuenow={completion}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Required documents verified"
+        >
+          <div
+            className="h-full rounded-full bg-emerald-600 transition-all"
+            style={{ width: `${completion}%` }}
+          />
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        {latestDocuments.map((item) => {
+          const document = item.document;
+          const needsReplacement = [
+            "REJECTED",
+            "REQUIRES_CORRECTION",
+            "CHANGES_REQUESTED",
+          ].includes(document?.status ?? "");
+
+          const alreadyVerified = [
+            "APPROVED",
+            "ISSUED",
+          ].includes(document?.status ?? "");
+
+          return (
+            <article
+              key={item.type}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex flex-col justify-between gap-4 sm:flex-row">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-semibold text-slate-900">
+                      {item.title}
+                    </h3>
+
+                    {item.required ? (
+                      <span className="rounded-full bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
+                        Required
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">
+                        Optional
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    {item.description}
+                  </p>
+
+                  {document ? (
+                    <div className="mt-3 space-y-1 text-sm">
+                      <p className="break-all text-slate-700">
+                        {document.originalFileName}
+                      </p>
+
+                      <p className="text-xs text-slate-500">
+                        {formatBytes(document.fileSizeBytes)}
+                        {" · "}
+                        Submitted {formatDate(document.uploadedAt)}
+                      </p>
+
+                      <p className="text-xs text-slate-500">
+                        Version {document.currentVersion}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-sm text-slate-500">
+                      No document submitted yet.
+                    </p>
+                  )}
+
+                  {document && (
+                    <div className="mt-3">
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusClass(
+                          document.status
+                        )}`}
+                      >
+                        {STATUS_LABELS[document.status] ??
+                          document.status}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="w-full shrink-0 sm:w-72">
+                  {alreadyVerified ? (
+                    <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+                      <p className="font-semibold">
+                        Document verified
+                      </p>
+                      <p className="mt-1 text-xs">
+                        No replacement is currently required.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <label className="block text-sm font-medium text-slate-700">
+                        {needsReplacement
+                          ? "Choose replacement file"
+                          : "Choose document"}
+                      </label>
+
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        onChange={(event) =>
+                          selectFile(
+                            item.type,
+                            event.target.files?.[0]
+                          )
+                        }
+                        className="mt-2 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"
+                      />
+
+                      <p className="mt-1 text-xs text-slate-500">
+                        PDF, JPG or PNG. Maximum 10 MB.
+                      </p>
+
+                      {selectedFiles[item.type] && (
+                        <p className="mt-2 break-all text-xs text-slate-600">
+                          Selected: {selectedFiles[item.type]?.name}
+                        </p>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={
+                          uploadingType !== null ||
+                          !selectedFiles[item.type]
+                        }
+                        onClick={() =>
+                          void uploadDocument(item.type, item.title)
+                        }
+                        className="mt-3 w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {uploadingType === item.type
+                          ? "Uploading..."
+                          : needsReplacement
+                            ? "Submit replacement"
+                            : "Upload document"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </section>
+
+      <footer className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
+        <strong>Important:</strong> Submitting a document does not
+        automatically verify it. The Admissions Office must review
+        and approve the document before it is considered verified.
+      </footer>
+    </main>
+  );
+}
+
+```
+
+### **6.3 Important response-shape correction**
+
+The existing DMS service returns a nested object from `getDocumentDetail()` and `uploadDocument()`. The route code above must account for that; otherwise, its upload response and document-category checks will use the wrong object.
+
+Make these corrections in `documents.admissions.routes.ts`.
+
+**For the upload handler**, replace the `document` assignment and response with:
+
+```typescript
+const result = documentsService.uploadDocument(actor, {
+  title: documentConfig.label,
+  fileName,
+  mimeType,
+  sizeBytes,
+  contentBase64,
+  category: "ADMISSION_LETTER",
+  moduleKey: "ADMISSIONS_REGISTRAR",
+  confidentiality: "CONFIDENTIAL",
+  recipientLabel: "HIGHTECH INTERNATIONAL COLLEGE Admissions Office",
+  description: [
+    `Admission document type: ${documentType}`,
+    `Student registration number: ${actor.registrationNumber}`,
+    `Student submission: ${documentConfig.label}`,
+  ].join("\n"),
+  relatedEntityType: "STUDENT",
+  relatedEntityId: actor.registrationNumber!,
+  relatedStudentOrStaffId: actor.registrationNumber!,
+  submitNow: true,
+});
+
+res.status(201).json({
+  success: true,
+  message: "Your document has been submitted for verification.",
+  data: {
+    id: result.document.id,
+    title: result.document.title,
+    fileName: result.document.originalFileName,
+    status: result.document.status,
+    uploadedAt: result.document.uploadedAt,
+    checksumSha256: result.checksumSha256,
+  },
+});
+```
+
+**For every&#x20;**`getDocumentDetail()`**&#x20;call**, use this pattern:
+
+```typescript
+const detail = documentsService.getDocumentDetail(actor, id);
+const document = detail.document;
+
+if (
+  document.category !== "ADMISSION_LETTER" ||
+  document.moduleKey !== "ADMISSIONS_REGISTRAR"
+) {
+  throw new DocumentAccessError(
+    404,
+    "Admission document not found."
+  );
+}
+```
+
+Apply it in the document detail, approve, correction and rejection handlers.
+
+## **7. Corrected-document replacement using DMS version history**
+
+A correction should not create an unrelated document record. The existing DMS already supports document versions, so we should use that functionality.
+
+The correct process is:
+
+1. Student opens the document marked `CHANGES_REQUESTED`.
+2. Student uploads a replacement.
+3. The DMS stores it as the next version of the same document.
+4. The document is resubmitted for independent approval.
+5. The officer can inspect its version history.
+
+### **7.1 Add replacement endpoint**
+
+Add this handler to `server/modules/admissions/documents/documents.admissions.routes.ts`:
+
+```typescript
+
+router.post(
+  "/:id/replacement",
+  requirePortalAuth,
+  (req: Request, res: Response): void => {
+    try {
+      const actor = getActor(req);
+      requireStudent(actor);
+
+      const id = getDocumentId(req);
+      const body = req.body as Record<string, unknown>;
+
+      const fileName = String(body.fileName ?? "").trim();
+      const mimeType = String(body.mimeType ?? "").trim();
+      const contentBase64 = String(
+        body.contentBase64 ?? ""
+      ).trim();
+      const sizeBytes = Number(body.sizeBytes);
+
+      validateFileMetadata({
+        originalFileName: fileName,
+        mimeType,
+        fileSize: sizeBytes,
+      });
+
+      if (
+        !contentBase64 ||
+        !/^[A-Za-z0-9+/]*={0,2}$/.test(contentBase64)
+      ) {
+        throw new DocumentValidationError(
+          "Valid replacement file content is required.",
+          "INVALID_REPLACEMENT_CONTENT"
+        );
+      }
+
+      const decoded = Buffer.from(contentBase64, "base64");
+
+      if (
+        decoded.length !== sizeBytes ||
+        decoded.length === 0
+      ) {
+        throw new DocumentValidationError(
+          "Replacement file size does not match its content.",
+          "FILE_SIZE_MISMATCH"
+        );
+      }
+
+      const detail = documentsService.getDocumentDetail(
+        actor,
+        id
+      );
+
+      const original = detail.document;
+
+      if (
+        original.category !== "ADMISSION_LETTER" ||
+        original.moduleKey !== "ADMISSIONS_REGISTRAR"
+      ) {
+        throw new DocumentAccessError(
+          404,
+          "Admission document not found."
+        );
+      }
+
+      if (
+        original.relatedStudentOrStaffId !==
+        actor.registrationNumber
+      ) {
+        throw new DocumentAccessError(
+          403,
+          "You cannot replace another student's document."
+        );
+      }
+
+      if (
+        ![
+          "CHANGES_REQUESTED",
+          "REQUIRES_CORRECTION",
+          "REJECTED",
+        ].includes(original.status)
+      ) {
+        throw new DocumentAccessError(
+          409,
+          "This document is not awaiting a replacement."
+        );
+      }
+
+      const revision = documentsService.addNewVersion(
+        actor,
+        id,
+        {
+          fileName,
+          mimeType,
+          sizeBytes,
+          contentBase64,
+          changeNote: String(
+            body.changeNote ??
+              "Student uploaded corrected admission document."
+          ).slice(0, 500),
+        }
+      );
+
+      const submitted = documentsService.submitForApproval(
+        actor,
+        id,
+        {
+          note: "Corrected admission document resubmitted by student.",
+        }
+      );
+
+      res.status(201).json({
+        success: true,
+        message: "Replacement uploaded and resubmitted for verification.",
+        data: {
+          document: submitted,
+          version: revision.version,
+        },
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+);
+
+```
+
+### **7.2 Add replacement method to the frontend API**
+
+In `admissionDocuments.api.ts`, add:
+
+```typescript
+replace(
+  documentId: string,
+  input: {
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    contentBase64: string;
+    changeNote: string;
+  }
+) {
+  return request(
+    `/api/admissions/documents/${encodeURIComponent(documentId)}/replacement`,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    }
+  );
+},
+```
+
+The replacement route uses the same document ID and increments the DMS version number. It does not delete the earlier version.
+
+**Note:** The current DMS uses `REJECTED` for a final rejection and `CHANGES_REQUESTED` for a correction workflow. Allowing replacement after `REJECTED` is a policy choice in this code; if your institution requires final rejections to be closed, remove `REJECTED` from the allowed replacement statuses.
+
+## **8. Admissions officer verification dashboard**
+
+This dashboard gives admissions staff a queue of documents awaiting verification. It supports searching, opening a document record, approving a valid submission and requesting corrections.
+
+### **8.1 Extend the API service**
+
+Add these methods to `admissionDocumentsApi` in `admissionDocuments.api.ts`:
+
+```typescript
+listVerificationQueue(
+  page = 1,
+  search = ""
+): Promise<AdmissionDocumentList> {
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: "30",
+  });
+
+  if (search.trim()) {
+    params.set("search", search.trim());
+  }
+
+  return request(
+    `/api/admissions/documents/verification-queue?${params.toString()}`
+  );
+},
+
+getDocument(documentId: string) {
+  return request<{
+    document: AdmissionDocumentRecord;
+    versions: Array<{
+      id: string;
+      versionNumber: number;
+      fileName: string | null;
+      createdAt: string;
+      changeNote: string;
+    }>;
+    comments: Array<{
+      id: string;
+      comment: string;
+      createdAt: string;
+      authorName: string;
+    }>;
+    auditLogs: Array<{
+      id: string;
+      action: string;
+      detail: string;
+      createdAt: string;
+    }>;
+  }>(
+    `/api/admissions/documents/${encodeURIComponent(documentId)}`
+  );
+},
+```
+
+### **8.2 Verification dashboard**
+
+**File:** `src/modules/admissions/documents/components/AdmissionsDocumentVerificationQueue.tsx`
+
+```typescript
+
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+
+import {
+  admissionDocumentsApi,
+  type AdmissionDocumentRecord,
+  type AdmissionDocumentList,
+} from "../services/admissionDocuments.api";
+
+type ReviewAction =
+  | "approve"
+  | "request-corrections"
+  | "reject";
+
+function dateLabel(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown date";
+  }
+
+  return new Intl.DateTimeFormat("en-KE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function statusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    SUBMITTED: "Awaiting review",
+    PENDING_REVIEW: "Pending review",
+    UNDER_REVIEW: "Under review",
+    UNDER_VERIFICATION: "Under verification",
+    APPROVED: "Verified",
+    CHANGES_REQUESTED: "Correction requested",
+    REQUIRES_CORRECTION: "Correction required",
+    REJECTED: "Rejected",
+  };
+
+  return labels[status] ?? status;
+}
+
+export default function AdmissionsDocumentVerificationQueue() {
+  const [result, setResult] =
+    useState<AdmissionDocumentList | null>(null);
+
+  const [selected, setSelected] =
+    useState<AdmissionDocumentRecord | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [reason, setReason] = useState("");
+  const [action, setAction] =
+    useState<ReviewAction | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadQueue = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const data =
+        await admissionDocumentsApi.listVerificationQueue(
+          1,
+          search
+        );
+
+      setResult(data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not load verification queue."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [search]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void loadQueue();
+    }, 250);
+
+    return () => window.clearTimeout(timeout);
+  }, [loadQueue]);
+
+  async function reviewDocument(
+    document: AdmissionDocumentRecord,
+    decision: ReviewAction
+  ) {
+    const cleanReason = reason.trim();
+
+    if (
+      decision !== "approve" &&
+      cleanReason.length < 5
+    ) {
+      setError(
+        "Enter a clear reason of at least five characters."
+      );
+      return;
+    }
+
+    setProcessing(true);
+    setError("");
+    setMessage("");
+
+    try {
+      if (decision === "approve") {
+        await admissionDocumentsApi.approve(
+          document.id,
+          cleanReason || "Admission document verified."
+        );
+
+        setMessage("Document approved successfully.");
+      }
+
+      if (decision === "request-corrections") {
+        await admissionDocumentsApi.requestCorrections(
+          document.id,
+          cleanReason
+        );
+
+        setMessage(
+          "Correction request sent to the student."
+        );
+      }
+
+      if (decision === "reject") {
+        await admissionDocumentsApi.reject(
+          document.id,
+          cleanReason
+        );
+
+        setMessage("Document rejected.");
+      }
+
+      setSelected(null);
+      setReason("");
+      setAction(null);
+
+      await loadQueue();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "The review action failed."
+      );
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  const items = result?.items ?? [];
+
+  return (
+    <main className="space-y-6">
+      <header>
+        <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">
+          Admissions office
+        </p>
+
+        <h1 className="mt-1 text-2xl font-bold text-slate-900">
+          Document Verification
+        </h1>
+
+        <p className="mt-2 text-sm text-slate-600">
+          Review student submissions and record an official
+          verification decision.
+        </p>
+      </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {message && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
+        >
+          {message}
+        </div>
+      )}
+
+      <section className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-sm text-slate-500">
+            Documents in queue
+          </p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">
+            {result?.total ?? 0}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-sm text-slate-500">
+            Pending approvals
+          </p>
+          <p className="mt-2 text-2xl font-bold text-amber-700">
+            {result?.stats?.pendingApprovals ?? 0}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-sm text-slate-500">
+            Pending verification
+          </p>
+          <p className="mt-2 text-2xl font-bold text-blue-700">
+            {result?.stats?.pendingVerification ?? 0}
+          </p>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <label
+          htmlFor="admission-document-search"
+          className="mb-2 block text-sm font-medium text-slate-700"
+        >
+          Search student or document
+        </label>
+
+        <input
+          id="admission-document-search"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by name, file name or reference..."
+          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+        />
+
+        {loading ? (
+          <p className="py-8 text-center text-sm text-slate-500">
+            Loading documents...
+          </p>
+        ) : items.length === 0 ? (
+          <div className="py-12 text-center">
+            <h2 className="font-semibold text-slate-800">
+              No documents found
+            </h2>
+            <p className="mt-2 text-sm text-slate-500">
+              There are no matching admission documents awaiting review.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[650px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th className="px-3 py-3">Document</th>
+                  <th className="px-3 py-3">Student</th>
+                  <th className="px-3 py-3">Submitted</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Action</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {items.map((document) => (
+                  <tr
+                    key={document.id}
+                    className="border-b border-slate-100 hover:bg-slate-50"
+                  >
+                    <td className="px-3 py-4">
+                      <p className="font-medium text-slate-900">
+                        {document.title}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {document.originalFileName}
+                      </p>
+                    </td>
+
+                    <td className="px-3 py-4">
+                      <p className="font-medium text-slate-800">
+                        {document.ownerName ?? "Student"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {document.referenceNumber ?? "No reference"}
+                      </p>
+                    </td>
+
+                    <td className="px-3 py-4 text-slate-600">
+                      {dateLabel(document.uploadedAt)}
+                    </td>
+
+                    <td className="px-3 py-4">
+                      <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
+                        {statusLabel(document.status)}
+                      </span>
+                    </td>
+
+                    <td className="px-3 py-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelected(document);
+                          setReason("");
+                          setAction(null);
+                        }}
+                        className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                      >
+                        Review
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {selected && (
+        <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                Selected submission
+              </p>
+
+              <h2 className="mt-1 text-lg font-bold text-slate-900">
+                {selected.title}
+              </h2>
+
+              <p className="mt-1 break-all text-sm text-slate-500">
+                {selected.originalFileName}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">Student</p>
+              <p className="mt-1 font-medium text-slate-900">
+                {selected.ownerName ?? "Student"}
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">Uploaded</p>
+              <p className="mt-1 font-medium text-slate-900">
+                {dateLabel(selected.uploadedAt)}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <label
+              htmlFor="admission-review-reason"
+              className="block text-sm font-semibold text-slate-800"
+            >
+              Review comment or reason
+            </label>
+
+            <textarea
+              id="admission-review-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              rows={4}
+              maxLength={2000}
+              placeholder="Record why this document is approved or what the student must correct..."
+              className="mt-2 w-full rounded-lg border border-slate-300 p-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={processing}
+              onClick={() => void reviewDocument(selected, "approve")}
+              className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+            >
+              Approve
+            </button>
+
+            <button
+              type="button"
+              disabled={processing || reason.trim().length < 5}
+              onClick={() =>
+                void reviewDocument(selected, "request-corrections")
+              }
+              className="rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+            >
+              Request corrections
+            </button>
+
+            <button
+              type="button"
+              disabled={processing || reason.trim().length < 5}
+              onClick={() => void reviewDocument(selected, "reject")}
+              className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+            >
+              Reject
+            </button>
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
+
+```
+
+**Important limitation in this first dashboard version:** it lists documents and records review decisions, but it does not yet display the actual private file preview. That requires a signed download URL and a secure preview component. The existing DMS already has signed download support, which is what the next section should use.
+
+## **9. Connect the student component to the existing student portal**
+
+The project already has a `documents` section in `StudentSubPages.tsx`. We should extend it rather than create another student dashboard.
+
+**File:** `src/modules/student/components/StudentSubPages.tsx`
+
+Add the import:
+
+```typescript
+import StudentAdmissionDocumentCentre
+  from "../../admissions/documents/components/StudentAdmissionDocumentCentre";
+```
+
+Find this existing section:
+
+```typescript
+if (activeSection === 'documents') {
+```
+
+Inside its returned JSX, immediately after:
+
+```typescript
+<StudentDmsWorkspace onNotify={onNotify} />
+```
+
+add:
+
+```typescript
+<PortalCard
+  title="Admission Onboarding Documents"
+  description="Submit your admission documents and track verification by the Admissions Office."
+>
+  <StudentAdmissionDocumentCentre />
+</PortalCard>
+```
+
+This preserves the existing student document workspace while adding the admission-specific checklist.
+
+## **10. Verification and security checks**
+
+Before deploying this code, check these issues:
+
+| Area            | Current implementation                         | Required production check                                        |
+| --------------- | ---------------------------------------------- | ---------------------------------------------------------------- |
+| Authentication  | Existing portal authentication                 | Confirm student and staff sessions                               |
+| Ownership       | DMS document access policy                     | Test cross-student access denial                                 |
+| File storage    | Existing private `.data/private-dms-storage`   | Use persistent protected storage                                 |
+| File validation | Extension, MIME, magic-byte and content checks | Add actual ClamAV scanning                                       |
+| File history    | Existing DMS version records                   | Test replacement and history                                     |
+| Approval        | Existing DMS approval workflow                 | Test self-approval rejection                                     |
+| Audit           | Existing DMS audit logging                     | Verify all decisions are recorded                                |
+| Notifications   | Not yet connected to this workflow             | Connect notification and SMS/email services                      |
+| Database        | Existing DMS store abstraction                 | Verify persistence across restarts and multiple server instances |
+
+**Important architecture finding:** the current `documentsService` uses `getDb()` and `saveDb()` from `server/data/store.ts`. Although the project has Drizzle document schema definitions, this service is not directly using those Drizzle tables for its document operations. The code above deliberately reuses the existing service; it does not claim to have migrated the DMS to PostgreSQL.
+
+## **11. Testing checklist**
+
+After integrating the files, run:
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+Then manually test:
+
+- Student A can upload a national ID.
+- Student A can see their own document.
+- Student A cannot access Student B's document.
+- An invalid file extension is rejected.
+- A mismatched file signature is rejected.
+- A file larger than 10 MB is rejected.
+- Admissions officer can view the verification queue.
+- Admissions officer can approve a document.
+- Admissions officer can request corrections.
+- Student can upload a replacement as a new version.
+- Previous document versions remain available.
+- Student cannot approve their own document.
+- Unauthorized staff cannot review admission documents.
+
+Phase 2 implementation in progress
+
+The code above is a source-code installment, not a completed or build-verified integration. In particular, the staff document preview, ClamAV integration, notifications, persistent database repository and automated tests remain outstanding.
+
+**Next installment:** integrate the document preview and signed download into the admissions dashboard, then add notification delivery and automated tests.

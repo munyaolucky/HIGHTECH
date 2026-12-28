@@ -1,0 +1,1290 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Part 6**
+
+## **Complete student dashboard after enrolment**
+
+This stage builds the student's main portal after Registrar approval. It brings together academic registration, units, timetable, attendance, fees, M-Pesa payments, learning materials, assessments, examinations, results and student support.
+
+The dashboard should have one simple rule: **students see the services relevant to their current enrolment and academic period.**
+
+\#chatgpt-mermaid-\_r_20n\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_20n\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_20n\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_20n\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_20n\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_20n\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_20n\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_20n\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_20n\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_20n\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_20n\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_20n\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_20n\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_20n\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_20n\_ p{margin:0;}#chatgpt-mermaid-\_r_20n\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_20n\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_20n\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_20n\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_20n\_ .label text,#chatgpt-mermaid-\_r_20n\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_20n\_ .node rect,#chatgpt-mermaid-\_r_20n\_ .node circle,#chatgpt-mermaid-\_r_20n\_ .node ellipse,#chatgpt-mermaid-\_r_20n\_ .node polygon,#chatgpt-mermaid-\_r_20n\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_20n\_ .rough-node .label text,#chatgpt-mermaid-\_r_20n\_ .node .label text,#chatgpt-mermaid-\_r_20n\_ .image-shape .label,#chatgpt-mermaid-\_r_20n\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_20n\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_20n\_ .rough-node .label,#chatgpt-mermaid-\_r_20n\_ .node .label,#chatgpt-mermaid-\_r_20n\_ .image-shape .label,#chatgpt-mermaid-\_r_20n\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_20n\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_20n\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_20n\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_20n\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_20n\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_20n\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_20n\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_20n\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_20n\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_20n\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_20n\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_20n\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_20n\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_20n\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_20n\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_20n\_ .icon-shape,#chatgpt-mermaid-\_r_20n\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_20n\_ .icon-shape p,#chatgpt-mermaid-\_r_20n\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_20n\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_20n\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_20n\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_20n\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_20n\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_20n\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_20n\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_20n\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_20n\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_20n\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_20n\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_20n\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_20n\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_20n\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_20n\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_20n\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_20n\_ .node rect,#chatgpt-mermaid-\_r_20n\_ .node circle,#chatgpt-mermaid-\_r_20n\_ .node ellipse,#chatgpt-mermaid-\_r_20n\_ .node polygon,#chatgpt-mermaid-\_r_20n\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_20n\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_20n\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_20n\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_20n\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_20n\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Student signs inLoad student accountRegistrar approved?Admissions status andonboardingStudent dashboardAcademic registrationFees and paymentsLearning and materialsTimetable and attendanceCATs and examinationsResults and transcriptsStudent supportCurrent semesterNoYes
+
+**Integration note:** the project already has academic periods, registrations, courses, lessons, materials, attendance, assessments, exam attempts and results. The code below defines dashboard contracts and service boundaries. Connect them to those existing modules; do not create duplicate academic tables.
+
+## **6A. Dashboard data contracts**
+
+Create `server/modules/student-dashboard/student-dashboard.types.ts`.
+
+```typescript
+
+export interface StudentDashboardIdentity {
+  userId: string;
+  studentProfileId: string;
+  registrationNumber: string;
+  fullName: string;
+  profilePhotoUrl: string | null;
+  programmeName: string;
+  departmentName: string;
+  campusName: string;
+  academicStatus: 'ACTIVE' | 'SUSPENDED' | 'COMPLETED' | 'INACTIVE';
+}
+
+export interface StudentAcademicPeriod {
+  id: string;
+  name: string;
+  academicYear: string;
+  startDate: string;
+  endDate: string;
+  status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED';
+}
+
+export interface StudentUnitSummary {
+  id: string;
+  code: string;
+  name: string;
+  lecturerName: string | null;
+  creditHours: number | null;
+  registrationStatus: 'REGISTERED' | 'PENDING' | 'DROPPED';
+}
+
+export interface StudentTimetableItem {
+  id: string;
+  unitId: string;
+  unitName: string;
+  lecturerName: string | null;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  venue: string;
+  sessionType: 'PHYSICAL' | 'ONLINE' | 'HYBRID';
+  meetingUrl?: string | null;
+}
+
+export interface StudentAttendanceSummary {
+  totalSessions: number;
+  attendedSessions: number;
+  absentSessions: number;
+  lateSessions: number;
+  attendancePercentage: number;
+}
+
+export interface StudentFeeSummary {
+  currency: 'KES';
+  totalCharged: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  dueDate: string | null;
+  accountStatus: 'CLEAR' | 'PARTIAL' | 'OVERDUE' | 'UNBILLED';
+}
+
+export interface StudentAssessmentSummary {
+  id: string;
+  title: string;
+  unitName: string;
+  assessmentType: 'CAT' | 'ASSIGNMENT' | 'PRACTICAL' | 'QUIZ';
+  dueAt: string | null;
+  status: 'UPCOMING' | 'OPEN' | 'SUBMITTED' | 'MARKED' | 'CLOSED';
+}
+
+export interface StudentExamSummary {
+  id: string;
+  title: string;
+  unitName: string;
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  mode: 'PHYSICAL' | 'ONLINE' | 'HYBRID' | 'COMPETENCY_BASED';
+  venue: string | null;
+  status: 'SCHEDULED' | 'OPEN' | 'COMPLETED' | 'RESULT_PENDING';
+}
+
+export interface StudentResultSummary {
+  id: string;
+  unitCode: string;
+  unitName: string;
+  academicPeriod: string;
+  catScore: number | null;
+  examScore: number | null;
+  finalScore: number | null;
+  grade: string | null;
+  status: 'PROVISIONAL' | 'MODERATED' | 'PUBLISHED';
+}
+
+export interface StudentDashboardData {
+  identity: StudentDashboardIdentity;
+  currentPeriod: StudentAcademicPeriod | null;
+  units: StudentUnitSummary[];
+  timetable: StudentTimetableItem[];
+  attendance: StudentAttendanceSummary;
+  fees: StudentFeeSummary;
+  assessments: StudentAssessmentSummary[];
+  examinations: StudentExamSummary[];
+  recentResults: StudentResultSummary[];
+  unreadNotifications: number;
+}
+
+```
+
+## **6B. Dashboard repository**
+
+Create `server/modules/student-dashboard/student-dashboard.repository.ts`.
+
+```typescript
+
+import type {
+  StudentDashboardData,
+  StudentDashboardIdentity,
+  StudentAcademicPeriod,
+  StudentUnitSummary,
+  StudentTimetableItem,
+  StudentAttendanceSummary,
+  StudentFeeSummary,
+  StudentAssessmentSummary,
+  StudentExamSummary,
+  StudentResultSummary,
+} from './student-dashboard.types.ts';
+
+export interface StudentDashboardRepository {
+  getIdentity(userId: string): Promise<StudentDashboardIdentity | null>;
+
+  isOfficiallyEnrolled(studentProfileId: string): Promise<boolean>;
+
+  getCurrentPeriod(
+    studentProfileId: string
+  ): Promise<StudentAcademicPeriod | null>;
+
+  getUnits(
+    studentProfileId: string,
+    periodId: string
+  ): Promise<StudentUnitSummary[]>;
+
+  getTimetable(
+    studentProfileId: string,
+    periodId: string
+  ): Promise<StudentTimetableItem[]>;
+
+  getAttendance(
+    studentProfileId: string,
+    periodId: string
+  ): Promise<StudentAttendanceSummary>;
+
+  getFeeSummary(
+    studentProfileId: string,
+    periodId: string
+  ): Promise<StudentFeeSummary>;
+
+  getAssessments(
+    studentProfileId: string,
+    periodId: string
+  ): Promise<StudentAssessmentSummary[]>;
+
+  getExaminations(
+    studentProfileId: string,
+    periodId: string
+  ): Promise<StudentExamSummary[]>;
+
+  getRecentResults(
+    studentProfileId: string
+  ): Promise<StudentResultSummary[]>;
+
+  getUnreadNotificationCount(userId: string): Promise<number>;
+}
+
+```
+
+## **6C. Dashboard service**
+
+Create `server/modules/student-dashboard/student-dashboard.service.ts`.
+
+```typescript
+
+import type {
+  StudentDashboardRepository,
+} from './student-dashboard.repository.ts';
+
+import type {
+  StudentDashboardData,
+} from './student-dashboard.types.ts';
+
+export class StudentDashboardService {
+  constructor(
+    private readonly repository: StudentDashboardRepository
+  ) {}
+
+  async getDashboard(userId: string): Promise<StudentDashboardData> {
+    const identity = await this.repository.getIdentity(userId);
+
+    if (!identity) {
+      throw new Error('Student account not found.');
+    }
+
+    if (identity.academicStatus !== 'ACTIVE') {
+      throw new Error(
+        'Your student account is not currently active. Contact the Registrar.'
+      );
+    }
+
+    const officiallyEnrolled =
+      await this.repository.isOfficiallyEnrolled(
+        identity.studentProfileId
+      );
+
+    if (!officiallyEnrolled) {
+      throw new Error(
+        'Your enrolment has not yet been approved by the Registrar.'
+      );
+    }
+
+    const currentPeriod = await this.repository.getCurrentPeriod(
+      identity.studentProfileId
+    );
+
+    if (!currentPeriod) {
+      return {
+        identity,
+        currentPeriod: null,
+        units: [],
+        timetable: [],
+        attendance: {
+          totalSessions: 0,
+          attendedSessions: 0,
+          absentSessions: 0,
+          lateSessions: 0,
+          attendancePercentage: 0,
+        },
+        fees: {
+          currency: 'KES',
+          totalCharged: 0,
+          totalPaid: 0,
+          outstandingBalance: 0,
+          dueDate: null,
+          accountStatus: 'UNBILLED',
+        },
+        assessments: [],
+        examinations: [],
+        recentResults: [],
+        unreadNotifications:
+          await this.repository.getUnreadNotificationCount(userId),
+      };
+    }
+
+    const periodId = currentPeriod.id;
+    const studentProfileId = identity.studentProfileId;
+
+    const [
+      units,
+      timetable,
+      attendance,
+      fees,
+      assessments,
+      examinations,
+      recentResults,
+      unreadNotifications,
+    ] = await Promise.all([
+      this.repository.getUnits(studentProfileId, periodId),
+      this.repository.getTimetable(studentProfileId, periodId),
+      this.repository.getAttendance(studentProfileId, periodId),
+      this.repository.getFeeSummary(studentProfileId, periodId),
+      this.repository.getAssessments(studentProfileId, periodId),
+      this.repository.getExaminations(studentProfileId, periodId),
+      this.repository.getRecentResults(studentProfileId),
+      this.repository.getUnreadNotificationCount(userId),
+    ]);
+
+    return {
+      identity,
+      currentPeriod,
+      units,
+      timetable,
+      attendance,
+      fees,
+      assessments,
+      examinations,
+      recentResults,
+      unreadNotifications,
+    };
+  }
+}
+
+```
+
+## **6D. Dashboard API**
+
+Create `server/modules/student-dashboard/student-dashboard.routes.ts`.
+
+```typescript
+
+import { Router, type RequestHandler } from 'express';
+
+import type {
+  StudentDashboardService,
+} from './student-dashboard.service.ts';
+
+export function createStudentDashboardRoutes(input: {
+  service: StudentDashboardService;
+  requireStudentAuth: RequestHandler;
+  getStudentUserId: (req: Express.Request) => string | null;
+}) {
+  const router = Router();
+
+  router.use(input.requireStudentAuth);
+
+  router.get('/me', async (req, res) => {
+    try {
+      const userId = input.getStudentUserId(req);
+
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          error: 'Student authentication required.',
+        });
+        return;
+      }
+
+      const dashboard = await input.service.getDashboard(userId);
+
+      res.json({
+        success: true,
+        data: dashboard,
+      });
+    } catch (error) {
+      res.status(403).json({
+        success: false,
+        error: error instanceof Error
+          ? error.message
+          : 'Could not load student dashboard.',
+      });
+    }
+  });
+
+  return router;
+}
+
+```
+
+Mount under:
+
+```typescript
+app.use('/api/student-dashboard', studentDashboardRoutes);
+```
+
+## **6E. Main student dashboard interface**
+
+Create `src/modules/student-dashboard/StudentDashboard.tsx`.
+
+The dashboard uses the college's blue theme, responsive cards and simple navigation. Each card links to an existing portal module rather than duplicating that module's functionality.
+
+```typescript
+
+import { useEffect, useState } from 'react';
+import {
+  Activity,
+  AlertCircle,
+  ArrowRight,
+  Bell,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  FileText,
+  GraduationCap,
+  Loader2,
+  MapPin,
+  UserRound,
+  Wallet,
+} from 'lucide-react';
+
+interface DashboardData {
+  identity: {
+    registrationNumber: string;
+    fullName: string;
+    programmeName: string;
+    departmentName: string;
+    campusName: string;
+    academicStatus: string;
+    profilePhotoUrl: string | null;
+  };
+  currentPeriod: {
+    id: string;
+    name: string;
+    academicYear: string;
+    status: string;
+  } | null;
+  units: Array<{
+    id: string;
+    code: string;
+    name: string;
+    lecturerName: string | null;
+    registrationStatus: string;
+  }>;
+  timetable: Array<{
+    id: string;
+    unitName: string;
+    dayOfWeek: number;
+    startTime: string;
+    endTime: string;
+    venue: string;
+    sessionType: string;
+  }>;
+  attendance: {
+    totalSessions: number;
+    attendedSessions: number;
+    absentSessions: number;
+    lateSessions: number;
+    attendancePercentage: number;
+  };
+  fees: {
+    currency: string;
+    totalCharged: number;
+    totalPaid: number;
+    outstandingBalance: number;
+    dueDate: string | null;
+    accountStatus: string;
+  };
+  assessments: Array<{
+    id: string;
+    title: string;
+    unitName: string;
+    assessmentType: string;
+    dueAt: string | null;
+    status: string;
+  }>;
+  examinations: Array<{
+    id: string;
+    title: string;
+    unitName: string;
+    examDate: string;
+    startTime: string;
+    endTime: string;
+    mode: string;
+    venue: string | null;
+    status: string;
+  }>;
+  recentResults: Array<{
+    id: string;
+    unitCode: string;
+    unitName: string;
+    finalScore: number | null;
+    grade: string | null;
+    status: string;
+  }>;
+  unreadNotifications: number;
+}
+
+const money = (amount: number) =>
+  new Intl.NumberFormat('en-KE', {
+    style: 'currency',
+    currency: 'KES',
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+const weekdays = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString('en-KE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function SummaryCard({
+  title,
+  value,
+  detail,
+  icon: Icon,
+  href,
+}: {
+  title: string;
+  value: string;
+  detail: string;
+  icon: React.ElementType;
+  href: string;
+}) {
+  return (
+    <a
+      href={href}
+      className="group rounded-xl border border-slate-200 bg-white p-5 transition hover:border-blue-300 hover:shadow-sm"
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-sm text-slate-500">{title}</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
+          <p className="mt-1 text-xs text-slate-500">{detail}</p>
+        </div>
+        <div className="rounded-xl bg-blue-50 p-3 text-blue-800">
+          <Icon size={22} />
+        </div>
+      </div>
+      <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-blue-800">
+        Open module <ArrowRight size={14} />
+      </div>
+    </a>
+  );
+}
+
+function SectionHeading({
+  title,
+  href,
+}: {
+  title: string;
+  href?: string;
+}) {
+  return (
+    <div className="mb-4 flex items-center justify-between">
+      <h2 className="text-lg font-bold text-slate-900">{title}</h2>
+      {href && (
+        <a
+          href={href}
+          className="text-sm font-semibold text-blue-800 hover:underline"
+        >
+          View all
+        </a>
+      )}
+    </div>
+  );
+}
+
+export default function StudentDashboard() {
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch('/api/student-dashboard/me', {
+          credentials: 'include',
+          signal: controller.signal,
+        });
+
+        const json = await response.json();
+
+        if (!response.ok || !json.success) {
+          throw new Error(json.error || 'Unable to load dashboard.');
+        }
+
+        setData(json.data);
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(
+            err instanceof Error ? err.message : 'Dashboard unavailable.'
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void load();
+
+    return () => controller.abort();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-80 items-center justify-center gap-3">
+        <Loader2 className="animate-spin text-blue-800" />
+        <span className="text-sm text-slate-600">
+          Loading your student dashboard…
+        </span>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="m-4 flex items-center gap-3 rounded-xl bg-amber-50 p-5 text-amber-900">
+        <AlertCircle />
+        <div>
+          <p className="font-semibold">Dashboard unavailable</p>
+          <p className="text-sm">{error || 'No dashboard data was returned.'}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const { identity, fees, attendance } = data;
+
+  const today = new Date().getDay();
+
+  const todayClasses = data.timetable
+    .filter((item) => item.dayOfWeek === today)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  const nextAssessments = data.assessments
+    .filter((item) =>
+      ['OPEN', 'UPCOMING'].includes(item.status)
+    )
+    .slice(0, 4);
+
+  const nextExaminations = data.examinations
+    .filter((item) =>
+      ['SCHEDULED', 'OPEN'].includes(item.status)
+    )
+    .slice(0, 3);
+
+  return (
+    <main className="min-h-screen bg-slate-50 p-4 md:p-7">
+      <div className="mx-auto max-w-7xl space-y-7">
+        <header className="rounded-2xl bg-[#123b68] p-5 text-white md:p-7">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-blue-100">
+                HIGHTECH INTERNATIONAL COLLEGE
+              </p>
+              <h1 className="mt-3 text-2xl font-bold md:text-3xl">
+                Welcome, {identity.fullName}
+              </h1>
+              <p className="mt-2 text-sm text-blue-100">
+                Your student portal and academic workspace.
+              </p>
+            </div>
+
+            <a
+              href="/portal/notifications"
+              className="relative rounded-xl bg-white/10 p-3 hover:bg-white/20"
+              aria-label="Notifications"
+            >
+              <Bell size={22} />
+              {data.unreadNotifications > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold">
+                  {data.unreadNotifications}
+                </span>
+              )}
+            </a>
+          </div>
+
+          <div className="mt-6 grid gap-3 border-t border-white/15 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="text-xs text-blue-200">Registration number</p>
+              <p className="mt-1 font-semibold">
+                {identity.registrationNumber}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-blue-200">Programme</p>
+              <p className="mt-1 font-semibold">{identity.programmeName}</p>
+            </div>
+            <div>
+              <p className="text-xs text-blue-200">Department</p>
+              <p className="mt-1 font-semibold">{identity.departmentName}</p>
+            </div>
+            <div>
+              <p className="text-xs text-blue-200">Campus</p>
+              <p className="mt-1 font-semibold">{identity.campusName}</p>
+            </div>
+          </div>
+        </header>
+
+        <section>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">Academic overview</h2>
+              <p className="text-sm text-slate-500">
+                {data.currentPeriod
+                  ? `${data.currentPeriod.name} · ${data.currentPeriod.academicYear}`
+                  : 'No active academic period'}
+              </p>
+            </div>
+            <a
+              href="/portal/academics/registration"
+              className="rounded-lg bg-[#123b68] px-4 py-2 text-sm font-semibold text-white"
+            >
+              Academic registration
+            </a>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <SummaryCard
+              title="Registered units"
+              value={String(data.units.length)}
+              detail="Current academic period"
+              icon={BookOpen}
+              href="/portal/academics/units"
+            />
+            <SummaryCard
+              title="Attendance"
+              value={`${attendance.attendancePercentage}%`}
+              detail={`${attendance.attendedSessions} sessions attended`}
+              icon={Activity}
+              href="/portal/academics/attendance"
+            />
+            <SummaryCard
+              title="Outstanding fees"
+              value={money(fees.outstandingBalance)}
+              detail={fees.accountStatus.replaceAll('_', ' ')}
+              icon={Wallet}
+              href="/portal/finance/statement"
+            />
+            <SummaryCard
+              title="Assessments"
+              value={String(nextAssessments.length)}
+              detail="Open and upcoming"
+              icon={FileText}
+              href="/portal/learning/assessments"
+            />
+          </div>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2">
+            <SectionHeading
+              title="Today's classes"
+              href="/portal/academics/timetable"
+            />
+
+            {todayClasses.length === 0 ? (
+              <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+                No classes are scheduled for today.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {todayClasses.map((item) => (
+                  <article
+                    key={item.id}
+                    className="flex flex-col gap-3 rounded-lg border border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        {item.unitName}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {weekdays[item.dayOfWeek]} · {item.sessionType}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-3 text-sm text-slate-600">
+                      <span className="flex items-center gap-1">
+                        <Clock size={15} />
+                        {item.startTime}–{item.endTime}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <MapPin size={15} />
+                        {item.venue}
+                      </span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
+            <SectionHeading title="Fee account" />
+            <div className="text-sm text-slate-500">Outstanding balance</div>
+            <div className="mt-2 text-3xl font-bold text-slate-900">
+              {money(fees.outstandingBalance)}
+            </div>
+            <div className="mt-5 space-y-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Total charged</span>
+                <span className="font-semibold">
+                  {money(fees.totalCharged)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Total paid</span>
+                <span className="font-semibold text-emerald-700">
+                  {money(fees.totalPaid)}
+                </span>
+              </div>
+            </div>
+            {fees.dueDate && (
+              <p className="mt-4 text-xs text-slate-500">
+                Due date: {formatDate(fees.dueDate)}
+              </p>
+            )}
+            <a
+              href="/portal/finance/payments"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#123b68] px-4 py-3 text-sm font-semibold text-white"
+            >
+              <CreditCard size={17} />
+              Make payment
+            </a>
+          </div>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
+            <SectionHeading
+              title="Upcoming assessments"
+              href="/portal/learning/assessments"
+            />
+
+            {nextAssessments.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No upcoming assessments.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {nextAssessments.map((item) => (
+                  <article
+                    key={item.id}
+                    className="rounded-lg bg-slate-50 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-semibold">{item.title}</p>
+                      <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800">
+                        {item.assessmentType}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {item.unitName}
+                    </p>
+                    {item.dueAt && (
+                      <p className="mt-2 text-xs text-slate-500">
+                        Due: {formatDate(item.dueAt)}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
+            <SectionHeading
+              title="Upcoming examinations"
+              href="/portal/examinations"
+            />
+
+            {nextExaminations.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No upcoming examinations.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {nextExaminations.map((exam) => (
+                  <article
+                    key={exam.id}
+                    className="rounded-lg bg-slate-50 p-4"
+                  >
+                    <p className="font-semibold">{exam.title}</p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {exam.unitName}
+                    </p>
+                    <p className="mt-2 text-xs text-slate-500">
+                      {formatDate(exam.examDate)} · {exam.startTime}–{exam.endTime}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {exam.mode.replaceAll('_', ' ')}
+                      {exam.venue ? ` · ${exam.venue}` : ''}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <SectionHeading
+            title="My registered units"
+            href="/portal/academics/units"
+          />
+
+          {data.units.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              No units are registered for this academic period.
+            </p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {data.units.map((unit) => (
+                <a
+                  key={unit.id}
+                  href={`/portal/learning/courses/${encodeURIComponent(unit.id)}`}
+                  className="rounded-lg border border-slate-200 p-4 hover:border-blue-300"
+                >
+                  <p className="text-xs font-semibold text-blue-800">
+                    {unit.code}
+                  </p>
+                  <p className="mt-1 font-semibold">{unit.name}</p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    {unit.lecturerName || 'Lecturer not assigned'}
+                  </p>
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <SectionHeading
+            title="Recent results"
+            href="/portal/academics/results"
+          />
+
+          {data.recentResults.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              Published results will appear here.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[500px] text-left text-sm">
+                <thead className="border-b border-slate-200 text-xs text-slate-500">
+                  <tr>
+                    <th className="py-3 pr-4">Unit</th>
+                    <th className="py-3 pr-4">Score</th>
+                    <th className="py-3 pr-4">Grade</th>
+                    <th className="py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.recentResults.map((result) => (
+                    <tr key={result.id} className="border-b border-slate-100">
+                      <td className="py-3 pr-4">
+                        <p className="font-medium">{result.unitCode}</p>
+                        <p className="text-xs text-slate-500">
+                          {result.unitName}
+                        </p>
+                      </td>
+                      <td className="py-3 pr-4">
+                        {result.status === 'PUBLISHED'
+                          ? result.finalScore ?? '—'
+                          : 'Not published'}
+                      </td>
+                      <td className="py-3 pr-4">
+                        {result.status === 'PUBLISHED'
+                          ? result.grade ?? '—'
+                          : '—'}
+                      </td>
+                      <td className="py-3">
+                        <span className="text-xs font-semibold text-slate-600">
+                          {result.status.replaceAll('_', ' ')}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <a href="/portal/learning" className="rounded-xl border bg-white p-4 hover:border-blue-300">
+            <BookOpen className="mb-3 text-blue-800" />
+            <p className="font-semibold">Learning centre</p>
+            <p className="mt-1 text-xs text-slate-500">Notes, lessons and materials</p>
+          </a>
+
+          <a href="/portal/academics/attendance" className="rounded-xl border bg-white p-4 hover:border-blue-300">
+            <Activity className="mb-3 text-blue-800" />
+            <p className="font-semibold">Attendance</p>
+            <p className="mt-1 text-xs text-slate-500">View your attendance record</p>
+          </a>
+
+          <a href="/portal/academics/results" className="rounded-xl border bg-white p-4 hover:border-blue-300">
+            <GraduationCap className="mb-3 text-blue-800" />
+            <p className="font-semibold">Academic results</p>
+            <p className="mt-1 text-xs text-slate-500">View published results</p>
+          </a>
+
+          <a href="/portal/student/support" className="rounded-xl border bg-white p-4 hover:border-blue-300">
+            <UserRound className="mb-3 text-blue-800" />
+            <p className="font-semibold">Student support</p>
+            <p className="mt-1 text-xs text-slate-500">Get help from the college</p>
+          </a>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+```
+
+## **6F. Dashboard route registration**
+
+Add the component to the existing student portal router.
+
+```typescript
+import StudentDashboard from
+  './modules/student-dashboard/StudentDashboard';
+
+<Route
+  path="/portal/student/dashboard"
+  element={
+    <RequireAuth roles={['STUDENT']}>
+      <StudentDashboard />
+    </RequireAuth>
+  }
+/>
+```
+
+Use the existing student landing-page redirect:
+
+```typescript
+if (user.role === 'STUDENT') {
+  if (!user.isOfficiallyEnrolled) {
+    return '/portal/student/admissions-status';
+  }
+
+  return '/portal/student/dashboard';
+}
+```
+
+The `isOfficiallyEnrolled` value must come from the server-side enrolment record, not a browser-editable field.
+
+## **6G. Student dashboard navigation**
+
+Create `src/modules/student-dashboard/student-navigation.ts`.
+
+```typescript
+
+import {
+  LayoutDashboard,
+  BookOpen,
+  CalendarDays,
+  ClipboardCheck,
+  GraduationCap,
+  Wallet,
+  CreditCard,
+  FileText,
+  Bell,
+  UserRound,
+  Headphones,
+} from 'lucide-react';
+
+export const studentNavigation = [
+  {
+    label: 'Dashboard',
+    path: '/portal/student/dashboard',
+    icon: LayoutDashboard,
+    group: 'GENERAL',
+  },
+  {
+    label: 'My Profile',
+    path: '/portal/student/profile',
+    icon: UserRound,
+    group: 'GENERAL',
+  },
+  {
+    label: 'Academic Registration',
+    path: '/portal/academics/registration',
+    icon: ClipboardCheck,
+    group: 'ACADEMICS',
+  },
+  {
+    label: 'My Units',
+    path: '/portal/academics/units',
+    icon: BookOpen,
+    group: 'ACADEMICS',
+  },
+  {
+    label: 'Timetable',
+    path: '/portal/academics/timetable',
+    icon: CalendarDays,
+    group: 'ACADEMICS',
+  },
+  {
+    label: 'Attendance',
+    path: '/portal/academics/attendance',
+    icon: ClipboardCheck,
+    group: 'ACADEMICS',
+  },
+  {
+    label: 'Learning Centre',
+    path: '/portal/learning',
+    icon: BookOpen,
+    group: 'LEARNING',
+  },
+  {
+    label: 'CATs and Assignments',
+    path: '/portal/learning/assessments',
+    icon: FileText,
+    group: 'LEARNING',
+  },
+  {
+    label: 'Examinations',
+    path: '/portal/examinations',
+    icon: GraduationCap,
+    group: 'LEARNING',
+  },
+  {
+    label: 'Results',
+    path: '/portal/academics/results',
+    icon: GraduationCap,
+    group: 'LEARNING',
+  },
+  {
+    label: 'Fee Statement',
+    path: '/portal/finance/statement',
+    icon: Wallet,
+    group: 'FINANCE',
+  },
+  {
+    label: 'Payments',
+    path: '/portal/finance/payments',
+    icon: CreditCard,
+    group: 'FINANCE',
+  },
+  {
+    label: 'Notifications',
+    path: '/portal/notifications',
+    icon: Bell,
+    group: 'GENERAL',
+  },
+  {
+    label: 'Student Support',
+    path: '/portal/student/support',
+    icon: Headphones,
+    group: 'GENERAL',
+  },
+] as const;
+
+```
+
+## **6H. Dashboard permissions**
+
+Add these to the existing RBAC permission registry.
+
+```typescript
+
+export const STUDENT_DASHBOARD_PERMISSIONS = {
+  DASHBOARD_VIEW: 'student.dashboard.view',
+  PROFILE_VIEW: 'student.profile.view',
+  UNITS_VIEW: 'student.units.view',
+  TIMETABLE_VIEW: 'student.timetable.view',
+  ATTENDANCE_VIEW: 'student.attendance.view',
+  LEARNING_VIEW: 'student.learning.view',
+  ASSESSMENTS_VIEW: 'student.assessments.view',
+  EXAMINATIONS_VIEW: 'student.examinations.view',
+  RESULTS_VIEW: 'student.results.view',
+  FEES_VIEW: 'student.fees.view',
+  PAYMENTS_VIEW: 'student.payments.view',
+  NOTIFICATIONS_VIEW: 'student.notifications.view',
+  SUPPORT_CREATE: 'student.support.create',
+} as const;
+
+export const STUDENT_DASHBOARD_ROLE_PERMISSIONS = {
+  STUDENT: Object.values(STUDENT_DASHBOARD_PERMISSIONS),
+} as const;
+
+```
+
+These permissions do not replace existing finance, examination or academic permissions. They define access to the student's own portal views. Every underlying module must independently verify student ownership.
+
+## **6I. Dashboard data integrity checks**
+
+Add validation in the repository implementation before returning data.
+
+```typescript
+export function validateDashboardFeeSummary(input: {
+  totalCharged: number;
+  totalPaid: number;
+  outstandingBalance: number;
+}) {
+  const { totalCharged, totalPaid, outstandingBalance } = input;
+
+  for (const amount of [
+    totalCharged,
+    totalPaid,
+    outstandingBalance,
+  ]) {
+    if (!Number.isFinite(amount) || amount < 0) {
+      throw new Error('Invalid fee account amount.');
+    }
+  }
+
+  if (totalPaid > totalCharged) {
+    throw new Error(
+      'Fee account reconciliation required: payments exceed charges.'
+    );
+  }
+
+  const expectedBalance = totalCharged - totalPaid;
+
+  if (Math.abs(expectedBalance - outstandingBalance) > 0.01) {
+    throw new Error(
+      'Fee account balance does not reconcile.'
+    );
+  }
+}
+
+export function validateAttendanceSummary(input: {
+  totalSessions: number;
+  attendedSessions: number;
+  absentSessions: number;
+  lateSessions: number;
+}) {
+  const values = Object.values(input);
+
+  if (values.some(
+    (value) => !Number.isInteger(value) || value < 0
+  )) {
+    throw new Error('Invalid attendance summary.');
+  }
+
+  if (
+    input.attendedSessions + input.absentSessions >
+    input.totalSessions
+  ) {
+    throw new Error('Attendance records do not reconcile.');
+  }
+
+  const percentage =
+    input.totalSessions === 0
+      ? 0
+      : Math.round(
+          (input.attendedSessions / input.totalSessions) * 100
+        );
+
+  return Math.min(100, percentage);
+}
+```
+
+## **6J. Dashboard acceptance tests**
+
+| Test                                   | Expected outcome                 |
+| -------------------------------------- | -------------------------------- |
+| Student account not enrolled           | Dashboard access denied          |
+| Enrolled student signs in              | Dashboard loads                  |
+| No active semester                     | Dashboard shows no active period |
+| No registered units                    | Empty unit message               |
+| No timetable for today                 | No classes message               |
+| Fees not billed                        | Account status `UNBILLED`        |
+| Fee payment recorded                   | Balance updates                  |
+| Assessment published                   | Assessment appears               |
+| Examination scheduled                  | Exam appears                     |
+| Result provisional                     | Score not displayed as published |
+| Result published                       | Approved result displayed        |
+| Student requests another student's URL | Access denied                    |
+
+## **6K. Important integration safeguards**
+
+- Fee balances must be obtained from the finance ledger, not calculated from browser values.
+- Payment confirmation must come from the verified payment transaction.
+- Results must only appear when the authorized examination workflow has published them.
+- Attendance percentages must use the institution's approved attendance calculation policy.
+- Timetable entries must use the academic period linked to the student's registration.
+- All student records must be filtered by the authenticated student's profile ID.
+- The mobile portal should consume the same API contracts as the desktop portal.
+
+## **Next installment — Part 7**
+
+The next module will implement the finance and M-Pesa student experience:
+
+1. Student fee statement and itemized invoices.
+2. Fee structures by programme, intake and academic period.
+3. M-Pesa STK Push.
+4. Paybill and account-number payments.
+5. Payment callbacks and transaction verification.
+6. Partial payments and instalments.
+7. Automatic allocation to fee items.
+8. Official receipts and downloadable statements.
+9. Sponsor and parent payments.
+10. Finance reconciliation and audit logs.
+
+This will connect to the existing multi-provider payment architecture rather than create a separate payment system.

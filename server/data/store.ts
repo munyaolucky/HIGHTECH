@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { RegistrationRecordType } from '../../src/types/index.ts';
 import type { QrCodeRecord, QrScanLogRecord } from '../modules/qr/qr.types.ts';
+import type { FinanceManagementStoreSlice } from '../modules/finance-management/finance-management.types.ts';
 import { createQrModuleSeed } from '../modules/qr/qr.seed.ts';
 import {
   createDefaultNavigationAdminConfig,
@@ -1265,6 +1266,7 @@ export interface PortalDatabase {
   financeSponsors: FinanceSponsorRecord[];
   financeSponsorAllocations: FinanceSponsorAllocationRecord[];
   financeAuditLogs: FinanceAuditLogRecord[];
+  financeManagement?: FinanceManagementStoreSlice;
   sisTranscriptRequests?: SisTranscriptRequestRecord[];
   guardianConsentPrefs?: Record<string, GuardianConsentPref>;
   hrState?: HrModuleState;
@@ -3384,6 +3386,10 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     financeAuditLogs: Array.isArray(loaded.financeAuditLogs)
       ? loaded.financeAuditLogs
       : seed.financeAuditLogs,
+    financeManagement:
+      loaded.financeManagement && typeof loaded.financeManagement === 'object'
+        ? loaded.financeManagement
+        : undefined,
     sisTranscriptRequests: Array.isArray(loaded.sisTranscriptRequests)
       ? loaded.sisTranscriptRequests
       : [],

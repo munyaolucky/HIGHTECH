@@ -1,0 +1,1127 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Part 12: Student Finance Portal**
+
+This module gives students a simple way to view fees, pay using M-Pesa, download receipts, track sponsors and monitor financial clearance.
+
+[Payment Procedures | Fee-Based Degree & Graduate Certificate Registration - University of Washington](https://images.openai.com/static-rsc-4/ykyxfhmaGaaLvA5WE5WGOSHFJB8negBmIuy8Y44_SQPxRP1J50tCoN-ibzvzUGkTjDdshtACnUltjUy3Wc7I_fGl2_cPYySThCIG7b_JoZCeAIwYMb3-Z1HMx7i6ZvmC2Zwy_CUtGH7zzlTTPd--5Zn351vBdb0FyHAtKgteVdw?purpose=inline)
+
+[Pesapal Mobile App: Android & iOS - Kenya | Pesapal](https://images.openai.com/static-rsc-4/QkYEzS5vcCU7NNmDx923tdKwCu3uA4RLBh_N7eEA8y831whErq9nGi6xojMSH3H8G8CMywXUCi_wGwIHC7WwuKxSqjrREJXsUEquYANGiKBHJKHWzQtKbhZurdbz7WVgZ5I43XgS2RLgt_uY-YxhpgWnTRyFLcOp5F2nbrzTgF8?purpose=inline)
+
+[Rachel Hollowgrass](https://images.openai.com/static-rsc-4/ZbS8eqSvp1KQLzt3rFj0SaqQiMeKzX2gS7WBWER3_hg2Hq5NUC76pfG3J_2p5nLcg5D0IlJGkE5QxeW_Q-zPJnmRbz9w4ObozUqXoyvFpY0fMfz1diOv8Vihnsm2QO3x9RrQ3yJuFgQKpbpzvzjdM05vofXPPJo49oFwaRHVtPg?purpose=inline)
+
+[KB0012686 - How to Read a Student Account – Undergraduate Student - Princeton Service Portal](https://images.openai.com/static-rsc-4/xlnlapLnWb9GUxH3PhOimEiNNMJSlgdLiMOeqZbGgxzVSNpwAGpkUB0qjwPvB34E7bu-41GFrvyKucXFwZX-5aS6u2akh3FamPPOirGDOYcACJuf7vaWQi0wtXQsC2ePTuqj-VTg7djgDjzNc9DwtuQ6ZO0BGCigOSh6z76dvb4?purpose=inline)
+
+12
+
+## **1. Student finance portal structure**
+
+The student opens **Portal → Finance** and sees:
+
+```plaintext
+STUDENT FINANCE
+│
+├── Finance Overview
+│   ├── Total Fees
+│   ├── Amount Paid
+│   ├── Scholarships / Bursaries
+│   └── Outstanding Balance
+│
+├── My Invoices
+│   ├── Current Invoice
+│   ├── Previous Invoices
+│   └── Download Invoice
+│
+├── Make Payment
+│   ├── M-Pesa STK Push
+│   ├── Paybill Instructions
+│   ├── Bank Transfer
+│   └── Submit Payment Proof
+│
+├── My Receipts
+│   ├── Payment Receipts
+│   └── Download Receipt
+│
+├── Payment Plans
+│   ├── Instalment Schedule
+│   └── Payment Due Dates
+│
+├── Sponsors
+│   ├── Parent Contributions
+│   ├── Sponsor Contributions
+│   └── Sponsorship Awards
+│
+├── Scholarships and Bursaries
+│
+├── Refund Requests
+│
+├── Account Statement
+│
+└── Financial Clearance
+```
+
+## **2. Student finance data contracts**
+
+Create:
+
+`server/modules/student-finance/student-finance.types.ts`
+
+```typescript
+export type StudentFinanceStatus =
+  | "CURRENT"
+  | "PARTIALLY_PAID"
+  | "OVERDUE"
+  | "CLEARED"
+  | "UNDER_REVIEW";
+
+export interface StudentFinanceOverview {
+  studentId: string;
+  registrationNumber: string;
+  studentName: string;
+  programmeName: string;
+  academicPeriodName: string;
+
+  totalInvoiced: number;
+  totalVerifiedPayments: number;
+  approvedCredits: number;
+  outstandingBalance: number;
+
+  status: StudentFinanceStatus;
+  currency: "KES";
+  lastUpdated: string;
+}
+
+export interface StudentInvoice {
+  id: string;
+  invoiceNumber: string;
+  description: string;
+  invoiceDate: string;
+  dueDate: string;
+  totalAmount: number;
+  paidAmount: number;
+  outstandingAmount: number;
+  status: "UNPAID" | "PARTIAL" | "PAID" | "CANCELLED";
+}
+
+export interface StudentPayment {
+  id: string;
+  receiptNumber?: string;
+  providerReference?: string;
+  paymentMethod: "MPESA" | "BANK" | "CASH" | "OTHER";
+  amount: number;
+  currency: "KES";
+  status: "PENDING" | "VERIFIED" | "FAILED" | "REVERSED";
+  paidAt?: string;
+}
+
+export interface StudentFinanceStatement {
+  student: {
+    registrationNumber: string;
+    fullName: string;
+  };
+  transactions: Array<{
+    id: string;
+    date: string;
+    reference: string;
+    description: string;
+    debit: number;
+    credit: number;
+    balance: number;
+  }>;
+  openingBalance: number;
+  closingBalance: number;
+}
+```
+
+## **3. Student finance repository**
+
+Create:
+
+`server/modules/student-finance/student-finance.repository.ts`
+
+The repository must read the existing finance ledger and invoice records.
+
+```typescript
+import {
+  StudentFinanceOverview,
+  StudentInvoice,
+  StudentPayment,
+  StudentFinanceStatement,
+} from "./student-finance.types";
+
+export interface StudentFinanceRepository {
+  getStudentOverview(
+    authenticatedUserId: string,
+  ): Promise<StudentFinanceOverview>;
+
+  getStudentInvoices(
+    authenticatedUserId: string,
+  ): Promise<StudentInvoice[]>;
+
+  getStudentPayments(
+    authenticatedUserId: string,
+  ): Promise<StudentPayment[]>;
+
+  getStudentStatement(
+    authenticatedUserId: string,
+  ): Promise<StudentFinanceStatement>;
+
+  getInvoice(
+    authenticatedUserId: string,
+    invoiceId: string,
+  ): Promise<StudentInvoice | null>;
+
+  getPaymentPlan(
+    authenticatedUserId: string,
+  ): Promise<unknown>;
+
+  getSponsors(
+    authenticatedUserId: string,
+  ): Promise<unknown[]>;
+
+  getFinancialClearance(
+    authenticatedUserId: string,
+  ): Promise<{
+    status: "CLEARED" | "NOT_CLEARED" | "UNDER_REVIEW";
+    outstandingBalance: number;
+    message: string;
+  }>;
+}
+```
+
+**Important:** Every repository method receives the authenticated user's ID. Do not accept a student ID from the browser as proof of ownership.
+
+## **4. Student finance service**
+
+Create:
+
+`server/modules/student-finance/student-finance.service.ts`
+
+```typescript
+import {
+  StudentFinanceRepository,
+} from "./student-finance.repository";
+
+export class StudentFinanceService {
+  constructor(
+    private readonly repository: StudentFinanceRepository,
+  ) {}
+
+  async overview(userId: string) {
+    const result =
+      await this.repository.getStudentOverview(userId);
+
+    if (result.outstandingBalance < 0) {
+      throw new Error(
+        "Invalid outstanding balance. Finance review required.",
+      );
+    }
+
+    return result;
+  }
+
+  async invoices(userId: string) {
+    return this.repository.getStudentInvoices(userId);
+  }
+
+  async payments(userId: string) {
+    return this.repository.getStudentPayments(userId);
+  }
+
+  async statement(userId: string) {
+    return this.repository.getStudentStatement(userId);
+  }
+
+  async invoice(userId: string, invoiceId: string) {
+    const invoice = await this.repository.getInvoice(
+      userId,
+      invoiceId,
+    );
+
+    if (!invoice) {
+      throw new Error("Invoice not found.");
+    }
+
+    return invoice;
+  }
+
+  async paymentPlan(userId: string) {
+    return this.repository.getPaymentPlan(userId);
+  }
+
+  async sponsors(userId: string) {
+    return this.repository.getSponsors(userId);
+  }
+
+  async clearance(userId: string) {
+    return this.repository.getFinancialClearance(userId);
+  }
+}
+```
+
+## **5. Student finance API**
+
+Create:
+
+`server/modules/student-finance/student-finance.routes.ts`
+
+```typescript
+import { Router, Request, Response } from "express";
+import { StudentFinanceService } from "./student-finance.service";
+
+interface AuthenticatedRequest extends Request {
+  user?: {
+    id: string;
+  };
+}
+
+export function createStudentFinanceRoutes(
+  service: StudentFinanceService,
+) {
+  const router = Router();
+
+  function getUserId(req: AuthenticatedRequest) {
+    if (!req.user?.id) {
+      throw new Error("UNAUTHENTICATED");
+    }
+
+    return req.user.id;
+  }
+
+  async function handle(
+    res: Response,
+    action: () => Promise<unknown>,
+  ) {
+    try {
+      res.json({
+        success: true,
+        data: await action(),
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "";
+
+      const status =
+        message === "UNAUTHENTICATED" ? 401 :
+        message === "Invoice not found." ? 404 : 400;
+
+      res.status(status).json({
+        success: false,
+        message: status === 401
+          ? "Please sign in."
+          : message,
+      });
+    }
+  }
+
+  router.get("/overview", (req, res) =>
+    handle(res, () =>
+      service.overview(getUserId(req)),
+    ),
+  );
+
+  router.get("/invoices", (req, res) =>
+    handle(res, () =>
+      service.invoices(getUserId(req)),
+    ),
+  );
+
+  router.get("/invoices/:invoiceId", (req, res) =>
+    handle(res, () =>
+      service.invoice(
+        getUserId(req),
+        req.params.invoiceId,
+      ),
+    ),
+  );
+
+  router.get("/payments", (req, res) =>
+    handle(res, () =>
+      service.payments(getUserId(req)),
+    ),
+  );
+
+  router.get("/statement", (req, res) =>
+    handle(res, () =>
+      service.statement(getUserId(req)),
+    ),
+  );
+
+  router.get("/payment-plan", (req, res) =>
+    handle(res, () =>
+      service.paymentPlan(getUserId(req)),
+    ),
+  );
+
+  router.get("/sponsors", (req, res) =>
+    handle(res, () =>
+      service.sponsors(getUserId(req)),
+    ),
+  );
+
+  router.get("/clearance", (req, res) =>
+    handle(res, () =>
+      service.clearance(getUserId(req)),
+    ),
+  );
+
+  return router;
+}
+```
+
+Mount under the existing authenticated student portal:
+
+```typescript
+app.use(
+  "/api/student-finance",
+  studentFinanceRoutes,
+);
+```
+
+The existing authentication middleware must run before these routes. The service also needs a student-role and account-scope check; authentication alone does not establish student authorization.
+
+## **6. M-Pesa STK Push payment**
+
+[STK PUSH](https://images.openai.com/static-rsc-4/ZQVR4BMw3RHi8F7oLEEQ9cREB3BTJHbjyiRkPjRLcq0725di0s2ACzerHsZY0HJ4mdxnT7o_9eBCNAYM1-FJt9UMnKThZh1j9-gRtFTabfIAAu7M_C1wfygR0e4-H1qhjlDanP7qH_W1NIiWxqUUVsrcCscTzKdsBscrPwVw57c?purpose=inline)
+
+[codepen.io](https://codepen.io/OBITECH-/pen/RNPePqJ?utm_source=chatgpt.com)
+
+The student should:
+
+1. Open an outstanding invoice.
+2. Select **Pay with M-Pesa**.
+3. Enter their Safaricom number.
+4. Confirm the amount.
+5. Receive the STK prompt.
+6. Enter their M-Pesa PIN on their phone.
+7. Return to the portal and see payment status.
+
+### **Payment initiation types**
+
+Create:
+
+`server/modules/student-finance/student-payment.types.ts`
+
+```typescript
+export interface InitiateStudentPaymentInput {
+  invoiceId: string;
+  phoneNumber: string;
+  amount: number;
+}
+
+export interface StudentPaymentInitiation {
+  paymentId: string;
+  checkoutRequestId: string;
+  merchantRequestId: string;
+  status: "PENDING";
+  message: string;
+}
+
+export interface StudentPaymentProvider {
+  initiateStkPush(input: {
+    phoneNumber: string;
+    amount: number;
+    accountReference: string;
+    description: string;
+    callbackReference: string;
+  }): Promise<{
+    checkoutRequestId: string;
+    merchantRequestId: string;
+    responseCode: string;
+    responseDescription: string;
+  }>;
+}
+```
+
+### **Payment service**
+
+Create:
+
+`server/modules/student-finance/student-payment.service.ts`
+
+```typescript
+import {
+  InitiateStudentPaymentInput,
+  StudentPaymentProvider,
+} from "./student-payment.types";
+
+export interface StudentPaymentRepository {
+  getOwnedInvoice(
+    userId: string,
+    invoiceId: string,
+  ): Promise<{
+    id: string;
+    invoiceNumber: string;
+    outstandingAmount: number;
+    status: string;
+  } | null>;
+
+  createPendingPayment(input: {
+    userId: string;
+    invoiceId: string;
+    amount: number;
+    phoneNumber: string;
+    idempotencyKey: string;
+  }): Promise<{
+    id: string;
+  }>;
+
+  attachProviderRequest(input: {
+    paymentId: string;
+    checkoutRequestId: string;
+    merchantRequestId: string;
+  }): Promise<void>;
+
+  getPaymentByIdempotencyKey(
+    userId: string,
+    key: string,
+  ): Promise<{ id: string } | null>;
+}
+
+export class StudentPaymentService {
+  constructor(
+    private readonly repository: StudentPaymentRepository,
+    private readonly provider: StudentPaymentProvider,
+  ) {}
+
+  async initiate(
+    userId: string,
+    input: InitiateStudentPaymentInput,
+    idempotencyKey: string,
+  ) {
+    if (!idempotencyKey || idempotencyKey.length > 100) {
+      throw new Error("A valid idempotency key is required.");
+    }
+
+    if (!/^\+?2547\d{8}$/.test(input.phoneNumber)) {
+      throw new Error(
+        "Enter a valid Kenyan mobile number in 2547XXXXXXXX format.",
+      );
+    }
+
+    if (
+      !Number.isSafeInteger(input.amount) ||
+      input.amount <= 0
+    ) {
+      throw new Error("Enter a valid payment amount.");
+    }
+
+    const existing =
+      await this.repository.getPaymentByIdempotencyKey(
+        userId,
+        idempotencyKey,
+      );
+
+    if (existing) {
+      return {
+        paymentId: existing.id,
+        status: "PENDING" as const,
+        message: "This payment request has already been submitted.",
+      };
+    }
+
+    const invoice = await this.repository.getOwnedInvoice(
+      userId,
+      input.invoiceId,
+    );
+
+    if (!invoice || invoice.status === "CANCELLED") {
+      throw new Error("Invoice is not available for payment.");
+    }
+
+    if (
+      input.amount > invoice.outstandingAmount ||
+      invoice.outstandingAmount <= 0
+    ) {
+      throw new Error(
+        "Payment amount exceeds the outstanding invoice balance.",
+      );
+    }
+
+    const payment =
+      await this.repository.createPendingPayment({
+        userId,
+        invoiceId: invoice.id,
+        amount: input.amount,
+        phoneNumber: input.phoneNumber,
+        idempotencyKey,
+      });
+
+    try {
+      const providerResponse =
+        await this.provider.initiateStkPush({
+          phoneNumber: input.phoneNumber,
+          amount: input.amount,
+          accountReference: invoice.invoiceNumber,
+          description: "HIGHTECH College Fee Payment",
+          callbackReference: payment.id,
+        });
+
+      if (providerResponse.responseCode !== "0") {
+        throw new Error(
+          providerResponse.responseDescription ||
+            "Payment initiation failed.",
+        );
+      }
+
+      await this.repository.attachProviderRequest({
+        paymentId: payment.id,
+        checkoutRequestId:
+          providerResponse.checkoutRequestId,
+        merchantRequestId:
+          providerResponse.merchantRequestId,
+      });
+
+      return {
+        paymentId: payment.id,
+        checkoutRequestId:
+          providerResponse.checkoutRequestId,
+        status: "PENDING" as const,
+        message:
+          "Payment prompt initiated. Confirm on your phone.",
+      };
+    } catch (error) {
+      // Keep the pending attempt and provider error in the
+      // payment audit trail. Do not delete financial records.
+      throw error;
+    }
+  }
+}
+```
+
+**Production requirements:**
+
+- Normalize `07XXXXXXXX` to `2547XXXXXXXX` before validation if the user enters the local format.
+- Use an atomic database uniqueness constraint for the idempotency key scoped to the user.
+- Do not allow two simultaneous requests to exceed the invoice balance.
+- Do not store the M-Pesa PIN.
+- Do not expose Daraja consumer secrets to the browser.
+- Verify callback authenticity and correlate the callback to the stored checkout request.
+- A successful browser response is not proof of payment. The verified provider callback is authoritative.
+- A callback must be idempotent: the same transaction must never credit the student ledger twice.
+
+The existing Daraja adapter should implement `StudentPaymentProvider`. Do not create a second Daraja integration if one already exists.
+
+## **7. Payment initiation route**
+
+Create:
+
+`server/modules/student-finance/student-payment.routes.ts`
+
+```typescript
+import { Router, Request, Response } from "express";
+import { StudentPaymentService } from "./student-payment.service";
+
+interface AuthRequest extends Request {
+  user?: { id: string };
+}
+
+export function createStudentPaymentRoutes(
+  service: StudentPaymentService,
+) {
+  const router = Router();
+
+  router.post(
+    "/mpesa/stk-push",
+    async (req: AuthRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Please sign in.",
+          });
+        }
+
+        const idempotencyKey =
+          req.header("Idempotency-Key") ?? "";
+
+        const result = await service.initiate(
+          req.user.id,
+          {
+            invoiceId: req.body.invoiceId,
+            phoneNumber: req.body.phoneNumber,
+            amount: Number(req.body.amount),
+          },
+          idempotencyKey,
+        );
+
+        return res.status(202).json({
+          success: true,
+          data: result,
+        });
+      } catch (error) {
+        return res.status(400).json({
+          success: false,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Unable to initiate payment.",
+        });
+      }
+    },
+  );
+
+  return router;
+}
+```
+
+Mount:
+
+```typescript
+app.use(
+  "/api/student-finance/payments",
+  studentPaymentRoutes,
+);
+```
+
+Add request validation, rate limiting and a CSRF strategy appropriate to the portal's authentication method.
+
+## **8. Student payment screen**
+
+Create:
+
+`src/modules/student-finance/StudentMakePayment.tsx`
+
+```typescript
+import { useState } from "react";
+
+interface Props {
+  invoiceId: string;
+  invoiceNumber: string;
+  outstandingAmount: number;
+}
+
+export default function StudentMakePayment({
+  invoiceId,
+  invoiceNumber,
+  outstandingAmount,
+}: Props) {
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [amount, setAmount] = useState(
+    String(outstandingAmount),
+  );
+
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function pay(event: React.FormEvent) {
+    event.preventDefault();
+
+    setLoading(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const key = crypto.randomUUID();
+
+      const response = await fetch(
+        "/api/student-finance/payments/mpesa/stk-push",
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": key,
+          },
+          body: JSON.stringify({
+            invoiceId,
+            phoneNumber,
+            amount: Number(amount),
+          }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to initiate payment.",
+        );
+      }
+
+      setMessage(
+        result.data.message ||
+          "Payment request submitted. Check your phone.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Payment initiation failed.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={pay}
+      className="mx-auto max-w-xl space-y-5 rounded-xl border bg-white p-6"
+    >
+      <div>
+        <h2 className="text-xl font-bold">
+          Pay College Fees
+        </h2>
+        <p className="text-sm text-slate-500">
+          Invoice: {invoiceNumber}
+        </p>
+      </div>
+
+      <div className="rounded-lg bg-blue-50 p-4">
+        <p className="text-sm text-slate-600">
+          Outstanding balance
+        </p>
+        <p className="text-2xl font-bold text-blue-950">
+          KES {outstandingAmount.toLocaleString("en-KE")}
+        </p>
+      </div>
+
+      <label className="block space-y-2">
+        <span className="text-sm font-medium">
+          M-Pesa phone number
+        </span>
+
+        <input
+          value={phoneNumber}
+          onChange={(event) =>
+            setPhoneNumber(event.target.value)
+          }
+          placeholder="2547XXXXXXXX"
+          required
+          className="w-full rounded-lg border p-3"
+        />
+      </label>
+
+      <label className="block space-y-2">
+        <span className="text-sm font-medium">
+          Amount to pay (KES)
+        </span>
+
+        <input
+          type="number"
+          min={1}
+          max={outstandingAmount}
+          step={1}
+          value={amount}
+          onChange={(event) =>
+            setAmount(event.target.value)
+          }
+          required
+          className="w-full rounded-lg border p-3"
+        />
+      </label>
+
+      <button
+        type="submit"
+        disabled={loading}
+        className="w-full rounded-lg bg-green-700 p-3 font-semibold text-white disabled:opacity-50"
+      >
+        {loading ? "Submitting..." : "Pay with M-Pesa"}
+      </button>
+
+      {message && (
+        <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
+          {message}
+        </p>
+      )}
+
+      {error && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      <p className="text-xs text-slate-500">
+        Your account will be updated after the payment is
+        confirmed by the payment provider.
+      </p>
+    </form>
+  );
+}
+```
+
+## **9. Paybill and bank transfer instructions**
+
+The college should configure payment instructions in its finance settings rather than hardcoding them into the frontend.
+
+Example configuration:
+
+```typescript
+export interface PaymentInstructions {
+  mpesa: {
+    enabled: boolean;
+    paybillNumber?: string;
+    accountReferenceFormat: string;
+  };
+
+  bank: Array<{
+    bankName: string;
+    accountName: string;
+    accountNumber: string;
+    branch?: string;
+    enabled: boolean;
+  }>;
+}
+```
+
+Students should see the configured instructions and their unique invoice or registration reference.
+
+Bank transfer proof must remain **PENDING VERIFICATION** until a finance officer reconciles it with the actual bank transaction.
+
+## **10. Student finance dashboard**
+
+Create:
+
+`src/modules/student-finance/StudentFinanceDashboard.tsx`
+
+```typescript
+import { useEffect, useState } from "react";
+
+interface Overview {
+  registrationNumber: string;
+  studentName: string;
+  programmeName: string;
+  academicPeriodName: string;
+  totalInvoiced: number;
+  totalVerifiedPayments: number;
+  approvedCredits: number;
+  outstandingBalance: number;
+  status: string;
+}
+
+const money = (value: number) =>
+  `KES ${value.toLocaleString("en-KE")}`;
+
+export default function StudentFinanceDashboard() {
+  const [data, setData] = useState<Overview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch(
+          "/api/student-finance/overview",
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message || "Unable to load account.");
+        }
+
+        setData(result.data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+
+        setError(
+          err instanceof Error ? err.message : "Unable to load account.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void load();
+
+    return () => controller.abort();
+  }, []);
+
+  if (loading) return <p>Loading your finance account...</p>;
+
+  if (error || !data) {
+    return (
+      <p className="rounded-lg bg-red-50 p-4 text-red-700">
+        {error || "Your finance account is unavailable."}
+      </p>
+    );
+  }
+
+  const items = [
+    ["Total invoiced", data.totalInvoiced],
+    ["Verified payments", data.totalVerifiedPayments],
+    ["Scholarships and credits", data.approvedCredits],
+    ["Outstanding balance", data.outstandingBalance],
+  ] as const;
+
+  return (
+    <main className="space-y-6">
+      <header>
+        <p className="text-sm text-slate-500">
+          {data.registrationNumber}
+        </p>
+        <h1 className="text-2xl font-bold">
+          My Finance Account
+        </h1>
+        <p className="text-sm text-slate-500">
+          {data.studentName} · {data.programmeName}
+        </p>
+        <p className="text-sm text-slate-500">
+          {data.academicPeriodName}
+        </p>
+      </header>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {items.map(([label, amount]) => (
+          <article
+            key={label}
+            className="rounded-xl border bg-white p-5"
+          >
+            <p className="text-sm text-slate-500">{label}</p>
+            <p className="mt-2 text-xl font-bold">
+              {money(amount)}
+            </p>
+          </article>
+        ))}
+      </section>
+
+      <section className="rounded-xl border bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">
+              Account status
+            </h2>
+            <p className="text-sm text-slate-500">
+              {data.status.replaceAll("_", " ")}
+            </p>
+          </div>
+
+          <a
+            href="/portal/finance/pay"
+            className="rounded-lg bg-blue-900 px-5 py-3 text-white"
+          >
+            Make Payment
+          </a>
+        </div>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[
+          ["My Invoices", "/portal/finance/invoices"],
+          ["Payment History", "/portal/finance/payments"],
+          ["Receipts", "/portal/finance/receipts"],
+          ["Account Statement", "/portal/finance/statement"],
+          ["Instalment Plan", "/portal/finance/instalments"],
+          ["Financial Clearance", "/portal/finance/clearance"],
+        ].map(([label, href]) => (
+          <a
+            key={label}
+            href={href}
+            className="rounded-xl border bg-white p-4 font-medium hover:bg-slate-50"
+          >
+            {label} →
+          </a>
+        ))}
+      </section>
+    </main>
+  );
+}
+```
+
+## **11. Payment proof submission**
+
+For bank transfers, the student can submit:
+
+- Bank transaction reference.
+- Amount.
+- Payment date.
+- Bank name.
+- Supporting receipt image or PDF.
+
+The workflow is:
+
+```plaintext
+Student submits payment proof
+          |
+          v
+Proof saved securely
+          |
+          v
+Finance Officer reviews
+          |
+          v
+Bank transaction matched?
+       /       \
+     No         Yes
+     |           |
+ Request       Verify
+ correction      |
+                 v
+         Allocate to invoice
+                 |
+                 v
+          Update ledger
+                 |
+                 v
+          Issue receipt
+```
+
+Do not treat uploaded proof as money received. The bank transaction must be confirmed independently.
+
+## **12. Frontend route integration**
+
+Add the components to the existing authenticated student route tree:
+
+```typescript
+<Route
+  path="/portal/student/finance"
+  element={<StudentFinanceDashboard />}
+/>
+
+<Route
+  path="/portal/student/finance/pay"
+  element={<StudentPaymentPage />}
+/>
+
+<Route
+  path="/portal/student/finance/invoices"
+  element={<StudentInvoiceList />}
+/>
+
+<Route
+  path="/portal/student/finance/payments"
+  element={<StudentPaymentHistory />}
+/>
+
+<Route
+  path="/portal/student/finance/statement"
+  element={<StudentStatement />}
+/>
+
+<Route
+  path="/portal/student/finance/clearance"
+  element={<StudentFinancialClearance />}
+/>
+```
+
+The remaining page components are subsequent implementation work; these route examples assume those components are created and registered in the actual router.
+
+## **13. Required security and accounting tests**
+
+| Test                                        | Expected outcome                                    |
+| ------------------------------------------- | --------------------------------------------------- |
+| Student opens own account                   | Allowed                                             |
+| Student opens another student's invoice     | Denied                                              |
+| Student submits amount above balance        | Rejected                                            |
+| Student repeats same idempotency key        | No duplicate payment                                |
+| Daraja callback arrives twice               | One ledger credit                                   |
+| Student cancels STK prompt                  | Payment remains unsuccessful/pending until resolved |
+| Student uploads bank receipt                | Pending verification                                |
+| Finance Officer verifies bank transaction   | Ledger allocation permitted                         |
+| Unverified payment                          | Excluded from verified collections                  |
+| Payment exceeds invoice balance             | Requires controlled overpayment handling            |
+| Student downloads another student's receipt | Denied                                              |
+
+## **14. Next module**
+
+**Part 13 — Student Finance: Receipts, Statements, Instalments, Parent Payments and Clearance**
+
+This will complete the student-side finance experience with downloadable PDF receipts, statements, sponsor contribution tracking, instalment reminders, payment notifications and configurable academic clearance rules.
