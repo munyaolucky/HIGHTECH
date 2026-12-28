@@ -1,0 +1,1045 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Part 14: Parent and Guardian Portal**
+
+The Parent Portal allows parents and guardians to monitor their children's academic progress, attendance, fees, examination results and college announcements. Parents can also pay fees and communicate with the college.
+
+The design supports one parent linked to multiple students and multiple authorized guardians linked to one student.
+
+[SchoolerOS School Types | Nursery, Primary, Secondary, Mixed Campuses](https://images.openai.com/static-rsc-4/hNKEGCPq6-1i8nlgGNtmKsKy7LsGHtvnXBO2ZrJ-yYWu8W8MMEZgUtqswr49gogpMuylYVNKS5xPS459lyxhGpjLFtv7xwTyKCmwI_aL5V3VRbFUOSvzk1rcfumFwsllQTm1iB6YVKDky7bwf4XLg0rbX5p5SNoGyx3eJyUG20Y?purpose=inline)
+
+[Parent Portal - Crimson Global Academy](https://images.openai.com/static-rsc-4/qwLPFHKs1R302WEzPTUyZ_0KzzsW03XwQIhYZRhyg1NePfASDLyTAQC9c_Gfu07o36ri4DtZmiT1G8p1OGPXPbiquny2z4ri0LCmitx2wnuB3knDPMOyrFwdY2vlOxyFTpOv7Hghqx-4vtUbmKyZvaDA7gl1Xjb50zzdNBjPz9Q?purpose=inline)
+
+[Classe365 Reviews (Jul 2026)](https://images.openai.com/static-rsc-4/EmTwBLl3wDD1EScY4OW1THzKJEGJ1sTT8aiYi0PvVb8_XF0PgubQLnlHcGhvvOY4Whh3wtk0e9S-kWvsxeYfpEnOyl5Zg6t4yaI6g6agkhkd8ab94xMZJDvxjyq59o71kaBRgoXjs6usny9CTG21zN62r-Brkyt2ccf8FcyNBp4?purpose=inline)
+
+[SchoolHox — AI-Powered School Management ERP & Software for K-12](https://images.openai.com/static-rsc-4/msWF16_NzG5grudLheY6Y0R1PNZGkEI3hvKhg8cAsvRm8fYEOPvRCjG6EUi2DoVFKZUG1HyyGaQHltukadm9FRYjFb8BZtDPN-HZkRE6uPGYLAgggaMydamur5OVGe0aMm7sKqppRLJj8QQqMrTgNDF_TKGzRPRizgEphiFROSk?purpose=inline)
+
+10
+
+## **1. Parent Portal structure**
+
+```plaintext
+PARENT / GUARDIAN PORTAL
+│
+├── Dashboard
+│   ├── My Children
+│   ├── Notifications
+│   └── Upcoming Events
+│
+├── Children
+│   ├── Linked Students
+│   ├── Student Profiles
+│   ├── Academic Programmes
+│   └── Registration Status
+│
+├── Academics
+│   ├── Academic Progress
+│   ├── Examination Results
+│   ├── CAT Results
+│   ├── Report Cards
+│   ├── Learning Progress
+│   └── Academic Calendar
+│
+├── Attendance
+│   ├── Daily Attendance
+│   ├── Attendance Summary
+│   ├── Absence Notifications
+│   └── Attendance Queries
+│
+├── Finance
+│   ├── Fee Balances
+│   ├── Invoices
+│   ├── Make Payment
+│   ├── Payment History
+│   ├── Receipts
+│   └── Statements
+│
+├── Communication
+│   ├── Contact College
+│   ├── Messages
+│   ├── Announcements
+│   └── Support Requests
+│
+├── Consent and Permissions
+│   ├── Guardian Access
+│   ├── Student Access Approval
+│   └── Privacy Settings
+│
+└── Account Settings
+    ├── My Profile
+    ├── Password
+    └── Security
+```
+
+## **2. Parent account and student linking**
+
+The college should not automatically give someone access to a student simply because they know the student's registration number.
+
+Use an approval-based linking process.
+
+**Parent account linking workflow**
+
+1. Parent creates an account or receives an invitation.
+2. Parent submits student registration number and relationship.
+3. College checks the student's existing guardian records.
+4. Registrar or authorized officer reviews the request.
+5. Access is approved with defined permissions.
+6. Parent can access the authorized student dashboard.
+
+### **Linking statuses**
+
+- `PENDING`
+- `UNDER_REVIEW`
+- `APPROVED`
+- `REJECTED`
+- `REVOKED`
+
+### **Parent and guardian types**
+
+- Parent
+- Legal guardian
+- Sponsor
+- Emergency contact
+- Authorized representative
+
+A sponsor should not automatically receive access to examination results or personal information.
+
+## **3. Parent portal types**
+
+Create:
+
+`server/modules/parent-portal/parent-portal.types.ts`
+
+```typescript
+export type GuardianRelationship =
+  | "MOTHER"
+  | "FATHER"
+  | "LEGAL_GUARDIAN"
+  | "SPONSOR"
+  | "RELATIVE"
+  | "OTHER";
+
+export type GuardianLinkStatus =
+  | "PENDING"
+  | "UNDER_REVIEW"
+  | "APPROVED"
+  | "REJECTED"
+  | "REVOKED";
+
+export interface ParentAccount {
+  id: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  accountStatus: "ACTIVE" | "SUSPENDED";
+}
+
+export interface GuardianStudentLink {
+  id: string;
+  parentUserId: string;
+  studentId: string;
+  relationship: GuardianRelationship;
+  status: GuardianLinkStatus;
+
+  permissions: {
+    viewProfile: boolean;
+    viewAttendance: boolean;
+    viewAcademicProgress: boolean;
+    viewResults: boolean;
+    viewFees: boolean;
+    makePayments: boolean;
+    receiveNotifications: boolean;
+  };
+
+  approvedAt?: string;
+}
+
+export interface ParentStudentSummary {
+  studentId: string;
+  registrationNumber: string;
+  fullName: string;
+  programmeName: string;
+  academicPeriod: string;
+  profilePhotoUrl?: string;
+  enrolmentStatus: string;
+}
+```
+
+## **4. Parent portal repository**
+
+Create:
+
+`server/modules/parent-portal/parent-portal.repository.ts`
+
+```typescript
+import {
+  ParentAccount,
+  ParentStudentSummary,
+  GuardianStudentLink,
+} from "./parent-portal.types";
+
+export interface ParentPortalRepository {
+  getParentAccount(
+    authenticatedUserId: string,
+  ): Promise<ParentAccount | null>;
+
+  getLinkedStudents(
+    authenticatedUserId: string,
+  ): Promise<ParentStudentSummary[]>;
+
+  getStudentLink(
+    authenticatedUserId: string,
+    studentId: string,
+  ): Promise<GuardianStudentLink | null>;
+
+  createLinkRequest(input: {
+    parentUserId: string;
+    studentRegistrationNumber: string;
+    relationship: string;
+    requestReason?: string;
+  }): Promise<{ id: string; status: string }>;
+
+  getLinkRequests(
+    authenticatedUserId: string,
+  ): Promise<unknown[]>;
+
+  getParentPermissions(
+    authenticatedUserId: string,
+    studentId: string,
+  ): Promise<GuardianStudentLink["permissions"]>;
+}
+```
+
+The repository must query existing student, parent and guardian records where available. Do not create duplicate student or user accounts.
+
+## **5. Parent portal service**
+
+Create:
+
+`server/modules/parent-portal/parent-portal.service.ts`
+
+```typescript
+import {
+  ParentPortalRepository,
+} from "./parent-portal.repository";
+
+export class ParentPortalService {
+  constructor(
+    private readonly repository: ParentPortalRepository,
+  ) {}
+
+  async dashboard(userId: string) {
+    const parent = await this.repository.getParentAccount(userId);
+
+    if (!parent || parent.accountStatus !== "ACTIVE") {
+      throw new Error("PARENT_ACCOUNT_UNAVAILABLE");
+    }
+
+    const students =
+      await this.repository.getLinkedStudents(userId);
+
+    return {
+      parent: {
+        fullName: parent.fullName,
+        email: parent.email,
+      },
+      totalLinkedStudents: students.length,
+      students,
+    };
+  }
+
+  async getStudent(
+    userId: string,
+    studentId: string,
+  ) {
+    const link = await this.repository.getStudentLink(
+      userId,
+      studentId,
+    );
+
+    if (!link || link.status !== "APPROVED") {
+      throw new Error("STUDENT_ACCESS_DENIED");
+    }
+
+    return {
+      studentId: link.studentId,
+      permissions: link.permissions,
+    };
+  }
+
+  async requestLink(
+    userId: string,
+    input: {
+      registrationNumber: string;
+      relationship: string;
+      reason?: string;
+    },
+  ) {
+    const registrationNumber =
+      input.registrationNumber.trim().toUpperCase();
+
+    if (
+      registrationNumber.length < 3 ||
+      registrationNumber.length > 50
+    ) {
+      throw new Error("Invalid registration number.");
+    }
+
+    const allowedRelationships = [
+      "MOTHER",
+      "FATHER",
+      "LEGAL_GUARDIAN",
+      "SPONSOR",
+      "RELATIVE",
+      "OTHER",
+    ];
+
+    if (
+      !allowedRelationships.includes(input.relationship)
+    ) {
+      throw new Error("Invalid guardian relationship.");
+    }
+
+    return this.repository.createLinkRequest({
+      parentUserId: userId,
+      studentRegistrationNumber: registrationNumber,
+      relationship: input.relationship,
+      requestReason: input.reason?.trim(),
+    });
+  }
+
+  async linkRequests(userId: string) {
+    return this.repository.getLinkRequests(userId);
+  }
+}
+```
+
+## **6. Parent portal routes**
+
+Create:
+
+`server/modules/parent-portal/parent-portal.routes.ts`
+
+```typescript
+import { Router, Request, Response } from "express";
+import { ParentPortalService } from "./parent-portal.service";
+
+interface AuthRequest extends Request {
+  user?: {
+    id: string;
+    role?: string;
+  };
+}
+
+export function createParentPortalRoutes(
+  service: ParentPortalService,
+  requireParentRole: (
+    req: Request,
+    res: Response,
+    next: () => void,
+  ) => void,
+) {
+  const router = Router();
+
+  router.use(requireParentRole);
+
+  router.get(
+    "/dashboard",
+    async (req: AuthRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Please sign in.",
+          });
+        }
+
+        const data = await service.dashboard(req.user.id);
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch {
+        return res.status(403).json({
+          success: false,
+          message: "Parent dashboard unavailable.",
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/children",
+    async (req: AuthRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Please sign in.",
+          });
+        }
+
+        const data = await service.dashboard(req.user.id);
+
+        return res.json({
+          success: true,
+          data: data.students,
+        });
+      } catch {
+        return res.status(403).json({
+          success: false,
+          message: "Unable to retrieve linked students.",
+        });
+      }
+    },
+  );
+
+  router.post(
+    "/link-requests",
+    async (req: AuthRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Please sign in.",
+          });
+        }
+
+        const data = await service.requestLink(
+          req.user.id,
+          {
+            registrationNumber:
+              req.body.registrationNumber,
+            relationship: req.body.relationship,
+            reason: req.body.reason,
+          },
+        );
+
+        return res.status(201).json({
+          success: true,
+          data,
+        });
+      } catch (error) {
+        return res.status(400).json({
+          success: false,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Unable to submit request.",
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/link-requests",
+    async (req: AuthRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Please sign in.",
+          });
+        }
+
+        const data = await service.linkRequests(req.user.id);
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch {
+        return res.status(500).json({
+          success: false,
+          message: "Unable to retrieve link requests.",
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/children/:studentId/access",
+    async (req: AuthRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Please sign in.",
+          });
+        }
+
+        const data = await service.getStudent(
+          req.user.id,
+          req.params.studentId,
+        );
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch {
+        return res.status(403).json({
+          success: false,
+          message: "You are not authorized to access this student.",
+        });
+      }
+    },
+  );
+
+  return router;
+}
+```
+
+`requireParentRole` must be a real middleware enforcing the parent's account role and active status. The route factory above is an integration contract, not a replacement for the portal's actual authentication middleware.
+
+Mount after authentication:
+
+```typescript
+app.use(
+  "/api/parent-portal",
+  authenticatedUserMiddleware,
+  parentPortalRoutes,
+);
+```
+
+## **7. Parent dashboard**
+
+[Home](https://images.openai.com/static-rsc-4/KGiZ15pcNqU0MKjYyjuAeid_WkVsz9MZQZkvCh-7f7IhiS1B0zW9chG4WFoYHAzpqDnMGRsVtzDEDOaVSq6o1vN_xE3j1PJw3YVdOVoup7DZsLwEFor52-748Y5raM-T8GF5niDi5xh_0S4UwjYFuh1Yx3Rm6VK29wNFXJ37geo?purpose=inline)
+
+[goa.samarthx.ac.in](https://goa.samarthx.ac.in/?utm_source=chatgpt.com)
+
+Create:
+
+`src/modules/parent-portal/ParentDashboard.tsx`
+
+```typescript
+import { useEffect, useState } from "react";
+
+interface Child {
+  studentId: string;
+  registrationNumber: string;
+  fullName: string;
+  programmeName: string;
+  academicPeriod: string;
+  enrolmentStatus: string;
+}
+
+interface Dashboard {
+  parent: {
+    fullName: string;
+    email: string;
+  };
+  totalLinkedStudents: number;
+  students: Child[];
+}
+
+export default function ParentDashboard() {
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch(
+          "/api/parent-portal/dashboard",
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || "Unable to load parent portal.",
+          );
+        }
+
+        setData(result.data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load dashboard.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void load();
+
+    return () => controller.abort();
+  }, []);
+
+  if (loading) {
+    return <p>Loading parent dashboard...</p>;
+  }
+
+  if (error || !data) {
+    return (
+      <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-700">
+        {error || "Dashboard unavailable."}
+      </p>
+    );
+  }
+
+  return (
+    <main className="space-y-6">
+      <header className="rounded-xl bg-[#123b68] p-6 text-white">
+        <p className="text-sm text-blue-100">
+          HIGHTECH INTERNATIONAL COLLEGE
+        </p>
+
+        <h1 className="mt-2 text-2xl font-bold">
+          Welcome, {data.parent.fullName}
+        </h1>
+
+        <p className="mt-1 text-sm text-blue-100">
+          Parent and Guardian Portal
+        </p>
+      </header>
+
+      <section className="grid gap-4 sm:grid-cols-2">
+        <article className="rounded-xl border bg-white p-5">
+          <p className="text-sm text-slate-500">
+            Linked students
+          </p>
+          <p className="text-3xl font-bold">
+            {data.totalLinkedStudents}
+          </p>
+        </article>
+
+        <article className="rounded-xl border bg-white p-5">
+          <p className="text-sm text-slate-500">
+            Parent account
+          </p>
+          <p className="mt-2 font-semibold">Active</p>
+          <p className="text-sm text-slate-500">
+            {data.parent.email}
+          </p>
+        </article>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold">
+            My Children
+          </h2>
+
+          <a
+            href="/portal/parent/link-student"
+            className="rounded-lg bg-[#123b68] px-4 py-2 text-sm text-white"
+          >
+            + Link Student
+          </a>
+        </div>
+
+        {data.students.length === 0 ? (
+          <div className="rounded-xl border border-dashed p-8 text-center">
+            <h3 className="font-semibold">
+              No linked students yet
+            </h3>
+            <p className="mt-2 text-sm text-slate-500">
+              Submit a student-linking request to get started.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {data.students.map(child => (
+              <article
+                key={child.studentId}
+                className="rounded-xl border bg-white p-5"
+              >
+                <h3 className="text-lg font-bold">
+                  {child.fullName}
+                </h3>
+
+                <p className="text-sm text-slate-500">
+                  {child.registrationNumber}
+                </p>
+
+                <div className="my-4 space-y-1 text-sm">
+                  <p>{child.programmeName}</p>
+                  <p>{child.academicPeriod}</p>
+                  <p>
+                    Enrolment: {child.enrolmentStatus}
+                  </p>
+                </div>
+
+                <a
+                  href={`/portal/parent/children/${encodeURIComponent(child.studentId)}`}
+                  className="block rounded-lg bg-slate-100 p-3 text-center font-medium"
+                >
+                  View Student Dashboard →
+                </a>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+```
+
+## **8. Parent linking form**
+
+Create:
+
+`src/modules/parent-portal/LinkStudentForm.tsx`
+
+```typescript
+import { useState } from "react";
+
+export default function LinkStudentForm() {
+  const [registrationNumber, setRegistrationNumber] =
+    useState("");
+
+  const [relationship, setRelationship] =
+    useState("MOTHER");
+
+  const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+
+    setLoading(true);
+    setMessage("");
+    setError("");
+
+    try {
+      const response = await fetch(
+        "/api/parent-portal/link-requests",
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            registrationNumber,
+            relationship,
+            reason,
+          }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Request failed.");
+      }
+
+      setMessage(
+        "Your request has been submitted for college verification.",
+      );
+
+      setRegistrationNumber("");
+      setReason("");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to submit request.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="mx-auto max-w-xl space-y-5 rounded-xl border bg-white p-6"
+    >
+      <div>
+        <h1 className="text-xl font-bold">
+          Link a Student
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Submit the student's registration details for verification.
+        </p>
+      </div>
+
+      <label className="block space-y-2">
+        <span className="text-sm font-medium">
+          Student registration number
+        </span>
+        <input
+          value={registrationNumber}
+          onChange={e => setRegistrationNumber(e.target.value)}
+          required
+          maxLength={50}
+          className="w-full rounded-lg border p-3"
+          placeholder="Enter registration number"
+        />
+      </label>
+
+      <label className="block space-y-2">
+        <span className="text-sm font-medium">
+          Relationship to student
+        </span>
+
+        <select
+          value={relationship}
+          onChange={e => setRelationship(e.target.value)}
+          className="w-full rounded-lg border p-3"
+        >
+          <option value="MOTHER">Mother</option>
+          <option value="FATHER">Father</option>
+          <option value="LEGAL_GUARDIAN">Legal guardian</option>
+          <option value="SPONSOR">Sponsor</option>
+          <option value="RELATIVE">Relative</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+
+      <label className="block space-y-2">
+        <span className="text-sm font-medium">
+          Additional information (optional)
+        </span>
+
+        <textarea
+          value={reason}
+          onChange={e => setReason(e.target.value)}
+          maxLength={500}
+          rows={3}
+          className="w-full rounded-lg border p-3"
+          placeholder="Provide any information that will help the college verify your relationship."
+        />
+      </label>
+
+      <button
+        disabled={loading}
+        className="w-full rounded-lg bg-[#123b68] p-3 font-semibold text-white disabled:opacity-50"
+      >
+        {loading ? "Submitting..." : "Submit Linking Request"}
+      </button>
+
+      {message && (
+        <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
+          {message}
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+```
+
+## **9. Parent permissions**
+
+Do not give every linked guardian identical access. Permissions should be individually approved and revocable.
+
+| Permission               | Parent                                  | Sponsor                 | Legal guardian     |
+| ------------------------ | --------------------------------------- | ----------------------- | ------------------ |
+| View student profile     | Configurable                            | Limited                 | Configurable       |
+| View attendance          | Configurable                            | No by default           | Configurable       |
+| View examination results | Configurable                            | No by default           | Configurable       |
+| View fee balance         | Configurable                            | Configurable            | Configurable       |
+| Make payments            | Yes, if authorized                      | Yes, if authorized      | Yes, if authorized |
+| Download receipts        | Own contributions or authorized account | Own contributions       | Authorized account |
+| Receive notifications    | Configurable                            | Finance-only by default | Configurable       |
+| Change student profile   | No by default                           | No                      | No by default      |
+
+The Registrar or authorized administrator controls the approved access permissions. Students who are legally entitled to control their own records should also have appropriate privacy and consent controls.
+
+## **10. Parent finance integration**
+
+Reuse Part 12 and Part 13 finance services.
+
+A parent payment must be linked to:
+
+```typescript
+interface ParentPaymentContext {
+  parentUserId: string;
+  studentId: string;
+  invoiceId: string;
+  amount: number;
+  paymentMethod: "MPESA" | "BANK";
+}
+```
+
+The server must check:
+
+1. The parent is authenticated.
+2. The student link is approved.
+3. The `makePayments` permission is enabled.
+4. The invoice belongs to that student.
+5. The payment amount does not exceed the permitted outstanding balance.
+6. The payment is recorded against the correct student ledger.
+
+**Never use the parent's own account ID as the student's ledger owner.** The parent is the payer; the student is the account holder.
+
+## **11. Student-specific parent dashboard APIs**
+
+The following additional endpoints should reuse existing academic, attendance and finance services.
+
+| Method | Endpoint                                            | Purpose                        |
+| ------ | --------------------------------------------------- | ------------------------------ |
+| GET    | `/api/parent-portal/children/:id/profile`           | Student profile                |
+| GET    | `/api/parent-portal/children/:id/attendance`        | Attendance                     |
+| GET    | `/api/parent-portal/children/:id/academic-progress` | Academic progress              |
+| GET    | `/api/parent-portal/children/:id/results`           | Results                        |
+| GET    | `/api/parent-portal/children/:id/report-cards`      | Report cards                   |
+| GET    | `/api/parent-portal/children/:id/fees`              | Fee account                    |
+| GET    | `/api/parent-portal/children/:id/timetable`         | Timetable                      |
+| GET    | `/api/parent-portal/children/:id/notifications`     | Student-specific notifications |
+
+Each endpoint must independently verify the link status and the permission relevant to that resource. A successful dashboard request must not automatically authorize every other endpoint.
+
+## **12. Parent navigation integration**
+
+Create:
+
+`src/modules/parent-portal/parent-navigation.ts`
+
+```typescript
+export const parentNavigation = [
+  {
+    label: "Dashboard",
+    path: "/portal/parent",
+    icon: "layout-dashboard",
+  },
+  {
+    label: "My Children",
+    path: "/portal/parent/children",
+    icon: "users",
+  },
+  {
+    label: "Academics",
+    path: "/portal/parent/academics",
+    icon: "graduation-cap",
+  },
+  {
+    label: "Attendance",
+    path: "/portal/parent/attendance",
+    icon: "calendar-check",
+  },
+  {
+    label: "Finance",
+    path: "/portal/parent/finance",
+    icon: "wallet",
+  },
+  {
+    label: "Communication",
+    path: "/portal/parent/communication",
+    icon: "messages-square",
+  },
+  {
+    label: "Link Student",
+    path: "/portal/parent/link-student",
+    icon: "user-plus",
+  },
+  {
+    label: "Settings",
+    path: "/portal/parent/settings",
+    icon: "settings",
+  },
+] as const;
+```
+
+## **13. Route integration**
+
+Add the following to the existing React router, using the actual portal layout and protected-route components:
+
+```typescript
+<Route
+  path="/portal/parent"
+  element={<ParentDashboard />}
+/>
+
+<Route
+  path="/portal/parent/link-student"
+  element={<LinkStudentForm />}
+/>
+
+<Route
+  path="/portal/parent/children"
+  element={<ParentChildren />}
+/>
+
+<Route
+  path="/portal/parent/finance"
+  element={<ParentFinanceDashboard />}
+/>
+
+<Route
+  path="/portal/parent/academics"
+  element={<ParentAcademicDashboard />}
+/>
+
+<Route
+  path="/portal/parent/attendance"
+  element={<ParentAttendance />}
+/>
+
+<Route
+  path="/portal/parent/communication"
+  element={<ParentCommunication />}
+/>
+```
+
+These are route integration examples. The remaining page components need to be implemented before registering them.
+
+## **14. Parent portal security tests**
+
+| Scenario                                             | Expected result                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| Parent signs in                                      | Parent dashboard opens                                              |
+| Parent has two approved students                     | Both appear                                                         |
+| Parent submits unknown registration number           | Request enters verification workflow or receives a generic response |
+| Parent accesses an unlinked student                  | Denied                                                              |
+| Parent accesses a revoked link                       | Denied                                                              |
+| Sponsor opens examination results without permission | Denied                                                              |
+| Parent pays a linked student's invoice               | Allowed when authorized                                             |
+| Parent changes student marks                         | Denied                                                              |
+| Parent downloads another parent's receipt            | Denied                                                              |
+| Parent account is suspended                          | Access denied                                                       |
+| Registrar revokes guardian access                    | Access stops immediately                                            |
+
+## **15. Integration notes**
+
+This installment provides the parent module's service contracts, route examples and initial React pages. Before deployment:
+
+- Map guardian linking to existing user and student records.
+- Use the existing RBAC and authentication middleware.
+- Add database-backed approval and revocation transactions.
+- Add audit events for all access changes.
+- Reuse the existing finance, LMS, attendance and notification modules.
+- Add rate limits and abuse protection to linking requests.
+- Test parent access separately from student and staff access.
+
+No database migration or integration test is claimed as completed.
+
+## **Part 15 — Admissions Office and Registrar Management**
+
+The next installment will build the administrative side of the student lifecycle:
+
+1. Applications and admission decisions.
+2. Student document verification.
+3. Admission letter generation.
+4. Student portal account activation.
+5. Registration number allocation.
+6. First-login onboarding tracking.
+7. Registrar enrolment approval.
+8. Guardian relationship verification.
+9. Student transfer and deferment.
+10. Student status changes.
+11. Admission and enrolment reports.
+12. Audit trails and approval workflows.

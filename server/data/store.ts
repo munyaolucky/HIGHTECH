@@ -1269,6 +1269,9 @@ export interface PortalDatabase {
   financeManagement?: FinanceManagementStoreSlice;
   sisTranscriptRequests?: SisTranscriptRequestRecord[];
   guardianConsentPrefs?: Record<string, GuardianConsentPref>;
+  sisManagement?: import('../modules/student-information/student-information.types.ts').SisManagementStoreSlice;
+  parentPortal?: import('../modules/parent-portal/parent-portal.types.ts').ParentPortalStoreSlice;
+  aiAssistant?: import('../modules/ai-assistant/ai-assistant.types.ts').AiAssistantStoreSlice;
   hrState?: HrModuleState;
   libraryState?: LibraryModuleState;
   hostelsState?: HostelsModuleState;

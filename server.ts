@@ -77,6 +77,11 @@ import { initializeDatabase, isPostgresConfigured } from './src/db/index.ts';
 import { ensurePostgresSeeded } from './server/lib/pg-sync.ts';
 import { enforceAccountSecurityGate } from './server/middleware/auth.ts';
 import publicChatbotRoutes from './server/modules/ai/chatbot.routes.ts';
+import aiAssistantRoutes from './server/modules/ai-assistant/ai-assistant.routes.ts';
+import parentPortalRoutes from './server/modules/parent-portal/parent-portal.routes.ts';
+import sisManagementRoutes, {
+  publicStudentIdVerifyRouter,
+} from './server/modules/student-information/student-information.routes.ts';
 import qrCodesRouter from './server/modules/qr/qr.routes.ts';
 import {
   awardingBodiesRoutes,
@@ -231,6 +236,8 @@ async function startServer() {
   // Backend API Modules
   app.use('/api/public/events', publicEventsRoutes);
   app.use('/api/public/chatbot', publicChatbotRoutes);
+  app.use('/api/public/verify-student-id', publicStudentIdVerifyRouter);
+  app.use('/api/ai-assistant', aiAssistantRoutes);
   app.use('/api/public/careers', publicCareerRouter);
   app.use('/api/public', publicWebsiteRoutes);
   app.use('/api/website', websiteCmsRoutes);
@@ -253,10 +260,12 @@ async function startServer() {
   app.use('/api/portal/navigation', portalNavigationRoutes);
   app.use('/api/portal', portalCapabilitiesRoutes);
   app.use('/api/portal/stakeholder', stakeholderRoutes);
+  app.use('/api/parent-portal', parentPortalRoutes);
   app.use('/api/documents', documentsRoutes);
   app.use('/api/signatures', signaturesRoutes);
   app.use('/api/registrations', registrationRoutes);
   app.use('/api/sis', sisRoutes);
+  app.use('/api/sis-management', sisManagementRoutes);
   app.use('/api/platform', platformRoutes);
   app.use('/api/teaching', teachingRoutes);
   app.use('/api/absence', absenceRoutes);

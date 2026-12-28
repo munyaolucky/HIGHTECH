@@ -1,0 +1,1964 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Part 16: Student Information System (SIS)**
+
+The Student Information System (SIS) is the central administrative record for every student at HIGHTECH INTERNATIONAL COLLEGE.
+
+It connects Admissions, Registrar, Finance, Academics, Examinations, Attendance, Library, LMS and the Student Portal.
+
+**Core principle:** A student should have one permanent student identity, one authoritative student record and a complete history of academic and administrative changes. Do not create a new student record every time a student changes programme, intake or academic status.
+
+[NEDSIS | Inventra](https://images.openai.com/static-rsc-4/AmLwSx3-nU7qUgKgNOHUzREbGlEiWd4m5J7Af4PTDL7EgGl336CMS6X8g8-u3ek-o9j9MjN6pDZGND2IhqCqgb8x7EeqL3_bo-6BQioTlsKv4cLmN0NcPDCFxeeviy_EuTpg1odOpXzm4H0EDTPQRP9w_Y5dsaHVsr3v4bc3Fho?purpose=inline)
+
+[WIUT - DEVs](https://images.openai.com/static-rsc-4/WlW7ivIDLCsQxZWmrEL6Zi7E4DqvLd9sDSR1DGdDxDGtIWB1qsufC0O46lCGjm_mJ1W1LkThYi4MFmeDMRc-a19RGnbzwFGmJMAOz102OLxW1qHRdVIn69SgbpwXlmXpTDoIO3Tbmfb5Gp52K4NAYhGPOK0jqTrqIqm4GpXQo2M?purpose=inline)
+
+[Aplikasi Kartu Pelajar Berbasis Web | Jagowebdev.com](https://images.openai.com/static-rsc-4/lUGI3Q8UpGlNIReHNeiaVeY06PQcnNeZZs38VrjA87aILQuEdGJ66pxh0kKXkz3xJGQgW9JR9rZ0WEQdVcFLGp8r43OqI3fKAN7tH_LevlXrU8qZ85Ov7KE134A10_bXOjiuNBMvboAKQlYOMaddHaDrEJ9N-d-71q__4Pol4ls?purpose=inline)
+
+14
+
+## **1. SIS module architecture**
+
+```plaintext
+STUDENT INFORMATION SYSTEM
+│
+├── Student Dashboard
+├── Student Directory
+│   ├── Search Students
+│   ├── Advanced Filters
+│   ├── Bulk Import
+│   └── Bulk Export
+│
+├── Student Records
+│   ├── Personal Information
+│   ├── Contact Information
+│   ├── Next of Kin
+│   ├── Guardian Information
+│   ├── Documents
+│   └── Student ID
+│
+├── Academic Records
+│   ├── Programme
+│   ├── Department
+│   ├── Campus
+│   ├── Intake
+│   ├── Academic Period
+│   ├── Units / Modules
+│   └── Academic History
+│
+├── Student Lifecycle
+│   ├── Active
+│   ├── Transfer
+│   ├── Deferment
+│   ├── Resumption
+│   ├── Suspension
+│   ├── Withdrawal
+│   ├── Completion
+│   └── Graduation
+│
+├── Student ID Cards
+├── Student Reports
+├── Student Documents
+├── Student Audit Trail
+└── SIS Configuration
+```
+
+## **2. Student lifecycle**
+
+**Student lifecycle states**
+
+1. Applicant — application received.
+2. Admitted — admission approved.
+3. Registered — Registrar enrolment approved.
+4. Active — student is participating in an academic period.
+5. Deferred — studies temporarily paused with approval.
+6. Resumed — student returns to studies.
+7. Suspended — studies restricted by an authorized decision.
+8. Completed — programme requirements fulfilled.
+9. Graduated — award formally approved and issued.
+
+A withdrawal, transfer or suspension must not delete a student's historical records.
+
+## **3. Student record types**
+
+Create:
+
+`server/modules/sis/student-records/student-record.types.ts`
+
+```typescript
+export type StudentLifecycleStatus =
+  | "ADMITTED"
+  | "REGISTERED"
+  | "ACTIVE"
+  | "DEFERRED"
+  | "SUSPENDED"
+  | "WITHDRAWN"
+  | "COMPLETED"
+  | "GRADUATED";
+
+export type StudentGender =
+  | "MALE"
+  | "FEMALE"
+  | "OTHER"
+  | "NOT_DISCLOSED";
+
+export interface StudentContact {
+  email?: string;
+  phoneNumber: string;
+  alternativePhoneNumber?: string;
+  postalAddress?: string;
+  residentialAddress?: string;
+  county?: string;
+  subCounty?: string;
+}
+
+export interface StudentBiodata {
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  dateOfBirth?: string;
+  gender?: StudentGender;
+  nationality?: string;
+  nationalIdNumber?: string;
+  passportNumber?: string;
+}
+
+export interface StudentRecord {
+  id: string;
+  userId: string;
+  registrationNumber: string;
+
+  biodata: StudentBiodata;
+  contact: StudentContact;
+
+  campusId: string;
+  departmentId: string;
+  programmeId: string;
+  intakeId: string;
+
+  lifecycleStatus: StudentLifecycleStatus;
+
+  admissionDate: string;
+  enrolmentDate?: string;
+
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentDirectoryQuery {
+  search?: string;
+  registrationNumber?: string;
+  programmeId?: string;
+  departmentId?: string;
+  campusId?: string;
+  intakeId?: string;
+  lifecycleStatus?: StudentLifecycleStatus;
+  page: number;
+  pageSize: number;
+}
+
+export interface StudentDirectoryResult {
+  items: StudentRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+```
+
+**Privacy:** Do not expose national ID numbers, passport numbers or private contact details in ordinary directory search responses. Those fields require a separately authorized student-profile endpoint.
+
+## **4. Student records repository**
+
+Create:
+
+`server/modules/sis/student-records/student-record.repository.ts`
+
+```typescript
+import {
+  StudentDirectoryQuery,
+  StudentDirectoryResult,
+  StudentRecord,
+} from "./student-record.types";
+
+export interface StudentRecordRepository {
+  findById(input: {
+    studentId: string;
+    campusScope: string[];
+  }): Promise<StudentRecord | null>;
+
+  findByRegistrationNumber(input: {
+    registrationNumber: string;
+    campusScope: string[];
+  }): Promise<StudentRecord | null>;
+
+  search(input: {
+    query: StudentDirectoryQuery;
+    campusScope: string[];
+  }): Promise<StudentDirectoryResult>;
+
+  updateContact(input: {
+    studentId: string;
+    campusScope: string[];
+    changes: {
+      email?: string;
+      phoneNumber?: string;
+      alternativePhoneNumber?: string;
+      postalAddress?: string;
+      residentialAddress?: string;
+      county?: string;
+      subCounty?: string;
+    };
+    updatedBy: string;
+  }): Promise<StudentRecord>;
+
+  getAcademicHistory(
+    studentId: string,
+  ): Promise<unknown[]>;
+}
+```
+
+The adapter should use the existing student tables and academic registration records. Do not add another `students` table if one already exists.
+
+## **5. Student record service**
+
+Create:
+
+`server/modules/sis/student-records/student-record.service.ts`
+
+```typescript
+import {
+  StudentRecordRepository,
+} from "./student-record.repository";
+
+import {
+  StudentDirectoryQuery,
+} from "./student-record.types";
+
+export class StudentRecordService {
+  constructor(
+    private readonly repository: StudentRecordRepository,
+  ) {}
+
+  async search(
+    input: {
+      query: StudentDirectoryQuery;
+      campusScope: string[];
+    },
+  ) {
+    const page = Math.max(1, input.query.page || 1);
+
+    const pageSize = Math.min(
+      100,
+      Math.max(1, input.query.pageSize || 20),
+    );
+
+    return this.repository.search({
+      query: {
+        ...input.query,
+        page,
+        pageSize,
+      },
+      campusScope: input.campusScope,
+    });
+  }
+
+  async getStudent(input: {
+    studentId: string;
+    campusScope: string[];
+  }) {
+    const student = await this.repository.findById(input);
+
+    if (!student) {
+      throw new Error("STUDENT_NOT_FOUND");
+    }
+
+    return student;
+  }
+
+  async updateContact(input: {
+    studentId: string;
+    campusScope: string[];
+    updatedBy: string;
+    changes: {
+      email?: string;
+      phoneNumber?: string;
+      alternativePhoneNumber?: string;
+      postalAddress?: string;
+      residentialAddress?: string;
+      county?: string;
+      subCounty?: string;
+    };
+  }) {
+    if (
+      !input.changes.phoneNumber &&
+      !input.changes.email &&
+      !input.changes.postalAddress &&
+      !input.changes.residentialAddress &&
+      !input.changes.alternativePhoneNumber &&
+      !input.changes.county &&
+      !input.changes.subCounty
+    ) {
+      throw new Error("NO_CHANGES_PROVIDED");
+    }
+
+    if (
+      input.changes.email &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+        input.changes.email,
+      )
+    ) {
+      throw new Error("INVALID_EMAIL");
+    }
+
+    return this.repository.updateContact(input);
+  }
+
+  async academicHistory(studentId: string) {
+    return this.repository.getAcademicHistory(studentId);
+  }
+}
+```
+
+## **6. Student directory API**
+
+Create:
+
+`server/modules/sis/student-records/student-record.routes.ts`
+
+```typescript
+import { Router, Request, Response } from "express";
+import { StudentRecordService } from "./student-record.service";
+import type {
+  StudentLifecycleStatus,
+} from "./student-record.types";
+
+interface SISRequest extends Request {
+  user?: {
+    id: string;
+  };
+}
+
+interface SISAccess {
+  requirePermission(
+    permission: string,
+  ): (
+    req: Request,
+    res: Response,
+    next: (error?: unknown) => void,
+  ) => void;
+
+  getCampusScope(userId: string): Promise<string[]>;
+}
+
+export function createStudentRecordRoutes(
+  service: StudentRecordService,
+  access: SISAccess,
+) {
+  const router = Router();
+
+  router.get(
+    "/",
+    access.requirePermission("sis.student.search"),
+    async (req: SISRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusScope =
+          await access.getCampusScope(req.user.id);
+
+        const data = await service.search({
+          campusScope,
+          query: {
+            search: String(req.query.search ?? ""),
+            registrationNumber:
+              req.query.registrationNumber
+                ? String(req.query.registrationNumber)
+                : undefined,
+            programmeId: req.query.programmeId
+              ? String(req.query.programmeId)
+              : undefined,
+            departmentId: req.query.departmentId
+              ? String(req.query.departmentId)
+              : undefined,
+            campusId: req.query.campusId
+              ? String(req.query.campusId)
+              : undefined,
+            intakeId: req.query.intakeId
+              ? String(req.query.intakeId)
+              : undefined,
+            lifecycleStatus: req.query.lifecycleStatus
+              ? String(req.query.lifecycleStatus) as StudentLifecycleStatus
+              : undefined,
+            page: Number(req.query.page ?? 1),
+            pageSize: Number(req.query.pageSize ?? 20),
+          },
+        });
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch {
+        return res.status(500).json({
+          success: false,
+          message: "Unable to search student records.",
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/:studentId",
+    access.requirePermission("sis.student.view"),
+    async (req: SISRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusScope =
+          await access.getCampusScope(req.user.id);
+
+        const student = await service.getStudent({
+          studentId: req.params.studentId,
+          campusScope,
+        });
+
+        return res.json({
+          success: true,
+          data: student,
+        });
+      } catch (error) {
+        const notFound =
+          error instanceof Error &&
+          error.message === "STUDENT_NOT_FOUND";
+
+        return res.status(notFound ? 404 : 500).json({
+          success: false,
+          message: notFound
+            ? "Student not found."
+            : "Unable to retrieve student record.",
+        });
+      }
+    },
+  );
+
+  router.patch(
+    "/:studentId/contact",
+    access.requirePermission("sis.student.contact.edit"),
+    async (req: SISRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusScope =
+          await access.getCampusScope(req.user.id);
+
+        const data = await service.updateContact({
+          studentId: req.params.studentId,
+          campusScope,
+          updatedBy: req.user.id,
+          changes: req.body,
+        });
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch (error) {
+        return res.status(400).json({
+          success: false,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Unable to update contact details.",
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/:studentId/academic-history",
+    access.requirePermission("sis.student.academic-history.view"),
+    async (req: SISRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusScope =
+          await access.getCampusScope(req.user.id);
+
+        const student = await service.getStudent({
+          studentId: req.params.studentId,
+          campusScope,
+        });
+
+        const history = await service.academicHistory(
+          student.id,
+        );
+
+        return res.json({
+          success: true,
+          data: history,
+        });
+      } catch {
+        return res.status(403).json({
+          success: false,
+          message: "Academic history is unavailable.",
+        });
+      }
+    },
+  );
+
+  return router;
+}
+```
+
+The contact endpoint must validate allowed fields with the project's existing validation library. Never pass arbitrary request-body properties directly into a database update.
+
+## **7. Student lifecycle management**
+
+This is where the SIS becomes more than a student directory. It records approved changes to a student's academic status without destroying their history.
+
+Create:
+
+`server/modules/sis/lifecycle/student-lifecycle.types.ts`
+
+```typescript
+export type LifecycleAction =
+  | "DEFER"
+  | "RESUME"
+  | "SUSPEND"
+  | "REINSTATE"
+  | "WITHDRAW"
+  | "COMPLETE";
+
+export interface LifecycleRequest {
+  id: string;
+  studentId: string;
+  action: LifecycleAction;
+  reason: string;
+  effectiveDate: string;
+  requestedBy: string;
+  approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
+}
+
+export interface LifecycleHistoryEntry {
+  id: string;
+  studentId: string;
+  previousStatus: string;
+  newStatus: string;
+  action: LifecycleAction;
+  reason: string;
+  effectiveDate: string;
+  changedBy: string;
+  changedAt: string;
+}
+
+export interface StudentLifecycleRepository {
+  getStudentStatus(
+    studentId: string,
+    campusScope: string[],
+  ): Promise<string | null>;
+
+  createRequest(input: {
+    studentId: string;
+    action: LifecycleAction;
+    reason: string;
+    effectiveDate: string;
+    requestedBy: string;
+  }): Promise<LifecycleRequest>;
+
+  approveRequest(input: {
+    requestId: string;
+    approvedBy: string;
+    campusScope: string[];
+  }): Promise<LifecycleHistoryEntry>;
+
+  rejectRequest(input: {
+    requestId: string;
+    rejectedBy: string;
+    reason: string;
+    campusScope: string[];
+  }): Promise<void>;
+
+  getHistory(
+    studentId: string,
+    campusScope: string[],
+  ): Promise<LifecycleHistoryEntry[]>;
+}
+```
+
+### **Lifecycle service**
+
+Create:
+
+`server/modules/sis/lifecycle/student-lifecycle.service.ts`
+
+```typescript
+import {
+  StudentLifecycleRepository,
+} from "./student-lifecycle.types";
+
+import type {
+  LifecycleAction,
+} from "./student-lifecycle.types";
+
+const ALLOWED_ACTIONS: Record<string, string[]> = {
+  ACTIVE: [
+    "DEFER",
+    "SUSPEND",
+    "WITHDRAW",
+    "COMPLETE",
+  ],
+  DEFERRED: [
+    "RESUME",
+    "WITHDRAW",
+  ],
+  SUSPENDED: [
+    "REINSTATE",
+    "WITHDRAW",
+  ],
+  REGISTERED: [
+    "DEFER",
+    "SUSPEND",
+    "WITHDRAW",
+  ],
+};
+
+const TARGET_STATUS: Record<LifecycleAction, string> = {
+  DEFER: "DEFERRED",
+  RESUME: "ACTIVE",
+  SUSPEND: "SUSPENDED",
+  REINSTATE: "ACTIVE",
+  WITHDRAW: "WITHDRAWN",
+  COMPLETE: "COMPLETED",
+};
+
+export class StudentLifecycleService {
+  constructor(
+    private readonly repository: StudentLifecycleRepository,
+  ) {}
+
+  async request(input: {
+    studentId: string;
+    action: LifecycleAction;
+    reason: string;
+    effectiveDate: string;
+    requestedBy: string;
+    campusScope: string[];
+  }) {
+    const reason = input.reason.trim();
+
+    if (reason.length < 5 || reason.length > 1000) {
+      throw new Error("INVALID_REASON");
+    }
+
+    const date = new Date(input.effectiveDate);
+
+    if (
+      !input.effectiveDate ||
+      Number.isNaN(date.getTime())
+    ) {
+      throw new Error("INVALID_EFFECTIVE_DATE");
+    }
+
+    const currentStatus =
+      await this.repository.getStudentStatus(
+        input.studentId,
+        input.campusScope,
+      );
+
+    if (!currentStatus) {
+      throw new Error("STUDENT_NOT_FOUND");
+    }
+
+    if (
+      !ALLOWED_ACTIONS[currentStatus]?.includes(input.action)
+    ) {
+      throw new Error("INVALID_LIFECYCLE_TRANSITION");
+    }
+
+    return this.repository.createRequest({
+      studentId: input.studentId,
+      action: input.action,
+      reason,
+      effectiveDate: date.toISOString(),
+      requestedBy: input.requestedBy,
+    });
+  }
+
+  async approve(input: {
+    requestId: string;
+    approvedBy: string;
+    campusScope: string[];
+  }) {
+    return this.repository.approveRequest(input);
+  }
+
+  async reject(input: {
+    requestId: string;
+    rejectedBy: string;
+    reason: string;
+    campusScope: string[];
+  }) {
+    const reason = input.reason.trim();
+
+    if (reason.length < 5) {
+      throw new Error("REJECTION_REASON_REQUIRED");
+    }
+
+    await this.repository.rejectRequest({
+      ...input,
+      reason,
+    });
+
+    return {
+      status: "REJECTED",
+      message: "Lifecycle request rejected.",
+    };
+  }
+
+  async history(input: {
+    studentId: string;
+    campusScope: string[];
+  }) {
+    return this.repository.getHistory(
+      input.studentId,
+      input.campusScope,
+    );
+  }
+}
+```
+
+**Important implementation requirement:** The repository must recheck the student's current status when approving the request. It must lock the student record and perform the status update and history insertion in one database transaction. A request created when a student was ACTIVE must not blindly be approved after another request has already changed the student's status.
+
+The `COMPLETE` action should additionally require verified academic completion. The `WITHDRAW` action must follow the college's withdrawal approval policy.
+
+## **8. Student transfer management**
+
+A transfer changes the student's academic assignment. It should not change their permanent student identity or erase previous registrations.
+
+Transfers may include:
+
+- Programme to programme.
+- Department to department.
+- Campus to campus.
+- Intake to a later intake.
+- Qualification pathway change.
+
+Create:
+
+`server/modules/sis/transfers/student-transfer.types.ts`
+
+```typescript
+export type TransferStatus =
+  | "PENDING"
+  | "ACADEMIC_REVIEW"
+  | "FINANCE_REVIEW"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELLED";
+
+export interface StudentTransferRequest {
+  id: string;
+  studentId: string;
+  fromProgrammeId: string;
+  toProgrammeId: string;
+  fromCampusId: string;
+  toCampusId: string;
+  effectiveAcademicPeriodId: string;
+  reason: string;
+  status: TransferStatus;
+  requestedBy: string;
+}
+
+export interface StudentTransferRepository {
+  getCurrentAssignment(
+    studentId: string,
+  ): Promise<{
+    programmeId: string;
+    campusId: string;
+  } | null>;
+
+  validateDestination(input: {
+    programmeId: string;
+    campusId: string;
+    academicPeriodId: string;
+  }): Promise<boolean>;
+
+  createRequest(input: {
+    studentId: string;
+    fromProgrammeId: string;
+    toProgrammeId: string;
+    fromCampusId: string;
+    toCampusId: string;
+    effectiveAcademicPeriodId: string;
+    reason: string;
+    requestedBy: string;
+  }): Promise<StudentTransferRequest>;
+
+  approveTransfer(input: {
+    requestId: string;
+    approvedBy: string;
+  }): Promise<StudentTransferRequest>;
+
+  getTransferHistory(
+    studentId: string,
+  ): Promise<StudentTransferRequest[]>;
+}
+```
+
+Create:
+
+`server/modules/sis/transfers/student-transfer.service.ts`
+
+```typescript
+import {
+  StudentTransferRepository,
+} from "./student-transfer.types";
+
+export class StudentTransferService {
+  constructor(
+    private readonly repository: StudentTransferRepository,
+  ) {}
+
+  async request(input: {
+    studentId: string;
+    toProgrammeId: string;
+    toCampusId: string;
+    academicPeriodId: string;
+    reason: string;
+    requestedBy: string;
+  }) {
+    const current =
+      await this.repository.getCurrentAssignment(
+        input.studentId,
+      );
+
+    if (!current) {
+      throw new Error("STUDENT_NOT_FOUND");
+    }
+
+    const reason = input.reason.trim();
+
+    if (reason.length < 5) {
+      throw new Error("TRANSFER_REASON_REQUIRED");
+    }
+
+    const validDestination =
+      await this.repository.validateDestination({
+        programmeId: input.toProgrammeId,
+        campusId: input.toCampusId,
+        academicPeriodId: input.academicPeriodId,
+      });
+
+    if (!validDestination) {
+      throw new Error("INVALID_TRANSFER_DESTINATION");
+    }
+
+    if (
+      current.programmeId === input.toProgrammeId &&
+      current.campusId === input.toCampusId
+    ) {
+      throw new Error("NO_TRANSFER_CHANGE");
+    }
+
+    return this.repository.createRequest({
+      studentId: input.studentId,
+      fromProgrammeId: current.programmeId,
+      toProgrammeId: input.toProgrammeId,
+      fromCampusId: current.campusId,
+      toCampusId: input.toCampusId,
+      effectiveAcademicPeriodId: input.academicPeriodId,
+      reason,
+      requestedBy: input.requestedBy,
+    });
+  }
+
+  async approve(input: {
+    requestId: string;
+    approvedBy: string;
+  }) {
+    return this.repository.approveTransfer(input);
+  }
+
+  async history(studentId: string) {
+    return this.repository.getTransferHistory(studentId);
+  }
+}
+```
+
+Transfer approval must:
+
+1. Verify that the request is still pending.
+2. Verify the current programme and campus still match the request's original assignment.
+3. Verify destination programme and intake availability.
+4. Apply academic and finance clearance rules required by college policy.
+5. Preserve completed units, results and attendance.
+6. Create the new academic registration using the existing academic registration service.
+7. Close or supersede the old assignment according to policy.
+8. Write an audit record.
+
+Never delete the previous programme registration.
+
+## **9. Deferment and resumption**
+
+A deferment request should include:
+
+- Reason for interruption.
+- Requested start date.
+- Expected return date.
+- Supporting documents, if required.
+- Academic period affected.
+- Approval decision.
+- Finance implications.
+- Resumption conditions.
+
+A student should not be automatically reactivated merely because the expected return date has passed.
+
+Resumption requires a separate approval, with the Registrar confirming programme availability and the correct academic period.
+
+## **10. Student profile document repository**
+
+Reuse the existing DMS module.
+
+The SIS should provide a student-document view containing:
+
+| Document                      | Student      | Admissions | Registrar         |
+| ----------------------------- | ------------ | ---------- | ----------------- |
+| National ID                   | View own     | Verify     | View verification |
+| Passport photo                | View own     | Verify     | View verification |
+| KCSE certificate/result       | View own     | Verify     | View verification |
+| Previous academic certificate | View own     | Verify     | View verification |
+| Admission letter              | Download own | Issue      | View              |
+| Transfer approval             | View own     | Review     | Approve           |
+| Deferment letter              | View own     | View       | Approve           |
+| Completion letter             | Download own | View       | Issue             |
+
+Use private DMS storage, signed download links and document-level authorization. Never expose the physical storage path or a permanent public document URL.
+
+## **11. Student ID card management**
+
+The ID card should be generated only after the student meets the college's issuance requirements.
+
+[Custom Design Printable RFID PVC ID IC Card for School - Card and ID Card](https://images.openai.com/static-rsc-4/nJo8eRjGW3vDR5D4xDQGXiiwuAyz1RrvTJGle0wV3HHRTQitFckTYqO75RTeFc-ylDmNI0NP1bwchHJk0wxxwV-Ux8AD93ihRcusUChbi9AMfH92gIRA2T72TrAxZR8zsEYdIQv2C0LHNqrRN5Li1GhMiakr8V_rb677Emdh6Mc?purpose=inline)
+
+[m.made-in-china.com](https://m.made-in-china.com/product/Custom-Design-Printable-RFID-PVC-ID-IC-Card-for-School-1938355181.html?utm_source=chatgpt.com)
+
+Suggested card information:
+
+```plaintext
+HIGHTECH INTERNATIONAL COLLEGE
+
+[STUDENT PHOTO]
+
+STUDENT NAME
+LUCKY STUDENT
+
+REGISTRATION NO.
+HIC/ICT/2027/0001
+
+PROGRAMME
+DIPLOMA IN INFORMATION TECHNOLOGY
+
+CAMPUS
+KITENGELA
+
+VALID UNTIL
+DECEMBER 2027
+
+[QR CODE]
+
+LEARN • INNOVATE • SUCCEED
+```
+
+The sample details are illustrative. Actual cards must use verified student records.
+
+Create:
+
+`server/modules/sis/id-cards/student-id-card.types.ts`
+
+```typescript
+export interface StudentIdCardData {
+  studentId: string;
+  registrationNumber: string;
+  fullName: string;
+  programmeName: string;
+  campusName: string;
+  photoDocumentId: string;
+  validFrom: string;
+  validUntil: string;
+  verificationToken: string;
+}
+
+export interface StudentIdCardRepository {
+  getEligibleStudent(
+    studentId: string,
+  ): Promise<StudentIdCardData | null>;
+
+  saveCard(input: {
+    studentId: string;
+    verificationToken: string;
+    documentId: string;
+    issuedBy: string;
+  }): Promise<{ id: string }>;
+
+  revokeCard(input: {
+    cardId: string;
+    revokedBy: string;
+    reason: string;
+  }): Promise<void>;
+}
+
+export interface StudentIdCardRenderer {
+  render(
+    student: StudentIdCardData,
+  ): Promise<Uint8Array>;
+}
+```
+
+Create:
+
+`server/modules/sis/id-cards/student-id-card.service.ts`
+
+```typescript
+import {
+  StudentIdCardRepository,
+  StudentIdCardRenderer,
+} from "./student-id-card.types";
+
+export class StudentIdCardService {
+  constructor(
+    private readonly repository: StudentIdCardRepository,
+    private readonly renderer: StudentIdCardRenderer,
+    private readonly storage: {
+      save(input: {
+        fileName: string;
+        mimeType: string;
+        content: Uint8Array;
+      }): Promise<{ documentId: string }>;
+    },
+  ) {}
+
+  async issue(input: {
+    studentId: string;
+    issuedBy: string;
+  }) {
+    const student =
+      await this.repository.getEligibleStudent(
+        input.studentId,
+      );
+
+    if (!student) {
+      throw new Error("STUDENT_NOT_ELIGIBLE");
+    }
+
+    const card = await this.renderer.render(student);
+
+    const stored = await this.storage.save({
+      fileName:
+        `Student-ID-${student.registrationNumber}.pdf`,
+      mimeType: "application/pdf",
+      content: card,
+    });
+
+    const record = await this.repository.saveCard({
+      studentId: student.studentId,
+      verificationToken: student.verificationToken,
+      documentId: stored.documentId,
+      issuedBy: input.issuedBy,
+    });
+
+    return {
+      cardId: record.id,
+      message: "Student ID card issued.",
+    };
+  }
+}
+```
+
+The verification token should be a securely generated random token. The public QR verification page should expose only limited information such as validity and college affiliation, not private biodata or financial records.
+
+## **12. Student directory frontend**
+
+Create:
+
+`src/modules/sis/StudentDirectory.tsx`
+
+```typescript
+import { useEffect, useState } from "react";
+
+interface Student {
+  id: string;
+  registrationNumber: string;
+  biodata: {
+    firstName: string;
+    middleName?: string;
+    lastName: string;
+  };
+  programmeId: string;
+  departmentId: string;
+  campusId: string;
+  intakeId: string;
+  lifecycleStatus: string;
+}
+
+interface DirectoryResult {
+  items: Student[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export default function StudentDirectory() {
+  const [data, setData] =
+    useState<DirectoryResult | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadStudents() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          pageSize: "20",
+        });
+
+        if (search.trim()) {
+          params.set("search", search.trim());
+        }
+
+        if (status) {
+          params.set("lifecycleStatus", status);
+        }
+
+        const response = await fetch(
+          `/api/sis/students?${params}`,
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || "Unable to load students.",
+          );
+        }
+
+        setData(result.data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to retrieve students.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadStudents();
+
+    return () => controller.abort();
+  }, [search, status, page]);
+
+  return (
+    <main className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">
+            Student Directory
+          </h1>
+          <p className="text-sm text-slate-500">
+            Manage registered student records.
+          </p>
+        </div>
+
+        <div className="flex gap-2">
+          <a
+            href="/portal/sis/import"
+            className="rounded-lg border px-4 py-2"
+          >
+            Import Students
+          </a>
+
+          <a
+            href="/portal/sis/reports"
+            className="rounded-lg bg-[#123b68] px-4 py-2 text-white"
+          >
+            Reports
+          </a>
+        </div>
+      </header>
+
+      <section className="grid gap-3 sm:grid-cols-2">
+        <input
+          value={search}
+          onChange={event => {
+            setPage(1);
+            setSearch(event.target.value);
+          }}
+          placeholder="Search name or registration number"
+          className="rounded-lg border p-3"
+        />
+
+        <select
+          value={status}
+          onChange={event => {
+            setPage(1);
+            setStatus(event.target.value);
+          }}
+          className="rounded-lg border p-3"
+        >
+          <option value="">All statuses</option>
+          <option value="REGISTERED">Registered</option>
+          <option value="ACTIVE">Active</option>
+          <option value="DEFERRED">Deferred</option>
+          <option value="SUSPENDED">Suspended</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="GRADUATED">Graduated</option>
+        </select>
+      </section>
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">
+          {error}
+        </p>
+      )}
+
+      <section className="overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[850px] text-left text-sm">
+          <thead className="bg-slate-100">
+            <tr>
+              <th className="p-3">Registration No.</th>
+              <th className="p-3">Student name</th>
+              <th className="p-3">Programme ID</th>
+              <th className="p-3">Campus</th>
+              <th className="p-3">Status</th>
+              <th className="p-3">Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="p-6 text-center">
+                  Loading student records...
+                </td>
+              </tr>
+            ) : data?.items.length ? (
+              data.items.map(student => (
+                <tr key={student.id} className="border-t">
+                  <td className="p-3 font-medium">
+                    {student.registrationNumber}
+                  </td>
+
+                  <td className="p-3">
+                    {[
+                      student.biodata.firstName,
+                      student.biodata.middleName,
+                      student.biodata.lastName,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </td>
+
+                  <td className="p-3">
+                    {student.programmeId}
+                  </td>
+
+                  <td className="p-3">
+                    {student.campusId}
+                  </td>
+
+                  <td className="p-3">
+                    {student.lifecycleStatus.replaceAll("_", " ")}
+                  </td>
+
+                  <td className="p-3">
+                    <a
+                      href={`/portal/sis/students/${encodeURIComponent(student.id)}`}
+                      className="font-medium text-blue-800"
+                    >
+                      Open record →
+                    </a>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={6} className="p-6 text-center">
+                  No students found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+
+      <footer className="flex items-center justify-between">
+        <span className="text-sm text-slate-500">
+          {data?.total ?? 0} students
+        </span>
+
+        <div className="flex items-center gap-2">
+          <button
+            disabled={page <= 1 || loading}
+            onClick={() => setPage(value => value - 1)}
+            className="rounded-lg border px-3 py-2 disabled:opacity-40"
+          >
+            Previous
+          </button>
+
+          <span className="text-sm">
+            {data?.page ?? page} / {data?.totalPages ?? 1}
+          </span>
+
+          <button
+            disabled={
+              loading ||
+              !data ||
+              page >= data.totalPages
+            }
+            onClick={() => setPage(value => value + 1)}
+            className="rounded-lg border px-3 py-2 disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </footer>
+    </main>
+  );
+}
+```
+
+For the final UI, resolve programme and campus names through authorized lookup data rather than displaying raw IDs.
+
+## **13. Student profile page**
+
+Create:
+
+`src/modules/sis/StudentProfile.tsx`
+
+```typescript
+import { useEffect, useState } from "react";
+
+interface StudentProfileData {
+  id: string;
+  registrationNumber: string;
+  biodata: {
+    firstName: string;
+    middleName?: string;
+    lastName: string;
+    dateOfBirth?: string;
+    gender?: string;
+  };
+  contact: {
+    email?: string;
+    phoneNumber: string;
+    county?: string;
+  };
+  programmeId: string;
+  departmentId: string;
+  campusId: string;
+  intakeId: string;
+  lifecycleStatus: string;
+  admissionDate: string;
+  enrolmentDate?: string;
+}
+
+export default function StudentProfile({
+  studentId,
+}: {
+  studentId: string;
+}) {
+  const [student, setStudent] =
+    useState<StudentProfileData | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch(
+          `/api/sis/students/${encodeURIComponent(studentId)}`,
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || "Unable to load student.",
+          );
+        }
+
+        setStudent(result.data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Student record unavailable.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void load();
+
+    return () => controller.abort();
+  }, [studentId]);
+
+  if (loading) return <p>Loading student record...</p>;
+
+  if (error || !student) {
+    return (
+      <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-700">
+        {error || "Student not found."}
+      </p>
+    );
+  }
+
+  const fullName = [
+    student.biodata.firstName,
+    student.biodata.middleName,
+    student.biodata.lastName,
+  ].filter(Boolean).join(" ");
+
+  return (
+    <main className="space-y-5">
+      <header className="rounded-xl bg-[#123b68] p-6 text-white">
+        <p className="text-sm text-blue-100">
+          HIGHTECH INTERNATIONAL COLLEGE
+        </p>
+
+        <h1 className="mt-2 text-2xl font-bold">
+          {fullName}
+        </h1>
+
+        <p className="mt-1">
+          {student.registrationNumber}
+        </p>
+
+        <span className="mt-3 inline-block rounded-full bg-white/15 px-3 py-1 text-sm">
+          {student.lifecycleStatus}
+        </span>
+      </header>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="rounded-xl border p-5">
+          <h2 className="mb-4 font-bold">
+            Personal Information
+          </h2>
+
+          <dl className="space-y-3 text-sm">
+            <div>
+              <dt className="text-slate-500">Full name</dt>
+              <dd className="font-medium">{fullName}</dd>
+            </div>
+
+            <div>
+              <dt className="text-slate-500">Date of birth</dt>
+              <dd>{student.biodata.dateOfBirth || "Not supplied"}</dd>
+            </div>
+
+            <div>
+              <dt className="text-slate-500">Gender</dt>
+              <dd>{student.biodata.gender || "Not supplied"}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="rounded-xl border p-5">
+          <h2 className="mb-4 font-bold">
+            Contact Information
+          </h2>
+
+          <dl className="space-y-3 text-sm">
+            <div>
+              <dt className="text-slate-500">Email</dt>
+              <dd>{student.contact.email || "Not supplied"}</dd>
+            </div>
+
+            <div>
+              <dt className="text-slate-500">Phone</dt>
+              <dd>{student.contact.phoneNumber}</dd>
+            </div>
+
+            <div>
+              <dt className="text-slate-500">County</dt>
+              <dd>{student.contact.county || "Not supplied"}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="rounded-xl border p-5">
+          <h2 className="mb-4 font-bold">
+            Academic Assignment
+          </h2>
+
+          <dl className="space-y-3 text-sm">
+            <div>
+              <dt className="text-slate-500">Programme</dt>
+              <dd>{student.programmeId}</dd>
+            </div>
+
+            <div>
+              <dt className="text-slate-500">Department</dt>
+              <dd>{student.departmentId}</dd>
+            </div>
+
+            <div>
+              <dt className="text-slate-500">Campus</dt>
+              <dd>{student.campusId}</dd>
+            </div>
+
+            <div>
+              <dt className="text-slate-500">Intake</dt>
+              <dd>{student.intakeId}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="rounded-xl border p-5">
+          <h2 className="mb-4 font-bold">
+            Registration Information
+          </h2>
+
+          <dl className="space-y-3 text-sm">
+            <div>
+              <dt className="text-slate-500">Admission date</dt>
+              <dd>{student.admissionDate}</dd>
+            </div>
+
+            <div>
+              <dt className="text-slate-500">Enrolment date</dt>
+              <dd>{student.enrolmentDate || "Not enrolled"}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      <nav className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[
+          ["Academic History", "academic-history"],
+          ["Documents", "documents"],
+          ["Lifecycle History", "lifecycle"],
+          ["Transfers", "transfers"],
+          ["ID Card", "id-card"],
+          ["Audit History", "audit"],
+        ].map(([label, path]) => (
+          <a
+            key={path}
+            href={`/portal/sis/students/${encodeURIComponent(student.id)}/${path}`}
+            className="rounded-lg border p-4 font-medium hover:bg-slate-50"
+          >
+            {label} →
+          </a>
+        ))}
+      </nav>
+    </main>
+  );
+}
+```
+
+## **14. Bulk student import**
+
+The SIS should support importing existing student records from Excel or CSV.
+
+**Import workflow:**
+
+1. Download the college's official import template.
+2. Upload CSV or Excel.
+3. Validate required columns.
+4. Match existing registration numbers.
+5. Detect duplicate records.
+6. Preview valid and invalid rows.
+7. Confirm the import.
+8. Record the importing officer.
+9. Produce an error report.
+10. Preserve existing student identities.
+
+Suggested template:
+
+| Registration No.  | First Name | Last Name | Phone      | Programme Code | Intake Code |
+| ----------------- | ---------- | --------- | ---------- | -------------- | ----------- |
+| HIC/ICT/2027/0001 | John       | Kamau     | 07XXXXXXXX | ICT            | JAN27       |
+| HIC/ICT/2027/0002 | Mary       | Wanjiku   | 07XXXXXXXX | ICT            | JAN27       |
+
+These are sample rows only.
+
+Create:
+
+`server/modules/sis/import/student-import.types.ts`
+
+```typescript
+export interface StudentImportRow {
+  rowNumber: number;
+  registrationNumber: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  programmeCode: string;
+  intakeCode: string;
+}
+
+export interface StudentImportError {
+  rowNumber: number;
+  field: string;
+  message: string;
+}
+
+export interface StudentImportPreview {
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  duplicateRows: number;
+  errors: StudentImportError[];
+  preview: StudentImportRow[];
+}
+
+export interface StudentImportRepository {
+  validateRows(
+    rows: StudentImportRow[],
+    campusId: string,
+  ): Promise<StudentImportPreview>;
+
+  importValidatedRows(input: {
+    rows: StudentImportRow[];
+    campusId: string;
+    importedBy: string;
+    importBatchId: string;
+  }): Promise<{
+    imported: number;
+    skipped: number;
+    failed: number;
+  }>;
+}
+```
+
+Create:
+
+`server/modules/sis/import/student-import.service.ts`
+
+```typescript
+import {
+  StudentImportRepository,
+  StudentImportRow,
+} from "./student-import.types";
+
+export class StudentImportService {
+  constructor(
+    private readonly repository: StudentImportRepository,
+  ) {}
+
+  async preview(input: {
+    rows: StudentImportRow[];
+    campusId: string;
+  }) {
+    if (!input.rows.length) {
+      throw new Error("IMPORT_FILE_EMPTY");
+    }
+
+    if (input.rows.length > 5000) {
+      throw new Error("IMPORT_LIMIT_EXCEEDED");
+    }
+
+    return this.repository.validateRows(
+      input.rows,
+      input.campusId,
+    );
+  }
+
+  async import(input: {
+    rows: StudentImportRow[];
+    campusId: string;
+    importedBy: string;
+    importBatchId: string;
+    confirmed: boolean;
+  }) {
+    if (!input.confirmed) {
+      throw new Error("IMPORT_CONFIRMATION_REQUIRED");
+    }
+
+    if (!input.rows.length || input.rows.length > 5000) {
+      throw new Error("INVALID_IMPORT_SIZE");
+    }
+
+    const preview = await this.repository.validateRows(
+      input.rows,
+      input.campusId,
+    );
+
+    if (preview.invalidRows > 0) {
+      throw new Error("IMPORT_CONTAINS_INVALID_ROWS");
+    }
+
+    if (preview.duplicateRows > 0) {
+      throw new Error("IMPORT_CONTAINS_DUPLICATES");
+    }
+
+    return this.repository.importValidatedRows(input);
+  }
+}
+```
+
+Use a staging batch and transaction strategy for large imports. Never let a partially imported file silently create inconsistent student records. The import operation must be idempotent by batch ID and must not overwrite an existing student with different personal information.
+
+## **15. Student records API map**
+
+The following API contract completes the main SIS operations.
+
+| Method | Endpoint                                 | Function                  |
+| ------ | ---------------------------------------- | ------------------------- |
+| GET    | `/api/sis/students`                      | Search students           |
+| GET    | `/api/sis/students/:id`                  | Student profile           |
+| PATCH  | `/api/sis/students/:id/contact`          | Update contact details    |
+| GET    | `/api/sis/students/:id/academic-history` | Academic history          |
+| GET    | `/api/sis/students/:id/lifecycle`        | Lifecycle history         |
+| POST   | `/api/sis/students/:id/lifecycle`        | Request status change     |
+| POST   | `/api/sis/lifecycle/:requestId/approve`  | Approve lifecycle change  |
+| POST   | `/api/sis/lifecycle/:requestId/reject`   | Reject lifecycle change   |
+| POST   | `/api/sis/transfers`                     | Submit transfer request   |
+| POST   | `/api/sis/transfers/:id/approve`         | Approve transfer          |
+| GET    | `/api/sis/students/:id/transfers`        | Transfer history          |
+| POST   | `/api/sis/students/:id/id-card`          | Issue ID card             |
+| POST   | `/api/sis/import/preview`                | Validate import           |
+| POST   | `/api/sis/import/confirm`                | Confirm import            |
+| GET    | `/api/sis/students/:id/documents`        | List authorized documents |
+| GET    | `/api/sis/students/:id/audit`            | View audit history        |
+
+These endpoints are contracts for the module. Implement their controllers with the existing authentication, validation, DMS and RBAC infrastructure.
+
+## **16. SIS permissions**
+
+Add these to the existing permission registry:
+
+```typescript
+export const SIS_PERMISSIONS = [
+  "sis.dashboard.view",
+  "sis.student.search",
+  "sis.student.view",
+  "sis.student.create",
+  "sis.student.contact.edit",
+  "sis.student.academic-history.view",
+  "sis.student.lifecycle.view",
+  "sis.student.lifecycle.request",
+  "sis.student.lifecycle.approve",
+  "sis.student.lifecycle.reject",
+  "sis.student.transfer.view",
+  "sis.student.transfer.request",
+  "sis.student.transfer.approve",
+  "sis.student.documents.view",
+  "sis.student.id-card.view",
+  "sis.student.id-card.issue",
+  "sis.student.id-card.revoke",
+  "sis.student.import",
+  "sis.student.export",
+  "sis.student.audit.view",
+  "sis.reports.view",
+  "sis.reports.export",
+] as const;
+```
+
+Suggested role responsibilities:
+
+| Role               | SIS access                                                        |
+| ------------------ | ----------------------------------------------------------------- |
+| Registrar          | Full student records and academic lifecycle                       |
+| Admissions Officer | Admission records and submitted documents                         |
+| Principal          | Authorized student oversight                                      |
+| Head of Department | Students within assigned department                               |
+| Lecturer           | Limited academic information for assigned classes                 |
+| Finance Officer    | Student identity and finance-related information                  |
+| Librarian          | Student identity and library eligibility                          |
+| Student            | Own profile and permitted self-service changes                    |
+| Parent             | Only approved linked-student information                          |
+| Super Admin        | Platform configuration, not routine student-record administration |
+
+## **17. SIS navigation**
+
+Create:
+
+`src/modules/sis/sis-navigation.ts`
+
+```typescript
+export const sisNavigation = [
+  {
+    label: "Overview",
+    path: "/portal/sis",
+    icon: "layout-dashboard",
+  },
+  {
+    label: "Student Directory",
+    path: "/portal/sis/students",
+    icon: "users",
+  },
+  {
+    label: "Academic History",
+    path: "/portal/sis/academic-history",
+    icon: "graduation-cap",
+  },
+  {
+    label: "Transfers",
+    path: "/portal/sis/transfers",
+    icon: "arrow-left-right",
+  },
+  {
+    label: "Deferment & Resumption",
+    path: "/portal/sis/deferment",
+    icon: "calendar-clock",
+  },
+  {
+    label: "Student ID Cards",
+    path: "/portal/sis/id-cards",
+    icon: "contact",
+  },
+  {
+    label: "Documents",
+    path: "/portal/sis/documents",
+    icon: "folder",
+  },
+  {
+    label: "Import Students",
+    path: "/portal/sis/import",
+    icon: "file-up",
+  },
+  {
+    label: "Reports",
+    path: "/portal/sis/reports",
+    icon: "chart-column",
+  },
+  {
+    label: "Audit Trail",
+    path: "/portal/sis/audit",
+    icon: "history",
+  },
+] as const;
+```
+
+## **18. Database and integration requirements**
+
+Before writing migrations, inspect the existing Drizzle schema and reuse the appropriate records.
+
+| SIS feature        | Existing system to integrate       |
+| ------------------ | ---------------------------------- |
+| Student identity   | Existing student records           |
+| Registration       | Academic registration              |
+| Programme          | Programme catalogue                |
+| Department         | Department records                 |
+| Intake             | Intake management                  |
+| Academic history   | Academic registrations and results |
+| Documents          | Document Management System         |
+| Finance clearance  | Finance ledger                     |
+| Attendance history | Attendance module                  |
+| Results            | Examinations module                |
+| User access        | Authentication and RBAC            |
+| Notifications      | Existing notification module       |
+| Audit              | Existing audit logs                |
+
+Only create new tables for genuinely missing functionality, such as a dedicated lifecycle request history or import batch record, after checking the existing schema.
+
+## **19. Testing checklist**
+
+| Test                                 | Expected outcome                  |
+| ------------------------------------ | --------------------------------- |
+| Search by registration number        | Correct student returned          |
+| Search by name                       | Matching students returned        |
+| User accesses unauthorized campus    | Denied                            |
+| Student updates own contact          | Allowed under self-service policy |
+| Student changes registration number  | Denied                            |
+| Active student requests deferment    | Request created                   |
+| Graduated student requests deferment | Denied                            |
+| Deferred student requests resumption | Request created                   |
+| Transfer approved                    | New academic assignment recorded  |
+| Previous academic history            | Preserved                         |
+| Duplicate ID card request            | Existing card handled safely      |
+| Duplicate import batch               | Not imported twice                |
+| Invalid import rows                  | Reported before import            |
+| Unauthorized staff exports records   | Denied                            |
+| Student record status changes        | Audit entry created               |
+
+## **20. Completion and integration checklist**
+
+**Part 16 deliverables**
+
+- SIS architecture and lifecycle design
+- Student record types and repository contract
+- Student directory API examples
+- Student profile frontend
+- Lifecycle management service
+- Transfer management service
+- ID card generation contract
+- Bulk import service contract
+- Permission definitions
+- Integration and testing requirements
+- Actual Drizzle repository adapters
+- Database migration review
+- Remaining React pages
+- Automated integration tests
+
+The code above is an implementation blueprint, not a claim that the module has been merged or tested against the live repository.
+
+# **Part 17 — Academic Programme, Curriculum and Unit Registration Management**
+
+Next, we will build the academic administration module:
+
+1. Programme and qualification catalogue.
+2. Departments and awarding bodies.
+3. Curriculum and course structures.
+4. Units, modules and learning outcomes.
+5. Unit prerequisites and corequisites.
+6. Student unit registration.
+7. Lecturer and class allocation.
+8. Academic years, semesters and terms.
+9. Intake and cohort management.
+10. Programme progression and repeat units.
+11. Credit accumulation and completion rules.
+12. KASNEB, TVET, NITA and other awarding-body support.
+13. Curriculum version management.
+14. Academic reports and audit history.

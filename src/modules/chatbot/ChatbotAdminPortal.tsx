@@ -64,10 +64,11 @@ import {
   ChatbotKnowledgeStatus,
 } from '../../types/chatbot';
 import { useSyncedPortalTab } from '../../context/PortalShellContext';
+import AIAssistantDashboard from '../ai-assistant/admin/AIAssistantDashboard';
 
 export default function ChatbotAdminPortal() {
   const [activeTab, setActiveTab] = useSyncedPortalTab<
-    'knowledge' | 'escalations' | 'analytics' | 'settings'
+    'knowledge' | 'knowledge_space' | 'escalations' | 'analytics' | 'settings'
   >('chatbot-admin', 'knowledge');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [resolutionError, setResolutionError] = useState<string | null>(null);
@@ -389,8 +390,23 @@ export default function ChatbotAdminPortal() {
             <Sliders size={15} />
             <span>AI Governance &amp; RAG Controls</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('knowledge_space')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+              activeTab === 'knowledge_space'
+                ? 'bg-white text-[#153B70] shadow-md'
+                : 'bg-white/10 text-white hover:bg-white/20'
+            }`}
+          >
+            <Layers size={15} />
+            <span>100 MB Knowledge Space</span>
+          </button>
         </div>
       </div>
+
+      {activeTab === 'knowledge_space' && <AIAssistantDashboard />}
 
       {/* TAB 1: KNOWLEDGE BASE MANAGER (MODULE 37) */}
       {activeTab === 'knowledge' && (

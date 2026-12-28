@@ -1,0 +1,1565 @@
+HIGHTECH INTERNATIONAL COLLEGE — Part 15: Admissions Office and Registrar Management
+This module provides the administrative workspace for managing applicants from application submission through admission, document verification, portal activation, registration number allocation and final enrolment.
+
+It connects the student onboarding work from earlier installments with the Registrar's existing student records.
+
+
+
+
+
+
+
+15
+
+
+
+
+1. Complete admissions workflow
+STUDENT APPLICATION
+        |
+        v
+APPLICATION RECEIVED
+        |
+        v
+ADMISSIONS OFFICER REVIEW
+        |
+        +---- Incomplete ------> Request Corrections
+        |                              |
+        |                              v
+        |                       Student Resubmits
+        |                              |
+        |                              v
+        |                       Document Review
+        |
+        v
+ADMISSION DECISION
+        |
+        +---- Rejected
+        |
+        +---- Waitlisted
+        |
+        +---- Accepted
+                |
+                v
+        ADMISSION LETTER
+                |
+                v
+        PORTAL ACTIVATION
+                |
+                v
+        STUDENT FIRST LOGIN
+                |
+                v
+        PROFILE COMPLETION
+                |
+                v
+        DOCUMENT VERIFICATION
+                |
+                v
+        REGISTRATION NUMBER
+                |
+                v
+        REGISTRAR APPROVAL
+                |
+                v
+        STUDENT ENROLLED
+                |
+                v
+        STUDENT ACADEMIC PORTAL
+
+
+Important distinction: Admission acceptance is not the same as academic enrolment. The student can receive a portal account and complete their profile before final Registrar approval.
+2. Admissions office dashboard
+The Admissions Officer should see:
+Admissions overview
+
+Illustrative dashboard figures, not live college records.
+
+248
+Total applications
+
+
+37
+Awaiting review
+
+
+18
+Document corrections
+
+
+64
+Accepted applicants
+
+
+
+Daily work queue
+- New applications
+- Documents awaiting verification
+- Admission decisions awaiting approval
+- Students awaiting portal activation
+- Students awaiting Registrar enrolment
+
+3. Module structure
+Use the existing admissions module rather than creating another independent admissions system.
+server/modules/admissions/
+│
+├── admissions.routes.ts
+├── admissions.service.ts
+├── admissions.repository.ts
+├── admissions.validation.ts
+│
+├── office/
+│   ├── admissions-office.types.ts
+│   ├── admissions-office.repository.ts
+│   ├── admissions-office.service.ts
+│   └── admissions-office.routes.ts
+│
+├── decisions/
+│   ├── admission-decision.types.ts
+│   ├── admission-decision.service.ts
+│   └── admission-decision.routes.ts
+│
+├── letters/
+│   ├── admission-letter.service.ts
+│   └── admission-letter.repository.ts
+│
+├── registration/
+│   ├── registration-number.service.ts
+│   └── registration-number.repository.ts
+│
+└── registrar/
+    ├── registrar.types.ts
+    ├── registrar.service.ts
+    └── registrar.routes.ts
+
+
+The existing repository uses Express, TypeScript, PostgreSQL and Drizzle. Reuse existing admission, document and student-registration records. Do not introduce a second set of admission or student tables.
+4. Admissions office types
+Create:
+
+server/modules/admissions/office/admissions-office.types.ts
+export type ApplicationStatus =
+  | "SUBMITTED"
+  | "UNDER_REVIEW"
+  | "CORRECTION_REQUIRED"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "WAITLISTED"
+  | "WITHDRAWN";
+
+export type AdmissionDocumentStatus =
+  | "NOT_UPLOADED"
+  | "PENDING"
+  | "VERIFIED"
+  | "CORRECTION_REQUIRED"
+  | "REJECTED";
+
+export interface AdmissionsApplicationSummary {
+  id: string;
+  applicationNumber: string;
+
+  applicant: {
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+  };
+
+  programme: {
+    id: string;
+    name: string;
+  };
+
+  intake: {
+    id: string;
+    name: string;
+  };
+
+  status: ApplicationStatus;
+  submittedAt: string;
+  updatedAt: string;
+}
+
+export interface AdmissionsDashboardSummary {
+  totalApplications: number;
+  newApplications: number;
+  underReview: number;
+  correctionRequired: number;
+  accepted: number;
+  rejected: number;
+  waitlisted: number;
+  pendingDocuments: number;
+  pendingRegistrarApproval: number;
+}
+
+export interface AdmissionDecisionInput {
+  applicationId: string;
+  decision: "ACCEPTED" | "REJECTED" | "WAITLISTED";
+  reason: string;
+  internalNote?: string;
+}
+
+export interface AdmissionsOfficeRepository {
+  getDashboardSummary(
+    campusId: string,
+  ): Promise<AdmissionsDashboardSummary>;
+
+  listApplications(input: {
+    campusId: string;
+    status?: ApplicationStatus;
+    intakeId?: string;
+    programmeId?: string;
+    search?: string;
+    page: number;
+    pageSize: number;
+  }): Promise<{
+    items: AdmissionsApplicationSummary[];
+    total: number;
+  }>;
+
+  getApplication(
+    applicationId: string,
+    campusId: string,
+  ): Promise<AdmissionsApplicationSummary | null>;
+}
+
+
+5. Admissions office service
+Create:
+
+server/modules/admissions/office/admissions-office.service.ts
+import {
+  AdmissionsOfficeRepository,
+  ApplicationStatus,
+} from "./admissions-office.types";
+
+export class AdmissionsOfficeService {
+  constructor(
+    private readonly repository: AdmissionsOfficeRepository,
+  ) {}
+
+  async dashboard(campusId: string) {
+    return this.repository.getDashboardSummary(campusId);
+  }
+
+  async applications(input: {
+    campusId: string;
+    status?: ApplicationStatus;
+    intakeId?: string;
+    programmeId?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }) {
+    const page = Math.max(1, input.page ?? 1);
+    const pageSize = Math.min(
+      100,
+      Math.max(1, input.pageSize ?? 20),
+    );
+
+    const result = await this.repository.listApplications({
+      ...input,
+      page,
+      pageSize,
+    });
+
+    return {
+      ...result,
+      page,
+      pageSize,
+      totalPages: Math.ceil(result.total / pageSize),
+    };
+  }
+
+  async application(
+    applicationId: string,
+    campusId: string,
+  ) {
+    const application =
+      await this.repository.getApplication(
+        applicationId,
+        campusId,
+      );
+
+    if (!application) {
+      throw new Error("APPLICATION_NOT_FOUND");
+    }
+
+    return application;
+  }
+}
+
+
+6. Admissions office routes
+Create:
+
+server/modules/admissions/office/admissions-office.routes.ts
+import { Router, Request, Response } from "express";
+import { AdmissionsOfficeService } from "./admissions-office.service";
+
+interface AdmissionsRequest extends Request {
+  user?: {
+    id: string;
+    campusId?: string;
+  };
+}
+
+interface AdmissionsAccess {
+  requirePermission(
+    permission: string,
+  ): (
+    req: Request,
+    res: Response,
+    next: (error?: unknown) => void,
+  ) => void;
+
+  getCampusId(userId: string): Promise<string>;
+}
+
+export function createAdmissionsOfficeRoutes(
+  service: AdmissionsOfficeService,
+  access: AdmissionsAccess,
+) {
+  const router = Router();
+
+  router.get(
+    "/dashboard",
+    access.requirePermission("admissions.dashboard.view"),
+    async (req: AdmissionsRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusId =
+          await access.getCampusId(req.user.id);
+
+        const data = await service.dashboard(campusId);
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch {
+        return res.status(500).json({
+          success: false,
+          message: "Unable to load admissions dashboard.",
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/applications",
+    access.requirePermission("admissions.application.view"),
+    async (req: AdmissionsRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusId =
+          await access.getCampusId(req.user.id);
+
+        const data = await service.applications({
+          campusId,
+          status: req.query.status as
+            | ApplicationStatus
+            | undefined,
+          intakeId: req.query.intakeId as string | undefined,
+          programmeId: req.query.programmeId as string | undefined,
+          search: req.query.search as string | undefined,
+          page: Number(req.query.page ?? 1),
+          pageSize: Number(req.query.pageSize ?? 20),
+        });
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Unable to retrieve applications.",
+        });
+      }
+    },
+  );
+
+  router.get(
+    "/applications/:applicationId",
+    access.requirePermission("admissions.application.view"),
+    async (req: AdmissionsRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusId =
+          await access.getCampusId(req.user.id);
+
+        const data = await service.application(
+          req.params.applicationId,
+          campusId,
+        );
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch (error) {
+        const notFound =
+          error instanceof Error &&
+          error.message === "APPLICATION_NOT_FOUND";
+
+        return res.status(notFound ? 404 : 500).json({
+          success: false,
+          message: notFound
+            ? "Application not found."
+            : "Unable to retrieve application.",
+        });
+      }
+    },
+  );
+
+  return router;
+}
+
+
+Add the missing import in that file:
+import type {
+  ApplicationStatus,
+} from "./admissions-office.types";
+
+
+The permission middleware and campus resolver must use the college's existing RBAC and campus-scoping implementation.
+7. Admission decisions
+Admission decisions should be auditable. The Admissions Officer may recommend or make a decision according to their assigned authority. If the college requires a second approval, the decision must remain pending until that approval is recorded.
+
+Create:
+
+server/modules/admissions/decisions/admission-decision.types.ts
+export interface AdmissionDecisionRecord {
+  id: string;
+  applicationId: string;
+  decision: "ACCEPTED" | "REJECTED" | "WAITLISTED";
+  reason: string;
+  decidedBy: string;
+  decidedAt: string;
+  approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
+}
+
+export interface AdmissionDecisionRepository {
+  getApplicationForDecision(
+    applicationId: string,
+    campusId: string,
+  ): Promise<{
+    id: string;
+    status: string;
+  } | null>;
+
+  createDecision(input: {
+    applicationId: string;
+    decision: "ACCEPTED" | "REJECTED" | "WAITLISTED";
+    reason: string;
+    internalNote?: string;
+    decidedBy: string;
+  }): Promise<AdmissionDecisionRecord>;
+
+  getLatestDecision(
+    applicationId: string,
+  ): Promise<AdmissionDecisionRecord | null>;
+}
+
+
+Create:
+
+server/modules/admissions/decisions/admission-decision.service.ts
+import {
+  AdmissionDecisionRepository,
+} from "./admission-decision.types";
+
+export class AdmissionDecisionService {
+  constructor(
+    private readonly repository: AdmissionDecisionRepository,
+  ) {}
+
+  async decide(input: {
+    applicationId: string;
+    campusId: string;
+    decidedBy: string;
+    decision: "ACCEPTED" | "REJECTED" | "WAITLISTED";
+    reason: string;
+    internalNote?: string;
+  }) {
+    const reason = input.reason.trim();
+
+    if (reason.length < 5 || reason.length > 1000) {
+      throw new Error(
+        "Provide a decision reason between 5 and 1000 characters.",
+      );
+    }
+
+    const application =
+      await this.repository.getApplicationForDecision(
+        input.applicationId,
+        input.campusId,
+      );
+
+    if (!application) {
+      throw new Error("APPLICATION_NOT_FOUND");
+    }
+
+    if (
+      ["ACCEPTED", "REJECTED", "WITHDRAWN"].includes(
+        application.status,
+      )
+    ) {
+      throw new Error(
+        "APPLICATION_ALREADY_FINALIZED",
+      );
+    }
+
+    const previous =
+      await this.repository.getLatestDecision(
+        input.applicationId,
+      );
+
+    if (previous?.approvalStatus === "PENDING") {
+      throw new Error(
+        "DECISION_AWAITING_APPROVAL",
+      );
+    }
+
+    return this.repository.createDecision({
+      applicationId: input.applicationId,
+      decision: input.decision,
+      reason,
+      internalNote: input.internalNote?.trim(),
+      decidedBy: input.decidedBy,
+    });
+  }
+}
+
+
+For production, getApplicationForDecision, decision creation, duplicate checks and status updates must execute inside one database transaction. The repository must also enforce the unique active decision or equivalent concurrency constraint.
+8. Admission letter generation
+An accepted applicant should receive an official admission letter containing:
+- College name and branding.
+- Applicant's full name.
+- Application number.
+- Programme and qualification.
+- Intake and academic period.
+- Campus.
+- Admission conditions.
+- Reporting instructions.
+- Fee payment instructions.
+- Date of issue.
+- Authorized signatory.
+- Letter verification reference.
+Use a versioned template so the college can update letter layouts without modifying historical issued letters.
+
+Create:
+
+server/modules/admissions/letters/admission-letter.service.ts
+export interface AdmissionLetterData {
+  applicationId: string;
+  applicantName: string;
+  applicationNumber: string;
+  programmeName: string;
+  qualification: string;
+  intakeName: string;
+  campusName: string;
+  academicPeriod: string;
+  issuedAt: string;
+  verificationCode: string;
+}
+
+export interface AdmissionLetterRepository {
+  getAcceptedApplication(
+    applicationId: string,
+    campusId: string,
+  ): Promise<AdmissionLetterData | null>;
+
+  saveIssuedLetter(input: {
+    applicationId: string;
+    documentId: string;
+    templateVersion: string;
+    verificationCode: string;
+    issuedBy: string;
+  }): Promise<{ id: string }>;
+}
+
+export interface AdmissionLetterRenderer {
+  renderPDF(
+    data: AdmissionLetterData,
+  ): Promise<Uint8Array>;
+}
+
+export class AdmissionLetterService {
+  constructor(
+    private readonly repository: AdmissionLetterRepository,
+    private readonly renderer: AdmissionLetterRenderer,
+    private readonly privateDocumentStorage: {
+      save(input: {
+        fileName: string;
+        mimeType: string;
+        content: Uint8Array;
+      }): Promise<{ documentId: string }>;
+    },
+  ) {}
+
+  async issue(input: {
+    applicationId: string;
+    campusId: string;
+    issuedBy: string;
+  }) {
+    const data =
+      await this.repository.getAcceptedApplication(
+        input.applicationId,
+        input.campusId,
+      );
+
+    if (!data) {
+      throw new Error(
+        "Only accepted applications can receive admission letters.",
+      );
+    }
+
+    const pdf = await this.renderer.renderPDF(data);
+
+    const stored =
+      await this.privateDocumentStorage.save({
+        fileName:
+          `Admission-${data.applicationNumber}.pdf`,
+        mimeType: "application/pdf",
+        content: pdf,
+      });
+
+    const record =
+      await this.repository.saveIssuedLetter({
+        applicationId: input.applicationId,
+        documentId: stored.documentId,
+        templateVersion: "2027-v1",
+        verificationCode: data.verificationCode,
+        issuedBy: input.issuedBy,
+      });
+
+    return {
+      id: record.id,
+      message: "Admission letter issued successfully.",
+    };
+  }
+}
+
+
+The renderer and storage adapters must be implemented using the existing PDF and private DMS facilities. The verification code must be generated securely and persisted uniquely; it must not be a predictable application ID.
+9. Registration number allocation
+Registration numbers should be allocated centrally by the Registrar or an authorized registration process.
+
+Example format:
+HIC/ICT/2027/0001
+HIC/ICT/2027/0002
+HIC/ICT/2027/0003
+
+
+The format is configurable. It must not rely on counting existing students because concurrent admissions can generate duplicate numbers.
+
+Create:
+
+server/modules/admissions/registration/registration-number.service.ts
+export interface RegistrationNumberRepository {
+  allocateInTransaction(input: {
+    studentId: string;
+    programmeCode: string;
+    academicYear: number;
+    campusCode: string;
+  }): Promise<{
+    registrationNumber: string;
+    allocatedAt: Date;
+  }>;
+}
+
+export class RegistrationNumberService {
+  constructor(
+    private readonly repository: RegistrationNumberRepository,
+  ) {}
+
+  async allocate(input: {
+    studentId: string;
+    programmeCode: string;
+    academicYear: number;
+    campusCode: string;
+  }) {
+    if (!input.studentId) {
+      throw new Error("Student ID is required.");
+    }
+
+    if (!/^[A-Z0-9]{2,10}$/.test(input.programmeCode)) {
+      throw new Error("Invalid programme code.");
+    }
+
+    if (!/^[A-Z0-9]{2,10}$/.test(input.campusCode)) {
+      throw new Error("Invalid campus code.");
+    }
+
+    if (
+      !Number.isInteger(input.academicYear) ||
+      input.academicYear < 2020 ||
+      input.academicYear > 2100
+    ) {
+      throw new Error("Invalid academic year.");
+    }
+
+    return this.repository.allocateInTransaction(input);
+  }
+}
+
+
+Registration repository requirements:
+1. Lock the relevant sequence row inside a transaction.
+2. Increment the sequence atomically.
+3. Enforce unique registration numbers.
+4. Enforce one active registration number per student where appropriate.
+5. Return an existing allocation if the operation is retried for the same student.
+6. Record the issuing officer or system process.
+7. Never recycle a previously issued registration number.
+Do not generate a number merely because an applicant has been accepted. The college's registration eligibility rules must first be satisfied.
+10. Registrar approval
+The Registrar should receive a dedicated queue.
+Registrar enrolment queue
+Student profile
+Awaiting review
+
+Requirement	Status
+Admission accepted	Verified
+Student profile	Submitted
+National ID	Verified
+Passport photo	Verified
+KCSE result	Verified
+Programme assigned	Confirmed
+Registration number	Allocated
+Available actions
+- Approve enrolment
+- Return for correction
+- Place on hold
+- View audit history
+
+The Registrar should not have to recheck every uploaded file manually if the admissions verification process has already recorded valid verification results. The system should display those results and their verification history.
+Registrar types
+Create:
+
+server/modules/admissions/registrar/registrar.types.ts
+export type RegistrarEnrolmentStatus =
+  | "PENDING_REGISTRAR"
+  | "APPROVED"
+  | "RETURNED"
+  | "ON_HOLD";
+
+export interface RegistrarQueueItem {
+  studentId: string;
+  registrationNumber?: string;
+  fullName: string;
+  applicationNumber: string;
+  programmeName: string;
+  admissionStatus: string;
+  profileStatus: string;
+  documentReadiness: {
+    nationalIdVerified: boolean;
+    passportPhotoVerified: boolean;
+    kcseResultVerified: boolean;
+  };
+  enrolmentStatus: RegistrarEnrolmentStatus;
+}
+
+export interface RegistrarRepository {
+  getQueue(campusId: string): Promise<RegistrarQueueItem[]>;
+
+  getStudentForApproval(
+    studentId: string,
+    campusId: string,
+  ): Promise<RegistrarQueueItem | null>;
+
+  approveEnrolment(input: {
+    studentId: string;
+    registrarUserId: string;
+    campusId: string;
+  }): Promise<void>;
+
+  returnForCorrection(input: {
+    studentId: string;
+    registrarUserId: string;
+    reason: string;
+  }): Promise<void>;
+
+  placeOnHold(input: {
+    studentId: string;
+    registrarUserId: string;
+    reason: string;
+  }): Promise<void>;
+}
+
+
+Registrar service
+Create:
+
+server/modules/admissions/registrar/registrar.service.ts
+import {
+  RegistrarRepository,
+} from "./registrar.types";
+
+export class RegistrarService {
+  constructor(
+    private readonly repository: RegistrarRepository,
+  ) {}
+
+  async queue(campusId: string) {
+    return this.repository.getQueue(campusId);
+  }
+
+  async approve(input: {
+    studentId: string;
+    registrarUserId: string;
+    campusId: string;
+  }) {
+    const student =
+      await this.repository.getStudentForApproval(
+        input.studentId,
+        input.campusId,
+      );
+
+    if (!student) {
+      throw new Error("STUDENT_NOT_FOUND");
+    }
+
+    if (student.admissionStatus !== "ACCEPTED") {
+      throw new Error(
+        "ADMISSION_NOT_ACCEPTED",
+      );
+    }
+
+    const documents = student.documentReadiness;
+
+    if (
+      !documents.nationalIdVerified ||
+      !documents.passportPhotoVerified ||
+      !documents.kcseResultVerified
+    ) {
+      throw new Error(
+        "REQUIRED_DOCUMENTS_NOT_VERIFIED",
+      );
+    }
+
+    if (student.profileStatus !== "SUBMITTED") {
+      throw new Error(
+        "PROFILE_NOT_SUBMITTED",
+      );
+    }
+
+    if (!student.registrationNumber) {
+      throw new Error(
+        "REGISTRATION_NUMBER_NOT_ALLOCATED",
+      );
+    }
+
+    if (student.enrolmentStatus === "APPROVED") {
+      return {
+        status: "APPROVED",
+        message: "Student is already enrolled.",
+      };
+    }
+
+    if (student.enrolmentStatus === "ON_HOLD") {
+      throw new Error(
+        "STUDENT_ON_HOLD",
+      );
+    }
+
+    await this.repository.approveEnrolment(input);
+
+    return {
+      status: "APPROVED",
+      message: "Student enrolment approved.",
+    };
+  }
+
+  async returnForCorrection(input: {
+    studentId: string;
+    registrarUserId: string;
+    reason: string;
+  }) {
+    const reason = input.reason.trim();
+
+    if (reason.length < 5 || reason.length > 1000) {
+      throw new Error("A valid correction reason is required.");
+    }
+
+    await this.repository.returnForCorrection({
+      ...input,
+      reason,
+    });
+
+    return {
+      status: "RETURNED",
+      message: "Student profile returned for correction.",
+    };
+  }
+
+  async hold(input: {
+    studentId: string;
+    registrarUserId: string;
+    reason: string;
+  }) {
+    const reason = input.reason.trim();
+
+    if (reason.length < 5 || reason.length > 1000) {
+      throw new Error("A valid hold reason is required.");
+    }
+
+    await this.repository.placeOnHold({
+      ...input,
+      reason,
+    });
+
+    return {
+      status: "ON_HOLD",
+      message: "Student enrolment placed on hold.",
+    };
+  }
+}
+
+
+The repository's approval operation must update the existing academic enrolment record transactionally and idempotently. It must not create a duplicate student or academic registration.
+11. Registrar routes
+Create:
+
+server/modules/admissions/registrar/registrar.routes.ts
+import { Router, Request, Response } from "express";
+import { RegistrarService } from "./registrar.service";
+
+interface RegistrarRequest extends Request {
+  user?: { id: string };
+}
+
+interface RegistrarAccess {
+  requirePermission(
+    permission: string,
+  ): (
+    req: Request,
+    res: Response,
+    next: (error?: unknown) => void,
+  ) => void;
+
+  getCampusId(userId: string): Promise<string>;
+}
+
+export function createRegistrarRoutes(
+  service: RegistrarService,
+  access: RegistrarAccess,
+) {
+  const router = Router();
+
+  router.get(
+    "/queue",
+    access.requirePermission("student.enrolment.view"),
+    async (req: RegistrarRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusId =
+          await access.getCampusId(req.user.id);
+
+        const data = await service.queue(campusId);
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch {
+        return res.status(500).json({
+          success: false,
+          message: "Unable to retrieve Registrar queue.",
+        });
+      }
+    },
+  );
+
+  router.post(
+    "/:studentId/approve",
+    access.requirePermission("student.enrolment.approve"),
+    async (req: RegistrarRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const campusId =
+          await access.getCampusId(req.user.id);
+
+        const data = await service.approve({
+          studentId: req.params.studentId,
+          registrarUserId: req.user.id,
+          campusId,
+        });
+
+        return res.json({
+          success: true,
+          data,
+        });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "";
+
+        const status =
+          message === "STUDENT_NOT_FOUND" ? 404 :
+          message === "STUDENT_ON_HOLD" ? 409 : 400;
+
+        return res.status(status).json({
+          success: false,
+          message: message || "Unable to approve enrolment.",
+        });
+      }
+    },
+  );
+
+  router.post(
+    "/:studentId/return",
+    access.requirePermission("student.enrolment.return"),
+    async (req: RegistrarRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const data = await service.returnForCorrection({
+          studentId: req.params.studentId,
+          registrarUserId: req.user.id,
+          reason: req.body.reason ?? "",
+        });
+
+        return res.json({ success: true, data });
+      } catch (error) {
+        return res.status(400).json({
+          success: false,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Unable to return student profile.",
+        });
+      }
+    },
+  );
+
+  router.post(
+    "/:studentId/hold",
+    access.requirePermission("student.enrolment.hold"),
+    async (req: RegistrarRequest, res: Response) => {
+      try {
+        if (!req.user?.id) {
+          return res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+        }
+
+        const data = await service.hold({
+          studentId: req.params.studentId,
+          registrarUserId: req.user.id,
+          reason: req.body.reason ?? "",
+        });
+
+        return res.json({ success: true, data });
+      } catch (error) {
+        return res.status(400).json({
+          success: false,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Unable to place student on hold.",
+        });
+      }
+    },
+  );
+
+  return router;
+}
+
+
+The return and hold routes must also resolve campus ownership and validate the student before changing the record. Implement those checks in the repository transaction or add them to the service as explicit preconditions.
+12. Student document verification integration
+Reuse the existing document-management system.
+
+Relevant existing files include:
+server/modules/documents/
+├── documents.routes.ts
+├── documents.controller.ts
+├── documents.service.ts
+├── documents.policy.ts
+└── documents.permissions.ts
+
+
+The existing admissions document verification UI is:
+src/modules/admissions/
+└── AdmissionsDocumentVerification.tsx
+
+
+The onboarding workflow has existing endpoints under:
+/api/admissions/onboarding/
+
+
+The existing onboarding.routes.ts needs to be mounted through the admissions router if it is not already mounted.
+
+For upload responses, use the actual DMS result shape:
+const uploaded = await documentsService.uploadDocument(/* existing input */);
+
+const documentId = uploaded.document.id;
+const documentStatus = uploaded.document.status;
+
+
+Do not assume the returned document ID is at uploaded.id.
+
+Verification rule: When a student uploads a replacement document, evaluate the latest applicable document version. An older verified upload must not override a newer rejected or correction-required version.
+13. Admissions office React navigation
+Create:
+
+src/modules/admissions/office/admissions-navigation.ts
+export const admissionsNavigation = [
+  {
+    label: "Dashboard",
+    path: "/portal/admissions",
+    icon: "layout-dashboard",
+  },
+  {
+    label: "Applications",
+    path: "/portal/admissions/applications",
+    icon: "users",
+  },
+  {
+    label: "Document Verification",
+    path: "/portal/admissions/documents",
+    icon: "file-check",
+  },
+  {
+    label: "Admission Decisions",
+    path: "/portal/admissions/decisions",
+    icon: "clipboard-check",
+  },
+  {
+    label: "Admission Letters",
+    path: "/portal/admissions/letters",
+    icon: "file-text",
+  },
+  {
+    label: "Portal Activation",
+    path: "/portal/admissions/activation",
+    icon: "user-check",
+  },
+  {
+    label: "Registrar Queue",
+    path: "/portal/registrar/queue",
+    icon: "graduation-cap",
+  },
+  {
+    label: "Student Registration",
+    path: "/portal/registrar/registration",
+    icon: "contact",
+  },
+  {
+    label: "Reports",
+    path: "/portal/admissions/reports",
+    icon: "chart-column",
+  },
+] as const;
+
+
+14. Application review page
+Create:
+
+src/modules/admissions/office/AdmissionsApplicationList.tsx
+import { useEffect, useState } from "react";
+
+interface Application {
+  id: string;
+  applicationNumber: string;
+  applicant: {
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+  };
+  programme: {
+    id: string;
+    name: string;
+  };
+  intake: {
+    id: string;
+    name: string;
+  };
+  status: string;
+  submittedAt: string;
+}
+
+interface ApplicationResponse {
+  items: Application[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export default function AdmissionsApplicationList() {
+  const [data, setData] =
+    useState<ApplicationResponse | null>(null);
+
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          pageSize: "20",
+        });
+
+        if (status) params.set("status", status);
+        if (search.trim()) params.set("search", search.trim());
+
+        const response = await fetch(
+          `/api/admissions/office/applications?${params}`,
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || "Unable to load applications.",
+          );
+        }
+
+        setData(result.data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load applications.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => controller.abort();
+  }, [page, status, search]);
+
+  return (
+    <main className="space-y-5">
+      <header>
+        <h1 className="text-2xl font-bold">
+          Admissions Applications
+        </h1>
+        <p className="text-sm text-slate-500">
+          Review and manage student applications.
+        </p>
+      </header>
+
+      <section className="flex flex-wrap gap-3">
+        <input
+          value={search}
+          onChange={e => {
+            setPage(1);
+            setSearch(e.target.value);
+          }}
+          placeholder="Search applicant or application number"
+          className="min-w-[220px] flex-1 rounded-lg border p-3"
+        />
+
+        <select
+          value={status}
+          onChange={e => {
+            setPage(1);
+            setStatus(e.target.value);
+          }}
+          className="rounded-lg border p-3"
+        >
+          <option value="">All applications</option>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="UNDER_REVIEW">Under review</option>
+          <option value="CORRECTION_REQUIRED">
+            Correction required
+          </option>
+          <option value="ACCEPTED">Accepted</option>
+          <option value="WAITLISTED">Waitlisted</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </section>
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">
+          {error}
+        </p>
+      )}
+
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[750px] text-left text-sm">
+          <thead className="bg-slate-100">
+            <tr>
+              <th className="p-3">Application</th>
+              <th className="p-3">Applicant</th>
+              <th className="p-3">Programme</th>
+              <th className="p-3">Intake</th>
+              <th className="p-3">Status</th>
+              <th className="p-3">Submitted</th>
+              <th className="p-3">Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={7} className="p-6 text-center">
+                  Loading applications...
+                </td>
+              </tr>
+            ) : data?.items.length ? (
+              data.items.map(item => (
+                <tr key={item.id} className="border-t">
+                  <td className="p-3 font-medium">
+                    {item.applicationNumber}
+                  </td>
+
+                  <td className="p-3">
+                    <p className="font-medium">
+                      {item.applicant.fullName}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {item.applicant.email}
+                    </p>
+                  </td>
+
+                  <td className="p-3">
+                    {item.programme.name}
+                  </td>
+
+                  <td className="p-3">
+                    {item.intake.name}
+                  </td>
+
+                  <td className="p-3">
+                    {item.status.replaceAll("_", " ")}
+                  </td>
+
+                  <td className="p-3">
+                    {new Date(item.submittedAt).toLocaleDateString()}
+                  </td>
+
+                  <td className="p-3">
+                    <a
+                      href={`/portal/admissions/applications/${encodeURIComponent(item.id)}`}
+                      className="font-medium text-blue-800"
+                    >
+                      Review →
+                    </a>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={7} className="p-6 text-center text-slate-500">
+                  No applications found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <footer className="flex items-center justify-between">
+        <p className="text-sm text-slate-500">
+          {data?.total ?? 0} applications
+        </p>
+
+        <div className="flex gap-2">
+          <button
+            disabled={page <= 1 || loading}
+            onClick={() => setPage(value => value - 1)}
+            className="rounded-lg border px-4 py-2 disabled:opacity-40"
+          >
+            Previous
+          </button>
+
+          <span className="self-center text-sm">
+            Page {data?.page ?? page} of {data?.totalPages ?? 1}
+          </span>
+
+          <button
+            disabled={
+              loading ||
+              !data ||
+              page >= data.totalPages
+            }
+            onClick={() => setPage(value => value + 1)}
+            className="rounded-lg border px-4 py-2 disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </footer>
+    </main>
+  );
+}
+
+
+15. Route integration
+The admissions office route prefix must be mounted without replacing existing admissions routes.
+
+For example:
+app.use(
+  "/api/admissions/office",
+  authenticatedUserMiddleware,
+  admissionsOfficeRoutes,
+);
+
+app.use(
+  "/api/admissions/registrar",
+  authenticatedUserMiddleware,
+  registrarRoutes,
+);
+
+
+Then add the corresponding protected React routes:
+<Route
+  path="/portal/admissions/applications"
+  element={<AdmissionsApplicationList />}
+/>
+
+<Route
+  path="/portal/admissions/documents"
+  element={<AdmissionsDocumentVerification />}
+/>
+
+<Route
+  path="/portal/registrar/queue"
+  element={<RegistrarEnrolmentQueue />}
+/>
+
+
+The Registrar queue component still needs to be created. The existing document verification component should be reused rather than duplicated.
+16. Permissions
+Add these permission identifiers to the existing permission registry, not a separate competing RBAC system.
+export const ADMISSIONS_OFFICE_PERMISSIONS = [
+  "admissions.dashboard.view",
+  "admissions.application.view",
+  "admissions.application.review",
+  "admissions.application.decide",
+  "admissions.document.view",
+  "admissions.document.verify",
+  "admissions.document.request_changes",
+  "admissions.letter.issue",
+  "admissions.portal.activate",
+  "student.registration.allocate",
+  "student.enrolment.view",
+  "student.enrolment.approve",
+  "student.enrolment.return",
+  "student.enrolment.hold",
+  "admissions.reports.view",
+  "admissions.reports.export",
+] as const;
+
+
+Suggested role allocation:
+Role	Main responsibilities
+Admissions Officer	Application review and document verification
+Senior Admissions Officer	Admission decisions within assigned authority
+Registrar	Registration number and enrolment approval
+Principal	Designated admission oversight
+Finance Officer	Fee verification where required by policy
+Admin	User and workflow configuration
+Super Admin	Platform-level configuration only
+The actual assignments should follow the college's existing RBAC rules and separation-of-duties policy.
+17. Important admission controls
+1. A student cannot approve their own admission.
+2. Admissions Officers cannot approve Registrar enrolment unless separately authorized.
+3. Registration numbers must be unique and immutable after issue.
+4. Admission letters must be linked to the accepted application.
+5. Rejected applications cannot be enrolled.
+6. Replacement documents must trigger fresh verification.
+7. Portal activation does not automatically imply academic enrolment.
+8. Every decision and status transition must be audited.
+9. Campus restrictions must apply to every admissions and Registrar query.
+10. A student who is returned for correction must be able to resubmit without creating a duplicate application.
+18. Integration tests
+Test	Expected result
+Submit new application	Appears in admissions queue
+Admissions Officer opens application	Authorized details displayed
+Unauthorized user attempts decision	Denied
+Application is rejected	Cannot proceed to enrolment
+Accepted application requests letter	Official letter generated
+Registration number allocated twice	Same existing allocation returned
+Two students request same sequence	Different unique numbers
+Required document missing	Registrar approval blocked
+Required document rejected	Registrar approval blocked
+Latest replacement document verified	Readiness recalculated
+Registrar approves twice	No duplicate academic enrolment
+Registrar returns profile	Student can correct and resubmit
+Different campus staff access record	Denied unless authorized
+19. What Part 15 establishes
+The intended administrative workflow now has clear boundaries:
+- Admissions manages applications and admission decisions.
+- The document office verifies uploaded evidence.
+- The portal activation process creates the student's access.
+- The student completes their own profile.
+- The registration service allocates the registration number.
+- The Registrar approves academic enrolment.
+- The student then accesses the appropriate academic services.
+Implementation status: This is code and architecture to integrate. Repository implementations, database transactions, the PDF renderer, missing frontend pages and automated tests still need to be connected to the actual HIGHTECH codebase. No deployment or successful test execution is claimed.
+Part 16 — Student Records Management System (SIS)
+The next module will build the central Student Information System:
+1. Complete student profiles and biodata.
+2. Student registration and academic history.
+3. Programme, department and campus assignments.
+4. Student transfers between programmes.
+5. Semester and intake management.
+6. Deferment and resumption.
+7. Student suspension and reinstatement.
+8. Graduation eligibility and completion.
+9. Student status history.
+10. Student ID card generation.
+11. Student search and advanced filtering.
+12. Bulk import and export.
+13. Student records audit trail.
+14. Student profile document repository.

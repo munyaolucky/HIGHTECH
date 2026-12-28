@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { PortalCapabilities } from './CollegeRoleDashboard';
 import LearningCommunicationHub from '../learning-communication/LearningCommunicationHub';
+import ParentDashboard from '../parent-portal/ParentDashboard';
 
 export type StakeholderPortalRole = 'parent' | 'alumni' | 'employer' | 'contractor' | 'partner';
 
@@ -145,7 +146,7 @@ export default function StakeholderPortalWorkspace({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [parentView, setParentView] = useState<'overview' | 'communication'>('overview');
+  const [parentView, setParentView] = useState<'overview' | 'verified_links' | 'communication'>('overview');
 
   const [parentForm, setParentForm] = useState({
     studentRegNo: '',
@@ -339,6 +340,18 @@ export default function StakeholderPortalWorkspace({
                   </button>
                   <button
                     type="button"
+                    onClick={() => setParentView('verified_links')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      parentView === 'verified_links'
+                        ? 'bg-[#092c60] text-white border-[#092c60]'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <ShieldCheck size={14} />
+                    <span>Verified Student Links</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setParentView('communication')}
                     className={`px-3.5 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                       parentView === 'communication'
@@ -352,7 +365,9 @@ export default function StakeholderPortalWorkspace({
                 </div>
               )}
 
-              {role === 'parent' && parentView === 'communication' ? (
+              {role === 'parent' && parentView === 'verified_links' ? (
+                <ParentDashboard />
+              ) : role === 'parent' && parentView === 'communication' ? (
                 <LearningCommunicationHub
                   initialTab="chat"
                   title="Parent & Guardian Communication Centre"

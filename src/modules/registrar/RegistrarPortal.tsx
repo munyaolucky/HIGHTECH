@@ -20,6 +20,8 @@ import { downloadTranscriptRegisterPdf } from "../student/services/transcriptPdf
 import SemesterRegistrationTab from "./SemesterRegistrationTab";
 import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
 import RegistrarEnrolmentQueue from "../admissions/RegistrarEnrolmentQueue";
+import SisLifecyclePanel from "../sis/SisLifecyclePanel";
+import ParentLinkApprovalPanel from "../parent-portal/ParentLinkApprovalPanel";
 
 interface RegistrarPortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -74,7 +76,7 @@ interface RegistrarOverviewResponse {
 
 export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps) {
   const [activeTab, setActiveTab] = useSyncedPortalTab<
-    "students" | "enrolment_queue" | "academic_reg" | "requests" | "transcripts" | "certificates" | "verification" | "student_records"
+    "students" | "enrolment_queue" | "academic_reg" | "requests" | "transcripts" | "certificates" | "verification" | "student_records" | "sis_lifecycle" | "parent_links"
   >("registrar", "students");
   const [overview, setOverview] = useState<RegistrarOverviewResponse>({
     chiefRegistrarName: "Office of the Academic Registrar",
@@ -383,6 +385,28 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           }`}
         >
           <FileText size={16} /> Student Records DMS
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("sis_lifecycle")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
+            activeTab === "sis_lifecycle"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Users size={16} /> SIS Lifecycle &amp; IDs
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("parent_links")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
+            activeTab === "parent_links"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <ShieldCheck size={16} /> Parent Links
         </button>
       </div>
 
@@ -800,6 +824,10 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           description="Unified academic records repository for student registration files, admission letters, official transcripts, certificates, and statutory forms."
         />
       )}
+
+      {activeTab === "sis_lifecycle" && <SisLifecyclePanel />}
+
+      {activeTab === "parent_links" && <ParentLinkApprovalPanel />}
     </div>
   );
 }

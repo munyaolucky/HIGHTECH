@@ -16,7 +16,7 @@ import Resources from "./pages/Resources";
 import Contact from "./pages/Contact";
 import Careers from "./pages/Careers";
 import PublicGovernancePages from "./pages/PublicGovernancePages";
-import CollegeChatbot from "./components/CollegeChatbot";
+import AIChatWidget from "../modules/ai-assistant/components/AIChatWidget";
 import CookieConsentBanner from "./components/CookieConsentBanner";
 import PublicVerifyEnquireModals from "./components/PublicVerifyEnquireModals";
 import PublicSearchModal from "./components/PublicSearchModal";
@@ -433,8 +433,8 @@ export default function PublicWebsite({
         }}
       />
 
-      {/* Floating Grounded Chatbot & AI Support Desk (Modules 36 & 39) */}
-      <CollegeChatbot
+      {/* Floating HIGHTECH AI Assistant connected to 100 MB Knowledge Space */}
+      <AIChatWidget
         onNavigateToApply={() => handleNavigate("apply")}
         onOpenPortalModal={() => setIsPortalModalOpen(true)}
       />
