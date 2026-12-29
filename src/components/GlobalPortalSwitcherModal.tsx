@@ -24,6 +24,7 @@ import {
   Sparkles,
   Layers,
   KeyRound,
+  Newspaper,
   CheckCircle2,
 } from 'lucide-react';
 import { PortalRole } from '../types';
@@ -238,6 +239,17 @@ export const ALL_PORTALS_REGISTRY: PortalItemDefinition[] = [
     description: 'Grounded Knowledge Base Articles, Support Escalation Queue, Service Analytics & Controlled RAG Desk',
     keywords: 'chatbot ai rag knowledge base escalations tickets support analytics',
     gradientClass: 'from-blue-600 to-indigo-800 text-white',
+  },
+  {
+    id: 'newspaper',
+    label: 'HIGHTECH TIMES Editorial Desk',
+    badge: 'Digital Newspaper',
+    category: 'public',
+    categoryLabel: 'Public Website & Media',
+    icon: Newspaper,
+    description: 'Manage articles, student submissions, monthly editions, media library, editorial reviews & PDF publishing',
+    keywords: 'newspaper hightech times editorial articles submissions pdf editions journalism',
+    gradientClass: 'from-[#102d50] to-[#b83232] text-white',
   },
   {
     id: 'ai-governance',

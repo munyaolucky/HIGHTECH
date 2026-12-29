@@ -235,11 +235,17 @@ const NAVIGATION_ITEMS: NavItem[] = [
     ],
   },
   {
+    id: "hightech-times",
+    label: "HIGHTECH TIMES",
+    href: "/news",
+    matchPages: ["news", "news-article"],
+    target: { page: "news" },
+  },
+  {
     id: "news-events",
-    label: "News & Events",
+    label: "Events",
     href: "/events",
     matchPages: [
-      "news",
       "events",
       "events-calendar",
       "events-verify-ticket",
@@ -250,7 +256,7 @@ const NAVIGATION_ITEMS: NavItem[] = [
     ],
     target: { page: "events" },
     children: [
-      { label: "Latest News & Bulletins", href: "/news", target: { page: "news" } },
+      { label: "HIGHTECH TIMES Newspaper", href: "/news", target: { page: "news" } },
       { label: "All College Events", href: "/events", target: { page: "events", dateFilter: "ALL" } },
       { label: "Graduation & Convocation", href: "/graduation", target: { page: "graduation" } },
       { label: "Monthly Events Calendar", href: "/events/calendar", target: { page: "events-calendar" } },

@@ -1,0 +1,1065 @@
+# **HIGHTECH TIMES – Phase 2: Backend, Database and Editorial Management**
+
+Now we build the backend that makes the newspaper operational.
+
+This phase connects the public newspaper website to PostgreSQL and introduces an editorial management system for students, journalists, section editors and the Chief Editor.
+
+**Architecture:** Existing Express + TypeScript API, Prisma + PostgreSQL, existing JWT authentication and RBAC.
+
+## **1. Database design**
+
+Create the following newspaper entities:
+
+| Model               | Purpose                          |
+| ------------------- | -------------------------------- |
+| NewspaperArticle    | Stores news articles             |
+| NewspaperCategory   | Organises articles               |
+| NewspaperAuthor     | Journalist and author profiles   |
+| NewspaperEdition    | Monthly newspaper editions       |
+| NewspaperSubmission | Student and lecturer submissions |
+| NewspaperMedia      | Article images and attachments   |
+| NewspaperReview     | Editorial review history         |
+| NewspaperView       | Article readership               |
+| NewspaperCorrection | Published article corrections    |
+
+### **File:&#x20;**`apps/api/prisma/schema.prisma`
+
+Add these models to your existing Prisma schema. Reuse the existing `User` model and its actual ID type. The example below assumes string IDs and does not redefine `User`.
+
+```prisma
+
+enum NewspaperArticleStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  REVISION_REQUIRED
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+  REJECTED
+}
+
+enum NewspaperSubmissionStatus {
+  RECEIVED
+  UNDER_REVIEW
+  ACCEPTED
+  DECLINED
+}
+
+enum NewspaperReviewDecision {
+  APPROVED
+  REVISION_REQUIRED
+  REJECTED
+  COMMENTED
+}
+
+model NewspaperCategory {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  imageUrl    String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  articles NewspaperArticle[]
+
+  @@index([isActive, sortOrder])
+}
+
+model NewspaperAuthor {
+  id          String   @id @default(uuid())
+  userId      String?  @unique
+  name        String
+  email       String?
+  biography   String?
+  avatarUrl   String?
+  designation String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  articles    NewspaperArticle[]
+  submissions NewspaperSubmission[]
+
+  @@index([name])
+}
+
+model NewspaperArticle {
+  id              String                 @id @default(uuid())
+  slug            String                 @unique
+  title           String
+  subtitle        String?
+  excerpt         String
+  content         String                 @db.Text
+  coverImage      String?
+  status          NewspaperArticleStatus @default(DRAFT)
+  featured        Boolean                @default(false)
+  breaking        Boolean                @default(false)
+  allowComments   Boolean                @default(false)
+  metaTitle       String?
+  metaDescription String?
+  tags            String[]               @default([])
+  readingTime     Int                    @default(1)
+  viewCount       Int                    @default(0)
+  publishedAt     DateTime?
+  scheduledAt     DateTime?
+  archivedAt      DateTime?
+  authorId        String
+  categoryId      String
+  editionId       String?
+  createdBy       String
+  updatedBy       String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  author   NewspaperAuthor   @relation(fields: [authorId], references: [id])
+  category NewspaperCategory @relation(fields: [categoryId], references: [id])
+  edition  NewspaperEdition? @relation(fields: [editionId], references: [id])
+
+  reviews      NewspaperReview[]
+  media        NewspaperMedia[]
+  views        NewspaperView[]
+  corrections  NewspaperCorrection[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId, status])
+  @@index([featured, status])
+  @@index([scheduledAt])
+  @@index([authorId])
+  @@index([createdAt])
+}
+
+model NewspaperEdition {
+  id          String   @id @default(uuid())
+  title       String
+  issueNumber Int
+  month       Int
+  year        Int
+  description String?
+  coverImage  String?
+  pdfUrl      String?
+  status      String   @default("DRAFT")
+  publishedAt DateTime?
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  articles NewspaperArticle[]
+
+  @@unique([issueNumber, year])
+  @@index([status, year, month])
+}
+
+model NewspaperSubmission {
+  id             String                    @id @default(uuid())
+  authorId       String?
+  submitterName  String
+  submitterEmail String
+  title          String
+  category       String
+  summary        String?
+  content        String                    @db.Text
+  attachmentUrl  String?
+  status         NewspaperSubmissionStatus @default(RECEIVED)
+  editorNotes    String?
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  convertedArticleId String?               @unique
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  author NewspaperAuthor? @relation(fields: [authorId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([submitterEmail])
+}
+
+model NewspaperReview {
+  id         String                  @id @default(uuid())
+  articleId  String
+  reviewerId String
+  decision   NewspaperReviewDecision
+  comments   String?                 @db.Text
+  createdAt  DateTime                @default(now())
+
+  article NewspaperArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId, createdAt])
+  @@index([reviewerId])
+}
+
+model NewspaperMedia {
+  id           String   @id @default(uuid())
+  articleId    String
+  originalName String
+  storageKey   String   @unique
+  mimeType     String
+  sizeBytes    Int
+  url          String
+  altText      String?
+  uploadedBy   String
+  createdAt    DateTime @default(now())
+
+  article NewspaperArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId])
+}
+
+model NewspaperView {
+  id        String   @id @default(uuid())
+  articleId String
+  viewerId  String?
+  ipHash    String?
+  viewedAt  DateTime @default(now())
+
+  article NewspaperArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId, viewedAt])
+  @@index([viewerId])
+}
+
+model NewspaperCorrection {
+  id            String   @id @default(uuid())
+  articleId     String
+  description   String   @db.Text
+  previousText  String?  @db.Text
+  correctedText String?  @db.Text
+  correctedBy   String
+  createdAt     DateTime @default(now())
+
+  article NewspaperArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId, createdAt])
+}
+
+```
+
+**Database rules:**
+
+- Only approved content can be published.
+- Public visitors can only see published articles.
+- A published article cannot be silently changed; corrections must be recorded.
+- Deleting an author or category must not accidentally delete published newspaper records.
+- Uploaded media must be stored using secure storage keys, not arbitrary user-supplied filesystem paths.
+
+## **2. API folder structure**
+
+```plaintext
+apps/api/src/modules/newspaper/
+├── newspaper.routes.ts
+├── newspaper.controller.ts
+├── newspaper.service.ts
+├── newspaper.validation.ts
+├── newspaper.permissions.ts
+├── newspaper.types.ts
+└── newspaper.utils.ts
+```
+
+## **3. Validation**
+
+**File:** `apps/api/src/modules/newspaper/newspaper.validation.ts`
+
+```typescript
+
+import { z } from "zod";
+
+export const createArticleSchema = z.object({
+  title: z.string().trim().min(5).max(200),
+  subtitle: z.string().trim().max(300).optional(),
+  excerpt: z.string().trim().min(20).max(500),
+  content: z.string().min(50).max(100000),
+  categoryId: z.string().uuid(),
+  authorId: z.string().uuid(),
+  coverImage: z.string().url().optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
+  featured: z.boolean().default(false),
+  breaking: z.boolean().default(false),
+  allowComments: z.boolean().default(false),
+  metaTitle: z.string().max(200).optional(),
+  metaDescription: z.string().max(300).optional(),
+});
+
+export const updateArticleSchema = createArticleSchema
+  .partial()
+  .extend({
+    status: z.enum([
+      "DRAFT",
+      "SUBMITTED",
+      "REVISION_REQUIRED",
+      "ARCHIVED",
+    ]).optional(),
+  });
+
+export const articleQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+  category: z.string().optional(),
+  search: z.string().trim().max(100).optional(),
+});
+
+export const reviewSchema = z.object({
+  decision: z.enum([
+    "APPROVED",
+    "REVISION_REQUIRED",
+    "REJECTED",
+    "COMMENTED",
+  ]),
+  comments: z.string().max(5000).optional(),
+});
+
+export const submissionSchema = z.object({
+  submitterName: z.string().trim().min(2).max(120),
+  submitterEmail: z.string().email().max(254),
+  title: z.string().trim().min(5).max(200),
+  category: z.string().trim().min(2).max(80),
+  summary: z.string().max(1000).optional(),
+  content: z.string().min(50).max(30000),
+});
+
+```
+
+## **4. Permissions and editorial roles**
+
+**File:** `apps/api/src/modules/newspaper/newspaper.permissions.ts`
+
+The newspaper should use the college's existing RBAC permission system. These are the proposed permission keys; map them to your existing role and permission records rather than creating a second authentication system.
+
+```typescript
+
+export const NEWSPAPER_PERMISSIONS = {
+  READ: "newspaper.read",
+  CREATE: "newspaper.article.create",
+  EDIT_OWN: "newspaper.article.edit_own",
+  EDIT_ALL: "newspaper.article.edit_all",
+  SUBMIT: "newspaper.article.submit",
+  REVIEW: "newspaper.article.review",
+  APPROVE: "newspaper.article.approve",
+  PUBLISH: "newspaper.article.publish",
+  MANAGE_CATEGORIES: "newspaper.categories.manage",
+  MANAGE_EDITIONS: "newspaper.editions.manage",
+  MANAGE_MEDIA: "newspaper.media.manage",
+  VIEW_ANALYTICS: "newspaper.analytics.view",
+  MANAGE_AUTHORS: "newspaper.authors.manage",
+} as const;
+
+export const NEWSPAPER_ROLE_DEFAULTS = {
+  STUDENT_JOURNALIST: [
+    "newspaper.read",
+    "newspaper.article.create",
+    "newspaper.article.edit_own",
+    "newspaper.article.submit",
+  ],
+  LECTURER_CONTRIBUTOR: [
+    "newspaper.read",
+    "newspaper.article.create",
+    "newspaper.article.edit_own",
+    "newspaper.article.submit",
+  ],
+  SECTION_EDITOR: [
+    "newspaper.read",
+    "newspaper.article.edit_own",
+    "newspaper.article.edit_all",
+    "newspaper.article.review",
+  ],
+  CHIEF_EDITOR: [
+    "newspaper.read",
+    "newspaper.article.edit_all",
+    "newspaper.article.review",
+    "newspaper.article.approve",
+    "newspaper.article.publish",
+    "newspaper.analytics.view",
+  ],
+  NEWSPAPER_ADMIN: [
+    "newspaper.read",
+    "newspaper.article.create",
+    "newspaper.article.edit_all",
+    "newspaper.article.review",
+    "newspaper.article.approve",
+    "newspaper.article.publish",
+    "newspaper.categories.manage",
+    "newspaper.editions.manage",
+    "newspaper.media.manage",
+    "newspaper.analytics.view",
+    "newspaper.authors.manage",
+  ],
+} as const;
+
+```
+
+Important: These are permission defaults, not a replacement for the college's actual authorization middleware. In particular, only authorised editorial staff should receive approval and publishing permissions.
+
+## **5. Newspaper utility functions**
+
+**File:** `apps/api/src/modules/newspaper/newspaper.utils.ts`
+
+```typescript
+
+import { randomUUID } from "node:crypto";
+
+export function createArticleSlug(title: string): string {
+  const normalized = title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 150);
+
+  return `${normalized || "article"}-${randomUUID().slice(0, 8)}`;
+}
+
+export function calculateReadingTime(content: string): number {
+  const words = content
+    .replace(/<[^>]*>/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+
+  return Math.max(1, Math.ceil(words / 200));
+}
+
+export function publicArticleSelect() {
+  return {
+    id: true,
+    slug: true,
+    title: true,
+    subtitle: true,
+    excerpt: true,
+    coverImage: true,
+    category: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+      },
+    },
+    author: {
+      select: {
+        id: true,
+        name: true,
+        avatarUrl: true,
+        designation: true,
+      },
+    },
+    publishedAt: true,
+    featured: true,
+    breaking: true,
+    readingTime: true,
+    viewCount: true,
+    tags: true,
+  } as const;
+}
+
+```
+
+## **6. Newspaper service**
+
+**File:** `apps/api/src/modules/newspaper/newspaper.service.ts`
+
+```typescript
+
+import {
+  Prisma,
+  NewspaperArticleStatus,
+  NewspaperReviewDecision,
+} from "@prisma/client";
+
+import { prisma } from "../../lib/prisma";
+import {
+  calculateReadingTime,
+  createArticleSlug,
+  publicArticleSelect,
+} from "./newspaper.utils";
+
+export class NewspaperService {
+  async getPublicArticles(params: {
+    page: number;
+    limit: number;
+    category?: string;
+    search?: string;
+  }) {
+    const { page, limit, category, search } = params;
+
+    const where: Prisma.NewspaperArticleWhereInput = {
+      status: NewspaperArticleStatus.PUBLISHED,
+      publishedAt: { lte: new Date() },
+    };
+
+    if (category) {
+      where.category = { slug: category };
+    }
+
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: "insensitive" } },
+        { excerpt: { contains: search, mode: "insensitive" } },
+        { content: { contains: search, mode: "insensitive" } },
+      ];
+    }
+
+    const [data, total] = await Promise.all([
+      prisma.newspaperArticle.findMany({
+        where,
+        select: publicArticleSelect(),
+        orderBy: { publishedAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.newspaperArticle.count({ where }),
+    ]);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async getFeaturedArticles() {
+    return prisma.newspaperArticle.findMany({
+      where: {
+        status: "PUBLISHED",
+        featured: true,
+        publishedAt: { lte: new Date() },
+      },
+      select: publicArticleSelect(),
+      orderBy: { publishedAt: "desc" },
+      take: 5,
+    });
+  }
+
+  async getPublicArticle(slug: string) {
+    return prisma.newspaperArticle.findFirst({
+      where: {
+        slug,
+        status: "PUBLISHED",
+        publishedAt: { lte: new Date() },
+      },
+      select: {
+        ...publicArticleSelect(),
+        content: true,
+        updatedAt: true,
+        media: {
+          select: {
+            id: true,
+            url: true,
+            altText: true,
+          },
+        },
+      },
+    });
+  }
+
+  async createArticle(
+    input: {
+      title: string;
+      subtitle?: string;
+      excerpt: string;
+      content: string;
+      categoryId: string;
+      authorId: string;
+      coverImage?: string;
+      tags: string[];
+      featured: boolean;
+      breaking: boolean;
+      allowComments: boolean;
+      metaTitle?: string;
+      metaDescription?: string;
+    },
+    userId: string
+  ) {
+    const [category, author] = await Promise.all([
+      prisma.newspaperCategory.findUnique({
+        where: { id: input.categoryId },
+      }),
+      prisma.newspaperAuthor.findUnique({
+        where: { id: input.authorId },
+      }),
+    ]);
+
+    if (!category?.isActive) {
+      throw new Error("Invalid or inactive newspaper category.");
+    }
+
+    if (!author?.isActive) {
+      throw new Error("Invalid or inactive newspaper author.");
+    }
+
+    return prisma.newspaperArticle.create({
+      data: {
+        ...input,
+        slug: createArticleSlug(input.title),
+        readingTime: calculateReadingTime(input.content),
+        status: "DRAFT",
+        createdBy: userId,
+      },
+    });
+  }
+
+  async submitArticle(articleId: string, userId: string) {
+    const article = await prisma.newspaperArticle.findUnique({
+      where: { id: articleId },
+    });
+
+    if (!article) throw new Error("Article not found.");
+
+    if (!["DRAFT", "REVISION_REQUIRED"].includes(article.status)) {
+      throw new Error("This article cannot be submitted in its current state.");
+    }
+
+    return prisma.newspaperArticle.update({
+      where: { id: articleId },
+      data: {
+        status: "SUBMITTED",
+        updatedBy: userId,
+      },
+    });
+  }
+
+  async reviewArticle(
+    articleId: string,
+    reviewerId: string,
+    decision: NewspaperReviewDecision,
+    comments?: string
+  ) {
+    const article = await prisma.newspaperArticle.findUnique({
+      where: { id: articleId },
+    });
+
+    if (!article) throw new Error("Article not found.");
+
+    if (!["SUBMITTED", "UNDER_REVIEW"].includes(article.status)) {
+      throw new Error("Article is not awaiting editorial review.");
+    }
+
+    const nextStatus = {
+      APPROVED: "APPROVED",
+      REVISION_REQUIRED: "REVISION_REQUIRED",
+      REJECTED: "REJECTED",
+      COMMENTED: "UNDER_REVIEW",
+    } as const;
+
+    return prisma.$transaction(async (tx) => {
+      const review = await tx.newspaperReview.create({
+        data: {
+          articleId,
+          reviewerId,
+          decision,
+          comments,
+        },
+      });
+
+      const updatedArticle = await tx.newspaperArticle.update({
+        where: { id: articleId },
+        data: {
+          status: nextStatus[decision],
+          updatedBy: reviewerId,
+        },
+      });
+
+      return { review, article: updatedArticle };
+    });
+  }
+
+  async publishArticle(articleId: string, publisherId: string) {
+    const article = await prisma.newspaperArticle.findUnique({
+      where: { id: articleId },
+    });
+
+    if (!article) throw new Error("Article not found.");
+
+    if (article.status !== "APPROVED") {
+      throw new Error("Only approved articles can be published.");
+    }
+
+    return prisma.newspaperArticle.update({
+      where: { id: articleId },
+      data: {
+        status: "PUBLISHED",
+        publishedAt: new Date(),
+        updatedBy: publisherId,
+      },
+    });
+  }
+
+  async getCategories() {
+    return prisma.newspaperCategory.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+    });
+  }
+
+  async getPublicEditions() {
+    return prisma.newspaperEdition.findMany({
+      where: {
+        status: "PUBLISHED",
+        publishedAt: { lte: new Date() },
+      },
+      orderBy: [
+        { year: "desc" },
+        { month: "desc" },
+        { issueNumber: "desc" },
+      ],
+    });
+  }
+}
+
+export const newspaperService = new NewspaperService();
+
+```
+
+## **7. API controller**
+
+**File:** `apps/api/src/modules/newspaper/newspaper.controller.ts`
+
+```typescript
+
+import type { Request, Response, NextFunction } from "express";
+import { ZodError } from "zod";
+
+import { newspaperService } from "./newspaper.service";
+import {
+  articleQuerySchema,
+  createArticleSchema,
+  reviewSchema,
+} from "./newspaper.validation";
+
+function userId(req: Request): string {
+  const user = (req as Request & {
+    user?: { id?: string };
+  }).user;
+
+  if (!user?.id) {
+    throw new Error("Authenticated user required.");
+  }
+
+  return user.id;
+}
+
+function sendError(
+  error: unknown,
+  res: Response
+) {
+  if (error instanceof ZodError) {
+    return res.status(400).json({
+      message: "Validation failed",
+      errors: error.flatten(),
+    });
+  }
+
+  const message =
+    error instanceof Error ? error.message : "Unexpected error";
+
+  const status =
+    message === "Article not found." ? 404 :
+    message.includes("cannot") ||
+    message.includes("Only approved") ||
+    message.includes("awaiting") ? 409 :
+    400;
+
+  return res.status(status).json({ message });
+}
+
+export const newspaperController = {
+  async articles(req: Request, res: Response, next: NextFunction) {
+    try {
+      const query = articleQuerySchema.parse(req.query);
+      const result = await newspaperService.getPublicArticles(query);
+
+      return res.json(result);
+    } catch (error) {
+      if (error instanceof ZodError) return sendError(error, res);
+      next(error);
+    }
+  },
+
+  async featured(req: Request, res: Response, next: NextFunction) {
+    try {
+      return res.json(
+        await newspaperService.getFeaturedArticles()
+      );
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async article(req: Request, res: Response, next: NextFunction) {
+    try {
+      const article = await newspaperService.getPublicArticle(
+        req.params.slug
+      );
+
+      if (!article) {
+        return res.status(404).json({
+          message: "Article not found",
+        });
+      }
+
+      return res.json({ data: article });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async categories(req: Request, res: Response, next: NextFunction) {
+    try {
+      return res.json(
+        await newspaperService.getCategories()
+      );
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async editions(req: Request, res: Response, next: NextFunction) {
+    try {
+      return res.json(
+        await newspaperService.getPublicEditions()
+      );
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async createArticle(req: Request, res: Response) {
+    try {
+      const input = createArticleSchema.parse(req.body);
+
+      const article = await newspaperService.createArticle(
+        input,
+        userId(req)
+      );
+
+      return res.status(201).json({
+        message: "Article draft created.",
+        data: article,
+      });
+    } catch (error) {
+      return sendError(error, res);
+    }
+  },
+
+  async submitArticle(req: Request, res: Response) {
+    try {
+      const article = await newspaperService.submitArticle(
+        req.params.id,
+        userId(req)
+      );
+
+      return res.json({
+        message: "Article submitted for editorial review.",
+        data: article,
+      });
+    } catch (error) {
+      return sendError(error, res);
+    }
+  },
+
+  async reviewArticle(req: Request, res: Response) {
+    try {
+      const input = reviewSchema.parse(req.body);
+
+      const result = await newspaperService.reviewArticle(
+        req.params.id,
+        userId(req),
+        input.decision,
+        input.comments
+      );
+
+      return res.json({
+        message: "Editorial review recorded.",
+        data: result,
+      });
+    } catch (error) {
+      return sendError(error, res);
+    }
+  },
+
+  async publishArticle(req: Request, res: Response) {
+    try {
+      const article = await newspaperService.publishArticle(
+        req.params.id,
+        userId(req)
+      );
+
+      return res.json({
+        message: "Article published.",
+        data: article,
+      });
+    } catch (error) {
+      return sendError(error, res);
+    }
+  },
+};
+
+```
+
+## **8. API routes**
+
+**File:** `apps/api/src/modules/newspaper/newspaper.routes.ts`
+
+The middleware names below are integration placeholders. Connect them to your existing authentication and RBAC middleware.
+
+```typescript
+
+import { Router } from "express";
+import { newspaperController } from "./newspaper.controller";
+
+// Replace these imports with your existing project middleware.
+import { authenticate } from "../../middleware/authenticate";
+import { requirePermission } from "../../middleware/requirePermission";
+
+import { NEWSPAPER_PERMISSIONS as P } from "./newspaper.permissions";
+
+const router = Router();
+
+// PUBLIC WEBSITE
+router.get("/articles", newspaperController.articles);
+router.get("/articles/featured", newspaperController.featured);
+router.get("/articles/:slug", newspaperController.article);
+router.get("/categories", newspaperController.categories);
+router.get("/editions", newspaperController.editions);
+
+// EDITORIAL MANAGEMENT
+router.post(
+  "/admin/articles",
+  authenticate,
+  requirePermission(P.CREATE),
+  newspaperController.createArticle
+);
+
+router.post(
+  "/admin/articles/:id/submit",
+  authenticate,
+  requirePermission(P.SUBMIT),
+  newspaperController.submitArticle
+);
+
+router.post(
+  "/admin/articles/:id/review",
+  authenticate,
+  requirePermission(P.REVIEW),
+  newspaperController.reviewArticle
+);
+
+router.post(
+  "/admin/articles/:id/publish",
+  authenticate,
+  requirePermission(P.PUBLISH),
+  newspaperController.publishArticle
+);
+
+export default router;
+
+```
+
+Register it in the existing Express application:
+
+```typescript
+import newspaperRoutes from "./modules/newspaper/newspaper.routes";
+
+app.use("/api/newspaper", newspaperRoutes);
+```
+
+Do not register the same route twice.
+
+## **9. Database migration**
+
+After adding the models, run:
+
+```bash
+cd apps/api
+
+npx prisma format
+
+npx prisma validate
+
+npx prisma migrate dev --name add_highttech_newspaper
+
+npx prisma generate
+```
+
+Then run:
+
+```bash
+npx tsc --noEmit
+```
+
+Do not run the migration until the existing schema has been checked for ID-type compatibility, model-name conflicts and existing database conventions.
+
+## **10. Important route-order correction**
+
+In the routes above, put `/articles/featured` before `/articles/:slug` to prevent Express treating `featured` as an article slug.
+
+Correct order:
+
+```typescript
+router.get("/articles", newspaperController.articles);
+router.get("/articles/featured", newspaperController.featured);
+router.get("/articles/:slug", newspaperController.article);
+```
+
+## **11. Phase 2 completion checklist**
+
+**Backend implementation tracker**
+
+0/14
+
+Prisma models added and validated
+
+Database migration reviewed and applied
+
+Newspaper API registered
+
+Public article listing endpoint
+
+Featured article endpoint
+
+Article details endpoint
+
+Category endpoint
+
+Edition endpoint
+
+Editorial authentication integrated
+
+Editorial permission checks integrated
+
+Article submission workflow
+
+Review and approval workflow
+
+Publishing workflow
+
+TypeScript compilation passed
+
+This is a manual implementation checklist, not an automated repository test.
+
+## **Phase 3 – Editorial dashboard**
+
+Next we should implement the actual working newspaper administration interface:
+
+1. Editorial dashboard with statistics.
+2. Rich-text article editor with image uploads.
+3. Article drafts and autosave.
+4. Submission inbox for students and lecturers.
+5. Review and revision management.
+6. Chief Editor approval screen.
+7. Scheduled publishing calendar.
+8. Category and author management.
+9. Digital edition designer.
+10. PDF generation and archive management.
+11. Analytics and readership reports.
+12. Audit trail and correction management.
+
+**Recommended URL:** `/portal/newspaper`
+
+The public newspaper will remain at `/news`.
+
+The backend code above is an implementation foundation; it has not been run against your actual HIGHTECH repository. We should verify the existing Prisma schema and middleware before claiming the module compiles or is ready for production.

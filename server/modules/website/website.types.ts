@@ -141,7 +141,21 @@ export interface DepartmentStaffAssignmentRecord {
 
 export interface WebsiteAuditLogRecord {
   id: string;
-  entityType: 'STAFF_PROFILE' | 'DEPARTMENT' | 'ASSIGNMENT' | 'HOMEPAGE' | 'NEWSLETTER';
+  entityType:
+    | 'STAFF_PROFILE'
+    | 'DEPARTMENT'
+    | 'ASSIGNMENT'
+    | 'HOMEPAGE'
+    | 'NEWSLETTER'
+    | 'MEDIA_ASSET'
+    | 'MEDIA_FOLDER'
+    | 'CMS_PAGE'
+    | 'CMS_MENU'
+    | 'CMS_CONTENT'
+    | 'CMS_LIBRARY'
+    | 'CMS_SHARE'
+    | 'CMS_SETTINGS'
+    | 'PROGRAMME_CATALOGUE';
   entityId: string;
   entityLabel: string;
   action: string;
@@ -175,6 +189,7 @@ export interface AdmissionApplicationRecord {
   phone: string;
   nationalIdOrIndex: string;
   programmeName: string;
+  programmeCode?: string;
   departmentName?: string;
   campusName: string;
   intakeName: string;
@@ -217,3 +232,251 @@ export interface AdmissionApplicationRecord {
   submittedAt: string;
   updatedAt: string;
 }
+
+export type WebsiteMediaKind =
+  | 'IMAGE'
+  | 'VIDEO'
+  | 'DOCUMENT'
+  | 'EBOOK'
+  | 'AUDIO'
+  | 'ARCHIVE';
+
+export type WebsiteMediaVisibility =
+  | 'PUBLIC'
+  | 'STUDENTS_ONLY'
+  | 'INTERNAL_STAFF';
+
+export type WebsiteMediaFolderKey =
+  | 'GENERAL'
+  | 'HOMEPAGE'
+  | 'BANNERS'
+  | 'IMAGES'
+  | 'VIDEOS'
+  | 'DOCUMENTS'
+  | 'EBOOKS'
+  | 'NEWSPAPERS'
+  | 'EVENTS'
+  | 'COURSES'
+  | 'GALLERY'
+  | 'DOWNLOADS'
+  | 'AUDIO';
+
+export interface WebsiteMediaFolderRecord {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  isSystem: boolean;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface WebsiteMediaVersion {
+  version: number;
+  originalFileName: string;
+  storagePath: string;
+  mimeType: string;
+  extension: string;
+  sizeBytes: number;
+  checksumSha256: string;
+  scanStatus: 'VERIFIED_CLEAN' | 'QUARANTINED';
+  scanSummary: string;
+  changeNote: string;
+  uploadedById: string;
+  uploadedByName: string;
+  uploadedAt: string;
+}
+
+export interface WebsiteMediaAssetRecord {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  kind: WebsiteMediaKind;
+  folderId: string;
+  folderKey: string;
+  tags: string[];
+  placement: string;
+  coverImageUrl: string | null;
+  visibility: WebsiteMediaVisibility;
+  allowDownload: boolean;
+  status: WebsiteContentStatus;
+  seoTitle: string;
+  seoDescription: string;
+  scheduledPublishAt: string | null;
+  publishedAt: string | null;
+  approvedAt: string | null;
+  approvedById: string | null;
+  approvedByName: string | null;
+  archivedAt: string | null;
+  reviewNote: string | null;
+  currentVersion: number;
+  versions: WebsiteMediaVersion[];
+  viewsCount: number;
+  downloadCount: number;
+  updatedById: string;
+  updatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type WebsiteCmsSectionType =
+  | 'HERO'
+  | 'RICH_TEXT'
+  | 'MEDIA_GRID'
+  | 'DOCUMENT_LIST'
+  | 'FAQ'
+  | 'CALL_TO_ACTION';
+
+export interface WebsiteCmsPageSection {
+  id: string;
+  type: WebsiteCmsSectionType;
+  heading: string;
+  body: string;
+  ctaLabel: string;
+  ctaHref: string;
+  mediaAssetIds: string[];
+  displayOrder: number;
+  visible: boolean;
+}
+
+export interface WebsiteCmsRevisionSnapshot {
+  version: number;
+  summary: string;
+  actorName: string;
+  createdAt: string;
+  title: string;
+  body?: string;
+}
+
+export interface WebsiteCmsPageRecord {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  sections: WebsiteCmsPageSection[];
+  seoTitle: string;
+  seoDescription: string;
+  visibility: WebsiteMediaVisibility;
+  status: WebsiteContentStatus;
+  scheduledPublishAt: string | null;
+  publishedAt: string | null;
+  approvedByName: string | null;
+  currentVersion: number;
+  revisions: WebsiteCmsRevisionSnapshot[];
+  updatedById: string;
+  updatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WebsiteCmsNavItemRecord {
+  id: string;
+  label: string;
+  href: string;
+  group: 'HEADER' | 'FOOTER' | 'PORTAL';
+  displayOrder: number;
+  visible: boolean;
+  openInNewTab: boolean;
+  updatedAt: string;
+}
+
+export type WebsiteCmsContentType =
+  | 'NEWS'
+  | 'BLOG'
+  | 'VIDEO'
+  | 'GALLERY_ALBUM'
+  | 'EVENT';
+
+export interface WebsiteCmsContentRecord {
+  id: string;
+  type: WebsiteCmsContentType;
+  slug: string;
+  title: string;
+  excerpt: string;
+  body: string;
+  coverImageUrl: string | null;
+  externalMediaUrl: string | null;
+  mediaAssetIds: string[];
+  authorName: string;
+  department: string;
+  tags: string[];
+  eventDate: string | null;
+  eventVenue: string | null;
+  featured: boolean;
+  visibility: WebsiteMediaVisibility;
+  status: WebsiteContentStatus;
+  seoTitle: string;
+  seoDescription: string;
+  scheduledPublishAt: string | null;
+  publishedAt: string | null;
+  approvedByName: string | null;
+  viewsCount: number;
+  currentVersion: number;
+  revisions: WebsiteCmsRevisionSnapshot[];
+  updatedById: string;
+  updatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type WebsiteCmsLibraryCategory =
+  | 'EBOOK'
+  | 'NEWSPAPER'
+  | 'MAGAZINE'
+  | 'REPORT'
+  | 'HANDBOOK'
+  | 'PROSPECTUS';
+
+export interface WebsiteCmsLibraryItemRecord {
+  id: string;
+  title: string;
+  category: WebsiteCmsLibraryCategory;
+  description: string;
+  authorOrDepartment: string;
+  issueRef: string;
+  year: number;
+  coverImageUrl: string | null;
+  mediaAssetId: string | null;
+  externalUrl: string | null;
+  tags: string[];
+  featured: boolean;
+  visibility: WebsiteMediaVisibility;
+  allowDownload: boolean;
+  status: WebsiteContentStatus;
+  seoTitle: string;
+  seoDescription: string;
+  scheduledPublishAt: string | null;
+  publishedAt: string | null;
+  approvedByName: string | null;
+  viewsCount: number;
+  downloadCount: number;
+  updatedById: string;
+  updatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WebsiteCmsShareLogRecord {
+  id: string;
+  channel: 'EMAIL' | 'WHATSAPP' | 'TELEGRAM' | 'X' | 'LINKEDIN' | 'FACEBOOK';
+  entityType: 'PAGE' | 'CONTENT' | 'LIBRARY_ITEM' | 'MEDIA_ASSET';
+  entityId: string;
+  entityTitle: string;
+  shareUrl: string;
+  mode: 'SHARE_LINK_GENERATED' | 'PROVIDER_NOT_CONFIGURED';
+  actorName: string;
+  createdAt: string;
+}
+
+export interface WebsiteCmsUploadLimitConfig {
+  imagesMb: number;
+  pdfsMb: number;
+  officeMb: number;
+  ebooksMb: number;
+  audioMb: number;
+  videosMb: number;
+}
+
+

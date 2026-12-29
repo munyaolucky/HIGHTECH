@@ -38,14 +38,29 @@ import {
 } from '../components/StaffDashboardUI';
 import HomepageCmsEditor from './HomepageCmsEditor';
 import NewsletterSubscribersPanel from './NewsletterSubscribersPanel';
+import CmsMediaLibraryPanel from './CmsMediaLibraryPanel';
+import CmsAuditLogsPanel from './CmsAuditLogsPanel';
+import CmsPagesMenusPanel from './CmsPagesMenusPanel';
+import CmsLibraryContentPanel from './CmsLibraryContentPanel';
+import CmsPublishingSharePanel from './CmsPublishingSharePanel';
+import CmsAnalyticsSeoPanel from './CmsAnalyticsSeoPanel';
+import ProgrammeCatalogueCmsPanel from './ProgrammeCatalogueCmsPanel';
+import { cmsMediaApi, formatBytes, type CmsMediaOverview } from './cmsMediaApi';
 
 export type WebsiteCmsTab =
   | 'overview'
+  | 'media'
+  | 'pages'
+  | 'library'
   | 'homepage'
   | 'staff'
   | 'departments'
+  | 'programmes'
+  | 'publishing'
   | 'approvals'
-  | 'newsletter';
+  | 'newsletter'
+  | 'analytics'
+  | 'audit';
 
 interface WebsiteCmsWorkspaceProps {
   user: StaffUserAccount;
@@ -56,11 +71,18 @@ interface WebsiteCmsWorkspaceProps {
 
 const TAB_TO_PATH: Record<WebsiteCmsTab, string> = {
   overview: '/staff/website',
+  media: '/staff/website/media',
+  pages: '/staff/website/pages',
+  library: '/staff/website/library',
   homepage: '/staff/website/homepage',
   staff: '/staff/website/staff',
   departments: '/staff/website/departments',
+  programmes: '/staff/website/programmes',
+  publishing: '/staff/website/publishing',
   approvals: '/staff/website/approvals',
   newsletter: '/staff/website/newsletter',
+  analytics: '/staff/website/analytics',
+  audit: '/staff/website/audit',
 };
 
 function splitLines(value: string): string[] {
@@ -104,6 +126,7 @@ export default function WebsiteCmsWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [newsletterCount, setNewsletterCount] = useState<number | null>(null);
+  const [mediaOverview, setMediaOverview] = useState<CmsMediaOverview | null>(null);
 
   // Staff editor modal state
   const [staffModalOpen, setStaffModalOpen] = useState(false);
@@ -191,7 +214,7 @@ export default function WebsiteCmsWorkspace({
     try {
       setLoading(true);
       setError(null);
-      const [sumData, staffData, deptData] = await Promise.all([
+      const [sumData, staffData, deptData, medData] = await Promise.all([
         websiteApi.getCmsSummary(),
         websiteApi.listCmsStaff({
           q: staffSearch.trim() || undefined,
@@ -203,11 +226,13 @@ export default function WebsiteCmsWorkspace({
           q: deptSearch.trim() || undefined,
           status: deptStatus === 'ALL' ? undefined : deptStatus,
         }),
+        cmsMediaApi.getOverview().catch(() => null),
       ]);
       setSummary(sumData);
       setStaffList(staffData.items);
       setDeptOptions(staffData.departments);
       setDeptList(deptData.items);
+      if (medData) setMediaOverview(medData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load Website CMS data.');
     } finally {
@@ -580,15 +605,26 @@ export default function WebsiteCmsWorkspace({
         {(
           [
             { id: 'overview', label: 'CMS Overview' },
+            {
+              id: 'media',
+              label:
+                mediaOverview === null
+                  ? 'Media Library & Uploads'
+                  : `Media Library (${mediaOverview.totalAssets})`,
+            },
+            { id: 'pages', label: 'Pages & Menus' },
+            { id: 'library', label: 'Library, News & Events' },
             { id: 'homepage', label: 'Homepage & Banners' },
             { id: 'staff', label: `Staff Profiles (${summary?.staff.total ?? staffList.length})` },
             {
               id: 'departments',
               label: `Departments (${summary?.departments.total ?? deptList.length})`,
             },
+            { id: 'programmes', label: 'Programmes Catalogue' },
+            { id: 'publishing', label: 'Publishing & Sharing' },
             {
               id: 'approvals',
-              label: `Approval Queue (${summary?.pendingApprovals.length ?? 0})`,
+              label: `Directory Approvals (${summary?.pendingApprovals.length ?? 0})`,
             },
             {
               id: 'newsletter',
@@ -597,6 +633,8 @@ export default function WebsiteCmsWorkspace({
                   ? 'Newsletter'
                   : `Newsletter (${newsletterCount})`,
             },
+            { id: 'analytics', label: 'Analytics & SEO' },
+            { id: 'audit', label: 'Audit Logs' },
           ] as const
         ).map((tab) => {
           const active = activeTab === tab.id;
@@ -646,6 +684,71 @@ export default function WebsiteCmsWorkspace({
               icon={UserPlus}
             />
           </div>
+
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[#102D50] dark:text-white">
+                  Media Library &amp; Connected CMS Modules
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Manage uploaded images, videos, PDFs, eBooks, audio, and connected college publishing channels.
+                </p>
+              </div>
+              <StaffButton onClick={() => switchTab('media')}>
+                Open Media Library
+              </StaffButton>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F4F7FB] dark:bg-slate-800/40 p-3.5">
+                <div className="text-slate-500 dark:text-slate-400 font-medium">Central Media Files</div>
+                <div className="mt-1 text-xl font-bold text-[#102D50] dark:text-white tabular-nums">
+                  {mediaOverview?.totalAssets ?? 0}
+                </div>
+                <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                  {formatBytes(mediaOverview?.totalBytes ?? 0)} stored · {mediaOverview?.pendingApprovalCount ?? 0} pending review
+                </div>
+              </div>
+              <a
+                href="/portal/newspaper"
+                className="block text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 hover:border-[#1769AA] transition-colors"
+              >
+                <div className="font-bold text-[#102D50] dark:text-white flex items-center justify-between gap-2">
+                  <span>HIGHTECH TIMES</span>
+                  <ExternalLink size={13} className="text-slate-400" />
+                </div>
+                <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  Newspapers, digital editions, newsletters &amp; distribution centre
+                </div>
+              </a>
+              <button
+                type="button"
+                onClick={() => onNavigate('/staff/events')}
+                className="text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 hover:border-[#1769AA] transition-colors"
+              >
+                <div className="font-bold text-[#102D50] dark:text-white flex items-center justify-between gap-2">
+                  <span>Events &amp; Notices</span>
+                  <ExternalLink size={13} className="text-slate-400" />
+                </div>
+                <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  Campus events, posters, schedules, and public announcements
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => switchTab('audit')}
+                className="text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 hover:border-[#1769AA] transition-colors"
+              >
+                <div className="font-bold text-[#102D50] dark:text-white flex items-center justify-between gap-2">
+                  <span>CMS Audit Trail</span>
+                  <ExternalLink size={13} className="text-slate-400" />
+                </div>
+                <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  Review uploads, blocked files, approvals &amp; publishing history
+                </div>
+              </button>
+            </div>
+          </section>
 
           <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
             <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
@@ -1132,6 +1235,100 @@ export default function WebsiteCmsWorkspace({
             setNotice(msg);
             setError(null);
           }}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+        />
+      )}
+
+      {/* TAB 7: CENTRAL MEDIA LIBRARY & UPLOADS */}
+      {activeTab === 'media' && (
+        <CmsMediaLibraryPanel
+          canApprove={canApproveContent}
+          onOverviewChange={setMediaOverview}
+          onNotice={(msg) => {
+            setNotice(msg);
+            setError(null);
+          }}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+        />
+      )}
+
+      {/* PHASE 2: PAGES & MENUS */}
+      {activeTab === 'pages' && (
+        <CmsPagesMenusPanel
+          canApprove={canApproveContent}
+          onNotice={(msg) => {
+            setNotice(msg);
+            setError(null);
+          }}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+        />
+      )}
+
+      {/* PHASE 3 & 4: DIGITAL LIBRARY, NEWS, VIDEOS, GALLERY & EVENTS */}
+      {activeTab === 'library' && (
+        <CmsLibraryContentPanel
+          canApprove={canApproveContent}
+          onNotice={(msg) => {
+            setNotice(msg);
+            setError(null);
+          }}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+        />
+      )}
+
+      {/* PHASE 5 & 6: PUBLISHING QUEUE & SOCIAL SHARING */}
+      {activeTab === 'publishing' && (
+        <CmsPublishingSharePanel
+          canApprove={canApproveContent}
+          onNotice={(msg) => {
+            setNotice(msg);
+            setError(null);
+          }}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+        />
+      )}
+
+      {/* PHASE 7: ANALYTICS, SEO & BACKUP */}
+      {activeTab === 'analytics' && (
+        <CmsAnalyticsSeoPanel
+          canApprove={canApproveContent}
+          onNotice={(msg) => {
+            setNotice(msg);
+            setError(null);
+          }}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+        />
+      )}
+
+      {/* TAB: PROGRAMMES CATALOGUE */}
+      {activeTab === 'programmes' && (
+        <ProgrammeCatalogueCmsPanel
+          user={user}
+          onOpenPublicPreview={onOpenPublicPreview}
+        />
+      )}
+
+      {/* TAB 8: AUDIT LOGS */}
+      {activeTab === 'audit' && (
+        <CmsAuditLogsPanel
           onError={(msg) => {
             setError(msg);
             setNotice(null);

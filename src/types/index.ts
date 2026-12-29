@@ -47,6 +47,7 @@ export type PortalRole =
   | 'website'
   | 'catalogue'
   | 'chatbot-admin'
+  | 'newspaper'
   | 'ai-governance'
   | 'student'
   | 'staff'

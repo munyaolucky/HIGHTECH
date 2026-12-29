@@ -1,0 +1,3156 @@
+# **HIGHTECH Departments & Schools — implementation code**
+
+I’ll build this in connected parts so the code can be added and tested without replacing working modules. This first part implements the eight department records, the staff CMS screen, department editing, publication workflow, staff assignment, and the public department catalogue.
+
+**Use the existing website module:** `server/modules/website` and `src/modules/website`. The source already defines `CmsDepartmentItem`, `PublicDepartmentSummary`, `PublicDepartmentDetail`, and the department API methods, so do not create duplicate types or duplicate endpoints.&#x20;
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+
+
+## **Part 1 — Department data and CMS interface**
+
+### **1. Department seed data**
+
+**File:** `server/modules/website/department-catalogue.seed.ts`
+
+This provides the eight records. It deliberately leaves unverified programme names, accreditation claims, contact details and HOD assignments out of the data.
+
+```typescript
+
+import type { WebsiteDepartmentRecord } from "./website.types.ts";
+
+export const DEPARTMENT_CATALOGUE_SEED: WebsiteDepartmentRecord[] = [
+  {
+    id: "wdept-ict",
+    slug: "ict-computer-science",
+    code: "ICT-CS",
+    name: "ICT & Computer Science",
+    shortDescription:
+      "Software engineering, networking, cybersecurity and database administration.",
+    overview:
+      "The Department of ICT & Computer Science provides practical and theoretical training in information technology, software engineering, networking, cybersecurity and database administration. Its learning approach combines classroom instruction, laboratory practice, projects and industry-oriented problem solving.",
+    bannerImageUrl:
+      "/src/assets/images/hitech_computing_lab_1794981896260.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName:
+      "Nairobi Main Campus & Westlands Technology Park",
+    programmes: [],
+    facilities: [
+      "Computer programming laboratory",
+      "Computer hardware and maintenance laboratory",
+      "Networking and infrastructure laboratory",
+      "Cybersecurity practical learning space",
+      "Database and software development learning space",
+    ],
+    learningOutcomes: [
+      "Develop and maintain software applications.",
+      "Configure, manage and troubleshoot computer networks.",
+      "Apply cybersecurity principles and safe computing practices.",
+      "Design, query and administer relational databases.",
+      "Diagnose computer hardware and software faults.",
+    ],
+    careerOpportunities: [
+      "Software Developer",
+      "ICT Support Technician",
+      "Network Administrator",
+      "Cybersecurity Technician",
+      "Database Administrator",
+      "Systems Support Officer",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: true,
+    displayOrder: 1,
+    showOnPublicWebsite: false,
+    status: "DRAFT",
+    updatedById: "system",
+    updatedByName: "System Setup",
+    updatedAt: new Date().toISOString(),
+    assignments: [],
+  },
+  {
+    id: "wdept-business",
+    slug: "business-management",
+    code: "BUS-MGT",
+    name: "Business & Management",
+    shortDescription:
+      "Strategic management, human resource leadership, supply chain operations and entrepreneurship.",
+    overview:
+      "The Department of Business & Management develops practical business, leadership, organisational, procurement and entrepreneurship skills. Learners explore business operations, management practice, communication and the use of digital tools in modern organisations.",
+    bannerImageUrl:
+      "/src/assets/images/dept_business_finance_1795068915149.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName:
+      "Nairobi Main Campus & Mombasa Coastal Campus",
+    programmes: [],
+    facilities: [
+      "Business learning and presentation room",
+      "Computer-based business practice room",
+      "Entrepreneurship and innovation learning space",
+      "Case-study and group discussion rooms",
+    ],
+    learningOutcomes: [
+      "Prepare and interpret business plans.",
+      "Apply management and leadership principles.",
+      "Understand procurement and supply chain operations.",
+      "Use digital tools for business administration.",
+      "Evaluate business opportunities and risks.",
+    ],
+    careerOpportunities: [
+      "Business Administrator",
+      "Human Resource Assistant",
+      "Procurement Assistant",
+      "Operations Assistant",
+      "Entrepreneur",
+      "Business Development Assistant",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: true,
+    displayOrder: 2,
+    showOnPublicWebsite: false,
+    status: "DRAFT",
+    updatedById: "system",
+    updatedByName: "System Setup",
+    updatedAt: new Date().toISOString(),
+    assignments: [],
+  },
+  {
+    id: "wdept-accounting",
+    slug: "accounting-finance",
+    code: "ACC-FIN",
+    name: "Accounting & Finance",
+    shortDescription:
+      "Accounting, financial management, taxation and computerised accounting practice.",
+    overview:
+      "The Department of Accounting & Finance supports learners pursuing accounting and finance careers. Learning areas include financial accounting, management accounting, taxation, financial management, business mathematics and computerised accounting.",
+    bannerImageUrl:
+      "/src/assets/images/hitech_innovation_campus_1794981896251.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "Nairobi Main Campus",
+    programmes: [],
+    facilities: [
+      "Computerised accounting laboratory",
+      "Accounting and finance learning room",
+      "Financial reporting practice facilities",
+    ],
+    learningOutcomes: [
+      "Prepare basic financial statements.",
+      "Apply accounting principles and procedures.",
+      "Use computerised accounting systems.",
+      "Understand taxation and financial controls.",
+      "Interpret financial information for decision-making.",
+    ],
+    careerOpportunities: [
+      "Accounts Assistant",
+      "Accounts Clerk",
+      "Payroll Assistant",
+      "Finance Assistant",
+      "Tax Assistant",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 3,
+    showOnPublicWebsite: false,
+    status: "DRAFT",
+    updatedById: "system",
+    updatedByName: "System Setup",
+    updatedAt: new Date().toISOString(),
+    assignments: [],
+  },
+  {
+    id: "wdept-hospitality",
+    slug: "hospitality-tourism",
+    code: "HOS-TRM",
+    name: "Hospitality & Tourism",
+    shortDescription:
+      "Hotel operations, culinary arts, front-office management and tourism.",
+    overview:
+      "The Department of Hospitality & Tourism focuses on service excellence, hospitality operations, food production, customer care, tourism operations and professional workplace practice.",
+    bannerImageUrl:
+      "/src/assets/images/campus_hero_banner_1794587290452.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName:
+      "Mombasa Coastal Campus & Nairobi Main Campus",
+    programmes: [],
+    facilities: [
+      "Hospitality practical training space",
+      "Food production and culinary practice area",
+      "Front-office simulation area",
+      "Tourism and travel learning room",
+    ],
+    learningOutcomes: [
+      "Apply hospitality customer-care standards.",
+      "Understand hotel and accommodation operations.",
+      "Demonstrate food production and hygiene principles.",
+      "Apply front-office and guest service procedures.",
+      "Understand tourism operations and sustainability.",
+    ],
+    careerOpportunities: [
+      "Hotel Operations Assistant",
+      "Front Office Assistant",
+      "Food Production Assistant",
+      "Guest Relations Assistant",
+      "Tourism Operations Assistant",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 4,
+    showOnPublicWebsite: false,
+    status: "DRAFT",
+    updatedById: "system",
+    updatedByName: "System Setup",
+    updatedAt: new Date().toISOString(),
+    assignments: [],
+  },
+  {
+    id: "wdept-engineering",
+    slug: "engineering-technical-studies",
+    code: "ENG-TECH",
+    name: "Engineering & Technical Studies",
+    shortDescription:
+      "Electrical installation, telecommunications, solar PV systems and mechatronics.",
+    overview:
+      "The Department of Engineering & Technical Studies provides practical technical learning in engineering-related fields. Training should combine theory, workshop practice, safety procedures, equipment handling and competency assessment.",
+    bannerImageUrl:
+      "/src/assets/images/dept_engineering_lab_1795068915130.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "Westlands Technology Park Campus",
+    programmes: [],
+    facilities: [
+      "Electrical installation workshop",
+      "Electronics and telecommunications practice area",
+      "Renewable energy and solar PV practice area",
+      "Technical drawing and design room",
+      "Engineering safety equipment",
+    ],
+    learningOutcomes: [
+      "Apply electrical and workshop safety procedures.",
+      "Interpret technical drawings and specifications.",
+      "Perform supervised practical installation tasks.",
+      "Understand basic telecommunications systems.",
+      "Apply maintenance and troubleshooting procedures.",
+    ],
+    careerOpportunities: [
+      "Electrical Installation Assistant",
+      "Telecommunications Technician",
+      "Solar PV Technician",
+      "Engineering Workshop Assistant",
+      "Maintenance Technician",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 5,
+    showOnPublicWebsite: false,
+    status: "DRAFT",
+    updatedById: "system",
+    updatedByName: "System Setup",
+    updatedAt: new Date().toISOString(),
+    assignments: [],
+  },
+  {
+    id: "wdept-ai-data",
+    slug: "artificial-intelligence-data-science",
+    code: "AI-DS",
+    name: "Artificial Intelligence & Data Science",
+    shortDescription:
+      "Machine learning, statistical data analytics, Python engineering and responsible AI.",
+    overview:
+      "The Department of Artificial Intelligence & Data Science focuses on data literacy, programming, statistical analysis, machine learning concepts, responsible AI and practical data-driven problem solving.",
+    bannerImageUrl:
+      "/src/assets/images/hitech_computing_lab_1794981896260.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "Westlands Technology Park Campus",
+    programmes: [],
+    facilities: [
+      "Data science computer laboratory",
+      "Programming and machine learning practice space",
+      "Data visualisation learning area",
+      "Collaborative project workspace",
+    ],
+    learningOutcomes: [
+      "Use Python for data processing and analysis.",
+      "Apply descriptive and inferential statistics.",
+      "Understand supervised and unsupervised learning.",
+      "Communicate data insights using visualisations.",
+      "Recognise responsible AI, privacy and data governance principles.",
+    ],
+    careerOpportunities: [
+      "Junior Data Analyst",
+      "Python Developer",
+      "Business Intelligence Assistant",
+      "Data Science Assistant",
+      "Machine Learning Support Technician",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 6,
+    showOnPublicWebsite: false,
+    status: "DRAFT",
+    updatedById: "system",
+    updatedByName: "System Setup",
+    updatedAt: new Date().toISOString(),
+    assignments: [],
+  },
+  {
+    id: "wdept-languages",
+    slug: "languages-communication",
+    code: "LNG-COM",
+    name: "Languages & Communication",
+    shortDescription:
+      "Academic writing, corporate communication, languages and public relations.",
+    overview:
+      "The Department of Languages & Communication develops written, spoken, interpersonal and professional communication skills. Learning areas include academic writing, corporate communication, language studies and public relations.",
+    bannerImageUrl:
+      "/src/assets/images/student_library_promo_1794587291004.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "Nairobi Main Campus",
+    programmes: [],
+    facilities: [
+      "Language and communication classroom",
+      "Presentation and public speaking room",
+      "Digital learning and research facilities",
+    ],
+    learningOutcomes: [
+      "Prepare clear academic and professional documents.",
+      "Deliver effective oral presentations.",
+      "Apply professional communication principles.",
+      "Understand public relations and audience engagement.",
+      "Develop language-learning skills.",
+    ],
+    careerOpportunities: [
+      "Administrative Assistant",
+      "Communications Assistant",
+      "Public Relations Assistant",
+      "Customer Relations Officer",
+      "Content Assistant",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 7,
+    showOnPublicWebsite: false,
+    status: "DRAFT",
+    updatedById: "system",
+    updatedByName: "System Setup",
+    updatedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    assignments: [],
+  },
+  {
+    id: "wdept-professional",
+    slug: "professional-certification",
+    code: "PRO-CERT",
+    name: "Professional Certification",
+    shortDescription:
+      "Professional technology and digital-skills certification preparation.",
+    overview:
+      "The Department of Professional Certification coordinates professional certification preparation and short-course learning. Certification availability, examination arrangements and authorised provider status must be confirmed before publication.",
+    bannerImageUrl:
+      "/src/assets/images/hitech_innovation_campus_1794981896251.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "All Campuses",
+    programmes: [],
+    facilities: [
+      "Professional certification training laboratory",
+      "Computer-based learning facilities",
+      "Networking practice equipment",
+      "Digital skills assessment facilities",
+    ],
+    learningOutcomes: [
+      "Develop practical digital and technical skills.",
+      "Prepare for relevant professional examinations.",
+      "Apply industry-oriented technical knowledge.",
+      "Understand professional ethics and continuous learning.",
+    ],
+    careerOpportunities: [
+      "ICT Support Technician",
+      "Network Support Technician",
+      "Cloud Support Associate",
+      "Digital Skills Trainer",
+      "Cybersecurity Support Technician",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 8,
+    showOnPublicWebsite: false,
+    status: "DRAFT",
+    updatedById: "system",
+    updatedByName: "System Setup",
+    updatedAt: new Date().toISOString(),
+    assignments: [],
+  },
+];
+
+```
+
+**Important correction before compiling:** your existing `WebsiteDepartmentRecord` definition is authoritative. If it does not include `assignments`, remove that property from these seed records; if it requires `createdAt`, add it consistently. Also remove the duplicate `updatedAt` property in the Languages record. This seed is an initial content definition, not a migration or a claim that the records have been inserted.
+
+### **2. Seed merge — do not overwrite existing departments**
+
+**File:** `server/modules/website/website.seed.ts`
+
+Add this import:
+
+```typescript
+import { DEPARTMENT_CATALOGUE_SEED } from "./department-catalogue.seed.ts";
+```
+
+Where the existing seed initialises `websiteDepartments`, merge by ID so existing edited content is preserved:
+
+```typescript
+function mergeDepartmentSeed(
+  existing: WebsiteDepartmentRecord[],
+  seed: WebsiteDepartmentRecord[]
+): WebsiteDepartmentRecord[] {
+  const existingById = new Map(existing.map((item) => [item.id, item]));
+
+  for (const item of seed) {
+    if (!existingById.has(item.id)) {
+      existingById.set(item.id, item);
+    }
+  }
+
+  return [...existingById.values()].sort(
+    (a, b) => a.displayOrder - b.displayOrder
+  );
+}
+
+// Call this inside the existing website seed initialisation,
+// after the existing database/store object has been loaded:
+//
+// db.websiteDepartments = mergeDepartmentSeed(
+//   db.websiteDepartments ?? [],
+//   DEPARTMENT_CATALOGUE_SEED
+// );
+//
+// Keep the existing saveDb(db) call in the seed initialiser.
+```
+
+Do not run this on every request. Run it only through the existing seed/bootstrap process.
+
+### **3. Department CMS page**
+
+**File:** `src/modules/website/departments/DepartmentCmsPage.tsx`
+
+This screen uses the existing `websiteApi` methods. It supports search, status filters, editing, creating, submitting, approving, publishing, archiving, and assigning staff.
+
+```typescript
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Archive,
+  CheckCircle2,
+  ChevronDown,
+  Eye,
+  FilePlus2,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  Users,
+  X,
+} from "lucide-react";
+
+import { websiteApi } from "../website-api";
+import type {
+  CmsDepartmentItem,
+  WebsiteContentStatus,
+} from "../website-types";
+
+type DepartmentAction =
+  | "submit"
+  | "approve"
+  | "publish"
+  | "archive";
+
+type StaffOption = {
+  id: string;
+  fullName: string;
+  officialTitle: string;
+  category: string;
+  status: string;
+};
+
+type DepartmentListResponse = {
+  items: CmsDepartmentItem[];
+  staffOptions: StaffOption[];
+};
+
+const EMPTY_FORM: Partial<CmsDepartmentItem> = {
+  slug: "",
+  code: "",
+  name: "",
+  shortDescription: "",
+  overview: "",
+  bannerImageUrl: null,
+  hodStaffProfileId: null,
+  contactEmail: null,
+  officeLocation: null,
+  campusName: "",
+  programmes: [],
+  facilities: [],
+  learningOutcomes: [],
+  careerOpportunities: [],
+  announcements: [],
+  faqs: [],
+  featured: false,
+  displayOrder: 99,
+  showOnPublicWebsite: false,
+  status: "DRAFT",
+  seoTitle: "",
+  seoDescription: "",
+};
+
+const STATUS_OPTIONS = [
+  "ALL",
+  "DRAFT",
+  "PENDING_APPROVAL",
+  "PUBLISHED",
+  "ARCHIVED",
+] as const;
+
+function toSlug(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function splitLines(value: string): string[] {
+  return value
+    .split("\n")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function joinLines(value?: string[] | null): string {
+  return (value ?? []).join("\n");
+}
+
+function statusLabel(status?: WebsiteContentStatus | string) {
+  switch (status) {
+    case "PUBLISHED":
+      return "Published";
+    case "PENDING_APPROVAL":
+      return "Pending approval";
+    case "ARCHIVED":
+      return "Archived";
+    default:
+      return "Draft";
+  }
+}
+
+function statusClass(status?: string) {
+  switch (status) {
+    case "PUBLISHED":
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    case "PENDING_APPROVAL":
+      return "bg-amber-50 text-amber-700 border-amber-200";
+    case "ARCHIVED":
+      return "bg-slate-100 text-slate-600 border-slate-200";
+    default:
+      return "bg-blue-50 text-blue-700 border-blue-200";
+  }
+}
+
+function ErrorMessage({ message }: { message: string }) {
+  return (
+    <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+      <AlertCircle size={18} className="mt-0.5 shrink-0" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  required,
+  multiline,
+  rows = 3,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  required?: boolean;
+  multiline?: boolean;
+  rows?: number;
+}) {
+  const common =
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
+
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-sm font-medium text-slate-700">
+        {label}
+        {required && <span className="ml-1 text-red-600">*</span>}
+      </span>
+
+      {multiline ? (
+        <textarea
+          rows={rows}
+          className={common}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <input
+          className={common}
+          value={value}
+          placeholder={placeholder}
+          required={required}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </label>
+  );
+}
+
+function DepartmentEditor({
+  initial,
+  staffOptions,
+  saving,
+  onClose,
+  onSave,
+}: {
+  initial: Partial<CmsDepartmentItem>;
+  staffOptions: StaffOption[];
+  saving: boolean;
+  onClose: () => void;
+  onSave: (value: Partial<CmsDepartmentItem>) => Promise<void>;
+}) {
+  const [form, setForm] = useState<Partial<CmsDepartmentItem>>({
+    ...EMPTY_FORM,
+    ...initial,
+  });
+
+  const [facilitiesText, setFacilitiesText] = useState(
+    joinLines(initial.facilities)
+  );
+  const [outcomesText, setOutcomesText] = useState(
+    joinLines(initial.learningOutcomes)
+  );
+  const [careersText, setCareersText] = useState(
+    joinLines(initial.careerOpportunities)
+  );
+  const [error, setError] = useState("");
+
+  const set = <K extends keyof CmsDepartmentItem>(
+    key: K,
+    value: CmsDepartmentItem[K]
+  ) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+
+    if (!form.name?.trim()) {
+      setError("Enter the department name.");
+      return;
+    }
+
+    if (!form.code?.trim()) {
+      setError("Enter the department code.");
+      return;
+    }
+
+    if (!form.campusName?.trim()) {
+      setError("Enter at least one campus.");
+      return;
+    }
+
+    const payload: Partial<CmsDepartmentItem> = {
+      ...form,
+      slug: form.slug?.trim() || toSlug(form.name),
+      code: form.code.trim().toUpperCase(),
+      name: form.name.trim(),
+      shortDescription: form.shortDescription?.trim() ?? "",
+      overview: form.overview?.trim() ?? "",
+      campusName: form.campusName.trim(),
+      facilities: splitLines(facilitiesText),
+      learningOutcomes: splitLines(outcomesText),
+      careerOpportunities: splitLines(careersText),
+    };
+
+    try {
+      await onSave(payload);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to save department."
+      );
+    }
+  }
+
+  const publishedStaff = staffOptions.filter(
+    (staff) => staff.status === "PUBLISHED"
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/50 p-3 sm:p-6">
+      <div className="mx-auto max-w-5xl rounded-2xl bg-white shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-5 py-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">
+              {initial.id ? "Edit department" : "Create department"}
+            </h2>
+            <p className="text-sm text-slate-500">
+              Complete the information and save it as a draft.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+            aria-label="Close editor"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="space-y-6 p-5">
+          {error && <ErrorMessage message={error} />}
+
+          <section className="space-y-4">
+            <h3 className="font-semibold text-slate-900">
+              Basic information
+            </h3>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field
+                label="Department name"
+                required
+                value={form.name ?? ""}
+                onChange={(value) => {
+                  set("name", value);
+                  if (!initial.id) set("slug", toSlug(value));
+                }}
+                placeholder="ICT & Computer Science"
+              />
+
+              <Field
+                label="Department code"
+                required
+                value={form.code ?? ""}
+                onChange={(value) => set("code", value)}
+                placeholder="ICT-CS"
+              />
+
+              <Field
+                label="URL slug"
+                value={form.slug ?? ""}
+                onChange={(value) => set("slug", toSlug(value))}
+                placeholder="ict-computer-science"
+              />
+
+              <Field
+                label="Campus or campuses"
+                required
+                value={form.campusName ?? ""}
+                onChange={(value) => set("campusName", value)}
+                placeholder="Nairobi Main Campus"
+              />
+
+              <Field
+                label="Public contact email"
+                value={form.contactEmail ?? ""}
+                onChange={(value) => set("contactEmail", value || null)}
+                placeholder="department@hitech.ac.ke"
+              />
+
+              <Field
+                label="Office location"
+                value={form.officeLocation ?? ""}
+                onChange={(value) => set("officeLocation", value || null)}
+                placeholder="Block B, 2nd Floor"
+              />
+
+              <div className="md:col-span-2">
+                <Field
+                  label="Short description"
+                  required
+                  value={form.shortDescription ?? ""}
+                  onChange={(value) => set("shortDescription", value)}
+                  multiline
+                  rows={2}
+                  placeholder="A short summary displayed on the department card."
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <Field
+                  label="Full overview"
+                  value={form.overview ?? ""}
+                  onChange={(value) => set("overview", value)}
+                  multiline
+                  rows={5}
+                  placeholder="Describe the department, its teaching approach and areas of study."
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <Field
+                  label="Department banner image path or managed media URL"
+                  value={form.bannerImageUrl ?? ""}
+                  onChange={(value) => set("bannerImageUrl", value || null)}
+                  placeholder="/uploads/website/departments/ict-lab.jpg"
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Use an uploaded media asset. Do not use an expiring
+                  development-host URL.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <h3 className="font-semibold text-slate-900">
+              Head of department
+            </h3>
+
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium text-slate-700">
+                Assign published staff member
+              </span>
+              <select
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                value={form.hodStaffProfileId ?? ""}
+                onChange={(event) =>
+                  set("hodStaffProfileId", event.target.value || null)
+                }
+              >
+                <option value="">No HOD assigned</option>
+                {publishedStaff.map((staff) => (
+                  <option key={staff.id} value={staff.id}>
+                    {staff.fullName} — {staff.officialTitle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-xs text-slate-500">
+              Only published staff profiles are selectable as public HODs.
+            </p>
+          </section>
+
+          <section className="space-y-4">
+            <h3 className="font-semibold text-slate-900">
+              Department learning information
+            </h3>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field
+                label="Facilities — one per line"
+                value={facilitiesText}
+                onChange={setFacilitiesText}
+                multiline
+                rows={6}
+                placeholder={"Computer laboratory\nNetworking laboratory"}
+              />
+
+              <Field
+                label="Learning outcomes — one per line"
+                value={outcomesText}
+                onChange={setOutcomesText}
+                multiline
+                rows={6}
+                placeholder={"Configure networks\nDevelop applications"}
+              />
+
+              <div className="md:col-span-2">
+                <Field
+                  label="Career opportunities — one per line"
+                  value={careersText}
+                  onChange={setCareersText}
+                  multiline
+                  rows={4}
+                  placeholder={"Software Developer\nICT Support Technician"}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <h3 className="font-semibold text-slate-900">
+              Search engine information
+            </h3>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field
+                label="SEO title"
+                value={form.seoTitle ?? ""}
+                onChange={(value) => set("seoTitle", value)}
+                placeholder="Department of ICT | HIGHTECH"
+              />
+              <Field
+                label="SEO description"
+                value={form.seoDescription ?? ""}
+                onChange={(value) => set("seoDescription", value)}
+                placeholder="Department page search description"
+              />
+            </div>
+          </section>
+
+          <section className="flex flex-wrap gap-5 border-t pt-4">
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={Boolean(form.featured)}
+                onChange={(event) => set("featured", event.target.checked)}
+              />
+              Feature on website
+            </label>
+
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={Boolean(form.showOnPublicWebsite)}
+                onChange={(event) =>
+                  set("showOnPublicWebsite", event.target.checked)
+                }
+              />
+              Allow public display after publication
+            </label>
+
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <span>Display order</span>
+              <input
+                type="number"
+                min={1}
+                max={999}
+                className="w-20 rounded-lg border px-2 py-1"
+                value={form.displayOrder ?? 99}
+                onChange={(event) =>
+                  set("displayOrder", Number(event.target.value))
+                }
+              />
+            </label>
+          </section>
+
+          <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border px-4 py-2 text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#123b68] px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {saving && <Loader2 size={16} className="animate-spin" />}
+              Save draft
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default function DepartmentCmsPage() {
+  const [departments, setDepartments] = useState<CmsDepartmentItem[]>([]);
+  const [staffOptions, setStaffOptions] = useState<StaffOption[]>([]);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editor, setEditor] =
+    useState<Partial<CmsDepartmentItem> | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await websiteApi.listCmsDepartments({
+        q: query || undefined,
+        status: status === "ALL" ? undefined : status,
+      }) as DepartmentListResponse;
+
+      setDepartments(response.items ?? []);
+      setStaffOptions(response.staffOptions ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load departments."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [query, status]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const counts = useMemo(() => ({
+    total: departments.length,
+    published: departments.filter((d) => d.status === "PUBLISHED").length,
+    pending: departments.filter(
+      (d) => d.status === "PENDING_APPROVAL"
+    ).length,
+    drafts: departments.filter((d) => d.status === "DRAFT").length,
+  }), [departments]);
+
+  async function saveDepartment(payload: Partial<CmsDepartmentItem>) {
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      if (payload.id) {
+        await websiteApi.updateDepartment(payload.id, payload);
+        setNotice("Department changes saved.");
+      } else {
+        await websiteApi.createDepartment(payload);
+        setNotice("Department created as a draft.");
+      }
+
+      setEditor(null);
+      await load();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function transition(
+    department: CmsDepartmentItem,
+    action: DepartmentAction
+  ) {
+    const prompts: Record<DepartmentAction, string> = {
+      submit: "Submit this department for approval?",
+      approve: "Approve this department?",
+      publish: "Publish this department on the public website?",
+      archive: "Archive this department?",
+    };
+
+    if (!window.confirm(prompts[action])) return;
+
+    setError("");
+    setNotice("");
+
+    try {
+      await websiteApi.transitionDepartmentStatus(
+        department.id,
+        action
+      );
+      setNotice(
+        `${department.name}: ${action} action completed.`
+      );
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Unable to ${action} department.`
+      );
+    }
+  }
+
+  return (
+    <main className="space-y-6 p-4 md:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">
+            Departments & Schools
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Manage department profiles, campuses, facilities and public content.
+          </p>
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditor({ ...EMPTY_FORM })}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#123b68] px-4 py-2 text-sm font-semibold text-white"
+          >
+            <Plus size={16} />
+            Add department
+          </button>
+        </div>
+      </header>
+
+      {error && <ErrorMessage message={error} />}
+      {notice && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          {notice}
+        </div>
+      )}
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          ["Loaded records", counts.total],
+          ["Published", counts.published],
+          ["Pending approval", counts.pending],
+          ["Drafts", counts.drafts],
+        ].map(([label, value]) => (
+          <div
+            key={String(label)}
+            className="rounded-xl border bg-white p-4 shadow-sm"
+          >
+            <p className="text-sm text-slate-500">{label}</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">
+              {value}
+            </p>
+          </div>
+        ))}
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-xl border bg-white p-4 sm:flex-row">
+        <div className="relative flex-1">
+          <Search
+            size={17}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+          />
+          <input
+            className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm"
+            placeholder="Search department, code or campus..."
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+
+        <select
+          className="rounded-lg border px-3 py-2 text-sm"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
+          {STATUS_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {option === "ALL" ? "All statuses" : statusLabel(option)}
+            </option>
+          ))}
+        </select>
+      </section>
+
+      {loading ? (
+        <div className="flex items-center justify-center gap-2 py-16 text-slate-500">
+          <Loader2 size={20} className="animate-spin" />
+          Loading departments...
+        </div>
+      ) : departments.length === 0 ? (
+        <div className="rounded-xl border border-dashed p-12 text-center">
+          <FilePlus2 className="mx-auto mb-3 text-slate-400" size={30} />
+          <h2 className="font-semibold text-slate-800">
+            No departments found
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Add a department or change your search filters.
+          </p>
+        </div>
+      ) : (
+        <section className="grid gap-4 xl:grid-cols-2">
+          {departments.map((department) => (
+            <article
+              key={department.id}
+              className="overflow-hidden rounded-xl border bg-white shadow-sm"
+            >
+              {department.bannerImageUrl && (
+                <img
+                  src={department.bannerImageUrl}
+                  alt=""
+                  className="h-40 w-full object-cover"
+                />
+              )}
+
+              <div className="space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                      {department.code}
+                    </p>
+                    <h2 className="text-lg font-bold text-slate-900">
+                      {department.name}
+                    </h2>
+                  </div>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-xs font-medium ${statusClass(department.status)}`}
+                  >
+                    {statusLabel(department.status)}
+                  </span>
+                </div>
+
+                <p className="text-sm text-slate-600">
+                  {department.shortDescription}
+                </p>
+
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded-lg bg-slate-50 p-3">
+                    <p className="text-slate-500">Programmes</p>
+                    <p className="font-semibold">
+                      {department.programmes?.length ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 p-3">
+                    <p className="text-slate-500">Staff assignments</p>
+                    <p className="font-semibold">
+                      {department.assignments?.length ?? 0}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-500">
+                  <Users size={13} className="mr-1 inline" />
+                  {department.campusName}
+                </p>
+
+                <div className="flex flex-wrap gap-2 border-t pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setEditor(department)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium"
+                  >
+                    <Pencil size={14} /> Edit
+                  </button>
+
+                  {department.status === "DRAFT" && (
+                    <button
+                      type="button"
+                      onClick={() => void transition(department, "submit")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium"
+                    >
+                      <Send size={14} /> Submit
+                    </button>
+                  )}
+
+                  {department.status === "PENDING_APPROVAL" && (
+                    <button
+                      type="button"
+                      onClick={() => void transition(department, "approve")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium"
+                    >
+                      <CheckCircle2 size={14} /> Approve
+                    </button>
+                  )}
+
+                  {department.status === "PENDING_APPROVAL" && (
+                    <button
+                      type="button"
+                      onClick={() => void transition(department, "publish")}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-medium text-white"
+                    >
+                      <Eye size={14} /> Publish
+                    </button>
+                  )}
+
+                  {department.status !== "ARCHIVED" && (
+                    <button
+                      type="button"
+                      onClick={() => void transition(department, "archive")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-red-700"
+                    >
+                      <Archive size={14} /> Archive
+                    </button>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {editor && (
+        <DepartmentEditor
+          initial={editor}
+          staffOptions={staffOptions}
+          saving={saving}
+          onClose={() => setEditor(null)}
+          onSave={saveDepartment}
+        />
+      )}
+    </main>
+  );
+}
+
+```
+
+## **Part 2 — Corrected seed implementation**
+
+One correction to the first code block: the existing `WebsiteDepartmentRecord` does **not** contain an `assignments` property. Assignments are stored separately in `DepartmentStaffAssignmentRecord`. It also requires publication lifecycle fields and timestamps. Use this corrected seed file instead of the initial seed block.
+
+**Replace:** `server/modules/website/department-catalogue.seed.ts`
+
+```typescript
+
+import type { WebsiteDepartmentRecord } from "./website.types.ts";
+
+type DepartmentSeedContent = Pick<
+  WebsiteDepartmentRecord,
+  | "id"
+  | "slug"
+  | "code"
+  | "name"
+  | "shortDescription"
+  | "overview"
+  | "bannerImageUrl"
+  | "hodStaffProfileId"
+  | "contactEmail"
+  | "officeLocation"
+  | "campusName"
+  | "programmes"
+  | "facilities"
+  | "learningOutcomes"
+  | "careerOpportunities"
+  | "announcements"
+  | "faqs"
+  | "featured"
+  | "displayOrder"
+  | "showOnPublicWebsite"
+>;
+
+const departmentContent: DepartmentSeedContent[] = [
+  {
+    id: "wdept-ict",
+    slug: "ict-computer-science",
+    code: "ICT-CS",
+    name: "ICT & Computer Science",
+    shortDescription:
+      "Software engineering, networking, cybersecurity and database administration.",
+    overview:
+      "The Department of ICT & Computer Science provides practical and theoretical training in information technology, software engineering, networking, cybersecurity and database administration. Its learning approach combines classroom instruction, laboratory practice, projects and industry-oriented problem solving.",
+    bannerImageUrl:
+      "/src/assets/images/hitech_computing_lab_1794981896260.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName:
+      "Nairobi Main Campus & Westlands Technology Park",
+    programmes: [],
+    facilities: [
+      "Computer programming laboratory",
+      "Computer hardware and maintenance laboratory",
+      "Networking and infrastructure laboratory",
+      "Cybersecurity practical learning space",
+      "Database and software development learning space",
+    ],
+    learningOutcomes: [
+      "Develop and maintain software applications.",
+      "Configure, manage and troubleshoot computer networks.",
+      "Apply cybersecurity principles and safe computing practices.",
+      "Design, query and administer relational databases.",
+      "Diagnose computer hardware and software faults.",
+    ],
+    careerOpportunities: [
+      "Software Developer",
+      "ICT Support Technician",
+      "Network Administrator",
+      "Cybersecurity Technician",
+      "Database Administrator",
+      "Systems Support Officer",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: true,
+    displayOrder: 1,
+    showOnPublicWebsite: false,
+  },
+  {
+    id: "wdept-business",
+    slug: "business-management",
+    code: "BUS-MGT",
+    name: "Business & Management",
+    shortDescription:
+      "Strategic management, human resource leadership, supply chain operations and entrepreneurship.",
+    overview:
+      "The Department of Business & Management develops practical business, leadership, organisational, procurement and entrepreneurship skills. Learners explore business operations, management practice, communication and digital tools used in modern organisations.",
+    bannerImageUrl:
+      "/src/assets/images/dept_business_finance_1795068915149.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName:
+      "Nairobi Main Campus & Mombasa Coastal Campus",
+    programmes: [],
+    facilities: [
+      "Business learning and presentation room",
+      "Computer-based business practice room",
+      "Entrepreneurship and innovation learning space",
+      "Case-study and group discussion rooms",
+    ],
+    learningOutcomes: [
+      "Prepare and interpret business plans.",
+      "Apply management and leadership principles.",
+      "Understand procurement and supply chain operations.",
+      "Use digital tools for business administration.",
+      "Evaluate business opportunities and risks.",
+    ],
+    careerOpportunities: [
+      "Business Administrator",
+      "Human Resource Assistant",
+      "Procurement Assistant",
+      "Operations Assistant",
+      "Entrepreneur",
+      "Business Development Assistant",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: true,
+    displayOrder: 2,
+    showOnPublicWebsite: false,
+  },
+  {
+    id: "wdept-accounting",
+    slug: "accounting-finance",
+    code: "ACC-FIN",
+    name: "Accounting & Finance",
+    shortDescription:
+      "Accounting, financial management, taxation and computerised accounting practice.",
+    overview:
+      "The Department of Accounting & Finance supports learners pursuing accounting and finance careers. Learning areas include financial accounting, management accounting, taxation, financial management, business mathematics and computerised accounting.",
+    bannerImageUrl:
+      "/src/assets/images/hitech_innovation_campus_1794981896251.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "Nairobi Main Campus",
+    programmes: [],
+    facilities: [
+      "Computerised accounting laboratory",
+      "Accounting and finance learning room",
+      "Financial reporting practice facilities",
+    ],
+    learningOutcomes: [
+      "Prepare basic financial statements.",
+      "Apply accounting principles and procedures.",
+      "Use computerised accounting systems.",
+      "Understand taxation and financial controls.",
+      "Interpret financial information for decision-making.",
+    ],
+    careerOpportunities: [
+      "Accounts Assistant",
+      "Accounts Clerk",
+      "Payroll Assistant",
+      "Finance Assistant",
+      "Tax Assistant",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 3,
+    showOnPublicWebsite: false,
+  },
+  {
+    id: "wdept-hospitality",
+    slug: "hospitality-tourism",
+    code: "HOS-TRM",
+    name: "Hospitality & Tourism",
+    shortDescription:
+      "Hotel operations, culinary arts, front-office management and tourism.",
+    overview:
+      "The Department of Hospitality & Tourism focuses on service excellence, hospitality operations, food production, customer care, tourism operations and professional workplace practice.",
+    bannerImageUrl:
+      "/src/assets/images/campus_hero_banner_1794587290452.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName:
+      "Mombasa Coastal Campus & Nairobi Main Campus",
+    programmes: [],
+    facilities: [
+      "Hospitality practical training space",
+      "Food production and culinary practice area",
+      "Front-office simulation area",
+      "Tourism and travel learning room",
+    ],
+    learningOutcomes: [
+      "Apply hospitality customer-care standards.",
+      "Understand hotel and accommodation operations.",
+      "Demonstrate food production and hygiene principles.",
+      "Apply front-office and guest service procedures.",
+      "Understand tourism operations and sustainability.",
+    ],
+    careerOpportunities: [
+      "Hotel Operations Assistant",
+      "Front Office Assistant",
+      "Food Production Assistant",
+      "Guest Relations Assistant",
+      "Tourism Operations Assistant",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 4,
+    showOnPublicWebsite: false,
+  },
+  {
+    id: "wdept-engineering",
+    slug: "engineering-technical-studies",
+    code: "ENG-TECH",
+    name: "Engineering & Technical Studies",
+    shortDescription:
+      "Electrical installation, telecommunications, solar PV systems and mechatronics.",
+    overview:
+      "The Department of Engineering & Technical Studies provides practical technical learning in engineering-related fields. Training combines theory, workshop practice, safety procedures, equipment handling and competency assessment.",
+    bannerImageUrl:
+      "/src/assets/images/dept_engineering_lab_1795068915130.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "Westlands Technology Park Campus",
+    programmes: [],
+    facilities: [
+      "Electrical installation workshop",
+      "Electronics and telecommunications practice area",
+      "Renewable energy and solar PV practice area",
+      "Technical drawing and design room",
+      "Engineering safety equipment",
+    ],
+    learningOutcomes: [
+      "Apply electrical and workshop safety procedures.",
+      "Interpret technical drawings and specifications.",
+      "Perform supervised practical installation tasks.",
+      "Understand basic telecommunications systems.",
+      "Apply maintenance and troubleshooting procedures.",
+    ],
+    careerOpportunities: [
+      "Electrical Installation Assistant",
+      "Telecommunications Technician",
+      "Solar PV Technician",
+      "Engineering Workshop Assistant",
+      "Maintenance Technician",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 5,
+    showOnPublicWebsite: false,
+  },
+  {
+    id: "wdept-ai-data",
+    slug: "artificial-intelligence-data-science",
+    code: "AI-DS",
+    name: "Artificial Intelligence & Data Science",
+    shortDescription:
+      "Machine learning, statistical data analytics, Python engineering and responsible AI.",
+    overview:
+      "The Department of Artificial Intelligence & Data Science focuses on data literacy, programming, statistical analysis, machine learning concepts, responsible AI and practical data-driven problem solving.",
+    bannerImageUrl:
+      "/src/assets/images/hitech_computing_lab_1794981896260.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "Westlands Technology Park Campus",
+    programmes: [],
+    facilities: [
+      "Data science computer laboratory",
+      "Programming and machine learning practice space",
+      "Data visualisation learning area",
+      "Collaborative project workspace",
+    ],
+    learningOutcomes: [
+      "Use Python for data processing and analysis.",
+      "Apply descriptive and inferential statistics.",
+      "Understand supervised and unsupervised learning.",
+      "Communicate data insights using visualisations.",
+      "Recognise responsible AI, privacy and data governance principles.",
+    ],
+    careerOpportunities: [
+      "Junior Data Analyst",
+      "Python Developer",
+      "Business Intelligence Assistant",
+      "Data Science Assistant",
+      "Machine Learning Support Technician",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 6,
+    showOnPublicWebsite: false,
+  },
+  {
+    id: "wdept-languages",
+    slug: "languages-communication",
+    code: "LNG-COM",
+    name: "Languages & Communication",
+    shortDescription:
+      "Academic writing, corporate communication, languages and public relations.",
+    overview:
+      "The Department of Languages & Communication develops written, spoken, interpersonal and professional communication skills. Learning areas include academic writing, corporate communication, language studies and public relations.",
+    bannerImageUrl:
+      "/src/assets/images/student_library_promo_1794587291004.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "Nairobi Main Campus",
+    programmes: [],
+    facilities: [
+      "Language and communication classroom",
+      "Presentation and public speaking room",
+      "Digital learning and research facilities",
+    ],
+    learningOutcomes: [
+      "Prepare clear academic and professional documents.",
+      "Deliver effective oral presentations.",
+      "Apply professional communication principles.",
+      "Understand public relations and audience engagement.",
+      "Develop language-learning skills.",
+    ],
+    careerOpportunities: [
+      "Administrative Assistant",
+      "Communications Assistant",
+      "Public Relations Assistant",
+      "Customer Relations Officer",
+      "Content Assistant",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 7,
+    showOnPublicWebsite: false,
+  },
+  {
+    id: "wdept-professional",
+    slug: "professional-certification",
+    code: "PRO-CERT",
+    name: "Professional Certification",
+    shortDescription:
+      "Professional technology and digital-skills certification preparation.",
+    overview:
+      "The Department of Professional Certification coordinates professional certification preparation and short-course learning. Certification availability, examination arrangements and authorised provider status must be confirmed before publication.",
+    bannerImageUrl:
+      "/src/assets/images/hitech_innovation_campus_1794981896251.jpg",
+    hodStaffProfileId: null,
+    contactEmail: null,
+    officeLocation: null,
+    campusName: "All Campuses",
+    programmes: [],
+    facilities: [
+      "Professional certification training laboratory",
+      "Computer-based learning facilities",
+      "Networking practice equipment",
+      "Digital skills assessment facilities",
+    ],
+    learningOutcomes: [
+      "Develop practical digital and technical skills.",
+      "Prepare for relevant professional examinations.",
+      "Apply industry-oriented technical knowledge.",
+      "Understand professional ethics and continuous learning.",
+    ],
+    careerOpportunities: [
+      "ICT Support Technician",
+      "Network Support Technician",
+      "Cloud Support Associate",
+      "Digital Skills Trainer",
+      "Cybersecurity Support Technician",
+    ],
+    announcements: [],
+    faqs: [],
+    featured: false,
+    displayOrder: 8,
+    showOnPublicWebsite: false,
+  },
+];
+
+export function buildDepartmentSeed(
+  now = new Date().toISOString()
+): WebsiteDepartmentRecord[] {
+  return departmentContent.map((department) => ({
+    ...department,
+    status: "DRAFT",
+    submittedAt: null,
+    approvedAt: null,
+    approvedById: null,
+    approvedByName: null,
+    publishedAt: null,
+    archivedAt: null,
+    updatedById: "system",
+    updatedByName: "System Setup",
+    createdAt: now,
+    updatedAt: now,
+  }));
+}
+
+```
+
+### **4. Merge the seed without overwriting existing CMS content**
+
+**File:** `server/modules/website/website.seed.ts`
+
+Add:
+
+```typescript
+import { buildDepartmentSeed } from "./department-catalogue.seed.ts";
+```
+
+Then, inside the existing website seed initialisation function, use:
+
+```typescript
+const departmentSeed = buildDepartmentSeed();
+
+const existingDepartmentIds = new Set(
+  db.websiteDepartments.map((department) => department.id)
+);
+
+for (const department of departmentSeed) {
+  if (!existingDepartmentIds.has(department.id)) {
+    db.websiteDepartments.push(department);
+  }
+}
+
+// Keep the existing saveDb(db) call after the other seed operations.
+```
+
+This inserts only missing records. It does not reset existing descriptions, images, HOD assignments or publication states.
+
+## **Part 3 — Public department catalogue**
+
+The existing public endpoint is:
+
+- `GET /api/public/departments`
+- `GET /api/public/departments/:slug`
+
+It already returns only published departments with `showOnPublicWebsite === true`. The public list also calculates programme and staff counts.&#x20;
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+
+
+**File:** `src/modules/website/departments/DepartmentsCataloguePage.tsx`
+
+```typescript
+
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  Building2,
+  GraduationCap,
+  Search,
+  Users,
+} from "lucide-react";
+
+import type { PublicDepartmentSummary } from "../website-types";
+
+type ApiResponse<T> = {
+  success: boolean;
+  data: T;
+  error?: string;
+};
+
+type DepartmentPageData = {
+  items: PublicDepartmentSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+const FALLBACK_IMAGES: Record<string, string> = {
+  "ICT-CS":
+    "/src/assets/images/hitech_computing_lab_1794981896260.jpg",
+  "BUS-MGT":
+    "/src/assets/images/dept_business_finance_1795068915149.jpg",
+  "ACC-FIN":
+    "/src/assets/images/hitech_innovation_campus_1794981896251.jpg",
+  "HOS-TRM":
+    "/src/assets/images/campus_hero_banner_1794587290452.jpg",
+  "ENG-TECH":
+    "/src/assets/images/dept_engineering_lab_1795068915130.jpg",
+  "AI-DS":
+    "/src/assets/images/hitech_computing_lab_1794981896260.jpg",
+  "LNG-COM":
+    "/src/assets/images/student_library_promo_1794587291004.jpg",
+  "PRO-CERT":
+    "/src/assets/images/hitech_innovation_campus_1794981896251.jpg",
+};
+
+async function fetchDepartments(
+  q: string,
+  page: number
+): Promise<DepartmentPageData> {
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: "24",
+  });
+
+  if (q.trim()) params.set("q", q.trim());
+
+  const response = await fetch(
+    `/api/public/departments?${params.toString()}`,
+    {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    }
+  );
+
+  const result =
+    (await response.json()) as ApiResponse<DepartmentPageData>;
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || "Unable to load departments.");
+  }
+
+  return result.data;
+}
+
+function DepartmentCard({
+  department,
+}: {
+  department: PublicDepartmentSummary;
+}) {
+  const image =
+    department.bannerImageUrl ||
+    FALLBACK_IMAGES[department.code] ||
+    "/src/assets/images/campus_hero_banner_1794587290452.jpg";
+
+  return (
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+      <a
+        href={`/departments/${encodeURIComponent(department.slug)}`}
+        className="relative block h-52 overflow-hidden bg-slate-100"
+        aria-label={`Explore ${department.name}`}
+      >
+        <img
+          src={image}
+          alt={`${department.name} learning space at HIGHTECH College`}
+          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          loading="lazy"
+          onError={(event) => {
+            event.currentTarget.src =
+              "/src/assets/images/campus_hero_banner_1794587290452.jpg";
+          }}
+        />
+        <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#123b68] shadow">
+          {department.code}
+        </span>
+      </a>
+
+      <div className="flex flex-1 flex-col p-5">
+        <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-500">
+          <Building2 size={14} />
+          {department.campusName}
+        </p>
+
+        <h2 className="text-xl font-bold text-slate-900">
+          {department.name}
+        </h2>
+
+        <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">
+          {department.shortDescription}
+        </p>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
+          <div className="flex items-center gap-2 text-sm text-slate-600">
+            <BookOpen size={17} className="text-[#123b68]" />
+            <span>
+              <strong className="text-slate-900">
+                {department.programmeCount}
+              </strong>{" "}
+              Programmes
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-sm text-slate-600">
+            <Users size={17} className="text-[#123b68]" />
+            <span>
+              <strong className="text-slate-900">
+                {department.staffCount}
+              </strong>{" "}
+              Published Staff
+            </span>
+          </div>
+        </div>
+
+        {department.hod && (
+          <p className="mt-3 text-xs text-slate-500">
+            Head of Department:{" "}
+            <strong className="text-slate-700">
+              {department.hod.fullName}
+            </strong>
+          </p>
+        )}
+
+        <a
+          href={`/departments/${encodeURIComponent(department.slug)}`}
+          className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#123b68] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#0d2e53]"
+        >
+          Explore Department
+          <ArrowRight size={16} />
+        </a>
+      </div>
+    </article>
+  );
+}
+
+export default function DepartmentsCataloguePage() {
+  const [departments, setDepartments] = useState<
+    PublicDepartmentSummary[]
+  >([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const result = await fetchDepartments(search, page);
+
+        if (!active) return;
+
+        setDepartments(result.items ?? []);
+        setTotalPages(result.totalPages ?? 1);
+      } catch (err) {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load departments."
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    const timer = window.setTimeout(() => void load(), 250);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [search, page]);
+
+  const totalProgrammes = useMemo(
+    () =>
+      departments.reduce(
+        (total, department) => total + department.programmeCount,
+        0
+      ),
+    [departments]
+  );
+
+  return (
+    <main className="min-h-screen bg-slate-50">
+      <section className="bg-[#123b68] px-4 py-16 text-white md:py-24">
+        <div className="mx-auto max-w-7xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-200">
+            HIGHTECH INTERNATIONAL COLLEGE
+          </p>
+
+          <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight md:text-5xl">
+            Schools, Departments & Learning Centres
+          </h1>
+
+          <p className="mt-5 max-w-2xl text-base leading-7 text-blue-100">
+            Explore our academic departments, programmes, learning
+            facilities and the campuses where you can study.
+          </p>
+
+          <div className="mt-8 grid max-w-xl grid-cols-2 gap-3">
+            <div className="rounded-xl border border-white/20 bg-white/10 p-4">
+              <GraduationCap size={22} />
+              <p className="mt-2 text-2xl font-bold">
+                {departments.length}
+              </p>
+              <p className="text-sm text-blue-100">
+                Departments loaded
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/20 bg-white/10 p-4">
+              <BookOpen size={22} />
+              <p className="mt-2 text-2xl font-bold">
+                {totalProgrammes}
+              </p>
+              <p className="text-sm text-blue-100">
+                Programmes in this page
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-10">
+        <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900">
+              Explore our departments
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Select a department to explore its programmes and facilities.
+            </p>
+          </div>
+
+          <div className="relative w-full md:max-w-sm">
+            <Search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Search departments or campuses..."
+              className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-[#123b68] focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+        </div>
+
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-96 animate-pulse rounded-2xl bg-slate-200"
+              />
+            ))}
+          </div>
+        ) : departments.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+            <Building2
+              size={36}
+              className="mx-auto mb-3 text-slate-400"
+            />
+            <h3 className="font-semibold text-slate-900">
+              No published departments found
+            </h3>
+            <p className="mt-2 text-sm text-slate-500">
+              Try a different search, or check back later.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {departments.map((department) => (
+              <DepartmentCard
+                key={department.id}
+                department={department}
+              />
+            ))}
+          </div>
+        )}
+
+        {totalPages > 1 && (
+          <div className="mt-8 flex items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((value) => value - 1)}
+              className="rounded-lg border bg-white px-4 py-2 text-sm disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="text-sm text-slate-600">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((value) => value + 1)}
+              className="rounded-lg border bg-white px-4 py-2 text-sm disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+```
+
+## **Part 4 — Public department details page**
+
+**File:** `src/modules/website/departments/DepartmentDetailsPage.tsx`
+
+This page reads the published department from the existing API. It displays programmes, facilities, learning outcomes, careers, announcements, FAQs, HOD and published staff.
+
+```typescript
+
+import React, { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  BriefcaseBusiness,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  GraduationCap,
+  MapPin,
+  Users,
+} from "lucide-react";
+
+import type { PublicDepartmentDetail } from "../website-types";
+
+type ApiResponse<T> = {
+  success: boolean;
+  data: T;
+  error?: string;
+};
+
+async function loadDepartment(
+  slug: string
+): Promise<PublicDepartmentDetail> {
+  const response = await fetch(
+    `/api/public/departments/${encodeURIComponent(slug)}`,
+    { headers: { Accept: "application/json" } }
+  );
+
+  const result =
+    (await response.json()) as ApiResponse<PublicDepartmentDetail>;
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || "Department not found.");
+  }
+
+  return result.data;
+}
+
+function Section({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
+      <div className="mb-5 flex items-center gap-3">
+        <span className="rounded-xl bg-blue-50 p-2 text-[#123b68]">
+          {icon}
+        </span>
+        <h2 className="text-xl font-bold text-slate-900">{title}</h2>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export default function DepartmentDetailsPage({
+  slug,
+}: {
+  slug: string;
+}) {
+  const [department, setDepartment] =
+    useState<PublicDepartmentDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const data = await loadDepartment(slug);
+        if (active) setDepartment(data);
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load department."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void run();
+
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <main className="mx-auto max-w-7xl animate-pulse space-y-5 p-5">
+        <div className="h-72 rounded-2xl bg-slate-200" />
+        <div className="h-12 w-1/2 rounded bg-slate-200" />
+        <div className="h-36 rounded-2xl bg-slate-200" />
+      </main>
+    );
+  }
+
+  if (error || !department) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold text-slate-900">
+          Department unavailable
+        </h1>
+        <p className="mt-3 text-slate-600">
+          {error || "This department may not be published."}
+        </p>
+        <a
+          href="/departments"
+          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#123b68] px-4 py-3 text-sm font-semibold text-white"
+        >
+          <ArrowLeft size={16} />
+          Back to departments
+        </a>
+      </main>
+    );
+  }
+
+  const banner =
+    department.bannerImageUrl ||
+    "/src/assets/images/campus_hero_banner_1794587290452.jpg";
+
+  return (
+    <main className="min-h-screen bg-slate-50">
+      <section className="relative isolate min-h-[360px] overflow-hidden bg-[#123b68]">
+        <img
+          src={banner}
+          alt={`${department.name} learning facilities`}
+          className="absolute inset-0 -z-20 h-full w-full object-cover"
+          onError={(event) => {
+            event.currentTarget.src =
+              "/src/assets/images/campus_hero_banner_1794587290452.jpg";
+          }}
+        />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#092344]/95 via-[#123b68]/80 to-[#123b68]/30" />
+
+        <div className="mx-auto flex min-h-[360px] max-w-7xl flex-col justify-center px-4 py-14 text-white">
+          <a
+            href="/departments"
+            className="mb-8 inline-flex w-fit items-center gap-2 text-sm text-blue-100 hover:text-white"
+          >
+            <ArrowLeft size={16} />
+            All departments
+          </a>
+
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-blue-200">
+            {department.code}
+          </p>
+
+          <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight md:text-5xl">
+            {department.name}
+          </h1>
+
+          <p className="mt-5 max-w-2xl text-base leading-7 text-blue-50">
+            {department.shortDescription}
+          </p>
+
+          <div className="mt-6 flex flex-wrap gap-4 text-sm text-blue-100">
+            <span className="inline-flex items-center gap-2">
+              <MapPin size={16} />
+              {department.campusName}
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <BookOpen size={16} />
+              {department.programmeCount} programmes
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <Users size={16} />
+              {department.staffCount} published staff
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-7xl gap-7 px-4 py-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-7">
+          <Section
+            title="About the department"
+            icon={<Building2 size={21} />}
+          >
+            <p className="whitespace-pre-line text-sm leading-7 text-slate-600">
+              {department.overview}
+            </p>
+          </Section>
+
+          <Section
+            title="Programmes offered"
+            icon={<GraduationCap size={21} />}
+          >
+            {department.programmes.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Programme information is being updated. Contact
+                Admissions for current course availability.
+              </p>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {department.programmes.map((programme) => (
+                  <article
+                    key={programme.code}
+                    className="rounded-xl border border-slate-200 p-4"
+                  >
+                    <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
+                      {programme.code}
+                    </p>
+                    <h3 className="mt-2 font-bold text-slate-900">
+                      {programme.title}
+                    </h3>
+
+                    <dl className="mt-3 space-y-2 text-sm">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-slate-500">Level</dt>
+                        <dd className="text-right font-medium">
+                          {programme.level}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-slate-500">Duration</dt>
+                        <dd className="text-right font-medium">
+                          {programme.duration || "Contact Admissions"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">
+                          Entry requirements
+                        </dt>
+                        <dd className="mt-1 font-medium text-slate-800">
+                          {programme.entryRequirements ||
+                            "Contact Admissions"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">
+                          Examining body
+                        </dt>
+                        <dd className="mt-1 font-medium text-slate-800">
+                          {programme.examiningBody ||
+                            "To be confirmed"}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {programme.studyModes.length > 0 && (
+                      <p className="mt-3 text-xs text-slate-500">
+                        Study modes: {programme.studyModes.join(", ")}
+                      </p>
+                    )}
+
+                    <a
+                      href={`/apply?programmeCode=${encodeURIComponent(programme.code)}`}
+                      className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#123b68] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0d2e53]"
+                    >
+                      Apply for this programme
+                      <ArrowRight size={15} />
+                    </a>
+                  </article>
+                ))}
+              </div>
+            )}
+          </Section>
+
+          <Section
+            title="Learning facilities"
+            icon={<Building2 size={21} />}
+          >
+            {department.facilities.length ? (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {department.facilities.map((facility) => (
+                  <li
+                    key={facility}
+                    className="flex items-start gap-2 text-sm text-slate-600"
+                  >
+                    <CheckCircle2
+                      size={17}
+                      className="mt-0.5 shrink-0 text-emerald-600"
+                    />
+                    {facility}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">
+                Facility information will be published soon.
+              </p>
+            )}
+          </Section>
+
+          <Section
+            title="What you will learn"
+            icon={<BookOpen size={21} />}
+          >
+            <ul className="space-y-3">
+              {department.learningOutcomes.map((outcome) => (
+                <li
+                  key={outcome}
+                  className="flex items-start gap-3 text-sm leading-6 text-slate-600"
+                >
+                  <CheckCircle2
+                    size={17}
+                    className="mt-1 shrink-0 text-emerald-600"
+                  />
+                  {outcome}
+                </li>
+              ))}
+            </ul>
+          </Section>
+
+          <Section
+            title="Career opportunities"
+            icon={<BriefcaseBusiness size={21} />}
+          >
+            <div className="flex flex-wrap gap-2">
+              {department.careerOpportunities.map((career) => (
+                <span
+                  key={career}
+                  className="rounded-full border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-[#123b68]"
+                >
+                  {career}
+                </span>
+              ))}
+            </div>
+          </Section>
+
+          {department.announcements.length > 0 && (
+            <Section
+              title="Department news & announcements"
+              icon={<CalendarDays size={21} />}
+            >
+              <div className="space-y-4">
+                {department.announcements.map((announcement) => (
+                  <article
+                    key={announcement.id}
+                    className="border-b border-slate-100 pb-4 last:border-0"
+                  >
+                    <p className="text-xs text-slate-500">
+                      {announcement.date}
+                    </p>
+                    <h3 className="mt-1 font-semibold text-slate-900">
+                      {announcement.title}
+                    </h3>
+                    <p className="mt-2 text-sm text-slate-600">
+                      {announcement.summary}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {department.faqs.length > 0 && (
+            <Section
+              title="Frequently asked questions"
+              icon={<BookOpen size={21} />}
+            >
+              <div className="space-y-3">
+                {department.faqs.map((faq, index) => (
+                  <details
+                    key={`${faq.question}-${index}`}
+                    className="group rounded-lg border border-slate-200 p-4"
+                  >
+                    <summary className="cursor-pointer font-semibold text-slate-800">
+                      {faq.question}
+                    </summary>
+                    <p className="mt-3 text-sm leading-6 text-slate-600">
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          <Section title="Our department staff" icon={<Users size={21} />}>
+            {department.staffMembers.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Staff profiles will be displayed here after they are
+                approved and published.
+              </p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {department.staffMembers.map((staff) => (
+                  <article
+                    key={staff.id}
+                    className="flex items-center gap-3 rounded-xl border p-3"
+                  >
+                    {staff.photoUrl ? (
+                      <img
+                        src={staff.photoUrl}
+                        alt={staff.fullName}
+                        className="h-14 w-14 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 font-bold text-[#123b68]">
+                        {staff.fullName
+                          .split(" ")
+                          .slice(0, 2)
+                          .map((part) => part[0])
+                          .join("")}
+                      </div>
+                    )}
+                    <div>
+                      <h3 className="font-semibold text-slate-900">
+                        {staff.fullName}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        {staff.officialTitle}
+                      </p>
+                      <a
+                        href={`/staff/${encodeURIComponent(staff.slug)}`}
+                        className="mt-1 inline-block text-xs font-semibold text-blue-700"
+                      >
+                        View profile
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </Section>
+        </div>
+
+        <aside className="space-y-5">
+          <div className="sticky top-6 rounded-2xl bg-[#123b68] p-6 text-white shadow-lg">
+            <h2 className="text-xl font-bold">
+              Interested in this department?
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-blue-100">
+              Explore available programmes and submit an online
+              application. Admissions staff will guide you through
+              the next steps.
+            </p>
+            <a
+              href="/apply"
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 text-sm font-bold text-[#123b68]"
+            >
+              Start application
+              <ArrowRight size={16} />
+            </a>
+            {department.contactEmail && (
+              <a
+                href={`mailto:${department.contactEmail}`}
+                className="mt-3 block text-center text-sm text-blue-100 underline"
+              >
+                Contact department
+              </a>
+            )}
+          </div>
+
+          <div className="rounded-2xl border bg-white p-5">
+            <h3 className="font-bold text-slate-900">Campus location</h3>
+            <p className="mt-3 flex items-start gap-2 text-sm text-slate-600">
+              <MapPin size={17} className="mt-0.5 shrink-0" />
+              {department.campusName}
+            </p>
+            {department.officeLocation && (
+              <p className="mt-3 text-sm text-slate-500">
+                {department.officeLocation}
+              </p>
+            )}
+          </div>
+        </aside>
+      </div>
+    </main>
+  );
+}
+
+```
+
+## **Part 5 — Assign HODs and lecturers to departments**
+
+The existing backend already has the `assign-staff` endpoint and `websiteApi.assignDepartmentStaff()` method.&#x20;
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+
+
+**File:** `src/modules/website/departments/DepartmentStaffAssignmentPanel.tsx`
+
+```typescript
+
+import React, { useEffect, useState } from "react";
+import { Loader2, Save, Users } from "lucide-react";
+
+import { websiteApi } from "../website-api";
+import type {
+  CmsDepartmentItem,
+  DepartmentStaffAssignmentItem,
+} from "../website-types";
+
+type StaffOption = {
+  id: string;
+  fullName: string;
+  officialTitle: string;
+  category: string;
+  status: string;
+};
+
+type AssignmentDraft = {
+  staffProfileId: string;
+  isHod: boolean;
+  roleInDepartment: string;
+  isPrimaryDepartment: boolean;
+  displayOrder: number;
+};
+
+export default function DepartmentStaffAssignmentPanel({
+  department,
+  onSaved,
+}: {
+  department: CmsDepartmentItem;
+  onSaved?: () => void;
+}) {
+  const [staff, setStaff] = useState<StaffOption[]>([]);
+  const [assignments, setAssignments] = useState<AssignmentDraft[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await websiteApi.listCmsDepartments({});
+        if (!active) return;
+
+        setStaff(response.staffOptions ?? []);
+
+        const existing =
+          (department.assignments ?? []) as DepartmentStaffAssignmentItem[];
+
+        setAssignments(
+          existing.map((item, index) => ({
+            staffProfileId: item.staffProfileId,
+            isHod: item.isHod,
+            roleInDepartment: item.roleInDepartment,
+            isPrimaryDepartment: item.isPrimaryDepartment,
+            displayOrder: item.displayOrder ?? index + 1,
+          }))
+        );
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load staff assignments."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => {
+      active = false;
+    };
+  }, [department.id, department.assignments]);
+
+  const publishedStaff = staff.filter(
+    (person) => person.status === "PUBLISHED"
+  );
+
+  function addStaff(staffProfileId: string) {
+    if (!staffProfileId) return;
+
+    if (
+      assignments.some(
+        (item) => item.staffProfileId === staffProfileId
+      )
+    ) {
+      return;
+    }
+
+    setAssignments((current) => [
+      ...current,
+      {
+        staffProfileId,
+        isHod: false,
+        roleInDepartment: "Lecturer",
+        isPrimaryDepartment: false,
+        displayOrder: current.length + 1,
+      },
+    ]);
+  }
+
+  function updateAssignment(
+    staffProfileId: string,
+    changes: Partial<AssignmentDraft>
+  ) {
+    setAssignments((current) =>
+      current.map((item) =>
+        item.staffProfileId === staffProfileId
+          ? { ...item, ...changes }
+          : item
+      )
+    );
+  }
+
+  function removeAssignment(staffProfileId: string) {
+    setAssignments((current) =>
+      current.filter(
+        (item) => item.staffProfileId !== staffProfileId
+      )
+    );
+  }
+
+  async function save() {
+    setError("");
+    setMessage("");
+
+    const hods = assignments.filter((item) => item.isHod);
+
+    if (hods.length > 1) {
+      setError(
+        "Only one Head of Department can be assigned to this department."
+      );
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      await websiteApi.assignDepartmentStaff(
+        department.id,
+        assignments
+      );
+
+      setMessage("Department staff assignments saved.");
+      onSaved?.();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save assignments."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 p-5 text-sm text-slate-500">
+        <Loader2 size={18} className="animate-spin" />
+        Loading staff assignments...
+      </div>
+    );
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border bg-white p-5">
+      <div className="flex items-center gap-3">
+        <Users className="text-[#123b68]" />
+        <div>
+          <h2 className="font-bold text-slate-900">
+            Department staff
+          </h2>
+          <p className="text-sm text-slate-500">
+            {department.name}
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {message && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+          {message}
+        </div>
+      )}
+
+      <label className="block">
+        <span className="mb-2 block text-sm font-medium text-slate-700">
+          Add a published staff member
+        </span>
+        <select
+          className="w-full rounded-lg border px-3 py-2 text-sm"
+          value=""
+          onChange={(event) => addStaff(event.target.value)}
+        >
+          <option value="">Select staff member...</option>
+          {publishedStaff
+            .filter(
+              (person) =>
+                !assignments.some(
+                  (item) => item.staffProfileId === person.id
+                )
+            )
+            .map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.fullName} — {person.officialTitle}
+              </option>
+            ))}
+        </select>
+      </label>
+
+      {assignments.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">
+          No staff assigned to this department yet.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {assignments.map((assignment) => {
+            const person = staff.find(
+              (item) =>
+                item.id === assignment.staffProfileId
+            );
+
+            return (
+              <article
+                key={assignment.staffProfileId}
+                className="grid gap-3 rounded-lg border p-3 md:grid-cols-[1fr_180px_auto]"
+              >
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    {person?.fullName ?? "Unknown staff member"}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {person?.officialTitle}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {person?.category}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-slate-500">
+                    Role in department
+                  </label>
+                  <input
+                    value={assignment.roleInDepartment}
+                    onChange={(event) =>
+                      updateAssignment(
+                        assignment.staffProfileId,
+                        {
+                          roleInDepartment: event.target.value,
+                        }
+                      )
+                    }
+                    className="mt-1 w-full rounded-lg border px-2 py-2 text-sm"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 md:flex-col md:items-start">
+                  <label className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={assignment.isHod}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+
+                        setAssignments((current) =>
+                          current.map((item) => ({
+                            ...item,
+                            isHod:
+                              item.staffProfileId ===
+                              assignment.staffProfileId
+                                ? checked
+                                : false,
+                          }))
+                        );
+                      }}
+                    />
+                    Head of Department
+                  </label>
+
+                  <label className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={assignment.isPrimaryDepartment}
+                      onChange={(event) =>
+                        updateAssignment(
+                          assignment.staffProfileId,
+                          {
+                            isPrimaryDepartment:
+                              event.target.checked,
+                          }
+                        )
+                      }
+                    />
+                    Primary department
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      removeAssignment(
+                        assignment.staffProfileId
+                      )
+                    }
+                    className="text-xs font-semibold text-red-600"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex justify-end border-t pt-4">
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void save()}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#123b68] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {saving ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <Save size={16} />
+          )}
+          Save assignments
+        </button>
+      </div>
+    </section>
+  );
+}
+
+```
+
+## **Part 6 — Connect the pages to the existing website**
+
+The source already has these components:
+
+- `src/modules/website/departments/DepartmentsPage.tsx`
+- `src/modules/website/departments/DepartmentProfilePage.tsx`
+- `src/website/PublicWebsite.tsx`
+
+Do not create a second website router. Replace the content of the existing department listing/profile pages with the new components, adapting their existing props and navigation conventions.
+
+For a React Router setup, the routes would look like this:
+
+```typescript
+import DepartmentsCataloguePage from
+  "./modules/website/departments/DepartmentsCataloguePage";
+
+import DepartmentDetailsPage from
+  "./modules/website/departments/DepartmentDetailsPage";
+
+// Add these to the existing route table:
+<Route
+  path="/departments"
+  element={<DepartmentsCataloguePage />}
+/>
+
+<Route
+  path="/departments/:slug"
+  element={
+    <DepartmentRoute />
+  }
+/>
+```
+
+The small route adapter:
+
+```typescript
+import { useParams } from "react-router-dom";
+
+function DepartmentRoute() {
+  const { slug } = useParams<{ slug: string }>();
+
+  if (!slug) {
+    return <div>Department not found.</div>;
+  }
+
+  return <DepartmentDetailsPage slug={slug} />;
+}
+```
+
+If the current HIGHTECH website continues to use its existing `currentPage` / `onNavigate` model instead of React Router, keep that model and render these components from the existing `department-details` page case.
+
+### **Staff portal menu**
+
+Add a menu entry in the existing staff portal navigation:
+
+```typescript
+{
+  id: "website-departments",
+  label: "Departments & Schools",
+  href: "/portal/website/departments",
+  icon: "building-2",
+  permission: "website.department.read",
+}
+```
+
+Connect the menu entry to `DepartmentCmsPage`. The menu permission only controls visibility. The server's existing `requirePermission(...)` checks remain the actual security boundary.
+
+## **Part 7 — Backend permission checks**
+
+The existing department routes already use these permission constants:
+
+```typescript
+STAFF_PERMISSIONS.WEBSITE_DEPT_VIEW
+STAFF_PERMISSIONS.WEBSITE_DEPT_CREATE
+STAFF_PERMISSIONS.WEBSITE_DEPT_EDIT
+STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE
+STAFF_PERMISSIONS.WEBSITE_DEPT_PUBLISH
+STAFF_PERMISSIONS.WEBSITE_DEPT_ASSIGN_STAFF
+```
+
+Use these existing constants. Do not create duplicate permission names unless the current permission registry is missing one.
+
+The route pattern should remain:
+
+```typescript
+router.use(requireAuth);
+
+router.get(
+  "/departments",
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_DEPT_VIEW),
+  handler
+);
+
+router.post(
+  "/departments",
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_DEPT_CREATE),
+  handler
+);
+
+router.patch(
+  "/departments/:id",
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_DEPT_EDIT),
+  handler
+);
+
+router.post(
+  "/departments/:id/submit",
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_DEPT_EDIT),
+  handler
+);
+
+router.post(
+  "/departments/:id/approve",
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_APPROVE),
+  handler
+);
+
+router.post(
+  "/departments/:id/publish",
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_DEPT_PUBLISH),
+  handler
+);
+
+router.post(
+  "/departments/:id/assign-staff",
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_DEPT_ASSIGN_STAFF),
+  handler
+);
+```
+
+These routes are already present in the supplied website source. Preserve their handlers and service calls; the new CMS page should call them through `websiteApi`.&#x20;
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+HITECH_COLLEGE_WEBSITE_COMPLETE_SOURCE.md
+
+
+
+## **Part 8 — Required quality checks**
+
+Before considering this feature complete, verify these behaviours.
+
+| Test                                      | Expected result                                           |
+| ----------------------------------------- | --------------------------------------------------------- |
+| Public visitor opens `/departments`       | Only published departments appear                         |
+| Visitor opens a draft department URL      | API returns 404                                           |
+| Website editor creates a department       | New record is saved as draft                              |
+| Editor submits department                 | Status changes to pending approval                        |
+| User without approval permission approves | API returns 403                                           |
+| Authorised approver approves              | Approval is recorded                                      |
+| User without publish permission publishes | API returns 403                                           |
+| Publisher publishes                       | Department appears publicly                               |
+| Editor assigns unpublished staff          | Backend rejects or excludes that staff from public output |
+| Editor assigns two HODs                   | Backend rejects the assignment                            |
+| Staff profile is archived                 | It no longer appears publicly                             |
+| Department is archived                    | It no longer appears publicly                             |
+| Visitor searches a campus                 | Matching departments are returned                         |
+| Public API is requested                   | Private staff information is never returned               |
+
+### **Final integration notes**
+
+1. The existing department CMS uses the current website store (`getDb()` / `saveDb()`). Keep this feature consistent with that implementation until the project has deliberately migrated the website CMS to the canonical PostgreSQL/Drizzle schema. Do not introduce a second persistence layer.
+2. The eight departments are seeded as drafts. They will not appear publicly until their information has been verified, approved and published.
+3. Programme counts currently come from each department's `programmes` array. When you connect the departments to the central academic programme catalogue, replace that count with a query against the canonical programme records. Do not manually type the counts.
+4. Staff counts must include only published staff profiles assigned to the department.
+5. The example `/apply?programmeCode=...` links require the existing application page to read and preselect that query parameter. That is the next integration with the admissions module; the link alone does not implement the application submission.
+
+**Verification commands:**
+
+```bash
+# From the project root
+npm install
+
+# Run the existing type-check script
+npm run typecheck
+
+# If the project uses separate scripts:
+npm run typecheck --workspace=server
+npm run typecheck --workspace=web
+
+# Run the project's existing tests
+npm test
+```
+
+Do not assume those workspace script names exist without checking the root `package.json`; use the actual scripts defined in the project.
+
+**Next coding part:** connect the central academic programme catalogue to all eight departments, add brochure/media uploads, department announcements and FAQs to the CMS editor, and connect each programme's Apply button to the existing online admissions workflow.

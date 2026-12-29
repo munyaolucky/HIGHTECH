@@ -24,7 +24,7 @@ interface DepartmentProfilePageProps {
   onBackToDepartments: () => void;
   onSelectStaff: (staffSlug: string) => void;
   onSelectDepartment: (deptSlug: string) => void;
-  onApplyForProgramme: (programmeTitle?: string) => void;
+  onApplyForProgramme: (programmeTitle?: string, programmeCode?: string) => void;
 }
 
 export function DepartmentProfilePage({
@@ -141,7 +141,7 @@ export function DepartmentProfilePage({
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => onApplyForProgramme(department.programmes[0]?.title)}
+                  onClick={() => onApplyForProgramme(department.programmes[0]?.title, department.programmes[0]?.code)}
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B83232] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#9c2727] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B83232] focus-visible:ring-offset-2"
                 >
                   <span>Apply Now for 2026 Intake</span>
@@ -213,7 +213,7 @@ export function DepartmentProfilePage({
                         </div>
                         <button
                           type="button"
-                          onClick={() => onApplyForProgramme(prog.title)}
+                          onClick={() => onApplyForProgramme(prog.title, prog.code)}
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#102D50] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1769AA]"
                         >
                           <span>Apply</span>
@@ -355,7 +355,7 @@ export function DepartmentProfilePage({
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => onApplyForProgramme(department.programmes[0]?.title)}
+                  onClick={() => onApplyForProgramme(department.programmes[0]?.title, department.programmes[0]?.code)}
                   className="w-full min-h-[44px] rounded-xl bg-[#102D50] px-4 text-xs font-semibold text-white hover:bg-[#1769AA]"
                 >
                   Apply to {department.code} Department

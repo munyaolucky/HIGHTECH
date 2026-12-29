@@ -1,0 +1,1239 @@
+# **HIGHTECH TIMES – Complete Newspaper Module**
+
+We'll build this as part of the existing **HIGHTECH INTERNATIONAL COLLEGE** website, not as a separate application.
+
+The implementation will use the existing React + TypeScript frontend, Express + TypeScript backend, PostgreSQL database and existing authentication/RBAC architecture. We'll use the existing database conventions rather than introduce duplicate student, user or authentication models.
+
+## **Phase 1 – Public newspaper website**
+
+Features:
+
+1. Professional newspaper homepage.
+2. Featured headlines and latest news.
+3. News categories.
+4. Individual article pages.
+5. Search and article sharing.
+6. Digital editions and PDF downloads.
+7. Mobile-responsive design.
+8. Links to submit stories and contact the editorial team.
+
+### **1. Frontend file structure**
+
+```plaintext
+apps/web/src/
+└── modules/
+    └── newspaper/
+        ├── components/
+        │   ├── NewspaperHeader.tsx
+        │   ├── BreakingNews.tsx
+        │   ├── FeaturedStory.tsx
+        │   ├── ArticleCard.tsx
+        │   ├── CategoryNavigation.tsx
+        │   ├── LatestNews.tsx
+        │   └── NewspaperFooter.tsx
+        ├── pages/
+        │   ├── NewspaperHome.tsx
+        │   ├── NewspaperArticle.tsx
+        │   ├── NewspaperCategory.tsx
+        │   └── NewspaperArchive.tsx
+        ├── services/
+        │   └── newspaperApi.ts
+        ├── types/
+        │   └── newspaper.ts
+        └── styles/
+            └── newspaper.css
+```
+
+### **2. Newspaper types**
+
+**File:** `apps/web/src/modules/newspaper/types/newspaper.ts`
+
+```typescript
+
+export type NewspaperCategory =
+  | "Campus News"
+  | "Education"
+  | "Technology"
+  | "Business"
+  | "Student Life"
+  | "Sports"
+  | "Careers"
+  | "Opinion"
+  | "Entertainment"
+  | "Alumni";
+
+export interface NewspaperAuthor {
+  id: string;
+  name: string;
+  role?: string;
+  avatar?: string;
+}
+
+export interface NewspaperArticle {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content?: string;
+  category: NewspaperCategory;
+  coverImage?: string;
+  author: NewspaperAuthor;
+  publishedAt: string;
+  updatedAt?: string;
+  featured: boolean;
+  views: number;
+  readingTime?: number;
+  tags: string[];
+}
+
+export interface NewspaperEdition {
+  id: string;
+  title: string;
+  issueNumber: number;
+  month: string;
+  year: number;
+  coverImage?: string;
+  pdfUrl?: string;
+  published: boolean;
+}
+
+export interface NewspaperResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+```
+
+### **3. Newspaper API service**
+
+**File:** `apps/web/src/modules/newspaper/services/newspaperApi.ts`
+
+```typescript
+
+import type {
+  NewspaperArticle,
+  NewspaperEdition,
+  NewspaperResponse,
+} from "../types/newspaper";
+
+const API_BASE = "/api/newspaper";
+
+async function request<T>(url: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Newspaper request failed: ${response.status}`);
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export const newspaperApi = {
+  articles(params?: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    search?: string;
+  }) {
+    const query = new URLSearchParams();
+
+    if (params?.page) query.set("page", String(params.page));
+    if (params?.limit) query.set("limit", String(params.limit));
+    if (params?.category) query.set("category", params.category);
+    if (params?.search) query.set("search", params.search);
+
+    return request<NewspaperResponse<NewspaperArticle>>(
+      `${API_BASE}/articles?${query}`
+    );
+  },
+
+  featured() {
+    return request<NewspaperArticle[]>(
+      `${API_BASE}/articles/featured`
+    );
+  },
+
+  article(slug: string) {
+    return request<{ data: NewspaperArticle }>(
+      `${API_BASE}/articles/${encodeURIComponent(slug)}`
+    );
+  },
+
+  editions() {
+    return request<NewspaperEdition[]>(
+      `${API_BASE}/editions`
+    );
+  },
+};
+
+```
+
+### **4. Newspaper homepage**
+
+**File:** `apps/web/src/modules/newspaper/pages/NewspaperHome.tsx`
+
+```typescript
+
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Search,
+  CalendarDays,
+  Clock3,
+  Eye,
+  Download,
+  ArrowRight,
+  Newspaper,
+  ChevronRight,
+} from "lucide-react";
+
+import { newspaperApi } from "../services/newspaperApi";
+import type {
+  NewspaperArticle,
+  NewspaperEdition,
+} from "../types/newspaper";
+
+import "../styles/newspaper.css";
+
+const categories = [
+  "All News",
+  "Campus News",
+  "Education",
+  "Technology",
+  "Business",
+  "Student Life",
+  "Sports",
+  "Careers",
+  "Opinion",
+  "Entertainment",
+  "Alumni",
+];
+
+function ArticleCard({
+  article,
+}: {
+  article: NewspaperArticle;
+}) {
+  return (
+    <article className="ht-news-card">
+      <Link to={`/news/${article.slug}`} className="ht-news-image">
+        {article.coverImage ? (
+          <img src={article.coverImage} alt={article.title} />
+        ) : (
+          <div className="ht-image-placeholder">
+            <Newspaper size={34} />
+          </div>
+        )}
+      </Link>
+
+      <div className="ht-news-card-body">
+        <span className="ht-category">
+          {article.category}
+        </span>
+
+        <h3>
+          <Link to={`/news/${article.slug}`}>
+            {article.title}
+          </Link>
+        </h3>
+
+        <p>{article.excerpt}</p>
+
+        <div className="ht-article-meta">
+          <span>{article.author.name}</span>
+          <span>
+            {new Date(article.publishedAt).toLocaleDateString()}
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export default function NewspaperHome() {
+  const [articles, setArticles] =
+    useState<NewspaperArticle[]>([]);
+
+  const [featured, setFeatured] =
+    useState<NewspaperArticle[]>([]);
+
+  const [editions, setEditions] =
+    useState<NewspaperEdition[]>([]);
+
+  const [category, setCategory] = useState("All News");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const [news, highlights, publishedEditions] =
+          await Promise.all([
+            newspaperApi.articles({
+              page: 1,
+              limit: 12,
+              category:
+                category === "All News" ? undefined : category,
+              search: search.trim() || undefined,
+            }),
+            newspaperApi.featured(),
+            newspaperApi.editions(),
+          ]);
+
+        if (!active) return;
+
+        setArticles(news.data);
+        setFeatured(highlights);
+        setEditions(publishedEditions);
+      } catch {
+        if (active) {
+          setError(
+            "We could not load the newspaper. Please try again."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    const timer = window.setTimeout(load, 250);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [category, search]);
+
+  const lead = featured[0] ?? articles[0];
+  const secondary = featured.slice(1, 3);
+
+  return (
+    <main className="ht-newspaper">
+
+      {/* Masthead */}
+      <header className="ht-masthead">
+        <div className="ht-masthead-top">
+          <span>HIGHTECH INTERNATIONAL COLLEGE</span>
+          <span>
+            {new Date().toLocaleDateString("en-KE", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+          </span>
+        </div>
+
+        <div className="ht-masthead-brand">
+          <div className="ht-brand-icon">
+            <Newspaper size={32} />
+          </div>
+
+          <div>
+            <h1>HIGHTECH TIMES</h1>
+            <p>
+              INFORMING • INSPIRING • CONNECTING
+            </p>
+          </div>
+        </div>
+
+        <div className="ht-masthead-bottom">
+          <span>THE OFFICIAL COLLEGE NEWSPAPER</span>
+          <span>LEARN • INNOVATE • SUCCEED</span>
+        </div>
+      </header>
+
+      {/* Breaking news */}
+      <div className="ht-breaking">
+        <strong>COLLEGE NEWS</strong>
+        <span>
+          Latest stories, announcements and developments
+          from HIGHTECH INTERNATIONAL COLLEGE.
+        </span>
+      </div>
+
+      {/* Categories and search */}
+      <nav className="ht-category-nav">
+        <div className="ht-category-list">
+          {categories.map((item) => (
+            <button
+              key={item}
+              className={
+                category === item ? "active" : ""
+              }
+              onClick={() => setCategory(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+
+        <label className="ht-search">
+          <Search size={18} />
+          <input
+            value={search}
+            onChange={(event) =>
+              setSearch(event.target.value)
+            }
+            placeholder="Search stories..."
+          />
+        </label>
+      </nav>
+
+      {/* Main headline */}
+      <section className="ht-headline-section">
+        <div className="ht-section-heading">
+          <div>
+            <span className="ht-eyebrow">TOP STORIES</span>
+            <h2>Today's Headlines</h2>
+          </div>
+          <span className="ht-edition-label">
+            HIGHTECH TIMES
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="ht-loading">
+            Loading newspaper stories...
+          </div>
+        ) : error ? (
+          <div className="ht-error">{error}</div>
+        ) : lead ? (
+          <div className="ht-feature-grid">
+            <Link
+              to={`/news/${lead.slug}`}
+              className="ht-lead-story"
+            >
+              <div className="ht-lead-image">
+                {lead.coverImage ? (
+                  <img
+                    src={lead.coverImage}
+                    alt={lead.title}
+                  />
+                ) : (
+                  <div className="ht-image-placeholder">
+                    <Newspaper size={48} />
+                  </div>
+                )}
+              </div>
+
+              <div className="ht-lead-content">
+                <span className="ht-category">
+                  {lead.category}
+                </span>
+                <h2>{lead.title}</h2>
+                <p>{lead.excerpt}</p>
+                <span className="ht-read-link">
+                  Read full story <ArrowRight size={17} />
+                </span>
+              </div>
+            </Link>
+
+            <div className="ht-secondary-stories">
+              {secondary.map((article) => (
+                <ArticleCard
+                  key={article.id}
+                  article={article}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="ht-empty">
+            No featured stories have been published yet.
+          </div>
+        )}
+      </section>
+
+      {/* Latest articles */}
+      <section className="ht-latest-section">
+        <div className="ht-section-heading">
+          <div>
+            <span className="ht-eyebrow">STAY INFORMED</span>
+            <h2>Latest News</h2>
+          </div>
+
+          <Link to="/news/archive" className="ht-view-all">
+            View all <ChevronRight size={17} />
+          </Link>
+        </div>
+
+        {loading ? (
+          <div className="ht-loading">Loading stories...</div>
+        ) : articles.length ? (
+          <div className="ht-article-grid">
+            {articles.map((article) => (
+              <ArticleCard
+                key={article.id}
+                article={article}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="ht-empty">
+            No articles found in this category.
+          </div>
+        )}
+      </section>
+
+      {/* Digital editions */}
+      <section className="ht-editions-section">
+        <div>
+          <span className="ht-eyebrow">
+            READ OUR PUBLICATIONS
+          </span>
+          <h2>Digital Newspaper Editions</h2>
+          <p>
+            Explore published HIGHTECH TIMES editions
+            and read the college's stories in PDF format.
+          </p>
+        </div>
+
+        <div className="ht-edition-grid">
+          {editions.map((edition) => (
+            <article
+              key={edition.id}
+              className="ht-edition-card"
+            >
+              <div className="ht-edition-cover">
+                {edition.coverImage ? (
+                  <img
+                    src={edition.coverImage}
+                    alt={edition.title}
+                  />
+                ) : (
+                  <Newspaper size={42} />
+                )}
+              </div>
+
+              <h3>{edition.title}</h3>
+              <p>
+                Issue {edition.issueNumber} ·{" "}
+                {edition.month} {edition.year}
+              </p>
+
+              {edition.pdfUrl && (
+                <a
+                  href={edition.pdfUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ht-download"
+                >
+                  <Download size={16} />
+                  Download PDF
+                </a>
+              )}
+            </article>
+          ))}
+
+          {!editions.length && !loading && (
+            <p>No digital editions published yet.</p>
+          )}
+        </div>
+      </section>
+
+      {/* Submit a story */}
+      <section className="ht-submit-story">
+        <div>
+          <span className="ht-eyebrow">YOUR VOICE MATTERS</span>
+          <h2>Have a story to tell?</h2>
+          <p>
+            Are you a student or lecturer with an interesting
+            story, innovation, achievement or opinion?
+            Share it with HIGHTECH TIMES.
+          </p>
+        </div>
+
+        <Link to="/news/submit" className="ht-submit-button">
+          Submit a story <ArrowRight size={18} />
+        </Link>
+      </section>
+
+      <footer className="ht-newspaper-footer">
+        <h2>HIGHTECH TIMES</h2>
+        <p>
+          The official newspaper of HIGHTECH INTERNATIONAL COLLEGE.
+        </p>
+        <div>
+          <Link to="/">College Website</Link>
+          <Link to="/news/archive">News Archive</Link>
+          <Link to="/news/submit">Submit a Story</Link>
+        </div>
+        <small>
+          © {new Date().getFullYear()} HIGHTECH INTERNATIONAL COLLEGE.
+          All rights reserved.
+        </small>
+      </footer>
+    </main>
+  );
+}
+
+```
+
+### **5. Newspaper styling**
+
+**File:** `apps/web/src/modules/newspaper/styles/newspaper.css`
+
+```css
+
+.ht-newspaper {
+  --ht-blue: #123b68;
+  --ht-red: #bd2637;
+  --ht-cream: #f8f5ed;
+  --ht-text: #202936;
+  --ht-muted: #687386;
+
+  width: 100%;
+  color: var(--ht-text);
+  background: #fff;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.ht-newspaper * {
+  box-sizing: border-box;
+}
+
+.ht-newspaper a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ht-masthead {
+  padding: 18px 5%;
+  border-bottom: 4px solid var(--ht-blue);
+}
+
+.ht-masthead-top,
+.ht-masthead-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--ht-muted);
+}
+
+.ht-masthead-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 26px 0;
+  text-align: center;
+}
+
+.ht-brand-icon {
+  color: var(--ht-blue);
+}
+
+.ht-masthead-brand h1 {
+  margin: 0;
+  color: var(--ht-blue);
+  font-family: Georgia, serif;
+  font-size: clamp(32px, 5vw, 58px);
+  font-weight: 900;
+  letter-spacing: -2px;
+}
+
+.ht-masthead-brand p {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--ht-red);
+  font-weight: 700;
+}
+
+.ht-masthead-bottom {
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.ht-breaking {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 5%;
+  background: var(--ht-blue);
+  color: #fff;
+  font-size: 13px;
+}
+
+.ht-breaking strong {
+  padding: 6px 10px;
+  background: var(--ht-red);
+  white-space: nowrap;
+}
+
+.ht-category-nav {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 5%;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.ht-category-list {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ht-category-list button {
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: #4b5563;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ht-category-list button.active {
+  color: var(--ht-red);
+  font-weight: 800;
+  border-bottom: 2px solid var(--ht-red);
+}
+
+.ht-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 190px;
+  padding: 9px 12px;
+  border: 1px solid #dce1e8;
+  border-radius: 6px;
+}
+
+.ht-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font-size: 13px;
+}
+
+.ht-headline-section,
+.ht-latest-section,
+.ht-editions-section {
+  padding: 45px 5%;
+}
+
+.ht-section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 25px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid var(--ht-blue);
+}
+
+.ht-section-heading h2,
+.ht-editions-section h2,
+.ht-submit-story h2 {
+  margin: 5px 0 0;
+  font-family: Georgia, serif;
+  font-size: clamp(24px, 3vw, 34px);
+  color: var(--ht-blue);
+}
+
+.ht-eyebrow {
+  color: var(--ht-red);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.ht-edition-label {
+  color: var(--ht-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ht-feature-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 25px;
+}
+
+.ht-lead-story {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ht-lead-image {
+  width: 100%;
+  height: 360px;
+  overflow: hidden;
+  background: var(--ht-cream);
+}
+
+.ht-lead-image img,
+.ht-news-image img,
+.ht-edition-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.ht-lead-story:hover img,
+.ht-news-card:hover .ht-news-image img {
+  transform: scale(1.035);
+}
+
+.ht-lead-content {
+  padding: 20px 0;
+}
+
+.ht-category {
+  display: inline-block;
+  margin-bottom: 9px;
+  color: var(--ht-red);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ht-lead-content h2 {
+  max-width: 750px;
+  margin: 0;
+  font-family: Georgia, serif;
+  color: var(--ht-blue);
+  font-size: clamp(25px, 3vw, 38px);
+  line-height: 1.2;
+}
+
+.ht-lead-content p,
+.ht-news-card-body p {
+  color: var(--ht-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ht-read-link,
+.ht-view-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ht-red) !important;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ht-secondary-stories {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ht-news-card {
+  min-width: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.ht-news-image {
+  display: block;
+  height: 190px;
+  overflow: hidden;
+  background: var(--ht-cream);
+}
+
+.ht-news-card-body {
+  padding: 16px;
+}
+
+.ht-news-card-body h3 {
+  margin: 0;
+  color: var(--ht-blue);
+  font-family: Georgia, serif;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.ht-news-card-body p {
+  margin-bottom: 12px;
+}
+
+.ht-article-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--ht-muted);
+  font-size: 11px;
+}
+
+.ht-article-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.ht-image-placeholder {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--ht-blue);
+  background: var(--ht-cream);
+}
+
+.ht-editions-section {
+  background: #f6f8fb;
+}
+
+.ht-editions-section > div:first-child > p {
+  max-width: 650px;
+  color: var(--ht-muted);
+  line-height: 1.7;
+}
+
+.ht-edition-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 25px;
+}
+
+.ht-edition-card {
+  padding: 15px;
+  border: 1px solid #e1e5eb;
+  border-radius: 8px;
+  background: white;
+}
+
+.ht-edition-cover {
+  display: flex;
+  height: 240px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--ht-blue);
+  background: var(--ht-cream);
+}
+
+.ht-edition-card h3 {
+  color: var(--ht-blue);
+  font-size: 16px;
+}
+
+.ht-edition-card p {
+  color: var(--ht-muted);
+  font-size: 12px;
+}
+
+.ht-download,
+.ht-submit-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 15px;
+  border-radius: 5px;
+  background: var(--ht-blue);
+  color: white !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ht-submit-story {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  margin: 45px 5%;
+  padding: 35px;
+  border-radius: 10px;
+  background: var(--ht-cream);
+}
+
+.ht-submit-story p {
+  max-width: 600px;
+  color: var(--ht-muted);
+  line-height: 1.7;
+}
+
+.ht-newspaper-footer {
+  padding: 45px 5%;
+  background: #102e50;
+  color: white;
+  text-align: center;
+}
+
+.ht-newspaper-footer h2 {
+  font-family: Georgia, serif;
+  font-size: 30px;
+}
+
+.ht-newspaper-footer p,
+.ht-newspaper-footer small {
+  color: #d3deea;
+}
+
+.ht-newspaper-footer > div {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 25px;
+  margin: 25px 0;
+  font-size: 13px;
+}
+
+.ht-loading,
+.ht-empty,
+.ht-error {
+  padding: 35px;
+  text-align: center;
+  color: var(--ht-muted);
+}
+
+.ht-error {
+  color: #b42318;
+}
+
+@media (max-width: 900px) {
+  .ht-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ht-secondary-stories {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ht-article-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ht-edition-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ht-category-nav {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ht-search {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .ht-masthead {
+    padding: 15px 4%;
+  }
+
+  .ht-masthead-top,
+  .ht-masthead-bottom {
+    font-size: 9px;
+  }
+
+  .ht-masthead-brand h1 {
+    font-size: 32px;
+    letter-spacing: -1px;
+  }
+
+  .ht-masthead-brand p {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+
+  .ht-breaking {
+    align-items: flex-start;
+    font-size: 11px;
+  }
+
+  .ht-headline-section,
+  .ht-latest-section,
+  .ht-editions-section {
+    padding: 30px 4%;
+  }
+
+  .ht-lead-image {
+    height: 230px;
+  }
+
+  .ht-secondary-stories,
+  .ht-article-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ht-edition-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ht-edition-cover {
+    height: 190px;
+  }
+
+  .ht-submit-story {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 25px 4%;
+    padding: 23px;
+  }
+
+  .ht-section-heading {
+    align-items: flex-start;
+  }
+
+  .ht-edition-label {
+    display: none;
+  }
+}
+
+```
+
+### **6. Add website routes**
+
+Register these routes in the existing React Router configuration.
+
+**File:** `apps/web/src/modules/newspaper/newspaperRoutes.tsx`
+
+```typescript
+
+import { Route } from "react-router-dom";
+
+import NewspaperHome from "./pages/NewspaperHome";
+import NewspaperArticle from "./pages/NewspaperArticle";
+import NewspaperCategory from "./pages/NewspaperCategory";
+import NewspaperArchive from "./pages/NewspaperArchive";
+
+export const newspaperRoutes = (
+  <>
+    <Route path="/news" element={<NewspaperHome />} />
+    <Route path="/news/:slug" element={<NewspaperArticle />} />
+    <Route
+      path="/news/category/:category"
+      element={<NewspaperCategory />}
+    />
+    <Route
+      path="/news/archive"
+      element={<NewspaperArchive />}
+    />
+  </>
+);
+
+```
+
+Import `newspaperRoutes` into your existing router and place it inside the existing public website routes. Do not create a second `BrowserRouter`.
+
+The three remaining page components are added in the next implementation slice.
+
+### **7. Add temporary page components**
+
+These ensure all four route imports resolve while the article, category and archive pages are developed.
+
+Create `apps/web/src/modules/newspaper/pages/NewspaperArticle.tsx`:
+
+```typescript
+
+import { Link, useParams } from "react-router-dom";
+
+export default function NewspaperArticle() {
+  const { slug } = useParams();
+
+  return (
+    <main className="ht-newspaper">
+      <div className="ht-headline-section">
+        <Link to="/news">← Back to HIGHTECH TIMES</Link>
+        <h1>Article</h1>
+        <p>Article: {slug}</p>
+        <p>The article will appear here when loaded from the newspaper API.</p>
+      </div>
+    </main>
+  );
+}
+
+```
+
+Create `NewspaperCategory.tsx`:
+
+```typescript
+
+import { Link, useParams } from "react-router-dom";
+
+export default function NewspaperCategory() {
+  const { category } = useParams();
+
+  return (
+    <main className="ht-newspaper">
+      <section className="ht-headline-section">
+        <Link to="/news">← HIGHTECH TIMES</Link>
+        <h1>{category}</h1>
+        <p>Browse stories in this category.</p>
+      </section>
+    </main>
+  );
+}
+
+```
+
+Create `NewspaperArchive.tsx`:
+
+```typescript
+
+import { Link } from "react-router-dom";
+
+export default function NewspaperArchive() {
+  return (
+    <main className="ht-newspaper">
+      <section className="ht-headline-section">
+        <Link to="/news">← HIGHTECH TIMES</Link>
+        <h1>Newspaper Archive</h1>
+        <p>Explore previous newspaper editions.</p>
+      </section>
+    </main>
+  );
+}
+
+```
+
+### **8. Important implementation notes**
+
+Before integrating, remove unused imports (`CalendarDays`, `Clock3`, `Eye`) from `NewspaperHome.tsx`.
+
+The above is the public frontend foundation, not yet a complete operational newspaper. The API endpoints, database persistence, editorial permissions and PDF publishing still need implementation.
+
+## **Next phase – Backend and editorial management**
+
+
+
+Phase 2
+
+**Newspaper database, API and administration**
+
+
+
+I recommend implementing:
+
+1. PostgreSQL/Drizzle newspaper tables and migrations.
+2. Article creation, editing and deletion APIs.
+3. Draft, submitted, review, approved and published statuses.
+4. Chief Editor and Section Editor permissions.
+5. Student and lecturer article submission.
+6. Image upload and secure media management.
+7. Scheduled publication.
+8. PDF edition generation.
+9. Article views and readership analytics.
+
+**Important:** I have not inspected your current repository files in this turn, so these are proposed additive paths, not verified matches to every existing file. We should integrate them against your authoritative HIGHTECH source and preserve its existing schema, routing and authentication.

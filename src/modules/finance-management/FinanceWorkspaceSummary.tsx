@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
+import ReportExportActions from '../../shared/components/ReportExportActions';
 
 interface WorkspaceData {
   viewerRole?: string;
@@ -116,15 +117,84 @@ export function FinanceWorkspaceSummary() {
             Live verified ledger balances, segregation-of-duties queues, and audited finance actions.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadWorkspace()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-50"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
-          Refresh Workspace
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {data && (
+            <ReportExportActions
+              pdfLabel="Export PDF"
+              printLabel="Print"
+              fileName="Consolidated-Finance-Summary"
+              getPdfOptions={() => ({
+                title: 'Consolidated Finance Summary',
+                subtitle: 'Verified ledger balances, approval queues, and student receivables',
+                generatedBy: data.viewerRole || 'Finance Office',
+                kpis: [
+                  { label: 'Verified Cash In (Today)', value: formatKes(data.todayCashIn), hint: `Out: ${formatKes(data.todayCashOut)}` },
+                  { label: 'YTD Net Collections', value: formatKes(data.ytdNetCollections) },
+                  { label: 'Outstanding Receivables', value: formatKes(data.totalOutstanding) },
+                  { label: 'Pending Approvals', value: String(data.totalPendingApprovals) },
+                ],
+                sections: [
+                  {
+                    title: 'Approval Queue Breakdown',
+                    columns: [
+                      { header: 'Queue Category', width: 2.5 },
+                      { header: 'Pending Count', width: 1, align: 'right' },
+                    ],
+                    rows: [
+                      ['Fee Structures', data.pendingApprovals.feeStructures],
+                      ['Instalment Plans', data.pendingApprovals.instalmentPlans],
+                      ['Bursaries & Scholarships', data.pendingApprovals.bursaries],
+                      ['Refund Requests', data.pendingApprovals.refunds],
+                      ['Payment Reversals', data.pendingApprovals.reversals],
+                      ['Bank / Manual Verifications', data.pendingApprovals.bankVerifications],
+                    ],
+                  },
+                  {
+                    title: 'Student Fee Accounts',
+                    columns: [
+                      { header: 'Reg No', width: 1.3 },
+                      { header: 'Student', width: 2 },
+                      { header: 'Billed', width: 1.1, align: 'right' },
+                      { header: 'Verified Paid', width: 1.1, align: 'right' },
+                      { header: 'Balance', width: 1.1, align: 'right' },
+                    ],
+                    rows: students.map((s) => [
+                      s.studentRegNo,
+                      s.studentName,
+                      formatKes(s.totalBilled),
+                      formatKes(s.totalVerifiedPaid),
+                      formatKes(s.outstandingBalance),
+                    ]),
+                    emptyMessage: 'No student fee accounts matched the current filter.',
+                  },
+                  {
+                    title: 'Recent Audited Finance Activities',
+                    columns: [
+                      { header: 'Action', width: 1.3 },
+                      { header: 'Detail', width: 2.6 },
+                      { header: 'Actor', width: 1.3 },
+                    ],
+                    rows: data.recentActivities.slice(0, 20).map((act) => [
+                      act.action,
+                      act.detail,
+                      `${act.actorName} (${act.actorRole})`,
+                    ]),
+                    emptyMessage: 'No finance audit events recorded yet.',
+                  },
+                ],
+              })}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => void loadWorkspace()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap shrink-0 print:hidden"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+            Refresh Workspace
+          </button>
+        </div>
       </div>
 
       {error && (

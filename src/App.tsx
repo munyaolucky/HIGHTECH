@@ -16,6 +16,7 @@ import FinancePortal from "./modules/finance/FinancePortal";
 import LecturerPortal from "./modules/lecturer/LecturerPortal";
 import MasterFeatureCataloguePortal from "./modules/catalogue/MasterFeatureCataloguePortal";
 import ChatbotAdminPortal from "./modules/chatbot/ChatbotAdminPortal";
+import NewspaperAdminPortal from "./modules/newspaper/admin/NewspaperAdminPortal";
 import AIGovernancePortal from "./modules/ai-governance/AIGovernancePortal";
 import HostelsServicesPortal from "./modules/hostels/HostelsServicesPortal";
 import HRStaffPortal from "./modules/hr/HRStaffPortal";
@@ -74,6 +75,7 @@ const WEBSITE_PAGES = new Set([
   "our-staff",
   "staff-details",
   "academics",
+  "programme-details",
   "course-details",
   "admissions",
   "apply",
@@ -90,6 +92,7 @@ const WEBSITE_PAGES = new Set([
   "event-confirmation",
   "graduation",
   "news",
+  "news-article",
   "resources",
   "portal-guide",
   "contact",
@@ -108,6 +111,7 @@ const PORTAL_ROLES = new Set<PortalRole>([
   "website",
   "catalogue",
   "chatbot-admin",
+  "newspaper",
   "ai-governance",
   "student",
   "staff",
@@ -401,6 +405,45 @@ function parseLocationToRoute(): RouteState {
     };
   }
 
+  if (pathname === "/hightech-times" || pathname === "/news") {
+    return {
+      mode: "website",
+      role: "website",
+      websitePage: "news",
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+    };
+  }
+
+  if (pathname === "/news/editions" || pathname === "/news/archives" || pathname === "/news/submit") {
+    const sub = pathname.slice("/news/".length).split("/")[0];
+    return {
+      mode: "website",
+      role: "website",
+      websitePage: "news",
+      websiteSlug: sub,
+      staffInitialPath: "/staff/dashboard",
+      openLoginModal: false,
+    };
+  }
+
+  if (pathname.startsWith("/news/") || pathname.startsWith("/hightech-times/")) {
+    const rest = pathname.startsWith("/news/")
+      ? pathname.slice("/news/".length)
+      : pathname.slice("/hightech-times/".length);
+    const parts = rest.split("/").filter(Boolean);
+    if (parts.length >= 2) {
+      return {
+        mode: "website",
+        role: "website",
+        websitePage: "news-article",
+        websiteSlug: `${decodeURIComponent(parts[0])}/${decodeURIComponent(parts[1])}`,
+        staffInitialPath: "/staff/dashboard",
+        openLoginModal: false,
+      };
+    }
+  }
+
   if (pathname === "/events/calendar") {
     return {
       mode: "website",
@@ -487,6 +530,20 @@ function parseLocationToRoute(): RouteState {
         role: "website",
         websitePage: "staff-details",
         websiteSlug: decodeURIComponent(staffSlug),
+        staffInitialPath: "/staff/dashboard",
+        openLoginModal: false,
+      };
+    }
+  }
+
+  if (pathname.startsWith("/academics/programmes/")) {
+    const progSlug = pathname.slice("/academics/programmes/".length).split("/")[0];
+    if (progSlug) {
+      return {
+        mode: "website",
+        role: "website",
+        websitePage: "programme-details",
+        websiteSlug: decodeURIComponent(progSlug),
         staffInitialPath: "/staff/dashboard",
         openLoginModal: false,
       };
@@ -856,6 +913,8 @@ export default function App() {
         return <MasterFeatureCataloguePortal />;
       case "chatbot-admin":
         return <ChatbotAdminPortal />;
+      case "newspaper":
+        return <NewspaperAdminPortal />;
       case "ai-governance":
         return <AIGovernancePortal />;
       case "generator":
@@ -1059,6 +1118,14 @@ export default function App() {
                         ? `/our-staff/${encodeURIComponent(slug)}`
                         : page === "department-details" && slug
                         ? `/departments/${encodeURIComponent(slug)}`
+                        : page === "programme-details" && slug
+                        ? `/academics/programmes/${encodeURIComponent(slug)}`
+                        : page === "apply" && slug
+                        ? `/apply?programmeCode=${encodeURIComponent(slug)}`
+                        : page === "news-article" && slug
+                        ? `/news/${slug.split("/").map((seg) => encodeURIComponent(seg)).join("/")}`
+                        : page === "news" && slug
+                        ? `/news/${encodeURIComponent(slug)}`
                         : page === "event-details" && slug
                         ? `/events/${encodeURIComponent(slug)}`
                         : page === "event-register" && slug

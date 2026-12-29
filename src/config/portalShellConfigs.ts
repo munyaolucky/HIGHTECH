@@ -32,6 +32,7 @@ import {
   LifeBuoy,
   Megaphone,
   MessageSquare,
+  Newspaper,
   Play,
   Printer,
   QrCode,
@@ -1158,6 +1159,40 @@ export function getPortalShellConfig(role: ShellRoleKey): UserPortalConfig {
         relatedPortals: [
           { role: 'ai-governance', label: 'AI Governance Centre' },
           { role: 'ai-support', label: 'AI Support & Help Centre' },
+        ],
+      };
+
+    case 'newspaper':
+      return {
+        role,
+        portalTitle: 'HIGHTECH TIMES Editorial Desk',
+        portalSubtitle: 'Digital Newspaper Publishing, Submissions Review & PDF Editions',
+        userName: 'Amina Wanjiku',
+        userRegNo: 'HIC/MEDIA/2027/001',
+        userTitle: 'Editor-in-Chief',
+        department: 'Communications & Journalism Office',
+        campus: 'Nairobi Main Campus',
+        defaultTab: 'dashboard',
+        quickStats: [
+          { label: 'Publication', value: 'HIGHTECH TIMES', toneClass: 'text-[#102d50]' },
+          { label: 'Current Issue', value: 'Issue No. 001', toneClass: 'text-[#b83232]' },
+          { label: 'Workflow', value: 'Editorial Review', toneClass: 'text-blue-700' },
+          { label: 'Output', value: 'Web & PDF', toneClass: 'text-emerald-700' },
+        ],
+        navItems: [
+          {
+            id: 'dashboard',
+            label: 'Editorial Desk',
+            description: 'Manage articles, submissions, editions, media, and PDF publishing',
+            keywords: 'newspaper editorial articles pdf editions',
+            icon: Newspaper,
+            group: 'Publishing',
+            gradientClass: 'bg-[#b83232]',
+          },
+        ],
+        relatedPortals: [
+          { role: 'website', label: 'Public Website' },
+          { role: 'chatbot-admin', label: 'Chatbot & AI Desk' },
         ],
       };
 

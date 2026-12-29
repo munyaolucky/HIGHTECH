@@ -10,6 +10,8 @@ import {
   type WebsiteStaffCategory,
   type WebsiteStaffProfileRecord,
 } from './website.types.ts';
+import { programmeCatalogueService } from './programmeCatalogue.service.ts';
+import type { PublicProgrammeSummary } from './programmeCatalogue.types.ts';
 
 function slugify(input: string): string {
   return input
@@ -113,6 +115,7 @@ export interface PublicDepartmentSummary {
 export interface PublicDepartmentDetail extends PublicDepartmentSummary {
   overview: string;
   programmes: WebsiteDepartmentRecord['programmes'];
+  catalogueProgrammes?: PublicProgrammeSummary[];
   facilities: string[];
   learningOutcomes: string[];
   careerOpportunities: string[];
@@ -315,6 +318,12 @@ export const websiteService = {
         }
       }
 
+      const catalogueProgs = programmeCatalogueService.getPublishedForDepartment(db, dept);
+      const catalogueCodes = new Set(catalogueProgs.map((p) => p.code.toUpperCase()));
+      const legacyOnlyCount = dept.programmes.filter(
+        (p) => !catalogueCodes.has(p.code.toUpperCase())
+      ).length;
+
       return {
         id: dept.id,
         slug: dept.slug,
@@ -327,7 +336,7 @@ export const websiteService = {
         campusName: dept.campusName,
         featured: dept.featured,
         displayOrder: dept.displayOrder,
-        programmeCount: dept.programmes.length,
+        programmeCount: catalogueProgs.length + legacyOnlyCount,
         staffCount: memberIds.size,
         hod: hodProfile
           ? {
@@ -400,6 +409,25 @@ export const websiteService = {
 
     const hodProfile = dept.hodStaffProfileId ? publishedStaffById.get(dept.hodStaffProfileId) : undefined;
 
+    const catalogueProgs = programmeCatalogueService.getPublishedForDepartment(db, dept);
+    const catalogueCodes = new Set(catalogueProgs.map((p) => p.code.toUpperCase()));
+    const mergedProgrammes: WebsiteDepartmentRecord['programmes'] = [
+      ...catalogueProgs.map((p) => ({
+        code: p.code,
+        title: p.title,
+        level: (p.level === 'Degree' || p.level === 'Higher Diploma' ? 'Diploma' : p.level) as
+          | 'Diploma'
+          | 'Certificate'
+          | 'Professional'
+          | 'Short Course',
+        duration: p.duration,
+        entryRequirements: p.entryRequirements,
+        studyModes: p.studyModes,
+        examiningBody: p.awardingBody,
+      })),
+      ...dept.programmes.filter((p) => !catalogueCodes.has(p.code.toUpperCase())),
+    ];
+
     return {
       id: dept.id,
       slug: dept.slug,
@@ -411,7 +439,8 @@ export const websiteService = {
       contactEmail: dept.contactEmail,
       officeLocation: dept.officeLocation,
       campusName: dept.campusName,
-      programmes: [...dept.programmes],
+      programmes: mergedProgrammes,
+      catalogueProgrammes: catalogueProgs,
       facilities: [...dept.facilities],
       learningOutcomes: [...dept.learningOutcomes],
       careerOpportunities: [...dept.careerOpportunities],
@@ -419,7 +448,7 @@ export const websiteService = {
       faqs: [...dept.faqs],
       featured: dept.featured,
       displayOrder: dept.displayOrder,
-      programmeCount: dept.programmes.length,
+      programmeCount: mergedProgrammes.length,
       staffCount: staffMembers.length,
       hod: hodProfile
         ? {

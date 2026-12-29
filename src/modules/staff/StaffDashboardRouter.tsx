@@ -584,11 +584,18 @@ export default function StaffDashboardRouter({
   }
   if (
     activePath === '/staff/website' ||
+    activePath === '/staff/website/media' ||
+    activePath === '/staff/website/pages' ||
+    activePath === '/staff/website/library' ||
     activePath === '/staff/website/homepage' ||
     activePath === '/staff/website/staff' ||
     activePath === '/staff/website/departments' ||
+    activePath === '/staff/website/programmes' ||
+    activePath === '/staff/website/publishing' ||
     activePath === '/staff/website/approvals' ||
-    activePath === '/staff/website/newsletter'
+    activePath === '/staff/website/newsletter' ||
+    activePath === '/staff/website/analytics' ||
+    activePath === '/staff/website/audit'
   ) {
     if (!hasStaffPermission(user.permissions, 'website.content.view')) {
       return (
@@ -599,16 +606,30 @@ export default function StaffDashboardRouter({
       );
     }
     const cmsTab =
-      activePath === '/staff/website/homepage'
+      activePath === '/staff/website/media'
+        ? 'media'
+        : activePath === '/staff/website/pages'
+        ? 'pages'
+        : activePath === '/staff/website/library'
+        ? 'library'
+        : activePath === '/staff/website/homepage'
         ? 'homepage'
         : activePath === '/staff/website/staff'
         ? 'staff'
         : activePath === '/staff/website/departments'
         ? 'departments'
+        : activePath === '/staff/website/programmes'
+        ? 'programmes'
+        : activePath === '/staff/website/publishing'
+        ? 'publishing'
         : activePath === '/staff/website/approvals'
         ? 'approvals'
         : activePath === '/staff/website/newsletter'
         ? 'newsletter'
+        : activePath === '/staff/website/analytics'
+        ? 'analytics'
+        : activePath === '/staff/website/audit'
+        ? 'audit'
         : 'overview';
     return (
       <WebsiteCmsWorkspace

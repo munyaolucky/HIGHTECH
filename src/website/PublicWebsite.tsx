@@ -11,7 +11,8 @@ import Apply from "./pages/Apply";
 import ReferAndGrow from "./pages/ReferAndGrow";
 import PublicEnquiryForm from "./pages/PublicEnquiryForm";
 import CampusLife from "./pages/CampusLife";
-import News from "./pages/News";
+import { NewspaperHomePage } from "../modules/newspaper/NewspaperHomePage";
+import { NewspaperArticlePage } from "../modules/newspaper/NewspaperArticlePage";
 import Resources from "./pages/Resources";
 import Contact from "./pages/Contact";
 import Careers from "./pages/Careers";
@@ -25,6 +26,9 @@ import { StaffDirectoryPage } from "../modules/website/staff/StaffDirectoryPage"
 import { StaffProfilePage } from "../modules/website/staff/StaffProfilePage";
 import { DepartmentsPage } from "../modules/website/departments/DepartmentsPage";
 import { DepartmentProfilePage } from "../modules/website/departments/DepartmentProfilePage";
+import { ProgrammeCataloguePage } from "../modules/website/programmes/ProgrammeCataloguePage";
+import { ProgrammeDetailsPage } from "../modules/website/programmes/ProgrammeDetailsPage";
+import type { PublicProgrammeSummary } from "../modules/website/programmes/programmeCatalogueApi";
 import EventsPage from "./events/EventsPage";
 import EventDetailPage from "./events/EventDetailPage";
 import EventRegistrationPage from "./events/EventRegistrationPage";
@@ -70,6 +74,9 @@ export default function PublicWebsite({
   const { celebration } = useCollegeCelebration();
   const [selectedCourse, setSelectedCourse] = useState<CourseProgramme | null>(null);
   const [preferredProgrammeTitle, setPreferredProgrammeTitle] = useState<string | undefined>(
+    undefined
+  );
+  const [preferredProgrammeCode, setPreferredProgrammeCode] = useState<string | undefined>(
     undefined
   );
   const [isPortalModalOpen, setIsPortalModalOpen] = useState(initialPortalModalOpen);
@@ -126,6 +133,7 @@ export default function PublicWebsite({
     setEventsModeFilter(options.modeFilter);
     if (page !== "apply") {
       setPreferredProgrammeTitle(undefined);
+      setPreferredProgrammeCode(undefined);
     }
     onPageChange?.(page, options.slug, options.token);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -141,22 +149,36 @@ export default function PublicWebsite({
   const handleApplyCourse = (course: CourseProgramme) => {
     setSelectedCourse(course);
     setPreferredProgrammeTitle(course.title);
+    setPreferredProgrammeCode(course.code);
     setCurrentPage("apply");
-    onPageChange?.("apply");
+    onPageChange?.("apply", course.code);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleApplyProgrammeTitle = (programmeTitle?: string) => {
+  const handleApplyCatalogueProgramme = (programme: PublicProgrammeSummary) => {
+    setSelectedCourse(null);
+    setPreferredProgrammeTitle(programme.title);
+    setPreferredProgrammeCode(programme.code);
+    setCurrentPage("apply");
+    onPageChange?.("apply", programme.code);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleApplyProgrammeTitle = (programmeTitle?: string, programmeCode?: string) => {
+    if (programmeCode) {
+      setPreferredProgrammeCode(programmeCode);
+    }
     if (programmeTitle) {
       const matched = COURSES_CATALOGUE.find(
         (c) =>
+          (programmeCode && c.code.toUpperCase() === programmeCode.toUpperCase()) ||
           c.title.toLowerCase().includes(programmeTitle.toLowerCase()) ||
           programmeTitle.toLowerCase().includes(c.title.toLowerCase())
       );
       if (matched) setSelectedCourse(matched);
       setPreferredProgrammeTitle(programmeTitle);
     }
-    handleNavigate("apply");
+    handleNavigate("apply", programmeCode);
   };
 
   return (
@@ -223,11 +245,20 @@ export default function PublicWebsite({
         )}
 
         {currentPage === "academics" && (
-          <Academics
+          <ProgrammeCataloguePage
             initialDepartment={academicsDeptFilter}
             initialLevel={academicsLevelFilter}
-            onSelectCourse={handleSelectCourse}
-            onApplyCourse={handleApplyCourse}
+            onViewDetails={(slug) => handleNavigate("programme-details", slug)}
+            onApplyProgramme={handleApplyCatalogueProgramme}
+            onNavigateDepartments={() => handleNavigate("departments")}
+          />
+        )}
+
+        {currentPage === "programme-details" && selectedSlug && (
+          <ProgrammeDetailsPage
+            slug={selectedSlug}
+            onBack={() => handleNavigate("academics")}
+            onApply={handleApplyCatalogueProgramme}
           />
         )}
 
@@ -249,6 +280,7 @@ export default function PublicWebsite({
         {currentPage === "apply" && (
           <Apply
             selectedCourse={selectedCourse}
+            initialProgrammeCode={preferredProgrammeCode}
             initialProgrammeName={preferredProgrammeTitle}
             onNavigateToPortalGuide={() => handleNavigate("admissions")}
             onLaunchStudentDashboard={onLaunchStudentDashboard}
@@ -365,7 +397,43 @@ export default function PublicWebsite({
           />
         )}
 
-        {currentPage === "news" && <News />}
+        {currentPage === "news" && (
+          <NewspaperHomePage
+            initialSubView={selectedSlug}
+            onNavigate={(path) => {
+              if (path === "/events") {
+                handleNavigate("events");
+              } else if (path === "/news" || path === "/hightech-times") {
+                handleNavigate("news");
+              } else if (path.startsWith("/news/")) {
+                const rest = path.slice("/news/".length);
+                handleNavigate("news-article", rest);
+              } else if (typeof window !== "undefined") {
+                window.location.assign(path);
+              }
+            }}
+          />
+        )}
+
+        {currentPage === "news-article" && selectedSlug && (() => {
+          const [catSlug = "campus-news", ...slugParts] = selectedSlug.split("/");
+          const artSlug = slugParts.join("/");
+          return (
+            <NewspaperArticlePage
+              categorySlug={catSlug}
+              articleSlug={artSlug}
+              onNavigate={(path) => {
+                if (path === "/news" || path === "/hightech-times") {
+                  handleNavigate("news");
+                } else if (path.startsWith("/news/")) {
+                  handleNavigate("news-article", path.slice("/news/".length));
+                } else if (typeof window !== "undefined") {
+                  window.location.assign(path);
+                }
+              }}
+            />
+          );
+        })()}
 
         {currentPage === "graduation" && (
           <GraduationPage

@@ -25,6 +25,7 @@ import {
 } from '../../types/campusOps';
 import { COLLEGE_INFO } from '../../data/college';
 import { useSyncedPortalTab } from '../../context/PortalShellContext';
+import ReportExportActions from '../../shared/components/ReportExportActions';
 
 type TabId = 'documents' | 'quality' | 'reports';
 
@@ -836,20 +837,71 @@ export default function QualityReportsPortal() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <ReportExportActions
+                pdfLabel="Export PDF Report"
+                printLabel="Print"
+                fileName={`Executive-Report-${fromDate}-to-${toDate}`}
+                onSuccess={(msg) => setFeedback({ type: 'ok', text: msg })}
+                onError={(msg) => setFeedback({ type: 'err', text: msg })}
+                getPdfOptions={() => {
+                  const approvedDocs = state.documents.filter((d) => d.status === 'APPROVED').length;
+                  const openFindings = state.findings.filter((f) => f.status !== 'CLOSED').length;
+                  const activeStaff = hrState.staff.filter((s) => s.status !== 'TERMINATED').length;
+                  const activeContracts = hrState.contracts.filter((c) => c.status === 'ACTIVE').length;
+                  return {
+                    title: 'Executive Institutional Report',
+                    subtitle: `Date Window: ${fromDate} to ${toDate}`,
+                    generatedBy: user?.fullName ?? user?.email ?? 'Quality Assurance Office',
+                    meta: [
+                      { label: 'Reporting Period', value: `${fromDate} to ${toDate}` },
+                      { label: 'Campus Scope', value: branchFilter === 'ALL' ? 'All HI-TECH Campuses' : branchFilter },
+                      { label: 'Currency', value: 'KES' },
+                    ],
+                    kpis: [
+                      { label: 'Finance Collected', value: `KES ${collectedKes.toLocaleString()}`, hint: `Invoiced: KES ${invoicedKes.toLocaleString()}` },
+                      { label: 'Approved Documents', value: String(approvedDocs), hint: `${state.documents.length} total records` },
+                      { label: 'HR Attendance Rate', value: `${attendancePct}%` },
+                      { label: 'Hostel Occupancy', value: `${occupancyPct}%`, hint: `${occupiedBeds} / ${hostelsState.beds.length} beds` },
+                    ],
+                    sections: [
+                      {
+                        title: 'Institutional Summary Metrics',
+                        columns: [
+                          { header: 'Domain', width: 1.5 },
+                          { header: 'Metric', width: 2.5 },
+                          { header: 'Value', width: 1.2, align: 'right' },
+                        ],
+                        rows: [
+                          ['Finance', 'Total Collected (KES)', `KES ${collectedKes.toLocaleString()}`],
+                          ['Finance', 'Total Invoiced (KES)', `KES ${invoicedKes.toLocaleString()}`],
+                          ['Documents', 'Approved Controlled Documents', approvedDocs],
+                          ['Documents', 'Total Repository Records', state.documents.length],
+                          ['Quality Assurance', 'Open / In-Remediation Findings', openFindings],
+                          ['Human Resources', 'Active Staff Count', activeStaff],
+                          ['Human Resources', 'Active Contracts', activeContracts],
+                          ['Hostels', 'Total Registered Beds', hostelsState.beds.length],
+                          ['Hostels', 'Occupied Beds', occupiedBeds],
+                          ['Community', 'Active Clubs', communityState.clubs.filter((c) => c.active).length],
+                        ],
+                      },
+                    ],
+                  };
+                }}
+              />
               {[
-                { id: 'finance', label: 'Export Finance (By Currency)' },
-                { id: 'hostels', label: 'Export Hostels CSV' },
-                { id: 'staff', label: 'Export Staff Aggregates' },
-                { id: 'quality', label: 'Export Quality & Docs' },
+                { id: 'finance', label: 'Finance CSV' },
+                { id: 'hostels', label: 'Hostels CSV' },
+                { id: 'staff', label: 'Staff CSV' },
+                { id: 'quality', label: 'Quality CSV' },
               ].map((btn) => (
                 <button
                   key={btn.id}
                   type="button"
                   onClick={() => void handleDownloadCsv(btn.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#153b70] hover:bg-[#0f274a] text-white text-xs font-extrabold whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#153b70] hover:bg-[#0f274a] text-white text-xs font-semibold whitespace-nowrap shrink-0 print:hidden"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{btn.label}</span>
                 </button>
               ))}

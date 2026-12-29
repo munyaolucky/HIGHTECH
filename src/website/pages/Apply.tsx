@@ -4,6 +4,11 @@ import { COLLEGE_INFO } from "../../data/college";
 import { usePublicProgrammes } from "../lib/publicData";
 import { CourseProgramme } from "../../types";
 import {
+  programmeCatalogueApi,
+  type PublicProgrammeSummary,
+} from "../../modules/website/programmes/programmeCatalogueApi";
+import { resolveProgrammeSelection } from "./apply-programme-selection";
+import {
   GraduationCap,
   CheckCircle2,
   Sparkles,
@@ -16,6 +21,7 @@ import {
 
 interface ApplyProps {
   selectedCourse?: CourseProgramme | null;
+  initialProgrammeCode?: string;
   initialProgrammeName?: string;
   onNavigateToPortalGuide: () => void;
   onLaunchStudentDashboard: () => void;
@@ -23,6 +29,7 @@ interface ApplyProps {
 
 export default function Apply({
   selectedCourse,
+  initialProgrammeCode,
   initialProgrammeName,
   onNavigateToPortalGuide,
   onLaunchStudentDashboard,
@@ -35,10 +42,15 @@ export default function Apply({
   const [kcseIndex, setKcseIndex] = useState("");
   const [meanGrade, setMeanGrade] = useState("C+");
   const { courses: COURSES_CATALOGUE } = usePublicProgrammes();
+  const [catalogueProgrammes, setCatalogueProgrammes] = useState<PublicProgrammeSummary[]>([]);
+  const [selectedProgrammeCode, setSelectedProgrammeCode] = useState<string>(
+    initialProgrammeCode || selectedCourse?.code || ""
+  );
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
   const [courseId, setCourseId] = useState(selectedCourse?.id || "");
   const [customProgramme, setCustomProgramme] = useState<string>(initialProgrammeName || "");
   const [campus, setCampus] = useState(COLLEGE_INFO.campuses[0].name);
-  const [intake, setIntake] = useState("May 2026");
+  const [intake, setIntake] = useState("January 2027");
   const [mode, setMode] = useState("Full-time");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -77,30 +89,73 @@ export default function Apply({
   }, []);
 
   React.useEffect(() => {
+    let active = true;
+    programmeCatalogueApi
+      .listPublic()
+      .then((res) => {
+        if (!active) return;
+        setCatalogueProgrammes(res.items);
+        if (typeof window !== "undefined") {
+          const searchStr = initialProgrammeCode
+            ? `?programmeCode=${encodeURIComponent(initialProgrammeCode)}`
+            : window.location.search;
+          const resolved = resolveProgrammeSelection(res.items, searchStr);
+          if (resolved.error) {
+            setSelectionNotice(resolved.error);
+          } else if (resolved.selected) {
+            setSelectionNotice(null);
+            setSelectedProgrammeCode(resolved.selected.code);
+            setCustomProgramme("");
+          }
+        }
+      })
+      .catch(() => {
+        // Fallback smoothly to legacy public programmes list
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialProgrammeCode]);
+
+  React.useEffect(() => {
     // Preselect the first live programme once the list has loaded (unless one was chosen already).
-    if (!courseId && !selectedCourse?.id && COURSES_CATALOGUE.length > 0) {
+    if (!courseId && !selectedCourse?.id && !selectedProgrammeCode && COURSES_CATALOGUE.length > 0) {
       setCourseId(COURSES_CATALOGUE[0].id);
     }
-  }, [COURSES_CATALOGUE, courseId, selectedCourse]);
+  }, [COURSES_CATALOGUE, courseId, selectedCourse, selectedProgrammeCode]);
 
   React.useEffect(() => {
     if (selectedCourse?.id) {
       setCourseId(selectedCourse.id);
     }
+    if (selectedCourse?.code) {
+      setSelectedProgrammeCode(selectedCourse.code);
+    }
+    if (initialProgrammeCode) {
+      setSelectedProgrammeCode(initialProgrammeCode);
+    }
     if (initialProgrammeName) {
       setCustomProgramme(initialProgrammeName);
     }
-  }, [selectedCourse, initialProgrammeName]);
+  }, [selectedCourse, initialProgrammeCode, initialProgrammeName]);
+
+  const matchedCatalogueProg = catalogueProgrammes.find(
+    (p) => p.code.toUpperCase() === selectedProgrammeCode.toUpperCase()
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     setSubmitError(null);
 
+    const legacyCourse = COURSES_CATALOGUE.find((c) => c.id === courseId);
     const courseTitle =
-      customProgramme && !COURSES_CATALOGUE.some((c) => c.id === courseId && c.title === customProgramme)
+      matchedCatalogueProg?.title ||
+      (customProgramme && !COURSES_CATALOGUE.some((c) => c.id === courseId && c.title === customProgramme)
         ? customProgramme
-        : COURSES_CATALOGUE.find((c) => c.id === courseId)?.title || "";
+        : legacyCourse?.title || "");
+    const deptName = matchedCatalogueProg?.departmentName || legacyCourse?.department || undefined;
+    const progCode = matchedCatalogueProg?.code || (selectedProgrammeCode || undefined);
 
     if (!courseTitle) {
       setSubmitError("Please choose the programme you are applying for.");
@@ -117,7 +172,9 @@ export default function Apply({
           email,
           phone: phoneNumber,
           nationalIdOrIndex: kcseIndex || nationalId || `KCSE-${kcseYear}`,
+          ...(progCode ? { programmeCode: progCode } : {}),
           programmeName: courseTitle,
+          ...(deptName ? { departmentName: deptName } : {}),
           campusName: campus,
           intakeName: `${intake} Intake`,
           studyMode: mode,
@@ -420,29 +477,62 @@ export default function Apply({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 space-y-2">
+                  {selectionNotice && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-amber-300 dark:border-amber-800 bg-[#F5EBDD]/70 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs font-semibold text-[#102D50] dark:text-amber-200"
+                    >
+                      {selectionNotice}
+                    </div>
+                  )}
                   <label htmlFor="apply-programme" className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Selected Academic Programme *
                   </label>
                   <select
                     id="apply-programme"
-                    value={customProgramme && !COURSES_CATALOGUE.some((c) => c.title === customProgramme) ? "__custom__" : courseId}
+                    value={
+                      matchedCatalogueProg
+                        ? `code:${matchedCatalogueProg.code}`
+                        : customProgramme && !COURSES_CATALOGUE.some((c) => c.title === customProgramme)
+                        ? "__custom__"
+                        : courseId
+                    }
                     onChange={(e) => {
-                      if (e.target.value !== "__custom__") {
+                      const val = e.target.value;
+                      if (val.startsWith("code:")) {
+                        setSelectedProgrammeCode(val.slice(5));
                         setCustomProgramme("");
-                        setCourseId(e.target.value);
+                        setSelectionNotice(null);
+                      } else if (val !== "__custom__") {
+                        setSelectedProgrammeCode("");
+                        setCustomProgramme("");
+                        setCourseId(val);
                       }
                     }}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
                   >
-                    {customProgramme && !COURSES_CATALOGUE.some((c) => c.title === customProgramme) && (
+                    {catalogueProgrammes.length > 0 && (
+                      <optgroup label="Official Programme Catalogue">
+                        {catalogueProgrammes.map((p) => (
+                          <option key={p.id} value={`code:${p.code}`} disabled={!p.admissionsOpen}>
+                            {p.code} — {p.title} ({p.duration}){!p.admissionsOpen ? " [Closed]" : ""}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {customProgramme && !matchedCatalogueProg && !COURSES_CATALOGUE.some((c) => c.title === customProgramme) && (
                       <option value="__custom__">{customProgramme} (Department Selection)</option>
                     )}
-                    {COURSES_CATALOGUE.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title} — {c.level} ({c.duration})
-                      </option>
-                    ))}
+                    {COURSES_CATALOGUE.length > 0 && (
+                      <optgroup label="All Programmes">
+                        {COURSES_CATALOGUE.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.title} — {c.level} ({c.duration})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </div>
 

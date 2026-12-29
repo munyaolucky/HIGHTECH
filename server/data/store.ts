@@ -42,6 +42,14 @@ import type {
   DepartmentStaffAssignmentRecord,
   WebsiteAuditLogRecord,
   WebsiteDepartmentRecord,
+  WebsiteCmsContentRecord,
+  WebsiteCmsLibraryItemRecord,
+  WebsiteCmsNavItemRecord,
+  WebsiteCmsPageRecord,
+  WebsiteCmsShareLogRecord,
+  WebsiteCmsUploadLimitConfig,
+  WebsiteMediaAssetRecord,
+  WebsiteMediaFolderRecord,
   WebsiteStaffProfileRecord,
 } from '../modules/website/website.types.ts';
 import {
@@ -62,6 +70,12 @@ import {
   SEED_WEBSITE_DEPARTMENTS,
   SEED_WEBSITE_STAFF,
 } from '../modules/website/website.seed.ts';
+import { mergeDepartmentCatalogueSeed } from '../modules/website/department-catalogue.seed.ts';
+import {
+  buildProgrammeCatalogueSeed,
+  mergeProgrammeCatalogueSeed,
+} from '../modules/website/programmeCatalogue.seed.ts';
+import type { WebsiteProgrammeRecord } from '../modules/website/programmeCatalogue.types.ts';
 import type {
   AbsenceEvidenceRecord,
   AbsenceExplanationRecord,
@@ -1198,6 +1212,15 @@ export interface PortalDatabase {
   websiteStaffProfiles: WebsiteStaffProfileRecord[];
   departmentStaffAssignments: DepartmentStaffAssignmentRecord[];
   websiteAuditLogs: WebsiteAuditLogRecord[];
+  websiteMediaFolders?: WebsiteMediaFolderRecord[];
+  websiteMediaAssets?: WebsiteMediaAssetRecord[];
+  websiteCmsPages?: WebsiteCmsPageRecord[];
+  websiteCmsNavItems?: WebsiteCmsNavItemRecord[];
+  websiteCmsContent?: WebsiteCmsContentRecord[];
+  websiteCmsLibrary?: WebsiteCmsLibraryItemRecord[];
+  websiteCmsShareLogs?: WebsiteCmsShareLogRecord[];
+  websiteCmsUploadLimits?: WebsiteCmsUploadLimitConfig;
+  websiteProgrammes?: WebsiteProgrammeRecord[];
   homepageCms?: HomepageCmsConfig;
   integrations?: IntegrationRegistryConfig;
   integrationAuditLogs?: IntegrationAuditEvent[];
@@ -1272,6 +1295,7 @@ export interface PortalDatabase {
   sisManagement?: import('../modules/student-information/student-information.types.ts').SisManagementStoreSlice;
   parentPortal?: import('../modules/parent-portal/parent-portal.types.ts').ParentPortalStoreSlice;
   aiAssistant?: import('../modules/ai-assistant/ai-assistant.types.ts').AiAssistantStoreSlice;
+  newspaper?: import('../modules/newspaper/newspaper.types.ts').NewspaperStoreSlice;
   hrState?: HrModuleState;
   libraryState?: LibraryModuleState;
   hostelsState?: HostelsModuleState;
@@ -2863,10 +2887,13 @@ function buildFullSeedDatabase(): PortalDatabase {
         createdAt: '2026-02-13T11:05:00.000Z',
       },
     ],
-    websiteDepartments: SEED_WEBSITE_DEPARTMENTS.map((d) => ({ ...d })),
+    websiteDepartments: mergeDepartmentCatalogueSeed(
+      SEED_WEBSITE_DEPARTMENTS.map((d) => ({ ...d }))
+    ),
     websiteStaffProfiles: SEED_WEBSITE_STAFF.map((s) => ({ ...s })),
     departmentStaffAssignments: SEED_DEPARTMENT_ASSIGNMENTS.map((a) => ({ ...a })),
     websiteAuditLogs: SEED_WEBSITE_AUDIT_LOGS.map((l) => ({ ...l })),
+    websiteProgrammes: buildProgrammeCatalogueSeed(),
     homepageCms: createDefaultHomepageCmsConfig(),
     integrations: createDefaultIntegrationConfig(),
     integrationAuditLogs: [],
@@ -3121,9 +3148,11 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     registrationAuditLogs: Array.isArray(loaded.registrationAuditLogs)
       ? loaded.registrationAuditLogs
       : seed.registrationAuditLogs,
-    websiteDepartments: Array.isArray(loaded.websiteDepartments)
-      ? loaded.websiteDepartments
-      : seed.websiteDepartments,
+    websiteDepartments: mergeDepartmentCatalogueSeed(
+      Array.isArray(loaded.websiteDepartments)
+        ? loaded.websiteDepartments
+        : seed.websiteDepartments
+    ),
     websiteStaffProfiles: Array.isArray(loaded.websiteStaffProfiles)
       ? loaded.websiteStaffProfiles
       : seed.websiteStaffProfiles,
@@ -3133,6 +3162,24 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     websiteAuditLogs: Array.isArray(loaded.websiteAuditLogs)
       ? loaded.websiteAuditLogs
       : seed.websiteAuditLogs,
+    websiteMediaFolders: Array.isArray(loaded.websiteMediaFolders)
+      ? loaded.websiteMediaFolders
+      : undefined,
+    websiteMediaAssets: Array.isArray(loaded.websiteMediaAssets)
+      ? loaded.websiteMediaAssets
+      : undefined,
+    websiteCmsPages: Array.isArray(loaded.websiteCmsPages) ? loaded.websiteCmsPages : undefined,
+    websiteCmsNavItems: Array.isArray(loaded.websiteCmsNavItems) ? loaded.websiteCmsNavItems : undefined,
+    websiteCmsContent: Array.isArray(loaded.websiteCmsContent) ? loaded.websiteCmsContent : undefined,
+    websiteCmsLibrary: Array.isArray(loaded.websiteCmsLibrary) ? loaded.websiteCmsLibrary : undefined,
+    websiteCmsShareLogs: Array.isArray(loaded.websiteCmsShareLogs) ? loaded.websiteCmsShareLogs : undefined,
+    websiteCmsUploadLimits:
+      loaded.websiteCmsUploadLimits && typeof loaded.websiteCmsUploadLimits === 'object'
+        ? loaded.websiteCmsUploadLimits
+        : undefined,
+    websiteProgrammes: Array.isArray(loaded.websiteProgrammes)
+      ? mergeProgrammeCatalogueSeed(loaded.websiteProgrammes)
+      : buildProgrammeCatalogueSeed(),
     homepageCms:
       loaded.homepageCms && typeof loaded.homepageCms === 'object'
         ? loaded.homepageCms

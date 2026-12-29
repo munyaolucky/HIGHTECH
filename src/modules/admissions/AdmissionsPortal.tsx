@@ -30,6 +30,7 @@ import RecruitmentCentrePanel from "./RecruitmentCentrePanel";
 import AdmissionsVerificationPanel from "./AdmissionsVerificationPanel";
 import AdmissionsOnboardingDashboard from "./AdmissionsOnboardingDashboard";
 import RegistrarEnrolmentQueue from "./RegistrarEnrolmentQueue";
+import AdmissionsApplicationQueue from "./AdmissionsApplicationQueue";
 
 interface AdmissionsPortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -125,6 +126,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
     | "admissions_docs"
     | "referrals"
     | "recruitment"
+    | "catalogue_queue"
   >("admissions", "applications");
 
   const [selectedOfferApp, setSelectedOfferApp] = useState<AdmissionApplication | null>(null);
@@ -543,7 +545,21 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
         >
           <Megaphone size={16} /> Recruitment Centre
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("catalogue_queue")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            activeTab === "catalogue_queue"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Users size={16} /> Programme Queue
+        </button>
       </div>
+
+      {/* PROGRAMME-LINKED ADMISSIONS QUEUE TAB */}
+      {activeTab === "catalogue_queue" && <AdmissionsApplicationQueue />}
 
       {/* APPLICATIONS QUEUE TAB */}
       {activeTab === "applications" && (

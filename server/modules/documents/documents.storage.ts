@@ -31,10 +31,15 @@ export const PERMITTED_DMS_EXTENSIONS = new Set([
   '.jpeg',
   '.png',
   '.webp',
+  '.gif',
   '.zip',
+  '.epub',
   '.mp4',
+  '.webm',
+  '.mov',
   '.mp3',
   '.wav',
+  '.m4a',
   '.txt',
 ]);
 
@@ -180,7 +185,12 @@ function checkMagicBytes(ext: string, buf: Buffer): { valid: boolean; reason?: s
     if (riff !== 'RIFF' || webp !== 'WEBP') {
       return { valid: false, reason: 'File extension is .webp but magic bytes do not match RIFF/WEBP.' };
     }
-  } else if (ext === '.docx' || ext === '.xlsx' || ext === '.pptx' || ext === '.zip') {
+  } else if (ext === '.gif') {
+    const sig = buf.subarray(0, 6).toString('ascii');
+    if (sig !== 'GIF87a' && sig !== 'GIF89a') {
+      return { valid: false, reason: 'File extension is .gif but magic bytes do not match GIF87a/GIF89a signature.' };
+    }
+  } else if (ext === '.docx' || ext === '.xlsx' || ext === '.pptx' || ext === '.zip' || ext === '.epub') {
     if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4b) {
       return { valid: false, reason: `File extension is ${ext} but lacks valid PKZIP container signature.` };
     }
@@ -194,10 +204,26 @@ function checkMagicBytes(ext: string, buf: Buffer): { valid: boolean; reason?: s
     ) {
       return { valid: false, reason: `File extension is ${ext} but lacks valid OLE Compound Document signature.` };
     }
-  } else if (ext === '.mp4') {
+  } else if (ext === '.mp4' || ext === '.m4a') {
     const box = buf.subarray(4, 12).toString('ascii');
     if (!box.includes('ftyp')) {
-      return { valid: false, reason: 'File extension is .mp4 but lacks ISO Base Media ftyp box signature.' };
+      return { valid: false, reason: `File extension is ${ext} but lacks ISO Base Media ftyp box signature.` };
+    }
+  } else if (ext === '.mov') {
+    const box = buf.subarray(4, 8).toString('ascii');
+    const validQtBoxes = ['ftyp', 'moov', 'wide', 'mdat', 'free', 'skip'];
+    if (buf.length < 8 || !validQtBoxes.includes(box)) {
+      return { valid: false, reason: 'File extension is .mov but lacks valid QuickTime container box signature.' };
+    }
+  } else if (ext === '.webm') {
+    if (
+      buf.length < 4 ||
+      buf[0] !== 0x1a ||
+      buf[1] !== 0x45 ||
+      buf[2] !== 0xdf ||
+      buf[3] !== 0xa3
+    ) {
+      return { valid: false, reason: 'File extension is .webm but lacks valid EBML/WebM container signature.' };
     }
   } else if (ext === '.wav') {
     const riff = buf.subarray(0, 4).toString('ascii');
@@ -258,7 +284,7 @@ export function validateAndScanUpload(params: {
   if (!PERMITTED_DMS_EXTENSIONS.has(ext)) {
     return {
       ok: false,
-      error: `Unsupported file type (${ext}). Permitted formats: PDF, DOC/DOCX, XLS/XLSX/CSV, PPT/PPTX, JPG/PNG/WEBP, ZIP, MP4, MP3/WAV, TXT.`,
+      error: `Unsupported file type (${ext}). Permitted formats: PDF, DOC/DOCX, XLS/XLSX/CSV, PPT/PPTX, EPUB, JPG/JPEG/PNG/WEBP/GIF, ZIP, MP4/WEBM/MOV, MP3/WAV/M4A, TXT.`,
       scanStatus: 'QUARANTINED',
       checksumSha256: '',
       byteLength: 0,

@@ -78,6 +78,7 @@ import { ensurePostgresSeeded } from './server/lib/pg-sync.ts';
 import { enforceAccountSecurityGate } from './server/middleware/auth.ts';
 import publicChatbotRoutes from './server/modules/ai/chatbot.routes.ts';
 import aiAssistantRoutes from './server/modules/ai-assistant/ai-assistant.routes.ts';
+import newspaperRoutes from './server/modules/newspaper/newspaper.routes.ts';
 import parentPortalRoutes from './server/modules/parent-portal/parent-portal.routes.ts';
 import sisManagementRoutes, {
   publicStudentIdVerifyRouter,
@@ -238,6 +239,7 @@ async function startServer() {
   app.use('/api/public/chatbot', publicChatbotRoutes);
   app.use('/api/public/verify-student-id', publicStudentIdVerifyRouter);
   app.use('/api/ai-assistant', aiAssistantRoutes);
+  app.use('/api/newspaper', newspaperRoutes);
   app.use('/api/public/careers', publicCareerRouter);
   app.use('/api/public', publicWebsiteRoutes);
   app.use('/api/website', websiteCmsRoutes);

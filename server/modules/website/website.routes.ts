@@ -4,15 +4,30 @@ import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import { websiteService } from './website.service.ts';
 import { homepageCmsService } from './homepageCms.service.ts';
 import { newsletterAdminService } from './newsletterAdmin.service.ts';
+import { cmsMediaAdminRouter, cmsMediaPublicRouter } from './cmsMedia.routes.ts';
+import {
+  cmsPublishingAdminRouter,
+  cmsPublishingPublicRouter,
+} from './cmsPublishing.routes.ts';
+import {
+  programmeCatalogueAdminRouter,
+  programmeCataloguePublicRouter,
+} from './programmeCatalogue.routes.ts';
 
 const router = Router();
 
-// Public published-only homepage endpoint (registered BEFORE staff auth middleware).
+// Public published-only endpoints (registered BEFORE staff auth middleware).
 router.get('/public-homepage', (_req, res) => {
   res.json({ success: true, data: homepageCmsService.getPublicPayload() });
 });
+router.use(cmsMediaPublicRouter);
+router.use(cmsPublishingPublicRouter);
+router.use(programmeCataloguePublicRouter);
 
 router.use(requireAuth);
+router.use(cmsMediaAdminRouter);
+router.use(cmsPublishingAdminRouter);
+router.use(programmeCatalogueAdminRouter);
 
 router.get(
   '/summary',

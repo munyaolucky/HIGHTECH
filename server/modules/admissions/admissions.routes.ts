@@ -43,6 +43,7 @@ import {
 } from '../referrals/student-referrals.policy.ts';
 import { isReferralsPgReady } from '../referrals/ensure-tables.ts';
 import { generateRegistrationNumber } from './registration-number.service.ts';
+import { validateApplicationProgramme } from './admissionsValidation.ts';
 import onboardingRoutes, { getOnboardingDashboardData } from './onboarding.routes.ts';
 
 const router = Router();
@@ -143,14 +144,40 @@ async function createApplicationFromBody(
   const fullName = String(body.applicantName ?? '').trim();
   const email = String(body.email ?? '').trim().toLowerCase();
   const phone = String(body.phone ?? body.phoneNumber ?? '').trim();
-  const programmeName = String(
+  const rawProgrammeName = String(
     body.programmeName ?? body.targetProgramme ?? 'Diploma in Information Communication Technology (DICT)'
   ).trim();
+  const rawProgrammeCode = body.programmeCode ? String(body.programmeCode).trim().toUpperCase() : undefined;
+  const rawCampusName = String(body.campusName ?? body.targetCampus ?? 'Nairobi Main Campus').trim();
+  const rawIntakeName = String(body.intakeName ?? body.intake ?? 'September 2026 Intake').trim();
+  const rawStudyMode = String(body.studyMode ?? 'Full-time').trim();
   const nationalIdOrIndex = String(body.nationalIdOrIndex ?? 'KCSE-PENDING').trim();
 
   if (!fullName || !email) {
     throw new Error('Applicant full name and email are required.');
   }
+
+  const progCheck = validateApplicationProgramme(
+    {
+      programmeCode: rawProgrammeCode,
+      programmeName: rawProgrammeName,
+      departmentName: body.departmentName ? String(body.departmentName) : undefined,
+      campusName: rawCampusName,
+      studyMode: rawStudyMode,
+      intakeName: rawIntakeName,
+    },
+    store
+  );
+  if (!progCheck.valid || !progCheck.canonical) {
+    const err = new Error(
+      progCheck.error || 'Selected programme is unavailable for online admission.'
+    ) as Error & { statusCode?: number };
+    err.statusCode = 400;
+    throw err;
+  }
+  const programmeName = progCheck.canonical.programmeName;
+  const programmeCode = progCheck.canonical.programmeCode;
+  const departmentName = progCheck.canonical.departmentName;
 
   const duplicate = store.admissionApplications.find(
     (app) =>
@@ -268,10 +295,11 @@ async function createApplicationFromBody(
     phone,
     nationalIdOrIndex,
     programmeName,
-    departmentName: body.departmentName ? String(body.departmentName) : undefined,
-    campusName: String(body.campusName ?? body.targetCampus ?? 'Nairobi Main Campus').trim(),
-    intakeName: String(body.intakeName ?? body.intake ?? 'September 2026 Intake').trim(),
-    studyMode: String(body.studyMode ?? 'Full-time').trim(),
+    ...(programmeCode ? { programmeCode } : {}),
+    departmentName,
+    campusName: rawCampusName,
+    intakeName: rawIntakeName,
+    studyMode: rawStudyMode,
     meanGrade: String(body.meanGrade ?? 'C+').trim(),
     status: initialStatus,
     missingDocumentsNote: null,
@@ -641,6 +669,78 @@ router.get(
       success: true,
       data: {
         items: filtered.slice((page - 1) * pageSize, page * pageSize),
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        summary: {
+          total: all.length,
+          submittedOrReview: all.filter((a) => ['SUBMITTED', 'UNDER_REVIEW'].includes(a.status)).length,
+          documentsRequired: all.filter((a) => a.status === 'DOCUMENTS_REQUIRED').length,
+          offersAndAccepted: all.filter((a) => ['APPROVED', 'OFFER_SENT', 'OFFER_ACCEPTED'].includes(a.status)).length,
+          registered: all.filter((a) => a.status === 'REGISTERED').length,
+        },
+      },
+    });
+  }
+);
+
+// Dedicated RBAC-enforced Admissions Application Queue endpoint (with HOD department scoping & finance doc redaction)
+router.get(
+  '/applications',
+  requireAuth,
+  requirePermission(STAFF_PERMISSIONS.STUDENTS_VIEW),
+  (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+    const status = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : 'ALL';
+    const campus = typeof req.query.campus === 'string' ? req.query.campus : 'ALL';
+    const page = Math.max(1, Number(req.query.page ?? 1) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize ?? 20) || 20));
+
+    const user = req.staffUser!;
+    const role = String(user.role ?? '').toUpperCase();
+    const isFinanceRole = role === 'FINANCE' || role === 'BURSAR' || role === 'ACCOUNTANT';
+    const isHodRole = role === 'HOD' && Boolean(user.department);
+
+    const store = getDb();
+    let all = store.admissionApplications.slice();
+    if (isHodRole) {
+      const deptNorm = String(user.department).toLowerCase();
+      all = all.filter(
+        (app) => !app.departmentName || app.departmentName.toLowerCase().includes(deptNorm)
+      );
+    }
+
+    const filtered = all.filter((app) => {
+      if (status !== 'ALL' && app.status !== status) return false;
+      if (campus !== 'ALL' && app.campusName !== campus) return false;
+      if (q) {
+        const hay =
+          `${app.applicationNumber} ${app.applicantName} ${app.email} ${app.programmeName} ${app.programmeCode ?? ''} ${app.departmentName ?? ''}`.toLowerCase();
+        return hay.includes(q);
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const items = filtered.slice((page - 1) * pageSize, page * pageSize).map((app) => {
+      if (isFinanceRole) {
+        return {
+          ...app,
+          documents: [],
+          draftToken: undefined,
+        };
+      }
+      return {
+        ...app,
+        draftToken: undefined,
+      };
+    });
+
+    res.json({
+      success: true,
+      data: {
+        items,
         total,
         page,
         pageSize,

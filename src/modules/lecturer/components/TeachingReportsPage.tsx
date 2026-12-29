@@ -4,8 +4,8 @@ import {
   CheckSquare,
   Download,
   FileSpreadsheet,
-  Printer,
 } from 'lucide-react';
+import ReportExportActions from '../../../shared/components/ReportExportActions';
 import {
   TEACHING_CHECKLIST_ITEMS,
   TEACHING_REPORT_ITEMS,
@@ -52,21 +52,45 @@ export default function TeachingReportsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ReportExportActions
+            pdfLabel="Export PDF"
+            printLabel="Print"
+            disabled={loading || !report}
+            fileName={`Teaching-Report-${selectedKey}`}
+            getPdfOptions={() => ({
+              title: report?.title ?? 'Teaching & Attendance Report',
+              subtitle: 'Official Academic Reporting & Attendance Export',
+              reference: selectedKey.toUpperCase(),
+              generatedBy: report?.generatedBy,
+              orientation: (report?.columns.length ?? 0) > 6 ? 'landscape' : 'portrait',
+              kpis: report
+                ? [
+                    { label: 'Total Rows', value: String(report.totalRows) },
+                    { label: 'Report Key', value: selectedKey.replace(/_/g, ' ') },
+                  ]
+                : undefined,
+              sections: [
+                {
+                  title: report?.title ?? 'Report Data',
+                  columns: (report?.columns ?? ['Details']).map((col) => ({
+                    header: col,
+                    width: col.toLowerCase().includes('name') || col.toLowerCase().includes('title') || col.toLowerCase().includes('topic') ? 1.8 : 1,
+                  })),
+                  rows: report?.rows ?? [],
+                  emptyMessage: 'No records matched this report scope.',
+                },
+              ],
+              footerNote: 'Automatic medical privacy redaction applied to exported teaching reports.',
+            })}
+          />
           <a
             href={teachingModuleApi.getReportCsvDownloadUrl(selectedKey)}
             download
-            className="px-3.5 py-2 rounded-xl bg-[#102D50] hover:bg-[#0b203a] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-lg bg-[#102D50] hover:bg-[#0b203a] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 print:hidden"
           >
-            <Download size={14} /> Export CSV
+            <Download size={14} aria-hidden="true" /> Export CSV
           </a>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <Printer size={14} /> Print / PDF
-          </button>
         </div>
       </div>
 

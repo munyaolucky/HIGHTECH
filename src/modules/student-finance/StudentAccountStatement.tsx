@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Printer } from 'lucide-react';
+import ReportExportActions from '../../shared/components/ReportExportActions';
 
 interface StatementTransaction {
   id: string;
@@ -88,14 +88,53 @@ export default function StudentAccountStatement() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#092c60] px-4 py-2 text-xs font-bold text-white hover:bg-[#0d3b7d] print:hidden"
-        >
-          <Printer size={14} aria-hidden="true" />
-          Print Statement
-        </button>
+        <ReportExportActions
+          pdfLabel="Download PDF"
+          printLabel="Print"
+          fileName={`Account-Statement-${statement.student.registrationNumber}`}
+          getPdfOptions={() => ({
+            title: 'Official Student Account Statement',
+            subtitle: `${statement.student.fullName} · ${statement.periodLabel}`,
+            reference: statement.verificationReference,
+            generatedAt: new Date(statement.generatedAt).toLocaleString('en-KE', {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            }),
+            meta: [
+              { label: 'Student Name', value: statement.student.fullName },
+              { label: 'Registration No.', value: statement.student.registrationNumber },
+              { label: 'Statement Period', value: statement.periodLabel },
+            ],
+            kpis: [
+              { label: 'Opening Balance', value: money(statement.openingBalance) },
+              { label: 'Closing Balance', value: money(statement.closingBalance) },
+              { label: 'Verified Entries', value: String(statement.transactions.length) },
+            ],
+            sections: [
+              {
+                title: 'Ledger Transactions',
+                columns: [
+                  { header: 'Date', width: 1.1 },
+                  { header: 'Reference', width: 1.2 },
+                  { header: 'Description', width: 2.4 },
+                  { header: 'Debit', width: 1.1, align: 'right' },
+                  { header: 'Credit', width: 1.1, align: 'right' },
+                  { header: 'Balance', width: 1.2, align: 'right' },
+                ],
+                rows: statement.transactions.map((item) => [
+                  item.date,
+                  item.reference,
+                  item.description,
+                  item.debit > 0 ? money(item.debit) : '—',
+                  item.credit > 0 ? money(item.credit) : '—',
+                  money(item.balance),
+                ]),
+                emptyMessage: 'No verified ledger transactions recorded for this period.',
+              },
+            ],
+            footerNote: `Verification Ref: ${statement.verificationReference} · Only verified financial transactions appear on this statement.`,
+          })}
+        />
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -154,7 +193,7 @@ export default function StudentAccountStatement() {
         </table>
       </div>
       <p className="text-[11px] text-slate-500">
-        Printing produces a browser printout. Use the Fee Statement page to download an official signed PDF copy.
+        Export PDF downloads a formatted A4 copy with your verification reference and verified ledger entries.
       </p>
     </section>
   );
