@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { isPostgresConfigured, pingDatabase } from '../../../src/db/index.ts';
 import { clearSessionCookie } from '../../middleware/auth.ts';
 import {
   validateCampusCreate,
@@ -157,6 +158,66 @@ export const staffController = {
   getAdminOverview(req: Request, res: Response): void {
     const data = staffService.getAdminOverview(req.staffUser!);
     res.json({ success: true, data });
+  },
+
+  getAdminDashboardSummary(req: Request, res: Response): void {
+    const data = staffService.getAdminDashboardSummary(req.staffUser!);
+    res.json({ success: true, data });
+  },
+
+  async getSystemHealth(_req: Request, res: Response): Promise<void> {
+    const checkedAt = new Date().toISOString();
+    const startedAt = Date.now();
+
+    const api: {
+      status: 'OPERATIONAL' | 'DEGRADED';
+      responseMs: number;
+    } = {
+      status: 'OPERATIONAL',
+      responseMs: 0,
+    };
+
+    let database: {
+      status: 'CONNECTED' | 'DISCONNECTED' | 'NOT_CONFIGURED';
+      responseMs: number | null;
+    } = {
+      status: 'NOT_CONFIGURED',
+      responseMs: null,
+    };
+
+    if (isPostgresConfigured()) {
+      try {
+        const result = await pingDatabase();
+        database = {
+          status: 'CONNECTED',
+          responseMs: result.latencyMs,
+        };
+      } catch (error) {
+        // Log technical failure on the server only; never expose details in the response.
+        console.error('Admin system health: PostgreSQL readiness check failed.', error);
+        database = {
+          status: 'DISCONNECTED',
+          responseMs: null,
+        };
+      }
+    }
+
+    api.responseMs = Date.now() - startedAt;
+    const operational = api.status === 'OPERATIONAL' && database.status === 'CONNECTED';
+
+    res.json({
+      success: true,
+      data: {
+        status: operational ? 'OPERATIONAL' : 'DEGRADED',
+        service: 'hi-tech-college-portal',
+        checkedAt,
+        uptimeSeconds: Math.floor(process.uptime()),
+        checks: {
+          api,
+          database,
+        },
+      },
+    });
   },
 
   async createStaffInvitation(req: Request, res: Response): Promise<void> {

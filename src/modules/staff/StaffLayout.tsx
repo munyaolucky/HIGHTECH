@@ -380,6 +380,7 @@ export default function StaffLayout({
         expandedGroups={preferences.expandedGroups}
         onToggleGroup={handleToggleGroup}
         onToggleFavorite={handleToggleFavorite}
+        onOpenCommandPalette={() => setCommandOpen(true)}
       />
 
       <div className="flex min-h-screen lg:min-h-0 lg:h-full lg:overflow-hidden flex-1 flex-col min-w-0 pb-20 lg:pb-0">
@@ -415,11 +416,11 @@ export default function StaffLayout({
           className={`w-full flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain flex flex-col`}
         >
           <div
-            className={`mx-auto w-full max-w-[1600px] flex-1 ${
-              preferences.density === 'compact' ? 'p-3 md:p-4' : 'p-4 md:p-7'
+            className={`mx-auto w-full max-w-[1360px] flex-1 space-y-5 ${
+              preferences.density === 'compact' ? 'p-4' : 'p-4 md:p-6'
             }`}
           >
-            <PortalSeasonalGreeting className="mb-5" compact />
+            {activePath === '/staff/dashboard' && <PortalSeasonalGreeting compact />}
             <StaffDashboardRouter
               role={role}
               actualRole={actualRole}

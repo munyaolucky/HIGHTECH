@@ -1,0 +1,2518 @@
+Yes. I’ll build this as a **shared compact portal navigation system** for HIGHTECH INTERNATIONAL COLLEGE, covering students, parents, lecturers, administrators and all other staff.
+
+The important architectural decision is to reuse the existing role and permission system instead of creating a second one. The existing project already has `src/config/staff-navigation.ts`, `StaffSidebar.tsx`, student modules and role-specific portal routing. The new design should simplify the interface without breaking those routes or permissions.
+
+
+
+IT_Support_Hub_Complete_Features_UI.docx
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+The implementation below is organised around:
+
+- One reusable sidebar for every portal.
+- Compact desktop and mobile layouts.
+- Short labels, icons, tooltips and collapsible groups.
+- Search across the available menu items.
+- Active-page highlighting and recently visited pages.
+- Permission-filtered navigation.
+- Separate menu configurations for student, parent, lecturer, registrar, finance, HR, librarian and administrator.
+- No duplicate authentication or permission system.
+
+## **1. Create the shared navigation types**
+
+**File:** `src/components/navigation/portal-navigation.types.ts`
+
+```typescript
+
+import type { LucideIcon } from 'lucide-react';
+
+export type PortalUserRole =
+  | 'STUDENT'
+  | 'PARENT'
+  | 'LECTURER'
+  | 'ADMIN'
+  | 'SUPER_ADMIN'
+  | 'PRINCIPAL'
+  | 'REGISTRAR'
+  | 'FINANCE_OFFICER'
+  | 'HR'
+  | 'LIBRARIAN'
+  | 'GUEST'
+  | 'ALUMNI'
+  | 'CONTRACTOR'
+  | 'PARTNER'
+  | string;
+
+export interface PortalNavItem {
+  id: string;
+  label: string;
+  path?: string;
+  icon: LucideIcon;
+  permission?: string;
+  badge?: string | number;
+  children?: PortalNavItem[];
+  exact?: boolean;
+}
+
+export interface PortalNavGroup {
+  id: string;
+  label: string;
+  items: PortalNavItem[];
+}
+
+export interface PortalSidebarProps {
+  role: PortalUserRole;
+  displayName: string;
+  groups: PortalNavGroup[];
+  activePath: string;
+  permissions: string[];
+  onNavigate: (path: string) => void;
+  collapsed?: boolean;
+  mobileOpen?: boolean;
+  onToggleCollapse?: () => void;
+  onCloseMobile?: () => void;
+  onLogout?: () => void;
+}
+
+```
+
+## **2. Navigation permission utilities**
+
+**File:** `src/components/navigation/portal-navigation.utils.ts`
+
+```typescript
+
+import type {
+  PortalNavGroup,
+  PortalNavItem,
+} from './portal-navigation.types';
+
+export function canViewNavigationItem(
+  permissions: string[],
+  requiredPermission?: string,
+): boolean {
+  if (!requiredPermission) return true;
+
+  return permissions.includes(requiredPermission);
+}
+
+export function filterNavigationItems(
+  items: PortalNavItem[],
+  permissions: string[],
+): PortalNavItem[] {
+  return items
+    .filter((item) =>
+      canViewNavigationItem(permissions, item.permission)
+    )
+    .map((item) => ({
+      ...item,
+      children: item.children
+        ? filterNavigationItems(item.children, permissions)
+        : undefined,
+    }))
+    .filter((item) => !item.children || item.children.length > 0);
+}
+
+export function filterNavigationGroups(
+  groups: PortalNavGroup[],
+  permissions: string[],
+): PortalNavGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: filterNavigationItems(group.items, permissions),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+export function isNavigationActive(
+  item: PortalNavItem,
+  activePath: string,
+): boolean {
+  if (!item.path) {
+    return Boolean(
+      item.children?.some((child) =>
+        isNavigationActive(child, activePath)
+      ),
+    );
+  }
+
+  if (item.exact) return activePath === item.path;
+
+  return (
+    activePath === item.path ||
+    activePath.startsWith(`${item.path}/`)
+  );
+}
+
+export function findActiveNavigationItem(
+  groups: PortalNavGroup[],
+  activePath: string,
+): PortalNavItem | undefined {
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (isNavigationActive(item, activePath)) {
+        return item;
+      }
+
+      const child = item.children?.find((entry) =>
+        isNavigationActive(entry, activePath)
+      );
+
+      if (child) return child;
+    }
+  }
+
+  return undefined;
+}
+
+export function searchNavigation(
+  groups: PortalNavGroup[],
+  query: string,
+): PortalNavGroup[] {
+  const normalized = query.trim().toLowerCase();
+
+  if (!normalized) return groups;
+
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        const matchesItem = item.label
+          .toLowerCase()
+          .includes(normalized);
+
+        const matchesChild = item.children?.some((child) =>
+          child.label.toLowerCase().includes(normalized)
+        );
+
+        return matchesItem || matchesChild;
+      }),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+```
+
+## **3. Universal compact sidebar**
+
+**File:** `src/components/navigation/PortalSidebar.tsx`
+
+This component is shared across the portals. It does not create new role permissions or decide whether a user is authorised to access a backend resource.
+
+```typescript
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import {
+  Search,
+  ChevronDown,
+  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+  LogOut,
+  GraduationCap,
+  Command,
+} from 'lucide-react';
+
+import type {
+  PortalSidebarProps,
+  PortalNavItem,
+} from './portal-navigation.types';
+
+import {
+  filterNavigationGroups,
+  isNavigationActive,
+  searchNavigation,
+} from './portal-navigation.utils';
+
+import './portal-sidebar.css';
+
+export default function PortalSidebar({
+  role,
+  displayName,
+  groups,
+  activePath,
+  permissions,
+  onNavigate,
+  collapsed = false,
+  mobileOpen = false,
+  onToggleCollapse,
+  onCloseMobile,
+  onLogout,
+}: PortalSidebarProps) {
+  const [search, setSearch] = useState('');
+  const [expandedGroups, setExpandedGroups] =
+    useState<string[]>([]);
+
+  const visibleGroups = useMemo(
+    () => filterNavigationGroups(groups, permissions),
+    [groups, permissions],
+  );
+
+  const filteredGroups = useMemo(
+    () => searchNavigation(visibleGroups, search),
+    [visibleGroups, search],
+  );
+
+  useEffect(() => {
+    const activeGroup = visibleGroups.find((group) =>
+      group.items.some((item) =>
+        isNavigationActive(item, activePath)
+      )
+    );
+
+    if (activeGroup) {
+      setExpandedGroups((current) =>
+        current.includes(activeGroup.id)
+          ? current
+          : [...current, activeGroup.id]
+      );
+    }
+  }, [activePath, visibleGroups]);
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setSearch('');
+        onCloseMobile?.();
+      }
+    }
+
+    window.addEventListener('keydown', handleEscape);
+
+    return () =>
+      window.removeEventListener('keydown', handleEscape);
+  }, [onCloseMobile]);
+
+  function toggleGroup(groupId: string) {
+    setExpandedGroups((current) =>
+      current.includes(groupId)
+        ? current.filter((id) => id !== groupId)
+        : [...current, groupId]
+    );
+  }
+
+  function navigate(path?: string) {
+    if (!path) return;
+
+    onNavigate(path);
+    onCloseMobile?.();
+  }
+
+  function renderItem(item: PortalNavItem, depth = 0) {
+    const Icon = item.icon;
+    const active = isNavigationActive(item, activePath);
+    const hasChildren = Boolean(item.children?.length);
+
+    return (
+      <div key={item.id} className="portal-nav-entry">
+        <button
+          type="button"
+          title={collapsed ? item.label : undefined}
+          aria-current={
+            active && !hasChildren ? 'page' : undefined
+          }
+          aria-expanded={
+            hasChildren
+              ? expandedGroups.includes(item.id)
+              : undefined
+          }
+          className={[
+            'portal-nav-item',
+            active ? 'portal-nav-item-active' : '',
+            depth ? 'portal-nav-child' : '',
+          ].join(' ')}
+          onClick={() => {
+            if (hasChildren) {
+              toggleGroup(item.id);
+            } else {
+              navigate(item.path);
+            }
+          }}
+        >
+          <Icon size={18} className="portal-nav-icon" />
+
+          {!collapsed && (
+            <>
+              <span className="portal-nav-label">
+                {item.label}
+              </span>
+
+              {item.badge !== undefined && (
+                <span className="portal-nav-badge">
+                  {item.badge}
+                </span>
+              )}
+
+              {hasChildren &&
+                (expandedGroups.includes(item.id) ? (
+                  <ChevronDown size={15} />
+                ) : (
+                  <ChevronRight size={15} />
+                ))}
+            </>
+          )}
+        </button>
+
+        {hasChildren &&
+          expandedGroups.includes(item.id) &&
+          !collapsed && (
+            <div className="portal-nav-children">
+              {item.children?.map((child) =>
+                renderItem(child, depth + 1)
+              )}
+            </div>
+          )}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          className="portal-sidebar-backdrop"
+          onClick={onCloseMobile}
+        />
+      )}
+
+      <aside
+        className={[
+          'portal-sidebar',
+          collapsed ? 'portal-sidebar-collapsed' : '',
+          mobileOpen ? 'portal-sidebar-mobile-open' : '',
+        ].join(' ')}
+        aria-label="Portal navigation"
+      >
+        <div className="portal-sidebar-brand">
+          <div className="portal-brand-icon">
+            <GraduationCap size={23} />
+          </div>
+
+          {!collapsed && (
+            <div className="portal-brand-text">
+              <strong>HIGHTECH</strong>
+              <span>INTERNATIONAL COLLEGE</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="portal-mobile-close"
+            aria-label="Close sidebar"
+            onClick={onCloseMobile}
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        {!collapsed && (
+          <div className="portal-user-summary">
+            <div className="portal-user-avatar">
+              {displayName.trim().charAt(0).toUpperCase() || 'U'}
+            </div>
+
+            <div className="portal-user-details">
+              <strong>{displayName}</strong>
+              <span>{role.replaceAll('_', ' ')}</span>
+            </div>
+          </div>
+        )}
+
+        <div className="portal-sidebar-search">
+          <Search size={16} />
+
+          {!collapsed && (
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Find a page..."
+              aria-label="Search portal navigation"
+            />
+          )}
+
+          {!collapsed && <Command size={13} />}
+        </div>
+
+        <nav className="portal-sidebar-navigation">
+          {filteredGroups.map((group) => {
+            const groupExpanded =
+              search.length > 0 ||
+              expandedGroups.includes(group.id);
+
+            return (
+              <section
+                key={group.id}
+                className="portal-nav-group"
+              >
+                {!collapsed && (
+                  <button
+                    type="button"
+                    className="portal-nav-group-heading"
+                    onClick={() => toggleGroup(group.id)}
+                    aria-expanded={groupExpanded}
+                  >
+                    <span>{group.label}</span>
+                    {groupExpanded ? (
+                      <ChevronDown size={13} />
+                    ) : (
+                      <ChevronRight size={13} />
+                    )}
+                  </button>
+                )}
+
+                {(collapsed || groupExpanded) && (
+                  <div className="portal-nav-group-items">
+                    {group.items.map((item) =>
+                      renderItem(item)
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+
+          {filteredGroups.length === 0 && (
+            <div className="portal-nav-empty">
+              No matching menu items.
+            </div>
+          )}
+        </nav>
+
+        <div className="portal-sidebar-footer">
+          {!collapsed && (
+            <div className="portal-sidebar-footer-label">
+              LEARN • INNOVATE • SUCCEED
+            </div>
+          )}
+
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className="portal-sidebar-footer-button"
+              onClick={onToggleCollapse}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={
+                collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+              }
+            >
+              {collapsed ? (
+                <PanelLeftOpen size={18} />
+              ) : (
+                <PanelLeftClose size={18} />
+              )}
+
+              {!collapsed && <span>Collapse menu</span>}
+            </button>
+          )}
+
+          {onLogout && (
+            <button
+              type="button"
+              className="portal-sidebar-footer-button portal-logout-button"
+              onClick={onLogout}
+            >
+              <LogOut size={17} />
+              {!collapsed && <span>Sign out</span>}
+            </button>
+          )}
+        </div>
+      </aside>
+    </>
+  );
+}
+
+```
+
+## **4. Compact responsive styling**
+
+**File:** `src/components/navigation/portal-sidebar.css`
+
+```css
+
+:root {
+  --portal-sidebar-width: 232px;
+  --portal-sidebar-mini-width: 66px;
+  --portal-sidebar-bg: #102d50;
+  --portal-sidebar-text: #e9f0f8;
+  --portal-sidebar-muted: #a9bdd4;
+  --portal-sidebar-active: #ffffff;
+  --portal-sidebar-active-bg: #244a70;
+  --portal-sidebar-border: rgba(255, 255, 255, 0.1);
+}
+
+.portal-sidebar,
+.portal-sidebar * {
+  box-sizing: border-box;
+}
+
+.portal-sidebar {
+  position: fixed;
+  z-index: 50;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--portal-sidebar-width);
+  height: 100dvh;
+  color: var(--portal-sidebar-text);
+  background: var(--portal-sidebar-bg);
+  border-right: 1px solid var(--portal-sidebar-border);
+  transition: width 180ms ease, transform 180ms ease;
+  overflow: hidden;
+}
+
+.portal-sidebar-collapsed {
+  width: var(--portal-sidebar-mini-width);
+}
+
+.portal-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 13px;
+  border-bottom: 1px solid var(--portal-sidebar-border);
+}
+
+.portal-brand-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  color: #102d50;
+  background: #f5ebdd;
+  border-radius: 11px;
+}
+
+.portal-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portal-brand-text strong {
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: 0.4px;
+}
+
+.portal-brand-text span {
+  color: var(--portal-sidebar-muted);
+  font-size: 8px;
+  letter-spacing: 0.55px;
+  white-space: nowrap;
+}
+
+.portal-user-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 11px 10px;
+  padding: 10px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid var(--portal-sidebar-border);
+  border-radius: 10px;
+}
+
+.portal-user-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  color: #102d50;
+  background: #f5ebdd;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.portal-user-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portal-user-details strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-user-details span {
+  margin-top: 2px;
+  color: var(--portal-sidebar-muted);
+  font-size: 10px;
+  text-transform: capitalize;
+}
+
+.portal-sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 35px;
+  margin: 2px 10px 10px;
+  padding: 0 9px;
+  color: var(--portal-sidebar-muted);
+  background: rgba(255,255,255,0.07);
+  border: 1px solid var(--portal-sidebar-border);
+  border-radius: 8px;
+}
+
+.portal-sidebar-search input {
+  width: 100%;
+  min-width: 0;
+  color: white;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-size: 11px;
+}
+
+.portal-sidebar-search input::placeholder {
+  color: var(--portal-sidebar-muted);
+}
+
+.portal-sidebar-navigation {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2px 8px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.2) transparent;
+}
+
+.portal-nav-group {
+  margin-bottom: 7px;
+}
+
+.portal-nav-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 27px;
+  padding: 3px 8px;
+  color: var(--portal-sidebar-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.7px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.portal-nav-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.portal-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 35px;
+  padding: 0 10px;
+  color: #d6e1ee;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.portal-nav-item:hover {
+  color: white;
+  background: rgba(255,255,255,.09);
+}
+
+.portal-nav-item-active {
+  color: var(--portal-sidebar-active);
+  background: var(--portal-sidebar-active-bg);
+  font-weight: 650;
+}
+
+.portal-nav-item-active::before {
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 23px;
+  background: #f5ebdd;
+  border-radius: 0 4px 4px 0;
+  content: "";
+}
+
+.portal-nav-icon {
+  flex: 0 0 18px;
+}
+
+.portal-nav-label {
+  flex: 1;
+  overflow: hidden;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-nav-badge {
+  padding: 2px 6px;
+  color: #102d50;
+  background: #f5ebdd;
+  border-radius: 12px;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.portal-nav-children {
+  margin: 3px 0 5px 17px;
+  padding-left: 8px;
+  border-left: 1px solid var(--portal-sidebar-border);
+}
+
+.portal-nav-child {
+  min-height: 31px;
+  padding-left: 9px;
+}
+
+.portal-nav-child .portal-nav-label {
+  font-size: 10.5px;
+}
+
+.portal-nav-empty {
+  padding: 18px 8px;
+  color: var(--portal-sidebar-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.portal-sidebar-footer {
+  padding: 9px;
+  border-top: 1px solid var(--portal-sidebar-border);
+}
+
+.portal-sidebar-footer-label {
+  margin: 2px 4px 8px;
+  color: var(--portal-sidebar-muted);
+  font-size: 8px;
+  text-align: center;
+}
+
+.portal-sidebar-footer-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  color: #d6e1ee;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 11px;
+  text-align: left;
+}
+
+.portal-sidebar-footer-button:hover {
+  color: white;
+  background: rgba(255,255,255,.09);
+}
+
+.portal-logout-button {
+  margin-top: 3px;
+  color: #f3c9c9;
+}
+
+.portal-sidebar-collapsed .portal-sidebar-brand,
+.portal-sidebar-collapsed .portal-nav-item,
+.portal-sidebar-collapsed .portal-sidebar-footer-button {
+  justify-content: center;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.portal-sidebar-collapsed .portal-nav-item-active::before {
+  left: 0;
+}
+
+.portal-sidebar-collapsed .portal-sidebar-search {
+  justify-content: center;
+  margin-right: 10px;
+  margin-left: 10px;
+  padding: 0;
+}
+
+.portal-sidebar-collapsed .portal-nav-group {
+  margin-bottom: 9px;
+}
+
+.portal-mobile-close {
+  display: none;
+  margin-left: auto;
+  color: white;
+  background: transparent;
+  border: 0;
+}
+
+.portal-sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .portal-sidebar {
+    width: min(280px, 85vw);
+    transform: translateX(-105%);
+  }
+
+  .portal-sidebar-mobile-open {
+    transform: translateX(0);
+  }
+
+  .portal-sidebar-collapsed {
+    width: min(280px, 85vw);
+  }
+
+  .portal-sidebar-collapsed .portal-brand-text,
+  .portal-sidebar-collapsed .portal-user-summary,
+  .portal-sidebar-collapsed .portal-nav-label,
+  .portal-sidebar-collapsed .portal-nav-group-heading,
+  .portal-sidebar-collapsed .portal-sidebar-footer-label,
+  .portal-sidebar-collapsed .portal-sidebar-footer-button span,
+  .portal-sidebar-collapsed .portal-sidebar-search input {
+    display: initial;
+  }
+
+  .portal-sidebar-collapsed .portal-sidebar-search {
+    justify-content: flex-start;
+    padding: 0 9px;
+  }
+
+  .portal-sidebar-collapsed .portal-nav-item {
+    justify-content: flex-start;
+    padding: 0 10px;
+  }
+
+  .portal-mobile-close {
+    display: inline-flex;
+  }
+
+  .portal-sidebar-backdrop {
+    position: fixed;
+    z-index: 49;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: rgba(10, 20, 35, .48);
+    border: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-sidebar,
+  .portal-nav-item {
+    transition: none;
+  }
+}
+
+```
+
+## **5. Student menu configuration**
+
+**File:** `src/config/portal-navigation/student-navigation.ts`
+
+```typescript
+
+import {
+  LayoutDashboard,
+  UserRound,
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  FileQuestion,
+  ChartNoAxesColumn,
+  Wallet,
+  Folder,
+  Bell,
+  MessageCircle,
+  Library,
+  Award,
+} from 'lucide-react';
+
+import type { PortalNavGroup } from '../../components/navigation/portal-navigation.types';
+
+export const studentNavigation: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/portal/student',
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      {
+        id: 'profile',
+        label: 'My Profile',
+        path: '/portal/student/profile',
+        icon: UserRound,
+      },
+    ],
+  },
+  {
+    id: 'learning',
+    label: 'Learning',
+    items: [
+      {
+        id: 'courses',
+        label: 'My Courses',
+        path: '/portal/student/courses',
+        icon: BookOpen,
+      },
+      {
+        id: 'timetable',
+        label: 'Timetable',
+        path: '/portal/student/timetable',
+        icon: CalendarDays,
+      },
+      {
+        id: 'assignments',
+        label: 'Assignments',
+        path: '/portal/student/assignments',
+        icon: ClipboardList,
+      },
+      {
+        id: 'examinations',
+        label: 'Examinations',
+        path: '/portal/student/examinations',
+        icon: FileQuestion,
+      },
+      {
+        id: 'results',
+        label: 'Results',
+        path: '/portal/student/results',
+        icon: ChartNoAxesColumn,
+      },
+      {
+        id: 'certificates',
+        label: 'Certificates',
+        path: '/portal/student/certificates',
+        icon: Award,
+      },
+    ],
+  },
+  {
+    id: 'services',
+    label: 'Services',
+    items: [
+      {
+        id: 'fees',
+        label: 'Fees & Payments',
+        path: '/portal/student/finance',
+        icon: Wallet,
+      },
+      {
+        id: 'documents',
+        label: 'My Documents',
+        path: '/portal/student/documents',
+        icon: Folder,
+      },
+      {
+        id: 'library',
+        label: 'Library',
+        path: '/portal/student/library',
+        icon: Library,
+      },
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        path: '/portal/student/notifications',
+        icon: Bell,
+      },
+      {
+        id: 'support',
+        label: 'Help & Support',
+        path: '/portal/student/support',
+        icon: MessageCircle,
+      },
+    ],
+  },
+];
+
+```
+
+The paths above are a proposed compact menu map. Connect each item to its existing route before enabling it; do not create duplicate pages just to match these examples.
+
+## **6. Parent menu configuration**
+
+**File:** `src/config/portal-navigation/parent-navigation.ts`
+
+```typescript
+
+import {
+  LayoutDashboard,
+  Users,
+  CalendarDays,
+  ClipboardCheck,
+  ChartNoAxesColumn,
+  Wallet,
+  Receipt,
+  FileText,
+  Bell,
+  MessageCircle,
+} from 'lucide-react';
+
+import type { PortalNavGroup } from '../../components/navigation/portal-navigation.types';
+
+export const parentNavigation: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/portal/parent',
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      {
+        id: 'children',
+        label: 'My Children',
+        path: '/portal/parent/children',
+        icon: Users,
+      },
+    ],
+  },
+  {
+    id: 'school',
+    label: 'School',
+    items: [
+      {
+        id: 'attendance',
+        label: 'Attendance',
+        path: '/portal/parent/attendance',
+        icon: ClipboardCheck,
+      },
+      {
+        id: 'timetable',
+        label: 'Timetable',
+        path: '/portal/parent/timetable',
+        icon: CalendarDays,
+      },
+      {
+        id: 'results',
+        label: 'Academic Progress',
+        path: '/portal/parent/results',
+        icon: ChartNoAxesColumn,
+      },
+    ],
+  },
+  {
+    id: 'accounts',
+    label: 'Accounts',
+    items: [
+      {
+        id: 'fees',
+        label: 'Fee Statements',
+        path: '/portal/parent/fees',
+        icon: Wallet,
+      },
+      {
+        id: 'payments',
+        label: 'Payments & Receipts',
+        path: '/portal/parent/payments',
+        icon: Receipt,
+      },
+      {
+        id: 'documents',
+        label: 'Documents',
+        path: '/portal/parent/documents',
+        icon: FileText,
+      },
+    ],
+  },
+  {
+    id: 'communication',
+    label: 'Communication',
+    items: [
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        path: '/portal/parent/notifications',
+        icon: Bell,
+      },
+      {
+        id: 'messages',
+        label: 'Messages & Support',
+        path: '/portal/parent/messages',
+        icon: MessageCircle,
+      },
+    ],
+  },
+];
+
+```
+
+## **7. Lecturer menu configuration**
+
+**File:** `src/config/portal-navigation/lecturer-navigation.ts`
+
+```typescript
+
+import {
+  LayoutDashboard,
+  UserRound,
+  Users,
+  BookOpen,
+  CalendarDays,
+  ClipboardCheck,
+  FileQuestion,
+  ChartNoAxesColumn,
+  Folder,
+  MessageCircle,
+  Bell,
+  GraduationCap,
+} from 'lucide-react';
+
+import type { PortalNavGroup } from '../../components/navigation/portal-navigation.types';
+
+export const lecturerNavigation: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/staff/lecturer',
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      {
+        id: 'profile',
+        label: 'My Profile',
+        path: '/staff/lecturer/profile',
+        icon: UserRound,
+      },
+    ],
+  },
+  {
+    id: 'teaching',
+    label: 'Teaching',
+    items: [
+      {
+        id: 'classes',
+        label: 'My Classes',
+        path: '/staff/lecturer/classes',
+        icon: Users,
+      },
+      {
+        id: 'courses',
+        label: 'My Courses',
+        path: '/staff/lecturer/courses',
+        icon: BookOpen,
+      },
+      {
+        id: 'timetable',
+        label: 'Timetable',
+        path: '/staff/lecturer/timetable',
+        icon: CalendarDays,
+      },
+      {
+        id: 'attendance',
+        label: 'Attendance',
+        path: '/staff/lecturer/attendance',
+        icon: ClipboardCheck,
+      },
+      {
+        id: 'assignments',
+        label: 'Assignments',
+        path: '/staff/lecturer/assignments',
+        icon: Folder,
+      },
+    ],
+  },
+  {
+    id: 'examinations',
+    label: 'Assessment',
+    items: [
+      {
+        id: 'exams',
+        label: 'Examinations',
+        path: '/staff/lecturer/examinations',
+        icon: FileQuestion,
+      },
+      {
+        id: 'marks',
+        label: 'Marks & Results',
+        path: '/staff/lecturer/marks',
+        icon: ChartNoAxesColumn,
+      },
+      {
+        id: 'progress',
+        label: 'Student Progress',
+        path: '/staff/lecturer/student-progress',
+        icon: GraduationCap,
+      },
+    ],
+  },
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    items: [
+      {
+        id: 'documents',
+        label: 'Teaching Resources',
+        path: '/staff/lecturer/resources',
+        icon: Folder,
+      },
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        path: '/staff/lecturer/notifications',
+        icon: Bell,
+      },
+      {
+        id: 'support',
+        label: 'Messages & Support',
+        path: '/staff/lecturer/support',
+        icon: MessageCircle,
+      },
+    ],
+  },
+];
+
+```
+
+## **8. Administrator menu configuration**
+
+For administrators, keep the many existing features but organise them into short groups. The labels below are compact versions of the functions in your supplied admin menu.
+
+**File:** `src/config/portal-navigation/admin-navigation.ts`
+
+```typescript
+
+import {
+  LayoutDashboard,
+  UserRound,
+  ShieldCheck,
+  ClipboardList,
+  CheckCircle,
+  CalendarDays,
+  MessageCircle,
+  BookOpen,
+  Users,
+  GraduationCap,
+  Hash,
+  FileQuestion,
+  Database,
+  Award,
+  Wallet,
+  ShoppingCart,
+  Library,
+  Building2,
+  Settings,
+  Workflow,
+  FileText,
+  Globe,
+  Image,
+  Megaphone,
+  QrCode,
+  ClipboardCheck,
+  ChartNoAxesColumn,
+  HelpCircle,
+  Lock,
+  History,
+  Bell,
+  Folder,
+  UserPlus,
+  BookMarked,
+  BrainCircuit,
+} from 'lucide-react';
+
+import type { PortalNavGroup } from '../../components/navigation/portal-navigation.types';
+
+export const adminNavigation: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/staff/dashboard',
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    id: 'workspace',
+    label: 'My Workspace',
+    items: [
+      {
+        id: 'profile',
+        label: 'My Profile',
+        path: '/staff/profile',
+        icon: UserRound,
+      },
+      {
+        id: 'duties',
+        label: 'My Duties',
+        path: '/staff/duties',
+        icon: ClipboardList,
+      },
+      {
+        id: 'tasks',
+        label: 'Tasks',
+        path: '/staff/tasks',
+        icon: CheckCircle,
+      },
+      {
+        id: 'approvals',
+        label: 'Approvals',
+        path: '/staff/workflows',
+        icon: Workflow,
+      },
+      {
+        id: 'calendar',
+        label: 'Calendar',
+        path: '/staff/calendar',
+        icon: CalendarDays,
+      },
+      {
+        id: 'communication',
+        label: 'Communication',
+        path: '/staff/communication',
+        icon: MessageCircle,
+      },
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        path: '/staff/notifications',
+        icon: Bell,
+      },
+      {
+        id: 'documents',
+        label: 'Documents',
+        path: '/staff/documents',
+        icon: Folder,
+      },
+      {
+        id: 'signatures',
+        label: 'Digital Signatures',
+        path: '/staff/signatures',
+        icon: FileText,
+      },
+      {
+        id: 'history',
+        label: 'Activity History',
+        path: '/staff/activity',
+        icon: History,
+      },
+    ],
+  },
+  {
+    id: 'academics',
+    label: 'Academics',
+    items: [
+      {
+        id: 'sis',
+        label: 'Student Records',
+        path: '/staff/module/registrar',
+        icon: GraduationCap,
+      },
+      {
+        id: 'registration',
+        label: 'Registration Numbers',
+        path: '/staff/module/generator',
+        icon: Hash,
+      },
+      {
+        id: 'classes',
+        label: 'Classes & Programmes',
+        path: '/staff/academics/classes',
+        icon: BookOpen,
+      },
+      {
+        id: 'modules',
+        label: 'Modules & Assignments',
+        path: '/staff/academics/modules',
+        icon: ClipboardList,
+      },
+      {
+        id: 'progression',
+        label: 'Student Progression',
+        path: '/staff/academics/progression',
+        icon: ChartNoAxesColumn,
+      },
+    ],
+  },
+  {
+    id: 'examinations',
+    label: 'Examinations',
+    items: [
+      {
+        id: 'exam-centre',
+        label: 'Examination Centre',
+        path: '/staff/module/examination',
+        icon: FileQuestion,
+      },
+      {
+        id: 'question-bank',
+        label: 'Question Bank',
+        path: '/staff/examinations/question-bank',
+        icon: Database,
+      },
+      {
+        id: 'exam-credits',
+        label: 'Exam Credit Ledger',
+        path: '/staff/examinations/credits',
+        icon: Wallet,
+      },
+      {
+        id: 'skills',
+        label: 'Skills & AI Studio',
+        path: '/staff/examinations/skills',
+        icon: BrainCircuit,
+      },
+    ],
+  },
+  {
+    id: 'certification',
+    label: 'Certification',
+    items: [
+      {
+        id: 'results',
+        label: 'Results & Certificates',
+        path: '/staff/certification/results',
+        icon: Award,
+      },
+      {
+        id: 'certification-centre',
+        label: 'Certification Centre',
+        path: '/staff/certification',
+        icon: ShieldCheck,
+      },
+      {
+        id: 'candidates',
+        label: 'Candidates',
+        path: '/staff/certification/candidates',
+        icon: Users,
+      },
+      {
+        id: 'qr',
+        label: 'QR Management',
+        path: '/staff/certification/qr',
+        icon: QrCode,
+      },
+    ],
+  },
+  {
+    id: 'finance',
+    label: 'Finance & Supply',
+    items: [
+      {
+        id: 'finance',
+        label: 'Finance',
+        path: '/staff/module/finance',
+        icon: Wallet,
+      },
+      {
+        id: 'procurement',
+        label: 'Procurement',
+        path: '/staff/procurement',
+        icon: ShoppingCart,
+      },
+      {
+        id: 'inventory',
+        label: 'Inventory',
+        path: '/staff/inventory',
+        icon: Database,
+      },
+    ],
+  },
+  {
+    id: 'services',
+    label: 'Student Services',
+    items: [
+      {
+        id: 'library',
+        label: 'Library',
+        path: '/staff/module/library',
+        icon: Library,
+      },
+      {
+        id: 'hostels',
+        label: 'Hostels & Welfare',
+        path: '/staff/hostels',
+        icon: Building2,
+      },
+      {
+        id: 'student-support',
+        label: 'Student Support',
+        path: '/staff/student-support',
+        icon: MessageCircle,
+      },
+    ],
+  },
+  {
+    id: 'administration',
+    label: 'Administration',
+    items: [
+      {
+        id: 'users',
+        label: 'Users & Roles',
+        path: '/staff/users',
+        icon: Users,
+      },
+      {
+        id: 'registration-queue',
+        label: 'Registration Queue',
+        path: '/staff/registration',
+        icon: UserPlus,
+      },
+      {
+        id: 'manual-registration',
+        label: 'Manual Registration',
+        path: '/staff/registration/manual',
+        icon: ClipboardCheck,
+      },
+      {
+        id: 'campuses',
+        label: 'Campuses & Departments',
+        path: '/staff/campuses',
+        icon: Building2,
+      },
+      {
+        id: 'workflows',
+        label: 'Workflows',
+        path: '/staff/workflows/settings',
+        icon: Workflow,
+      },
+      {
+        id: 'website',
+        label: 'Website CMS',
+        path: '/staff/website',
+        icon: Globe,
+      },
+      {
+        id: 'media',
+        label: 'Media Library',
+        path: '/staff/website/media',
+        icon: Image,
+      },
+      {
+        id: 'broadcasts',
+        label: 'Broadcasts',
+        path: '/staff/broadcasts',
+        icon: Megaphone,
+      },
+      {
+        id: 'feature-register',
+        label: 'Feature Register',
+        path: '/staff/features',
+        icon: BookMarked,
+      },
+    ],
+  },
+  {
+    id: 'security',
+    label: 'Security & System',
+    items: [
+      {
+        id: 'platform-config',
+        label: 'Platform Settings',
+        path: '/staff/settings/platform',
+        icon: Settings,
+      },
+      {
+        id: 'menu-config',
+        label: 'Menu Settings',
+        path: '/staff/settings/navigation',
+        icon: LayoutDashboard,
+      },
+      {
+        id: 'document-config',
+        label: 'Document Settings',
+        path: '/staff/settings/documents',
+        icon: FileText,
+      },
+      {
+        id: 'audit',
+        label: 'Audit Logs',
+        path: '/staff/audit',
+        icon: History,
+      },
+      {
+        id: 'security-settings',
+        label: 'Security & MFA',
+        path: '/staff/settings/security',
+        icon: Lock,
+      },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    items: [
+      {
+        id: 'exam-analytics',
+        label: 'Exam Analytics',
+        path: '/staff/reports/examinations',
+        icon: ChartNoAxesColumn,
+      },
+      {
+        id: 'interventions',
+        label: 'Academic Interventions',
+        path: '/staff/reports/interventions',
+        icon: GraduationCap,
+      },
+      {
+        id: 'reports-centre',
+        label: 'Reports Centre',
+        path: '/staff/reports',
+        icon: ClipboardList,
+      },
+    ],
+  },
+  {
+    id: 'help',
+    label: 'Help',
+    items: [
+      {
+        id: 'help-centre',
+        label: 'Help Centre',
+        path: '/staff/help',
+        icon: HelpCircle,
+      },
+      {
+        id: 'support',
+        label: 'Support Tickets',
+        path: '/staff/support',
+        icon: MessageCircle,
+      },
+    ],
+  },
+];
+
+```
+
+## **9. Finance, HR, registrar and librarian menus**
+
+Rather than expose the administrator menu to every employee, give each role a smaller menu. The following configurations are starting points; map the paths and permissions to the existing portal routes.
+
+**File:** `src/config/portal-navigation/other-staff-navigation.ts`
+
+```typescript
+
+import {
+  LayoutDashboard,
+  Wallet,
+  Receipt,
+  Smartphone,
+  ChartNoAxesColumn,
+  Users,
+  UserPlus,
+  CalendarDays,
+  FileText,
+  ClipboardCheck,
+  BookOpen,
+  BookMarked,
+  Library,
+  Folder,
+  Settings,
+  Bell,
+  MessageCircle,
+  GraduationCap,
+  Award,
+  Building2,
+} from 'lucide-react';
+
+import type { PortalNavGroup } from '../../components/navigation/portal-navigation.types';
+
+export const financeNavigation: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/staff/module/finance',
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    id: 'finance',
+    label: 'Finance',
+    items: [
+      {
+        id: 'accounts',
+        label: 'Student Accounts',
+        path: '/staff/finance/accounts',
+        icon: Wallet,
+      },
+      {
+        id: 'payments',
+        label: 'Payments',
+        path: '/staff/finance/payments',
+        icon: Smartphone,
+      },
+      {
+        id: 'invoices',
+        label: 'Invoices',
+        path: '/staff/finance/invoices',
+        icon: FileText,
+      },
+      {
+        id: 'receipts',
+        label: 'Receipts',
+        path: '/staff/finance/receipts',
+        icon: Receipt,
+      },
+      {
+        id: 'reconciliation',
+        label: 'Reconciliation',
+        path: '/staff/finance/reconciliation',
+        icon: ClipboardCheck,
+      },
+      {
+        id: 'reports',
+        label: 'Financial Reports',
+        path: '/staff/finance/reports',
+        icon: ChartNoAxesColumn,
+      },
+    ],
+  },
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    items: [
+      {
+        id: 'documents',
+        label: 'Documents',
+        path: '/staff/documents',
+        icon: Folder,
+      },
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        path: '/staff/notifications',
+        icon: Bell,
+      },
+      {
+        id: 'support',
+        label: 'Help & Support',
+        path: '/staff/support',
+        icon: MessageCircle,
+      },
+    ],
+  },
+];
+
+export const hrNavigation: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/staff/hr',
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    id: 'people',
+    label: 'People',
+    items: [
+      {
+        id: 'staff',
+        label: 'Staff Records',
+        path: '/staff/hr/staff',
+        icon: Users,
+      },
+      {
+        id: 'recruitment',
+        label: 'Recruitment',
+        path: '/staff/hr/recruitment',
+        icon: UserPlus,
+      },
+      {
+        id: 'attendance',
+        label: 'Attendance',
+        path: '/staff/hr/attendance',
+        icon: ClipboardCheck,
+      },
+      {
+        id: 'leave',
+        label: 'Leave Management',
+        path: '/staff/hr/leave',
+        icon: CalendarDays,
+      },
+      {
+        id: 'documents',
+        label: 'Staff Documents',
+        path: '/staff/hr/documents',
+        icon: FileText,
+      },
+      {
+        id: 'reports',
+        label: 'HR Reports',
+        path: '/staff/hr/reports',
+        icon: ChartNoAxesColumn,
+      },
+    ],
+  },
+];
+
+export const registrarNavigation: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/staff/module/registrar',
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    id: 'students',
+    label: 'Students',
+    items: [
+      {
+        id: 'admissions',
+        label: 'Admissions',
+        path: '/staff/module/admissions',
+        icon: UserPlus,
+      },
+      {
+        id: 'records',
+        label: 'Student Records',
+        path: '/staff/registrar/students',
+        icon: Users,
+      },
+      {
+        id: 'registration',
+        label: 'Registration',
+        path: '/staff/registrar/registration',
+        icon: ClipboardCheck,
+      },
+      {
+        id: 'classes',
+        label: 'Classes & Programmes',
+        path: '/staff/registrar/classes',
+        icon: GraduationCap,
+      },
+      {
+        id: 'certificates',
+        label: 'Certificates',
+        path: '/staff/registrar/certificates',
+        icon: Award,
+      },
+      {
+        id: 'documents',
+        label: 'Student Documents',
+        path: '/staff/registrar/documents',
+        icon: Folder,
+      },
+    ],
+  },
+];
+
+export const librarianNavigation: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/staff/module/library',
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    id: 'library',
+    label: 'Library',
+    items: [
+      {
+        id: 'catalogue',
+        label: 'Book Catalogue',
+        path: '/staff/library/catalogue',
+        icon: BookOpen,
+      },
+      {
+        id: 'circulation',
+        label: 'Borrowing & Returns',
+        path: '/staff/library/circulation',
+        icon: BookMarked,
+      },
+      {
+        id: 'members',
+        label: 'Library Members',
+        path: '/staff/library/members',
+        icon: Users,
+      },
+      {
+        id: 'digital',
+        label: 'Digital Library',
+        path: '/staff/library/digital',
+        icon: Library,
+      },
+      {
+        id: 'reports',
+        label: 'Library Reports',
+        path: '/staff/library/reports',
+        icon: ChartNoAxesColumn,
+      },
+    ],
+  },
+];
+
+```
+
+## **10. Resolve navigation by role**
+
+**File:** `src/config/portal-navigation/index.ts`
+
+This file chooses a menu based on the user's existing role. In the staff portal, keep using the canonical staff role catalogue and permission list already supplied by authentication.
+
+```typescript
+
+import type {
+  PortalNavGroup,
+  PortalUserRole,
+} from '../../components/navigation/portal-navigation.types';
+
+import { studentNavigation } from './student-navigation';
+import { parentNavigation } from './parent-navigation';
+import { lecturerNavigation } from './lecturer-navigation';
+import { adminNavigation } from './admin-navigation';
+
+import {
+  financeNavigation,
+  hrNavigation,
+  registrarNavigation,
+  librarianNavigation,
+} from './other-staff-navigation';
+
+const navigationByRole: Record<string, PortalNavGroup[]> = {
+  STUDENT: studentNavigation,
+  PARENT: parentNavigation,
+  LECTURER: lecturerNavigation,
+  ADMIN: adminNavigation,
+  SUPER_ADMIN: adminNavigation,
+  PRINCIPAL: adminNavigation,
+  REGISTRAR: registrarNavigation,
+  FINANCE_OFFICER: financeNavigation,
+  HR: hrNavigation,
+  LIBRARIAN: librarianNavigation,
+};
+
+export function getPortalNavigation(
+  role: PortalUserRole,
+): PortalNavGroup[] {
+  return navigationByRole[role] ?? [];
+}
+
+```
+
+**Important:** `ADMIN`, `SUPER_ADMIN` and `PRINCIPAL` should not automatically receive identical permissions. This registry only chooses the starting menu structure. The permission filter controls which items appear, and the backend must independently enforce authorisation. For `PRINCIPAL`, create a narrower menu rather than relying on the full administrator menu.
+
+## **11. Example portal layout integration**
+
+**File:** `src/components/navigation/PortalLayout.tsx`
+
+This example uses React Router's `useLocation` and `useNavigate`. If your existing portal shell already owns these functions, pass its current values rather than adding another router.
+
+```typescript
+
+import { useState } from 'react';
+import {
+  Menu,
+  Bell,
+  Search,
+  UserRound,
+} from 'lucide-react';
+
+import {
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+
+import PortalSidebar from './PortalSidebar';
+import { getPortalNavigation } from '../../config/portal-navigation';
+
+interface PortalLayoutProps {
+  children: React.ReactNode;
+  role: string;
+  displayName: string;
+  permissions: string[];
+  onLogout: () => void;
+}
+
+export default function PortalLayout({
+  children,
+  role,
+  displayName,
+  permissions,
+  onLogout,
+}: PortalLayoutProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const groups = getPortalNavigation(role);
+
+  return (
+    <div
+      className={[
+        'portal-layout',
+        collapsed ? 'portal-layout-collapsed' : '',
+      ].join(' ')}
+    >
+      <PortalSidebar
+        role={role}
+        displayName={displayName}
+        groups={groups}
+        activePath={location.pathname}
+        permissions={permissions}
+        collapsed={collapsed}
+        mobileOpen={mobileOpen}
+        onNavigate={navigate}
+        onToggleCollapse={() =>
+          setCollapsed((value) => !value)
+        }
+        onCloseMobile={() => setMobileOpen(false)}
+        onLogout={onLogout}
+      />
+
+      <div className="portal-main-shell">
+        <header className="portal-topbar">
+          <button
+            type="button"
+            className="portal-topbar-icon mobile-menu-trigger"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation"
+          >
+            <Menu size={20} />
+          </button>
+
+          <div className="portal-topbar-title">
+            <strong>HIGHTECH Portal</strong>
+            <span>Learn • Innovate • Succeed</span>
+          </div>
+
+          <div className="portal-topbar-actions">
+            <button
+              type="button"
+              className="portal-topbar-icon"
+              aria-label="Search"
+              onClick={() => {
+                // Connect this to the existing global search.
+              }}
+            >
+              <Search size={18} />
+            </button>
+
+            <button
+              type="button"
+              className="portal-topbar-icon"
+              aria-label="Notifications"
+              onClick={() =>
+                navigate(`/${role.toLowerCase()}/notifications`)
+              }
+            >
+              <Bell size={18} />
+            </button>
+
+            <div className="portal-topbar-user">
+              <UserRound size={17} />
+              <span>{displayName}</span>
+            </div>
+          </div>
+        </header>
+
+        <main id="portal-main" className="portal-page-content">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+```
+
+The notification path in this demonstration is not a confirmed route for every role. Connect it to the existing notification route resolver before production use.
+
+## **12. Main layout CSS**
+
+**File:** `src/components/navigation/portal-layout.css`
+
+```css
+
+.portal-layout {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.portal-main-shell {
+  min-height: 100vh;
+  margin-left: 232px;
+  transition: margin-left 180ms ease;
+}
+
+.portal-layout-collapsed .portal-main-shell {
+  margin-left: 66px;
+}
+
+.portal-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 58px;
+  padding: 0 20px;
+  background: #fff;
+  border-bottom: 1px solid #e6eaf0;
+}
+
+.portal-topbar-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.portal-topbar-title strong {
+  color: #123b68;
+  font-size: 13px;
+}
+
+.portal-topbar-title span {
+  color: #8290a1;
+  font-size: 10px;
+}
+
+.portal-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.portal-topbar-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #526579;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.portal-topbar-icon:hover {
+  color: #123b68;
+  background: #edf2f7;
+}
+
+.portal-topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 10px;
+  color: #33475b;
+  font-size: 11px;
+}
+
+.portal-page-content {
+  width: 100%;
+  max-width: 1800px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.mobile-menu-trigger {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .portal-main-shell,
+  .portal-layout-collapsed .portal-main-shell {
+    margin-left: 0;
+  }
+
+  .mobile-menu-trigger {
+    display: grid;
+  }
+
+  .portal-topbar {
+    height: 54px;
+    padding: 0 10px;
+  }
+
+  .portal-topbar-user span {
+    display: none;
+  }
+
+  .portal-page-content {
+    padding: 13px;
+  }
+}
+
+```
+
+## **13. Recently visited pages**
+
+Keep this small. Show no more than four recent destinations. Do not store sensitive information or user records in browser storage.
+
+**File:** `src/components/navigation/recent-navigation.ts`
+
+```typescript
+
+export interface RecentNavigationItem {
+  path: string;
+  label: string;
+  visitedAt: number;
+}
+
+const MAX_RECENT_ITEMS = 4;
+
+function storageKey(userId: string) {
+  return `hitech:recent-navigation:${userId}`;
+}
+
+export function getRecentNavigation(
+  userId: string,
+): RecentNavigationItem[] {
+  try {
+    const value = localStorage.getItem(storageKey(userId));
+
+    if (!value) return [];
+
+    const parsed = JSON.parse(value);
+
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed
+      .filter(
+        (item) =>
+          typeof item.path === 'string' &&
+          typeof item.label === 'string' &&
+          typeof item.visitedAt === 'number'
+      )
+      .slice(0, MAX_RECENT_ITEMS);
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentNavigation(
+  userId: string,
+  item: RecentNavigationItem,
+): RecentNavigationItem[] {
+  const current = getRecentNavigation(userId);
+
+  const updated = [
+    item,
+    ...current.filter((entry) => entry.path !== item.path),
+  ].slice(0, MAX_RECENT_ITEMS);
+
+  localStorage.setItem(
+    storageKey(userId),
+    JSON.stringify(updated),
+  );
+
+  return updated;
+}
+
+export function clearRecentNavigation(userId: string) {
+  localStorage.removeItem(storageKey(userId));
+}
+
+```
+
+## **14. Tests for navigation filtering**
+
+**File:** `src/components/navigation/portal-navigation.utils.test.ts`
+
+```typescript
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  filterNavigationGroups,
+  isNavigationActive,
+  searchNavigation,
+} from './portal-navigation.utils';
+
+import {
+  LayoutDashboard,
+  BookOpen,
+  Wallet,
+} from 'lucide-react';
+
+import type {
+  PortalNavGroup,
+} from './portal-navigation.types';
+
+const testGroups: PortalNavGroup[] = [
+  {
+    id: 'main',
+    label: 'Main',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/portal',
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    id: 'academic',
+    label: 'Academics',
+    items: [
+      {
+        id: 'courses',
+        label: 'Courses',
+        path: '/portal/courses',
+        icon: BookOpen,
+        permission: 'courses.view',
+      },
+      {
+        id: 'finance',
+        label: 'Finance',
+        path: '/portal/finance',
+        icon: Wallet,
+        permission: 'finance.view',
+      },
+    ],
+  },
+];
+
+describe('portal navigation', () => {
+  it('shows items allowed by permission', () => {
+    const result = filterNavigationGroups(
+      testGroups,
+      ['courses.view'],
+    );
+
+    expect(result).toHaveLength(2);
+    expect(result[1].items.map((item) => item.id))
+      .toEqual(['courses']);
+  });
+
+  it('does not show restricted items', () => {
+    const result = filterNavigationGroups(
+      testGroups,
+      [],
+    );
+
+    expect(result[1]).toBeUndefined();
+  });
+
+  it('marks nested routes as active', () => {
+    const item = testGroups[1].items[0];
+
+    expect(
+      isNavigationActive(item, '/portal/courses/ict'),
+    ).toBe(true);
+  });
+
+  it('supports exact matching', () => {
+    const item = {
+      ...testGroups[0].items[0],
+      exact: true,
+    };
+
+    expect(
+      isNavigationActive(item, '/portal/courses'),
+    ).toBe(false);
+  });
+
+  it('searches navigation labels', () => {
+    const result = searchNavigation(
+      testGroups,
+      'course',
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0].items[0].id).toBe('courses');
+  });
+});
+
+```
+
+## **15. Integration checklist**
+
+Before replacing existing portal navigation, follow this order:
+
+1. Add the shared navigation files.
+2. Confirm the actual route paths in the current route registry.
+3. Connect student and parent menus to their existing portal shells.
+4. Connect staff menus to the existing `getStaffNavigation()` and canonical role catalogue.
+5. Map every menu permission to an existing permission identifier. Do not create guessed permission names.
+6. Keep server-side access control and campus/department/record ownership checks.
+7. Test every role, including users with no permissions and users with multiple roles.
+8. Test mobile navigation, collapsed desktop navigation, keyboard Escape, search and active route highlighting.
+9. Run the project checks.
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+## **Final menu structure**
+
+**Student / Parent**
+
+Dashboard · Profile · Learning · Timetable · Assignments · Exams · Results · Fees · Documents · Support
+
+**Lecturer**
+
+Dashboard · Classes · Courses · Attendance · Assignments · Exams · Marks · Student Progress · Resources
+
+**Finance / HR / Registrar / Librarian**
+
+Each receives a short role-specific menu with its operational functions.
+
+**Administrator**
+
+Dashboard · Workspace · Academics · Examinations · Certification · Finance · Student Services · Administration · Security · Reports · Help
+
+**Implementation note:** This is a complete reusable navigation foundation and role-menu proposal, not a verified drop-in replacement for every current route. Some example paths need to be reconciled with the actual route registry, and the sample `ADMIN` menu still needs to be connected to the canonical staff navigation and permissions rather than used as an independent source of authority. No repository files have been changed or tests run in this chat.
+
+The next implementation step is to merge this into the existing `StaffSidebar.tsx`, student portal shell and other role-specific portal shells while preserving every currently working route.

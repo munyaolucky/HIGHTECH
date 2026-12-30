@@ -38,6 +38,7 @@ import {
 import {
   RegistrationHttpError,
   type DuplicateMatchInfo,
+  type RegistrarQueueItem,
   type RegistrationHistoryResponse,
   type RegistrationListFilters,
   type RegistrationLookupsPayload,
@@ -266,6 +267,66 @@ export const registrationService = {
         numberFormats: lookups.numberFormats,
       },
     };
+  },
+
+  getRegistrarQueue(
+    actor: AuthenticatedSessionUser,
+    filters: {
+      category?: RegistrationCategory | 'ALL';
+      status?: string;
+      search?: string;
+    }
+  ): RegistrarQueueItem[] {
+    const db = getDb();
+    const defaultStatuses = new Set(['SUBMITTED', 'UNDER_REVIEW', 'CHANGES_REQUESTED', 'APPROVED']);
+    const targetCategory = filters.category && filters.category !== 'ALL' ? filters.category : 'STUDENT';
+    const targetStatus = filters.status && filters.status !== 'ALL' ? filters.status.toUpperCase() : null;
+    const searchTerm = (filters.search ?? '').trim().toLowerCase();
+
+    return db.registrations
+      .filter((r) => canViewRegistrationRecord(actor, r))
+      .filter((r) => (filters.category === 'ALL' ? true : r.category === targetCategory))
+      .filter((r) => (targetStatus ? r.status === targetStatus : defaultStatuses.has(r.status)))
+      .filter((r) => {
+        if (!searchTerm) return true;
+        const hay = [
+          r.id,
+          r.fullName,
+          r.email,
+          r.registrationNumber ?? '',
+          r.campusName,
+          r.studentDetails?.programme ?? '',
+          r.studentDetails?.intake ?? '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(searchTerm);
+      })
+      .sort((a, b) => (b.submittedAt ?? b.updatedAt).localeCompare(a.submittedAt ?? a.updatedAt))
+      .map((r) => {
+        const docs = Array.isArray(r.documents) ? r.documents : [];
+        return {
+          id: r.id,
+          category: r.category,
+          applicantName: r.fullName,
+          email: r.email,
+          phone: r.phone,
+          applicationNumber: r.id.toUpperCase(),
+          registrationNumber: r.registrationNumber,
+          programmeName: r.studentDetails?.programme ?? r.staffDetails?.jobTitle ?? null,
+          campusName: r.campusName,
+          intakeName: r.studentDetails?.intake ?? null,
+          status: r.status,
+          submittedAt: r.submittedAt,
+          updatedAt: r.updatedAt,
+          documentsTotal: docs.length,
+          documentsVerified: docs.filter((d) => d.verified).length,
+          duplicateFlag: Boolean(r.duplicateFlag),
+          createdById: r.createdById,
+          createdByName: r.createdByName,
+          reviewerComment: r.reviewerComment,
+        };
+      });
   },
 
   getById(actor: AuthenticatedSessionUser, id: string): SanitizedRegistrationRecord {

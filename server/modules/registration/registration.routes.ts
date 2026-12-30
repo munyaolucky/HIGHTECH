@@ -42,6 +42,12 @@ router.get(
 );
 
 router.get(
+  '/queue',
+  requireRegistrationPermission(REGISTRATION_PERMISSIONS.VIEW),
+  registrationController.listQueue
+);
+
+router.get(
   '/duplicates',
   requireRegistrationPermission(REGISTRATION_PERMISSIONS.VIEW),
   registrationController.listDuplicates
@@ -135,6 +141,18 @@ router.post(
   '/:id/request-changes',
   requireRegistrationPermission(REGISTRATION_PERMISSIONS.APPROVE),
   registrationController.requestChanges
+);
+
+router.post(
+  '/:id/return',
+  requireRegistrationPermission(REGISTRATION_PERMISSIONS.APPROVE),
+  registrationController.returnForCorrection
+);
+
+router.post(
+  '/:id/start-review',
+  requireRegistrationPermission(REGISTRATION_PERMISSIONS.APPROVE),
+  registrationController.startReview
 );
 
 router.post(

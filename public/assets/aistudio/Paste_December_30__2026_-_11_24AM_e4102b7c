@@ -1,0 +1,1735 @@
+# **Phase 3 — HIGHTECH portal dashboard, top navigation and notifications**
+
+This phase connects the compact sidebar to a consistent dashboard experience for students, parents, lecturers and staff.
+
+The design will use:
+
+- A compact top navigation bar.
+- Automatic page titles and breadcrumbs.
+- Global portal search.
+- Notification dropdown and unread count.
+- User profile menu.
+- Mobile navigation.
+- A reusable dashboard content area.
+- Quick actions and dashboard summary cards.
+
+All dashboard data should come from the existing API. The examples below provide the frontend structure and typed integration points; they do not invent live student, finance or examination records.
+
+## **28. Dashboard page configuration**
+
+**File:** `src/config/portal-navigation/page-config.ts`
+
+```typescript
+
+export interface PortalPageConfig {
+  title: string;
+  description?: string;
+  parent?: string;
+  breadcrumbs?: Array<{
+    label: string;
+    path?: string;
+  }>;
+}
+
+export const portalPageConfig: Record<string, PortalPageConfig> = {
+  '/portal/student': {
+    title: 'Student Dashboard',
+    description: 'Your academic and college activities.',
+  },
+  '/portal/student/profile': {
+    title: 'My Profile',
+    parent: 'Student Dashboard',
+  },
+  '/portal/student/courses': {
+    title: 'My Courses',
+    parent: 'Student Dashboard',
+  },
+  '/portal/student/timetable': {
+    title: 'Timetable',
+    parent: 'Student Dashboard',
+  },
+  '/portal/student/assignments': {
+    title: 'Assignments',
+    parent: 'Student Dashboard',
+  },
+  '/portal/student/examinations': {
+    title: 'Examinations',
+    parent: 'Student Dashboard',
+  },
+  '/portal/student/results': {
+    title: 'Results',
+    parent: 'Student Dashboard',
+  },
+  '/portal/student/finance': {
+    title: 'Fees & Payments',
+    parent: 'Student Dashboard',
+  },
+  '/portal/parent': {
+    title: 'Parent Dashboard',
+    description: 'Monitor your children’s college progress.',
+  },
+  '/staff/lecturer': {
+    title: 'Lecturer Dashboard',
+    description: 'Manage your teaching activities.',
+  },
+  '/staff/dashboard': {
+    title: 'Administration Dashboard',
+    description: 'College operations and management.',
+  },
+  '/staff/principal': {
+    title: 'Principal Dashboard',
+    description: 'Academic oversight and college performance.',
+  },
+  '/staff/module/finance': {
+    title: 'Finance Dashboard',
+    description: 'College financial operations.',
+  },
+  '/staff/module/registrar': {
+    title: 'Registrar Dashboard',
+    description: 'Admissions and student records.',
+  },
+  '/staff/module/library': {
+    title: 'Library Dashboard',
+    description: 'Library operations and resources.',
+  },
+};
+
+export function resolvePageConfig(path: string): PortalPageConfig {
+  const exact = portalPageConfig[path];
+
+  if (exact) return exact;
+
+  const matching = Object.entries(portalPageConfig)
+    .filter(([route]) => path.startsWith(`${route}/`))
+    .sort(([a], [b]) => b.length - a.length)[0];
+
+  if (matching) {
+    return {
+      ...matching[1],
+      title: path
+        .split('/')
+        .filter(Boolean)
+        .at(-1)!
+        .replaceAll('-', ' ')
+        .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    };
+  }
+
+  return {
+    title: 'Portal',
+    description: 'HIGHTECH International College',
+  };
+}
+
+```
+
+## **29. Breadcrumb component**
+
+**File:** `src/components/navigation/PortalBreadcrumbs.tsx`
+
+```typescript
+
+import { ChevronRight, Home } from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+interface BreadcrumbItem {
+  label: string;
+  path?: string;
+}
+
+interface PortalBreadcrumbsProps {
+  items: BreadcrumbItem[];
+}
+
+export default function PortalBreadcrumbs({
+  items,
+}: PortalBreadcrumbsProps) {
+  return (
+    <nav
+      className="portal-breadcrumbs"
+      aria-label="Breadcrumb"
+    >
+      <Link to="/portal" aria-label="Portal home">
+        <Home size={14} />
+      </Link>
+
+      {items.map((item, index) => (
+        <div
+          className="portal-breadcrumb-item"
+          key={`${item.label}-${index}`}
+        >
+          <ChevronRight size={13} />
+
+          {item.path && index !== items.length - 1 ? (
+            <Link to={item.path}>{item.label}</Link>
+          ) : (
+            <span aria-current="page">{item.label}</span>
+          )}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+```
+
+## **30. Global portal search**
+
+Search should initially cover pages and menu items the current user can access. Later, connect it to the existing backend search endpoint for records and documents, with server-side permission filtering.
+
+**File:** `src/components/navigation/PortalSearch.tsx`
+
+```typescript
+
+import { useMemo, useState } from 'react';
+import {
+  Search,
+  X,
+  ArrowRight,
+} from 'lucide-react';
+
+import type { PortalNavGroup } from './portal-navigation.types';
+
+interface PortalSearchProps {
+  groups: PortalNavGroup[];
+  onNavigate: (path: string) => void;
+}
+
+export default function PortalSearch({
+  groups,
+  onNavigate,
+}: PortalSearchProps) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+
+  const results = useMemo(() => {
+    const term = query.trim().toLowerCase();
+
+    if (!term) return [];
+
+    return groups.flatMap((group) =>
+      group.items.flatMap((item) => {
+        const current = [];
+
+        if (
+          item.path &&
+          item.label.toLowerCase().includes(term)
+        ) {
+          current.push({
+            id: item.id,
+            label: item.label,
+            path: item.path,
+            group: group.label,
+          });
+        }
+
+        for (const child of item.children ?? []) {
+          if (
+            child.path &&
+            child.label.toLowerCase().includes(term)
+          ) {
+            current.push({
+              id: child.id,
+              label: child.label,
+              path: child.path,
+              group: group.label,
+            });
+          }
+        }
+
+        return current;
+      })
+    ).slice(0, 8);
+  }, [groups, query]);
+
+  function selectResult(path: string) {
+    onNavigate(path);
+    setQuery('');
+    setOpen(false);
+  }
+
+  return (
+    <div className="portal-search">
+      <div className="portal-search-field">
+        <Search size={16} />
+
+        <input
+          value={query}
+          placeholder="Search your portal..."
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setOpen(false);
+              setQuery('');
+            }
+
+            if (
+              event.key === 'Enter' &&
+              results[0]
+            ) {
+              selectResult(results[0].path);
+            }
+          }}
+          aria-label="Search portal pages"
+          aria-expanded={open}
+        />
+
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setOpen(false);
+            }}
+            aria-label="Clear search"
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
+      {open && query.trim() && (
+        <div className="portal-search-results">
+          {results.length ? (
+            results.map((result) => (
+              <button
+                type="button"
+                key={`${result.id}-${result.path}`}
+                onClick={() => selectResult(result.path)}
+              >
+                <span>
+                  <strong>{result.label}</strong>
+                  <small>{result.group}</small>
+                </span>
+                <ArrowRight size={15} />
+              </button>
+            ))
+          ) : (
+            <p>No matching pages found.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+```
+
+## **31. Notification types**
+
+**File:** `src/components/notifications/notification.types.ts`
+
+```typescript
+
+export type NotificationCategory =
+  | 'ACADEMIC'
+  | 'FINANCE'
+  | 'EXAMINATION'
+  | 'ADMISSION'
+  | 'SYSTEM'
+  | 'GENERAL';
+
+export interface PortalNotification {
+  id: string;
+  title: string;
+  message: string;
+  category: NotificationCategory;
+  createdAt: string;
+  readAt: string | null;
+  actionUrl?: string;
+}
+
+export interface NotificationResponse {
+  items: PortalNotification[];
+  unreadCount: number;
+  nextCursor?: string;
+}
+
+```
+
+## **32. Notification panel**
+
+**File:** `src/components/notifications/NotificationPanel.tsx`
+
+```typescript
+
+import {
+  Bell,
+  CheckCheck,
+  X,
+  Wallet,
+  BookOpen,
+  FileQuestion,
+  Info,
+} from 'lucide-react';
+
+import type {
+  PortalNotification,
+} from './notification.types';
+
+interface NotificationPanelProps {
+  notifications: PortalNotification[];
+  unreadCount: number;
+  onRead: (id: string) => void;
+  onReadAll: () => void;
+  onOpen: (notification: PortalNotification) => void;
+  onClose: () => void;
+  loading?: boolean;
+}
+
+function getIcon(category: string) {
+  switch (category) {
+    case 'FINANCE':
+      return Wallet;
+    case 'ACADEMIC':
+      return BookOpen;
+    case 'EXAMINATION':
+      return FileQuestion;
+    default:
+      return Info;
+  }
+}
+
+export default function NotificationPanel({
+  notifications,
+  unreadCount,
+  onRead,
+  onReadAll,
+  onOpen,
+  onClose,
+  loading = false,
+}: NotificationPanelProps) {
+  return (
+    <div
+      className="portal-notification-panel"
+      role="dialog"
+      aria-label="Notifications"
+    >
+      <div className="portal-notification-header">
+        <div>
+          <strong>Notifications</strong>
+          <span>{unreadCount} unread</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close notifications"
+        >
+          <X size={17} />
+        </button>
+      </div>
+
+      {unreadCount > 0 && (
+        <button
+          type="button"
+          className="portal-notification-read-all"
+          onClick={onReadAll}
+        >
+          <CheckCheck size={14} />
+          Mark all as read
+        </button>
+      )}
+
+      <div className="portal-notification-list">
+        {loading && (
+          <p className="portal-notification-empty">
+            Loading notifications...
+          </p>
+        )}
+
+        {!loading && notifications.length === 0 && (
+          <p className="portal-notification-empty">
+            You are all caught up.
+          </p>
+        )}
+
+        {!loading &&
+          notifications.map((notification) => {
+            const Icon = getIcon(notification.category);
+            const unread = !notification.readAt;
+
+            return (
+              <button
+                key={notification.id}
+                type="button"
+                className={[
+                  'portal-notification-item',
+                  unread ? 'is-unread' : '',
+                ].join(' ')}
+                onClick={() => {
+                  if (unread) onRead(notification.id);
+                  onOpen(notification);
+                }}
+              >
+                <span className="portal-notification-icon">
+                  <Icon size={17} />
+                </span>
+
+                <span className="portal-notification-content">
+                  <strong>{notification.title}</strong>
+                  <span>{notification.message}</span>
+                  <small>
+                    {new Date(
+                      notification.createdAt,
+                    ).toLocaleString()}
+                  </small>
+                </span>
+
+                {unread && (
+                  <span
+                    className="portal-notification-dot"
+                    aria-label="Unread"
+                  />
+                )}
+              </button>
+            );
+          })}
+      </div>
+
+      <div className="portal-notification-footer">
+        <a href="/portal/notifications">
+          View all notifications
+        </a>
+      </div>
+    </div>
+  );
+}
+
+```
+
+The notification link must be resolved to the correct role's existing notification route in the integrated portal.
+
+## **33. Notification API integration**
+
+**File:** `src/services/portal-notification.service.ts`
+
+This example assumes a fetch-based API. If the application already has an authenticated API client, replace the `fetch` calls with that client so the existing token refresh and error handling are preserved.
+
+```typescript
+
+import type {
+  NotificationResponse,
+} from '../components/notifications/notification.types';
+
+const API_BASE = '/api';
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `Notification request failed: ${response.status}`,
+    );
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export const portalNotificationService = {
+  list(): Promise<NotificationResponse> {
+    return request('/notifications');
+  },
+
+  markRead(id: string): Promise<void> {
+    return request(`/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+    });
+  },
+
+  markAllRead(): Promise<void> {
+    return request('/notifications/read-all', {
+      method: 'POST',
+    });
+  },
+};
+
+```
+
+**Backend contract to verify before integration:**
+
+| Method | Example endpoint              | Purpose                       |
+| ------ | ----------------------------- | ----------------------------- |
+| GET    | `/api/notifications`          | List authorised notifications |
+| POST   | `/api/notifications/:id/read` | Mark one read                 |
+| POST   | `/api/notifications/read-all` | Mark all read                 |
+
+These endpoint names are proposed contracts, not verified existing routes. Notification ownership must be checked on the server.
+
+## **34. Notification state hook**
+
+**File:** `src/components/notifications/usePortalNotifications.ts`
+
+```typescript
+
+import { useCallback, useEffect, useState } from 'react';
+
+import type {
+  PortalNotification,
+} from './notification.types';
+
+import {
+  portalNotificationService,
+} from '../../services/portal-notification.service';
+
+export function usePortalNotifications() {
+  const [notifications, setNotifications] =
+    useState<PortalNotification[]>([]);
+
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setError(null);
+
+      const result = await portalNotificationService.list();
+
+      setNotifications(result.items);
+      setUnreadCount(result.unreadCount);
+    } catch {
+      setError('Unable to load notifications.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const markRead = useCallback(async (id: string) => {
+    try {
+      await portalNotificationService.markRead(id);
+
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                readAt: new Date().toISOString(),
+              }
+            : item
+        )
+      );
+
+      setUnreadCount((current) => Math.max(0, current - 1));
+    } catch {
+      setError('Could not update notification.');
+    }
+  }, []);
+
+  const markAllRead = useCallback(async () => {
+    try {
+      await portalNotificationService.markAllRead();
+
+      const now = new Date().toISOString();
+
+      setNotifications((current) =>
+        current.map((item) => ({
+          ...item,
+          readAt: item.readAt ?? now,
+        }))
+      );
+
+      setUnreadCount(0);
+    } catch {
+      setError('Could not update notifications.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return {
+    notifications,
+    unreadCount,
+    loading,
+    error,
+    refresh,
+    markRead,
+    markAllRead,
+  };
+}
+
+```
+
+## **35. Complete portal top bar**
+
+**File:** `src/components/navigation/PortalTopbar.tsx`
+
+```typescript
+
+import { useState } from 'react';
+
+import {
+  Menu,
+  Bell,
+  UserRound,
+  Settings,
+  LogOut,
+  ChevronDown,
+} from 'lucide-react';
+
+import {
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+
+import PortalSearch from './PortalSearch';
+import PortalBreadcrumbs from './PortalBreadcrumbs';
+import PortalAccountMenu from './PortalAccountMenu';
+
+import NotificationPanel from '../notifications/NotificationPanel';
+import { usePortalNotifications } from '../notifications/usePortalNotifications';
+
+import type { PortalNavGroup } from './portal-navigation.types';
+
+interface PortalTopbarProps {
+  role: string;
+  displayName: string;
+  groups: PortalNavGroup[];
+  onOpenMobileMenu: () => void;
+  onLogout: () => void;
+}
+
+export default function PortalTopbar({
+  role,
+  displayName,
+  groups,
+  onOpenMobileMenu,
+  onLogout,
+}: PortalTopbarProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [notificationOpen, setNotificationOpen] =
+    useState(false);
+
+  const [accountOpen, setAccountOpen] = useState(false);
+
+  const notificationState = usePortalNotifications();
+
+  const pathParts = location.pathname
+    .split('/')
+    .filter(Boolean);
+
+  const breadcrumbs = pathParts.map((part, index) => ({
+    label: part
+      .replaceAll('-', ' ')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    path:
+      index < pathParts.length - 1
+        ? '/' + pathParts.slice(0, index + 1).join('/')
+        : undefined,
+  }));
+
+  function openNotification(notification: {
+    actionUrl?: string;
+  }) {
+    setNotificationOpen(false);
+
+    if (notification.actionUrl) {
+      navigate(notification.actionUrl);
+    } else {
+      navigate('/portal/notifications');
+    }
+  }
+
+  return (
+    <header className="portal-topbar">
+      <div className="portal-topbar-left">
+        <button
+          type="button"
+          className="portal-topbar-icon mobile-menu-trigger"
+          onClick={onOpenMobileMenu}
+          aria-label="Open navigation"
+        >
+          <Menu size={20} />
+        </button>
+
+        <div className="portal-page-heading">
+          <strong>
+            {role.replaceAll('_', ' ')} Portal
+          </strong>
+
+          <PortalBreadcrumbs items={breadcrumbs} />
+        </div>
+      </div>
+
+      <div className="portal-topbar-center">
+        <PortalSearch
+          groups={groups}
+          onNavigate={navigate}
+        />
+      </div>
+
+      <div className="portal-topbar-right">
+        <div className="portal-topbar-relative">
+          <button
+            type="button"
+            className="portal-topbar-icon"
+            onClick={() => {
+              setNotificationOpen((value) => !value);
+              setAccountOpen(false);
+            }}
+            aria-label={`Notifications, ${notificationState.unreadCount} unread`}
+            aria-expanded={notificationOpen}
+          >
+            <Bell size={18} />
+
+            {notificationState.unreadCount > 0 && (
+              <span className="portal-notification-count">
+                {notificationState.unreadCount > 99
+                  ? '99+'
+                  : notificationState.unreadCount}
+              </span>
+            )}
+          </button>
+
+          {notificationOpen && (
+            <NotificationPanel
+              notifications={notificationState.notifications}
+              unreadCount={notificationState.unreadCount}
+              loading={notificationState.loading}
+              onRead={notificationState.markRead}
+              onReadAll={notificationState.markAllRead}
+              onOpen={openNotification}
+              onClose={() => setNotificationOpen(false)}
+            />
+          )}
+        </div>
+
+        <div className="portal-topbar-relative">
+          <button
+            type="button"
+            className="portal-topbar-account"
+            onClick={() => {
+              setAccountOpen((value) => !value);
+              setNotificationOpen(false);
+            }}
+            aria-expanded={accountOpen}
+          >
+            <span className="portal-topbar-avatar">
+              {displayName.trim().charAt(0).toUpperCase() || 'U'}
+            </span>
+
+            <span className="portal-topbar-account-name">
+              {displayName}
+            </span>
+
+            <ChevronDown size={14} />
+          </button>
+
+          {accountOpen && (
+            <PortalAccountMenu
+              onProfile={() => {
+                setAccountOpen(false);
+                navigate('/portal/profile');
+              }}
+              onSettings={() => {
+                setAccountOpen(false);
+                navigate('/portal/settings');
+              }}
+              onSecurity={() => {
+                setAccountOpen(false);
+                navigate('/portal/security');
+              }}
+              onHelp={() => {
+                setAccountOpen(false);
+                navigate('/portal/support');
+              }}
+              onLogout={onLogout}
+            />
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+```
+
+The account menu paths are illustrative. Resolve profile, settings, security and support paths through each role's route registry before use.
+
+## **36. Top bar and panel styling**
+
+**File:** `src/components/navigation/portal-topbar.css`
+
+```css
+
+.portal-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 62px;
+  padding: 0 20px;
+  background: #fff;
+  border-bottom: 1px solid #e6eaf0;
+}
+
+.portal-topbar-left,
+.portal-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.portal-topbar-center {
+  flex: 1;
+  max-width: 430px;
+  margin: 0 auto;
+}
+
+.portal-page-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.portal-page-heading > strong {
+  color: #123b68;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.portal-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  color: #8593a3;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.portal-breadcrumbs > a,
+.portal-breadcrumb-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.portal-breadcrumbs a {
+  color: #738398;
+  text-decoration: none;
+}
+
+.portal-breadcrumbs a:hover {
+  color: #123b68;
+}
+
+.portal-breadcrumb-item span {
+  color: #123b68;
+  font-weight: 650;
+}
+
+.portal-search {
+  position: relative;
+  width: 100%;
+}
+
+.portal-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  color: #8190a0;
+  background: #f7f9fb;
+  border: 1px solid #e7ecf2;
+  border-radius: 8px;
+}
+
+.portal-search-field input {
+  width: 100%;
+  min-width: 0;
+  color: #273b50;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-size: 11px;
+}
+
+.portal-search-field button {
+  display: grid;
+  place-items: center;
+  color: #64748b;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.portal-search-results {
+  position: absolute;
+  top: 43px;
+  left: 0;
+  z-index: 90;
+  width: 100%;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 5px;
+  background: #fff;
+  border: 1px solid #e5eaf0;
+  border-radius: 9px;
+  box-shadow: 0 12px 30px rgba(20, 40, 70, .12);
+}
+
+.portal-search-results button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px;
+  color: #33475b;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.portal-search-results button:hover {
+  background: #f1f5f9;
+}
+
+.portal-search-results button span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.portal-search-results strong {
+  font-size: 11px;
+}
+
+.portal-search-results small {
+  color: #8794a4;
+  font-size: 9px;
+}
+
+.portal-search-results p {
+  padding: 10px;
+  color: #8491a0;
+  font-size: 11px;
+}
+
+.portal-topbar-relative {
+  position: relative;
+}
+
+.portal-topbar-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  color: #566b80;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.portal-topbar-icon:hover {
+  color: #123b68;
+  background: #f1f5f9;
+}
+
+.portal-notification-count {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  color: white;
+  background: #c63b3b;
+  border: 2px solid white;
+  border-radius: 12px;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.portal-topbar-account {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px;
+  color: #344b61;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.portal-topbar-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: #123b68;
+  background: #e8eff6;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.portal-topbar-account-name {
+  max-width: 115px;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-notification-panel {
+  position: absolute;
+  top: 44px;
+  right: -50px;
+  z-index: 100;
+  width: min(360px, calc(100vw - 20px));
+  overflow: hidden;
+  background: white;
+  border: 1px solid #e5eaf0;
+  border-radius: 11px;
+  box-shadow: 0 15px 38px rgba(20, 40, 70, .14);
+}
+
+.portal-notification-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.portal-notification-header > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.portal-notification-header strong {
+  color: #173a5d;
+  font-size: 13px;
+}
+
+.portal-notification-header span {
+  color: #8491a0;
+  font-size: 10px;
+}
+
+.portal-notification-header button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  color: #64748b;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.portal-notification-read-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 12px;
+  color: #123b68;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.portal-notification-list {
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.portal-notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  padding: 11px;
+  background: white;
+  border: 0;
+  border-bottom: 1px solid #f0f2f5;
+  cursor: pointer;
+  text-align: left;
+}
+
+.portal-notification-item:hover {
+  background: #f8fafc;
+}
+
+.portal-notification-item.is-unread {
+  background: #f4f8fc;
+}
+
+.portal-notification-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  color: #315c82;
+  background: #e9f0f7;
+  border-radius: 8px;
+}
+
+.portal-notification-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.portal-notification-content strong {
+  color: #243d55;
+  font-size: 11px;
+}
+
+.portal-notification-content > span {
+  color: #6e7f91;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.portal-notification-content small {
+  color: #9aa5b1;
+  font-size: 9px;
+}
+
+.portal-notification-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  background: #2674b5;
+  border-radius: 50%;
+}
+
+.portal-notification-empty {
+  padding: 25px 12px;
+  color: #8592a0;
+  font-size: 11px;
+  text-align: center;
+}
+
+.portal-notification-footer {
+  padding: 11px;
+  text-align: center;
+}
+
+.portal-notification-footer a {
+  color: #123b68;
+  font-size: 10px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+@media (max-width: 767px) {
+  .portal-topbar {
+    min-height: 55px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .portal-topbar-center {
+    display: none;
+  }
+
+  .portal-topbar-left {
+    min-width: 0;
+    gap: 7px;
+  }
+
+  .portal-page-heading > strong {
+    font-size: 11px;
+  }
+
+  .portal-breadcrumbs {
+    max-width: 180px;
+  }
+
+  .portal-topbar-right {
+    gap: 2px;
+  }
+
+  .portal-topbar-account-name {
+    display: none;
+  }
+
+  .portal-notification-panel {
+    position: fixed;
+    top: 60px;
+    right: 8px;
+  }
+}
+
+```
+
+## **37. Dashboard summary cards**
+
+Use the same card component for every portal, but supply different data for each role.
+
+**File:** `src/components/dashboard/DashboardStatCard.tsx`
+
+```typescript
+
+import type { LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
+
+interface DashboardStatCardProps {
+  title: string;
+  value: string | number;
+  subtitle?: string;
+  icon: LucideIcon;
+  trend?: {
+    value: string;
+    direction: 'up' | 'down';
+  };
+}
+
+export default function DashboardStatCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  trend,
+}: DashboardStatCardProps) {
+  return (
+    <article className="dashboard-stat-card">
+      <div className="dashboard-stat-top">
+        <span>{title}</span>
+        <span className="dashboard-stat-icon">
+          <Icon size={19} />
+        </span>
+      </div>
+
+      <strong className="dashboard-stat-value">
+        {value}
+      </strong>
+
+      <div className="dashboard-stat-bottom">
+        <span>{subtitle}</span>
+
+        {trend && (
+          <span className={`dashboard-trend ${trend.direction}`}>
+            {trend.direction === 'up'
+              ? <ArrowUpRight size={13} />
+              : <ArrowDownRight size={13} />}
+            {trend.value}
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+```
+
+## **38. Role-based dashboard card configuration**
+
+**File:** `src/config/portal-navigation/dashboard-config.ts`
+
+```typescript
+
+import {
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  Wallet,
+  Users,
+  FileQuestion,
+  ChartNoAxesColumn,
+  GraduationCap,
+  UserCheck,
+  Receipt,
+  Building2,
+  Library,
+} from 'lucide-react';
+
+export const dashboardCardConfig = {
+  STUDENT: [
+    { id: 'courses', title: 'My Courses', icon: BookOpen },
+    { id: 'attendance', title: 'Attendance', icon: CalendarDays },
+    { id: 'assignments', title: 'Assignments', icon: ClipboardList },
+    { id: 'fees', title: 'Outstanding Fees', icon: Wallet },
+  ],
+
+  PARENT: [
+    { id: 'children', title: 'My Children', icon: Users },
+    { id: 'attendance', title: 'Attendance', icon: CalendarDays },
+    { id: 'results', title: 'Academic Progress', icon: GraduationCap },
+    { id: 'fees', title: 'Fee Balance', icon: Wallet },
+  ],
+
+  LECTURER: [
+    { id: 'classes', title: 'My Classes', icon: Users },
+    { id: 'courses', title: 'My Courses', icon: BookOpen },
+    { id: 'assessments', title: 'Assessments', icon: FileQuestion },
+    { id: 'students', title: 'My Students', icon: GraduationCap },
+  ],
+
+  ADMIN: [
+    { id: 'students', title: 'Students', icon: GraduationCap },
+    { id: 'staff', title: 'Staff', icon: Users },
+    { id: 'approvals', title: 'Pending Approvals', icon: UserCheck },
+    { id: 'reports', title: 'Reports', icon: ChartNoAxesColumn },
+  ],
+
+  FINANCE_OFFICER: [
+    { id: 'payments', title: 'Payments', icon: Receipt },
+    { id: 'balances', title: 'Fee Balances', icon: Wallet },
+    { id: 'students', title: 'Student Accounts', icon: Users },
+    { id: 'reports', title: 'Financial Reports', icon: ChartNoAxesColumn },
+  ],
+
+  REGISTRAR: [
+    { id: 'students', title: 'Student Records', icon: GraduationCap },
+    { id: 'admissions', title: 'Admissions', icon: UserCheck },
+    { id: 'programmes', title: 'Programmes', icon: BookOpen },
+    { id: 'classes', title: 'Classes', icon: Building2 },
+  ],
+
+  LIBRARIAN: [
+    { id: 'books', title: 'Books', icon: BookOpen },
+    { id: 'borrowed', title: 'Borrowed Books', icon: Library },
+    { id: 'members', title: 'Members', icon: Users },
+    { id: 'reports', title: 'Reports', icon: ChartNoAxesColumn },
+  ],
+};
+
+```
+
+## **39. Dashboard styling**
+
+**File:** `src/components/dashboard/dashboard.css`
+
+```css
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.dashboard-stat-card {
+  min-width: 0;
+  padding: 15px;
+  background: white;
+  border: 1px solid #e8edf2;
+  border-radius: 10px;
+}
+
+.dashboard-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #738398;
+  font-size: 11px;
+}
+
+.dashboard-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  color: #123b68;
+  background: #edf3f9;
+  border-radius: 8px;
+}
+
+.dashboard-stat-value {
+  display: block;
+  margin-top: 13px;
+  color: #193c5e;
+  font-size: 25px;
+  font-weight: 750;
+}
+
+.dashboard-stat-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+  color: #8995a3;
+  font-size: 10px;
+}
+
+.dashboard-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 650;
+}
+
+.dashboard-trend.up {
+  color: #18794e;
+}
+
+.dashboard-trend.down {
+  color: #bd3d3d;
+}
+
+.dashboard-section {
+  margin-top: 20px;
+  padding: 17px;
+  background: white;
+  border: 1px solid #e8edf2;
+  border-radius: 10px;
+}
+
+.dashboard-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dashboard-section-heading h2 {
+  margin: 0;
+  color: #193c5e;
+  font-size: 14px;
+}
+
+.dashboard-section-heading a {
+  color: #24618d;
+  font-size: 10px;
+  text-decoration: none;
+}
+
+@media (max-width: 1050px) {
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .dashboard-stat-card {
+    padding: 11px;
+  }
+
+  .dashboard-stat-value {
+    font-size: 21px;
+  }
+
+  .dashboard-section {
+    padding: 12px;
+  }
+}
+
+```
+
+## **40. Dashboard welcome section**
+
+**File:** `src/components/dashboard/DashboardWelcome.tsx`
+
+```typescript
+
+interface DashboardWelcomeProps {
+  name: string;
+  role: string;
+  campus?: string;
+}
+
+export default function DashboardWelcome({
+  name,
+  role,
+  campus,
+}: DashboardWelcomeProps) {
+  return (
+    <section className="dashboard-welcome">
+      <div>
+        <span className="dashboard-welcome-label">
+          HIGHTECH INTERNATIONAL COLLEGE
+        </span>
+
+        <h1>Welcome back, {name}</h1>
+
+        <p>
+          Your {role.toLowerCase().replaceAll('_', ' ')} workspace.
+          Check your latest activities and tasks.
+        </p>
+
+        {campus && (
+          <span className="dashboard-campus">
+            {campus}
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+```
+
+```css
+.dashboard-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 125px;
+  padding: 22px;
+  color: white;
+  background: #123b68;
+  border-radius: 12px;
+}
+
+.dashboard-welcome-label {
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 1px;
+  opacity: .8;
+}
+
+.dashboard-welcome h1 {
+  margin: 8px 0 5px;
+  font-size: clamp(20px, 3vw, 27px);
+}
+
+.dashboard-welcome p {
+  margin: 0;
+  color: #d7e5f2;
+  font-size: 11px;
+}
+
+.dashboard-campus {
+  display: inline-block;
+  margin-top: 10px;
+  color: #f5ebdd;
+  font-size: 10px;
+}
+```
+
+## **41. Final integration into the portal layout**
+
+Update `PortalLayout.tsx` to use the new top bar rather than maintaining two separate header implementations.
+
+```typescript
+
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import PortalSidebar from './PortalSidebar';
+import PortalTopbar from './PortalTopbar';
+
+import { getPortalNavigation } from '../../config/portal-navigation';
+
+interface PortalLayoutProps {
+  children: React.ReactNode;
+  role: string;
+  displayName: string;
+  permissions: string[];
+  onLogout: () => void;
+}
+
+export default function PortalLayout({
+  children,
+  role,
+  displayName,
+  permissions,
+  onLogout,
+}: PortalLayoutProps) {
+  const navigate = useNavigate();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const groups = getPortalNavigation(role);
+
+  return (
+    <div
+      className={[
+        'portal-layout',
+        collapsed ? 'portal-layout-collapsed' : '',
+      ].join(' ')}
+    >
+      <PortalSidebar
+        role={role}
+        displayName={displayName}
+        groups={groups}
+        activePath={window.location.pathname}
+        permissions={permissions}
+        collapsed={collapsed}
+        mobileOpen={mobileOpen}
+        onNavigate={navigate}
+        onToggleCollapse={() =>
+          setCollapsed((value) => !value)
+        }
+        onCloseMobile={() => setMobileOpen(false)}
+        onLogout={onLogout}
+      />
+
+      <div className="portal-main-shell">
+        <PortalTopbar
+          role={role}
+          displayName={displayName}
+          groups={groups}
+          onOpenMobileMenu={() => setMobileOpen(true)}
+          onLogout={onLogout}
+        />
+
+        <main
+          id="portal-main"
+          className="portal-page-content"
+        >
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+```
+
+For a production version, use React Router's `useLocation()` in the layout rather than `window.location.pathname`, so the sidebar updates reliably during client-side navigation.
+
+## **42. Phase 3 verification checklist**
+
+| Area            | Expected result                              |
+| --------------- | -------------------------------------------- |
+| Top bar         | Consistent across all roles                  |
+| Breadcrumbs     | Show current page hierarchy                  |
+| Search          | Only searches permitted navigation           |
+| Notifications   | Shows authorised notifications               |
+| Unread count    | Updates when notifications are read          |
+| Account menu    | Opens profile, settings and support          |
+| Dashboard cards | Vary by active role                          |
+| Mobile          | Search moves into a mobile-friendly location |
+| API             | Uses authenticated existing client           |
+| Security        | Server enforces all permissions              |
+
+**Current implementation status:** These are code additions and integration examples, not changes already applied to the HIGHTECH repository. The example API routes, dashboard routes and notification endpoints must be matched to the actual route registry before deployment.
+
+The next major phase should cover the **complete student dashboard and student experience**: admission status, first-login profile completion, document uploads, registration number, course registration, attendance, CATs, examinations, results, fee statements, M-Pesa payments and certificates—all within the simple interface.

@@ -150,46 +150,42 @@ export function ProgrammeCataloguePage({
           className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
         >
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-12">
-            <div className="relative lg:col-span-4">
-              <label htmlFor="programme-search" className="sr-only">
-                Search programmes by code, title, or career
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400"
-                aria-hidden="true"
-              />
-              <input
-                id="programme-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search code (CICT-L5, DICT-L6) or title..."
-                className="min-h-[42px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-10 pr-4 text-xs text-[#102D50] dark:text-slate-100 focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]"
-              />
-            </div>
-
-            <div className="lg:col-span-2">
-              <select
-                aria-label="Filter by qualification level"
-                value={level}
-                onChange={(e) => setLevel(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-[#102D50] dark:text-slate-100"
+            <div className="lg:col-span-4 space-y-1">
+              <label
+                htmlFor="programme-search"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
               >
-                <option value="ALL">All Levels</option>
-                {facets.levels.map((lvl) => (
-                  <option key={lvl} value={lvl}>
-                    {lvl}
-                  </option>
-                ))}
-              </select>
+                Search Programmes
+              </label>
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400"
+                  aria-hidden="true"
+                />
+                <input
+                  id="programme-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Code (CICT-L5, DICT-L6), title, or career..."
+                  className="min-h-[40px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-10 pr-4 text-xs text-[#102D50] dark:text-slate-100 focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]"
+                />
+              </div>
             </div>
 
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-3 space-y-1">
+              <label
+                htmlFor="programme-department"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+              >
+                Department
+              </label>
               <select
+                id="programme-department"
                 aria-label="Filter by department"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-[#102D50] dark:text-slate-100"
+                className="min-h-[40px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-[#102D50] dark:text-slate-100 focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]"
               >
                 <option value="ALL">All Departments</option>
                 {facets.departments.map((d) => (
@@ -200,15 +196,22 @@ export function ProgrammeCataloguePage({
               </select>
             </div>
 
-            <div className="lg:col-span-2">
-              <select
-                aria-label="Filter by intake month"
-                value={intake}
-                onChange={(e) => setIntake(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-[#102D50] dark:text-slate-100"
+            <div className="lg:col-span-2 space-y-1">
+              <label
+                htmlFor="programme-study-mode"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
               >
-                <option value="ALL">All Intakes</option>
-                {facets.intakes.map((m) => (
+                Study Mode
+              </label>
+              <select
+                id="programme-study-mode"
+                aria-label="Filter by study mode"
+                value={studyMode}
+                onChange={(e) => setStudyMode(e.target.value)}
+                className="min-h-[40px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-[#102D50] dark:text-slate-100 focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]"
+              >
+                <option value="ALL">All Modes</option>
+                {facets.studyModes.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -216,15 +219,45 @@ export function ProgrammeCataloguePage({
               </select>
             </div>
 
-            <div className="lg:col-span-2">
-              <select
-                aria-label="Filter by study mode"
-                value={studyMode}
-                onChange={(e) => setStudyMode(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-[#102D50] dark:text-slate-100"
+            <div className="lg:col-span-2 space-y-1">
+              <label
+                htmlFor="programme-level"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
               >
-                <option value="ALL">All Study Modes</option>
-                {facets.studyModes.map((m) => (
+                Level
+              </label>
+              <select
+                id="programme-level"
+                aria-label="Filter by qualification level"
+                value={level}
+                onChange={(e) => setLevel(e.target.value)}
+                className="min-h-[40px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-[#102D50] dark:text-slate-100 focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]"
+              >
+                <option value="ALL">All Levels</option>
+                {facets.levels.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="lg:col-span-1 space-y-1">
+              <label
+                htmlFor="programme-intake"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+              >
+                Intake
+              </label>
+              <select
+                id="programme-intake"
+                aria-label="Filter by intake month"
+                value={intake}
+                onChange={(e) => setIntake(e.target.value)}
+                className="min-h-[40px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-medium text-[#102D50] dark:text-slate-100 focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]"
+              >
+                <option value="ALL">All</option>
+                {facets.intakes.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -233,10 +266,94 @@ export function ProgrammeCataloguePage({
             </div>
           </div>
 
+          {/* Quick-Select Study Mode Buttons */}
+          {facets.studyModes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1" role="group" aria-label="Quick filter by study mode">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+                Study Mode:
+              </span>
+              <button
+                type="button"
+                aria-pressed={studyMode === 'ALL'}
+                onClick={() => setStudyMode('ALL')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                  studyMode === 'ALL'
+                    ? 'bg-[#102D50] dark:bg-[#047857] text-white border-transparent'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-[#1769AA]'
+                }`}
+              >
+                All Modes
+              </button>
+              {facets.studyModes.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={studyMode === m}
+                  onClick={() => setStudyMode(studyMode === m ? 'ALL' : m)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                    studyMode === m
+                      ? 'bg-[#102D50] dark:bg-[#047857] text-white border-transparent'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-[#1769AA]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Quick-Select Department Buttons */}
+          {facets.departments.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick filter by department">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+                Department:
+              </span>
+              <button
+                type="button"
+                aria-pressed={department === 'ALL'}
+                onClick={() => setDepartment('ALL')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                  department === 'ALL'
+                    ? 'bg-[#1769AA] text-white border-transparent'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-[#1769AA]'
+                }`}
+              >
+                All Departments
+              </button>
+              {facets.departments.map((d) => (
+                <button
+                  key={d.code}
+                  type="button"
+                  aria-pressed={department === d.code}
+                  onClick={() => setDepartment(department === d.code ? 'ALL' : d.code)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                    department === d.code
+                      ? 'bg-[#1769AA] text-white border-transparent'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-[#1769AA]'
+                  }`}
+                >
+                  {d.name}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-3 text-xs text-slate-600 dark:text-slate-400">
-            <span className="tabular-nums">
-              Showing <strong className="text-[#102D50] dark:text-white">{items.length}</strong> published programme{items.length === 1 ? '' : 's'}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="tabular-nums">
+                Showing <strong className="text-[#102D50] dark:text-white">{items.length}</strong> published programme{items.length === 1 ? '' : 's'}
+              </span>
+              {department !== 'ALL' && (
+                <span className="text-[#1769AA] dark:text-sky-400 font-semibold">
+                  · {facets.departments.find((d) => d.code === department)?.name ?? department}
+                </span>
+              )}
+              {studyMode !== 'ALL' && (
+                <span className="text-[#047857] dark:text-emerald-400 font-semibold">
+                  · {studyMode}
+                </span>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               {compareCodes.length > 0 && (
                 <button

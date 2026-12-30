@@ -127,6 +127,20 @@ router.get(
   staffController.getAdminOverview
 );
 
+router.get(
+  '/admin/dashboard-summary',
+  requireStaffPortalAuth,
+  requirePermission(STAFF_PERMISSIONS.USERS_VIEW),
+  staffController.getAdminDashboardSummary
+);
+
+router.get(
+  '/admin/system-health',
+  requireStaffPortalAuth,
+  requirePermission(STAFF_PERMISSIONS.USERS_VIEW),
+  staffController.getSystemHealth
+);
+
 router.post(
   '/admin/invitations',
   requireStaffPortalAuth,

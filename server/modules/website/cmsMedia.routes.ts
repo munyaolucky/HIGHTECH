@@ -3,6 +3,7 @@ import { getDb, saveDb } from '../../data/store.ts';
 import { requirePermission } from '../../middleware/auth.ts';
 import { STAFF_PERMISSIONS } from '../staff/staff.permissions.ts';
 import {
+  createMediaAssociation,
   createMediaFolder,
   createSignedMediaLink,
   deleteMediaAsset,
@@ -11,9 +12,11 @@ import {
   isPubliclyAccessibleMedia,
   listCmsAuditLogs,
   listMediaAssets,
+  listMediaAssociations,
   listMediaFolders,
   listPublicMediaAssets,
   readMediaBinary,
+  removeMediaAssociation,
   replaceMediaAssetVersion,
   resolveSignedMediaToken,
   toAdminMediaDto,
@@ -370,6 +373,58 @@ cmsMediaAdminRouter.delete(
     }
     saveDb(db);
     res.json({ success: true, data: { deleted: true } });
+  },
+);
+
+cmsMediaAdminRouter.post(
+  '/media/associations',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_VIEW),
+  (req, res) => {
+    const db = getDb();
+    const result = createMediaAssociation(db, req.body ?? {}, {
+      id: req.staffUser!.id,
+      fullName: req.staffUser!.fullName,
+      roleTitle: req.staffUser!.roleTitle,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ success: false, error: result.error });
+      return;
+    }
+    saveDb(db);
+    res.status(201).json({ success: true, data: result.association });
+  },
+);
+
+cmsMediaAdminRouter.get(
+  '/media/:id/associations',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_VIEW),
+  (req, res) => {
+    const db = getDb();
+    const result = listMediaAssociations(db, String(req.params.id));
+    if (!result.ok) {
+      res.status(result.status).json({ success: false, error: result.error });
+      return;
+    }
+    res.json({ success: true, data: result.associations });
+  },
+);
+
+cmsMediaAdminRouter.delete(
+  '/media/associations/:associationId',
+  requirePermission(STAFF_PERMISSIONS.WEBSITE_CONTENT_VIEW),
+  (req, res) => {
+    const db = getDb();
+    const result = removeMediaAssociation(db, String(req.params.associationId), {
+      id: req.staffUser!.id,
+      fullName: req.staffUser!.fullName,
+      roleTitle: req.staffUser!.roleTitle,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ success: false, error: result.error });
+      return;
+    }
+    saveDb(db);
+    res.json({ success: true, data: { removed: true } });
   },
 );
 

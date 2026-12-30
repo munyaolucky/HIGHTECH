@@ -539,11 +539,11 @@ export function validateListFilters(query: Record<string, unknown>): {
 
 export function validateCommentBody(body: unknown, required: boolean): ValidationResult<{ comments: string }> {
   const raw = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  const comments = str(raw.comments ?? raw.comment);
+  const comments = str(raw.remarks ?? raw.comments ?? raw.comment);
   if (required && comments.length < 5) {
     return {
       ok: false,
-      error: 'Comments (at least 5 characters) are required for rejection or correction requests.',
+      error: 'Remarks/comments (at least 5 characters) are required for rejection or return requests.',
     };
   }
   return { ok: true, data: { comments } };

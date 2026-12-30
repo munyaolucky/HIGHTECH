@@ -1,6 +1,33 @@
 export type CmsMediaKind = 'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'EBOOK' | 'AUDIO' | 'ARCHIVE';
 export type CmsMediaVisibility = 'PUBLIC' | 'STUDENTS_ONLY' | 'INTERNAL_STAFF';
 export type CmsMediaStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'PUBLISHED' | 'ARCHIVED';
+export type CmsMediaAssociationEntityType =
+  | 'DEPARTMENT'
+  | 'PROGRAMME'
+  | 'EVENT'
+  | 'NEWS'
+  | 'ANNOUNCEMENT'
+  | 'PAGE';
+
+export interface CmsMediaAssociationItem {
+  id: string;
+  mediaId: string;
+  entityType: CmsMediaAssociationEntityType;
+  entityId: string;
+  usage: string;
+  displayOrder: number;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface CmsMediaAssociationInput {
+  mediaId: string;
+  entityType: CmsMediaAssociationEntityType;
+  entityId: string;
+  usage: string;
+  displayOrder?: number;
+}
 
 export interface CmsMediaFolderItem {
   id: string;
@@ -251,6 +278,28 @@ export const cmsMediaApi = {
     return requestMediaJson<{ deleted: boolean }>(`/api/website/media/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
+  },
+
+  listAssociations(mediaId: string) {
+    return requestMediaJson<CmsMediaAssociationItem[]>(
+      `/api/website/media/${encodeURIComponent(mediaId)}/associations`,
+    );
+  },
+
+  associate(input: CmsMediaAssociationInput) {
+    return requestMediaJson<CmsMediaAssociationItem>('/api/website/media/associations', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  removeAssociation(associationId: string) {
+    return requestMediaJson<{ removed: boolean }>(
+      `/api/website/media/associations/${encodeURIComponent(associationId)}`,
+      {
+        method: 'DELETE',
+      },
+    );
   },
 
   listAuditLogs(params: { entityType?: string; q?: string; limit?: number } = {}) {

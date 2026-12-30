@@ -1,5 +1,6 @@
 import type { ElementType, ReactNode } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   Award,
@@ -24,11 +25,13 @@ import {
   GraduationCap,
   HeartHandshake,
   Laptop,
+  LayoutDashboard,
   Megaphone,
   MessageSquare,
   Monitor,
   Package,
   PackageCheck,
+  Settings,
   ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
@@ -102,15 +105,21 @@ import {
   DashboardLoading,
 } from './components/DashboardStates';
 import StaffAdminDashboard from './components/StaffAdminDashboard';
+import AdminDashboard from '../portal/AdminDashboard';
 import ServerHealthBanner from './components/ServerHealthBanner';
 import {
-  StaffActivityPanel,
   StaffButton,
   StaffPageHeader,
   StaffPermissionNotice,
-  StaffStatCard,
   StaffTaskList,
 } from './components/StaffDashboardUI';
+import {
+  PortalHeroBanner,
+  PortalMetricTile,
+  PortalQuickTile,
+  type PortalMetricTone,
+} from '../../components/portal/PortalDashboardCards';
+import campusHeroUrl from '../../assets/images/campus_hero_banner_1794587290452.jpg';
 import { useStaffDashboard } from './hooks/useStaffDashboard';
 import {
   StaffAccessDeniedView,
@@ -1265,6 +1274,26 @@ export default function StaffDashboardRouter({
   }
 
   // Default: Authenticated Role-aware Dashboard (/staff/dashboard)
+  // Render the dedicated aggregated AdminDashboard strictly for ADMIN (not SUPER_ADMIN or other staff roles).
+  if (
+    user.role === 'ADMIN' &&
+    !isSuperAdmin &&
+    hasStaffPermission(user.permissions, 'staff.dashboard.view') &&
+    hasStaffPermission(user.permissions, 'users.view')
+  ) {
+    return (
+      <div className="space-y-5">
+        <ServerHealthBanner />
+        <AdminDashboard displayName={user.fullName} onNavigate={onNavigate} />
+        <StaffPermissionNotice
+          roleTitle={user.roleTitle}
+          dataScopeSummary={user.dataScopeSummary}
+          restrictedFrom={user.restrictedFrom}
+        />
+      </div>
+    );
+  }
+
   const config = EXTENDED_ROLE_DASHBOARD_META[effectiveRole] ?? ROLE_DASHBOARD_META[user.role];
 
   if (loading && !dashboardData) return <DashboardLoading />;
@@ -1329,10 +1358,79 @@ export default function StaffDashboardRouter({
             description: item.label,
             keywords: [],
           }));
-  const quickActionItems = authorizedItems.slice(0, 6);
+  const quickActionItems = authorizedItems.slice(0, 8);
   const favoriteNodes = (preferences?.favorites ?? [])
     .map((favPath) => authorizedItems.find((n) => n.path === favPath))
     .filter((n): n is NavNode => Boolean(n));
+
+  const quickIconMap: Record<string, ElementType> = {
+    LayoutDashboard,
+    Gauge,
+    ShieldCheck,
+    ClipboardCheck,
+    Users,
+    GraduationCap,
+    Building2,
+    Wallet,
+    CreditCard,
+    FileText,
+    BarChart3,
+    ChartNoAxesCombined: BarChart3,
+    Calendar,
+    CalendarDays,
+    Megaphone,
+    MessageSquare,
+    Bell,
+    Settings,
+    SlidersHorizontal,
+    BookOpen,
+    BookMarked,
+    Award,
+    BriefcaseBusiness,
+    FolderCheck,
+    Globe,
+    Laptop,
+    Monitor,
+    Package,
+    PackageCheck,
+    ShoppingCart,
+    Truck,
+    UserPlus,
+    Vote,
+    Wrench,
+    Bed,
+    Bus,
+    HeartHandshake,
+    Clock,
+    AlertTriangle,
+    CheckCircle,
+  };
+  const metricTones: PortalMetricTone[] = ['blue', 'sky', 'emerald', 'teal', 'amber', 'indigo'];
+  const quickTones: PortalMetricTone[] = [
+    'blue',
+    'sky',
+    'emerald',
+    'indigo',
+    'amber',
+    'teal',
+    'blue',
+    'rose',
+  ];
+
+  const formatCalendarDateBadge = (rawDue: string) => {
+    const parsed = new Date(rawDue);
+    if (!Number.isNaN(parsed.getTime())) {
+      return {
+        day: String(parsed.getDate()).padStart(2, '0'),
+        month: parsed.toLocaleString('en-US', { month: 'short' }),
+      };
+    }
+    const parts = rawDue.split(/[-/\s]/).filter(Boolean);
+    return {
+      day: (parts[2] ?? parts[0] ?? '—').slice(0, 2),
+      month: (parts[1] ?? 'DUE').slice(0, 3),
+    };
+  };
 
   const hiddenSet = new Set<DashboardWidgetId>(preferences?.hiddenWidgets ?? []);
   const widgetOrder: DashboardWidgetId[] =
@@ -1383,31 +1481,18 @@ export default function StaffDashboardRouter({
 
   const widgetRenderers: Record<DashboardWidgetId, ReactNode> = {
     stats: (
-      <section key="widget-stats">
-        <div className="mb-3.5 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-[#102D50] dark:text-white">
-              Workspace overview
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Authenticated server scope ({dashboardData.staff.campus ?? activeCampus}).
-            </p>
-          </div>
-          <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-            {dashboardData.staff.employeeNumber}
-          </span>
-        </div>
-
-        <div className="portal-card-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {dashboardData.statistics.map((stat) => {
+      <section key="widget-stats" aria-label="Workspace overview metrics">
+        <div className="portal-card-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {dashboardData.statistics.map((stat, idx) => {
             const Icon = statIconKeyMap[stat.key] ?? statIconMap[stat.key] ?? Monitor;
             return (
-              <StaffStatCard
+              <PortalMetricTile
                 key={stat.key}
                 label={stat.label}
                 value={stat.value}
-                description={stat.description ?? ''}
+                description={stat.description ?? undefined}
                 icon={Icon}
+                tone={metricTones[idx % metricTones.length]}
               />
             );
           })}
@@ -1531,39 +1616,130 @@ export default function StaffDashboardRouter({
     ),
 
     activity: (
-      <StaffActivityPanel key="widget-activity" items={formattedActivities} />
+      <section
+        key="widget-activity"
+        className="portal-panel flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
+            Recent Activities
+          </h2>
+          <button
+            type="button"
+            onClick={() =>
+              onNavigate(
+                hasStaffPermission(user.permissions, 'security.audit.read')
+                  ? '/staff/admin/audit'
+                  : '/staff/notifications'
+              )
+            }
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1769AA] hover:underline dark:text-blue-400 whitespace-nowrap"
+          >
+            <span>View All</span>
+            <ArrowRight size={13} aria-hidden="true" />
+          </button>
+        </div>
+
+        {formattedActivities.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+            No recent activity recorded for your account scope yet.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {formattedActivities.slice(0, 5).map((item) => {
+              const toneClass =
+                item.type === 'alert'
+                  ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                  : item.type === 'success'
+                  ? 'bg-emerald-50 text-[#047857] dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-blue-50 text-[#1769AA] dark:bg-blue-950/60 dark:text-blue-300';
+              const Icon =
+                item.type === 'alert'
+                  ? AlertTriangle
+                  : item.type === 'success'
+                  ? CheckCircle
+                  : Activity;
+              return (
+                <div key={item.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                  <span
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${toneClass}`}
+                    aria-hidden="true"
+                  >
+                    <Icon size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold leading-snug text-slate-800 dark:text-slate-100 line-clamp-2">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      {item.time}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     ),
 
     calendar: (
       <section
         key="widget-calendar"
-        className="portal-panel rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3"
+        className="portal-panel flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[#102D50] dark:text-white flex items-center gap-2">
-            <CalendarDays size={17} className="text-[#1769AA] dark:text-blue-400" />
-            Upcoming Deadlines &amp; Institutional Calendar
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
+            College Calendar
           </h2>
-          <StaffButton variant="secondary" onClick={() => onNavigate('/staff/calendar')}>
-            Open Full Calendar
-          </StaffButton>
+          <button
+            type="button"
+            onClick={() => onNavigate('/staff/calendar')}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1769AA] hover:underline dark:text-blue-400 whitespace-nowrap"
+          >
+            <span>View All</span>
+            <ArrowRight size={13} aria-hidden="true" />
+          </button>
         </div>
         {calendarTasks.length === 0 ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            No immediate task due dates assigned. View campus events and exam dates in the Institutional Calendar.
-          </p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+              <CalendarDays size={18} aria-hidden="true" />
+            </span>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              No immediate task due dates assigned.
+            </p>
+          </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {calendarTasks.map((t) => (
-              <div key={t.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                  {t.title}
-                </span>
-                <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                  Due {t.dueAt}
-                </span>
-              </div>
-            ))}
+            {calendarTasks.map((t) => {
+              const badge = formatCalendarDateBadge(t.dueAt ?? '');
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onNavigate('/staff/calendar')}
+                  className="flex w-full items-center gap-3 py-3 text-left transition-colors first:pt-0 last:pb-0 hover:opacity-85"
+                >
+                  <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-[#eef4fd] text-[#102D50] dark:bg-blue-950/60 dark:text-blue-200">
+                    <span className="font-mono text-sm font-extrabold leading-none tabular-nums">
+                      {badge.day}
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-bold uppercase leading-none text-[#1769AA] dark:text-blue-400">
+                      {badge.month}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-[#102D50] dark:text-slate-100">
+                      {t.title}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      {dashboardData.staff.campus ?? activeCampus}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </section>
@@ -1623,86 +1799,121 @@ export default function StaffDashboardRouter({
       <section
         key="widget-quick-actions"
         aria-labelledby="staff-quick-actions-heading"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
+        className="portal-panel flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="staff-quick-actions-heading"
-              className="text-base font-bold text-[#102D50] dark:text-white"
-            >
-              Role Quick Actions &amp; Pinned Shortcuts
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              Permitted workspaces for {user.roleTitle}
-            </p>
-          </div>
-          <span className="rounded-lg bg-[#F5EBDD] dark:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-[#102D50] dark:text-blue-300 tabular-nums">
-            {quickActionItems.length} Active Modules
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2
+            id="staff-quick-actions-heading"
+            className="text-sm font-bold text-[#102D50] dark:text-white"
+          >
+            Quick Actions
+          </h2>
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+            {quickActionItems.length} modules
           </span>
         </div>
 
         {favoriteNodes.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {favoriteNodes.map((fav) => (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {favoriteNodes.slice(0, 4).map((fav) => (
               <button
-                key={fav.path}
+                key={fav.id}
                 type="button"
                 onClick={() => onNavigate(fav.path)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200 dark:hover:bg-amber-900/40 whitespace-nowrap"
               >
-                <Star size={12} className="fill-amber-500 text-amber-500" aria-hidden="true" />
+                <Star size={11} className="fill-amber-500 text-amber-500" aria-hidden="true" />
                 <span>{fav.label}</span>
               </button>
             ))}
           </div>
         )}
 
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {quickActionItems.map((action) => (
-            <button
-              key={action.path}
-              type="button"
-              onClick={() => onNavigate(action.path)}
-              className="min-h-[48px] flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FB] dark:bg-slate-800/70 px-4 py-3 text-left text-xs font-semibold text-[#102D50] dark:text-slate-100 hover:border-[#1769AA] hover:bg-blue-50/70 dark:hover:bg-slate-800 transition-colors"
-            >
-              <span className="truncate">{action.label}</span>
-              <ArrowRight size={14} className="shrink-0 text-[#1769AA] dark:text-blue-400" aria-hidden="true" />
-            </button>
-          ))}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {quickActionItems.map((action, idx) => {
+            const Icon = quickIconMap[action.icon] ?? LayoutDashboard;
+            return (
+              <PortalQuickTile
+                key={action.id}
+                label={action.label}
+                icon={Icon}
+                tone={quickTones[idx % quickTones.length]}
+                onClick={() => onNavigate(action.path)}
+                title={action.description || action.label}
+              />
+            );
+          })}
         </div>
       </section>
     ),
   };
 
+  const bentoIds: DashboardWidgetId[] = ['quick_actions', 'activity', 'calendar'];
+  const visibleOrdered = widgetOrder.filter((widgetId) => !hiddenSet.has(widgetId));
+  const visibleBentoIds = bentoIds.filter((id) => visibleOrdered.includes(id));
+  const renderBentoGroup = visibleBentoIds.length >= 2;
+  const bentoInserted = { done: false };
+  const portalBadgeLabel = isSuperAdmin
+    ? 'Super Admin Portal'
+    : user.role === 'ADMIN'
+    ? 'Admin Portal'
+    : user.roleTitle;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {(isSuperAdmin || user.role === 'ADMIN' || user.role === 'PRINCIPAL') && (
         <ServerHealthBanner />
       )}
-      <StaffPageHeader
-        title={`Welcome, ${dashboardData.staff.fullName}`}
-        description={`${config.title} · ${config.description}`}
-        breadcrumb={config.title}
+
+      <PortalHeroBanner
+        variant="admin"
+        eyebrow={`${dashboardData.staff.campus ?? activeCampus} · ${dashboardData.staff.employeeNumber}`}
+        title={`Welcome back, ${dashboardData.staff.fullName}`}
+        subtitle={`${config.title} · ${config.description}`}
+        portalLabel={portalBadgeLabel}
+        backgroundImage={campusHeroUrl}
+        imageAlt="HIGHTECH INTERNATIONAL COLLEGE campus"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <StaffButton variant="secondary" onClick={() => onNavigate('/staff/settings')}>
-              <SlidersHorizontal size={14} />
-              <span>Customize Widgets</span>
-            </StaffButton>
+          <>
             {config.primaryActionPath && config.primaryActionLabel && (
-              <StaffButton onClick={() => onNavigate(config.primaryActionPath!)}>
+              <button
+                type="button"
+                onClick={() => onNavigate(config.primaryActionPath!)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#059669] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] whitespace-nowrap"
+              >
                 <span>{config.primaryActionLabel}</span>
-                <ArrowRight size={15} />
-              </StaffButton>
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
             )}
-          </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('/staff/settings')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25 whitespace-nowrap"
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <span>Customize Widgets</span>
+            </button>
+          </>
         }
       />
 
-      {widgetOrder
-        .filter((widgetId) => !hiddenSet.has(widgetId))
-        .map((widgetId) => widgetRenderers[widgetId])}
+      {visibleOrdered.map((widgetId) => {
+        if (renderBentoGroup && bentoIds.includes(widgetId)) {
+          if (bentoInserted.done) return null;
+          bentoInserted.done = true;
+          const colsClass =
+            visibleBentoIds.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-2';
+          return (
+            <div
+              key="widget-bento-row"
+              className={`grid grid-cols-1 gap-5 items-stretch ${colsClass}`}
+            >
+              {visibleBentoIds.map((id) => widgetRenderers[id])}
+            </div>
+          );
+        }
+        return widgetRenderers[widgetId];
+      })}
 
       <div className="space-y-3">
         <StaffPermissionNotice

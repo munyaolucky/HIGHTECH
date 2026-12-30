@@ -1,0 +1,1705 @@
+Yes. I would make this a proper **Admin Command Centre**, not another administration system. Your existing staff directory, RBAC editor, campus management, governance audit and registration workspace remain the systems that perform the actual operations.
+
+The new dashboard will bring their information together:
+
+- **Institution:** student accounts, staff accounts, campuses and departments.
+- **Onboarding:** drafts, approvals, invitations, activations and duplicate alerts.
+- **Governance:** pending workflows and recent audit activity.
+- **System health:** API availability, response time and last health check.
+- **Quick access:** direct navigation into the existing administration screens.
+
+I found the existing API contracts for `/api/staff/admin/overview`, `/api/registrations` and `/api/health`, so this implementation can use the current services rather than inventing a new dashboard API.&#x20;
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+HITECH_COLLEGE_FRONTEND_ALL_SOURCE.md
+
+
+
+## **1. Create the Admin Command Centre**
+
+**File:** `src/modules/staff/pages/AdminCommandCenter.tsx`
+
+```typescript
+import { useCallback, useEffect, useState } from 'react';
+import type { StaffUserAccount } from '../../config/staff-navigation';
+import './admin-command-center.css';
+
+type AdminOverview = {
+  staffAccounts: Array<{
+    id: string;
+    employeeNumber: string;
+    fullName: string;
+    email: string;
+    role: string;
+    department: string;
+    campus: string;
+    status: 'ACTIVE' | 'INVITED' | 'SUSPENDED';
+  }>;
+  studentAccounts: Array<{
+    id: string;
+    admissionNumber: string;
+    fullName: string;
+    email: string;
+    programme: string;
+    campusName: string;
+    status: string;
+    createdAt: string;
+  }>;
+  invitations: Array<{
+    id: string;
+    email: string;
+    fullName: string;
+    role: string;
+    campusName: string;
+    status: string;
+    createdAt: string;
+  }>;
+  campuses: Array<{
+    id: string;
+    code: string;
+    name: string;
+    active: boolean;
+  }>;
+  departments: Array<{
+    id: string;
+    code: string;
+    name: string;
+    campusId: string;
+    active: boolean;
+  }>;
+  workflows: Array<{
+    id: string;
+    reference: string;
+    title: string;
+    category: string;
+    requestedByName: string;
+    campusName: string;
+    status: 'PENDING' | 'APPROVED' | 'REJECTED';
+    createdAt: string;
+  }>;
+  auditLogs: Array<{
+    id: string;
+    actorName: string;
+    actorRole: string;
+    action: string;
+    description: string;
+    createdAt: string;
+  }>;
+};
+
+type RegistrationSummary = {
+  total: number;
+  drafts: number;
+  pendingApproval: number;
+  approvedAwaitingInvite: number;
+  invitedPendingActivation: number;
+  activated: number;
+  suspendedOrRejected: number;
+  duplicateAlerts: number;
+};
+
+type RegistrationResponse = {
+  summary: RegistrationSummary;
+};
+
+type HealthResponse = {
+  success: boolean;
+  status: string;
+  service: string;
+};
+
+type SystemHealth = {
+  status: 'OPERATIONAL' | 'DEGRADED' | 'UNAVAILABLE';
+  service: string;
+  responseMs: number | null;
+  checkedAt: string;
+  message: string;
+};
+
+type DashboardData = {
+  overview: AdminOverview | null;
+  registration: RegistrationResponse | null;
+  health: SystemHealth;
+};
+
+type Props = {
+  user: StaffUserAccount;
+  onNavigate: (path: string) => void;
+};
+
+const EMPTY_HEALTH: SystemHealth = {
+  status: 'UNAVAILABLE',
+  service: 'hi-tech-college-portal',
+  responseMs: null,
+  checkedAt: '',
+  message: 'Health check has not completed.',
+};
+
+async function fetchJson<T>(
+  url: string,
+  signal: AbortSignal
+): Promise<T> {
+  const response = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+
+  const json = await response.json().catch(() => null);
+
+  if (!response.ok || !json?.success || !json?.data && url !== '/api/health') {
+    throw new Error(
+      json?.error || `Request failed: ${response.status} ${response.statusText}`
+    );
+  }
+
+  return json as T;
+}
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('en-KE').format(value);
+}
+
+function formatDate(value?: string): string {
+  if (!value) return 'Not available';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return 'Not available';
+
+  return new Intl.DateTimeFormat('en-KE', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function initials(value: string): string {
+  return value
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+}
+
+function MetricCard({
+  title,
+  value,
+  caption,
+  icon,
+  color,
+  onClick,
+}: {
+  title: string;
+  value: number;
+  caption: string;
+  icon: string;
+  color: string;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="ac-metric-card"
+      onClick={onClick}
+      disabled={!onClick}
+    >
+      <span className={`ac-metric-icon ${color}`} aria-hidden="true">
+        {icon}
+      </span>
+
+      <span className="ac-metric-copy">
+        <span className="ac-metric-title">{title}</span>
+        <strong>{formatNumber(value)}</strong>
+        <small>{caption}</small>
+      </span>
+
+      {onClick && <span className="ac-metric-arrow" aria-hidden="true">↗</span>}
+    </button>
+  );
+}
+
+function SectionHeader({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="ac-section-header">
+      <div>
+        <h2>{title}</h2>
+        <p>{subtitle}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function EmptyState({ message }: { message: string }) {
+  return <div className="ac-empty-state">{message}</div>;
+}
+
+export default function AdminCommandCenter({
+  user,
+  onNavigate,
+}: Props) {
+  const [data, setData] = useState<DashboardData>({
+    overview: null,
+    registration: null,
+    health: EMPTY_HEALTH,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const loadDashboard = useCallback(async (signal: AbortSignal) => {
+    setRefreshing(true);
+
+    const problems: string[] = [];
+
+    // Health is independent of protected dashboard data.
+    const healthStarted = performance.now();
+
+    const healthPromise = fetchJson<HealthResponse>(
+      '/api/health',
+      signal
+    ).then((result) => ({
+      status: result.status === 'ok' ? 'OPERATIONAL' as const : 'DEGRADED' as const,
+      service: result.service || 'hi-tech-college-portal',
+      responseMs: Math.round(performance.now() - healthStarted),
+      checkedAt: new Date().toISOString(),
+      message: result.status === 'ok'
+        ? 'Application health endpoint responded successfully.'
+        : 'Application health endpoint reported a warning.',
+    })).catch((error: unknown) => ({
+      ...EMPTY_HEALTH,
+      checkedAt: new Date().toISOString(),
+      message: error instanceof Error
+        ? error.message
+        : 'Health check failed.',
+    }));
+
+    const [overviewResult, registrationResult, healthResult] =
+      await Promise.allSettled([
+        fetchJson<{ success: boolean; data: AdminOverview }>(
+          '/api/staff/admin/overview',
+          signal
+        ),
+        fetchJson<{ success: boolean; data: RegistrationResponse }>(
+          '/api/registrations?pageSize=1',
+          signal
+        ),
+        healthPromise,
+      ]);
+
+    if (signal.aborted) return;
+
+    let overview: AdminOverview | null = null;
+    let registration: RegistrationResponse | null = null;
+
+    if (overviewResult.status === 'fulfilled') {
+      overview = overviewResult.value.data;
+    } else {
+      problems.push(
+        overviewResult.reason instanceof Error
+          ? overviewResult.reason.message
+          : 'Unable to load administration overview.'
+      );
+    }
+
+    if (registrationResult.status === 'fulfilled') {
+      registration = registrationResult.value.data;
+    } else {
+      problems.push(
+        registrationResult.reason instanceof Error
+          ? registrationResult.reason.message
+          : 'Unable to load registration overview.'
+      );
+    }
+
+    setData({
+      overview,
+      registration,
+      health: healthResult.status === 'fulfilled'
+        ? healthResult.value
+        : EMPTY_HEALTH,
+    });
+
+    setErrors(problems);
+    setLoading(false);
+    setRefreshing(false);
+  }, []);
+
+  const refresh = useCallback(() => {
+    const controller = new AbortController();
+    void loadDashboard(controller.signal);
+    return controller;
+  }, [loadDashboard]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void loadDashboard(controller.signal);
+
+    const interval = window.setInterval(() => {
+      const nextController = new AbortController();
+      void loadDashboard(nextController.signal);
+    }, 60_000);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+    };
+  }, [loadDashboard]);
+
+  const overview = data.overview;
+  const registration = data.registration?.summary;
+
+  const totalStudents = overview?.studentAccounts.length ?? 0;
+  const totalStaff = overview?.staffAccounts.length ?? 0;
+  const activeStaff = overview?.staffAccounts.filter(
+    (item) => item.status === 'ACTIVE'
+  ).length ?? 0;
+  const activeStudents = overview?.studentAccounts.filter(
+    (item) => item.status === 'ACTIVE'
+  ).length ?? 0;
+
+  const pendingInvitations = registration?.invitedPendingActivation
+    ?? overview?.invitations.filter((item) => item.status === 'PENDING').length
+    ?? 0;
+
+  const pendingWorkflows = overview?.workflows.filter(
+    (item) => item.status === 'PENDING'
+  ) ?? [];
+
+  const auditLogs = overview?.auditLogs.slice(0, 7) ?? [];
+
+  if (loading && !overview && !registration) {
+    return (
+      <main className="ac-dashboard">
+        <div className="ac-loading">
+          <span className="ac-spinner" />
+          <p>Preparing your administration dashboard…</p>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="ac-dashboard">
+      <header className="ac-welcome">
+        <div>
+          <div className="ac-eyebrow">
+            HIGHTECH INTERNATIONAL COLLEGE
+          </div>
+
+          <h1>Administration overview</h1>
+
+          <p>
+            Welcome back, {user.fullName}. Manage institutional operations
+            from one central workspace.
+          </p>
+
+          <div className="ac-welcome-tags">
+            <span>{user.role}</span>
+            <span>{user.campus || 'Campus not specified'}</span>
+            <span>{user.department || 'Department not specified'}</span>
+          </div>
+        </div>
+
+        <div className="ac-welcome-actions">
+          <button
+            type="button"
+            className="ac-button ac-button-secondary"
+            onClick={() => {
+              const controller = refresh();
+              // The returned controller is only for this manual request.
+              // Its request completes independently of this handler.
+              void controller;
+            }}
+            disabled={refreshing}
+          >
+            <span aria-hidden="true">↻</span>
+            {refreshing ? 'Checking…' : 'Refresh dashboard'}
+          </button>
+
+          <button
+            type="button"
+            className="ac-button ac-button-primary"
+            onClick={() => onNavigate('/staff/registration')}
+          >
+            <span aria-hidden="true">＋</span>
+            Register user
+          </button>
+        </div>
+      </header>
+
+      {errors.length > 0 && (
+        <section className="ac-warning" role="status">
+          <strong>Some dashboard information is unavailable.</strong>
+          <ul>
+            {errors.map((error, index) => (
+              <li key={`${index}-${error}`}>{error}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* System health */}
+      <section className="ac-health-panel">
+        <div className="ac-health-main">
+          <span
+            className={`ac-health-dot ${data.health.status.toLowerCase()}`}
+          />
+          <div>
+            <strong>
+              System Health: {data.health.status}
+            </strong>
+            <p>{data.health.message}</p>
+          </div>
+        </div>
+
+        <div className="ac-health-details">
+          <div>
+            <span>Service</span>
+            <strong>{data.health.service}</strong>
+          </div>
+
+          <div>
+            <span>API response</span>
+            <strong>
+              {data.health.responseMs === null
+                ? '—'
+                : `${data.health.responseMs} ms`}
+            </strong>
+          </div>
+
+          <div>
+            <span>Last checked</span>
+            <strong>{formatDate(data.health.checkedAt)}</strong>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="ac-health-check"
+          onClick={() => {
+            const controller = refresh();
+            void controller;
+          }}
+          disabled={refreshing}
+        >
+          Check health
+        </button>
+      </section>
+
+      <div className="ac-section-heading">
+        <div>
+          <h2>Institution at a glance</h2>
+          <p>Current account and institutional directory totals.</p>
+        </div>
+        <span className="ac-data-label">
+          {overview ? 'Live API data' : 'Data unavailable'}
+        </span>
+      </div>
+
+      <section className="ac-metrics-grid">
+        <MetricCard
+          title="Student accounts"
+          value={totalStudents}
+          caption={`${activeStudents} active accounts`}
+          icon="♙"
+          color="blue"
+          onClick={() => onNavigate('/staff/admin/users')}
+        />
+
+        <MetricCard
+          title="Staff accounts"
+          value={totalStaff}
+          caption={`${activeStaff} active staff`}
+          icon="♟"
+          color="green"
+          onClick={() => onNavigate('/staff/admin/users')}
+        />
+
+        <MetricCard
+          title="Campuses"
+          value={overview?.campuses.length ?? 0}
+          caption={`${overview?.campuses.filter((c) => c.active).length ?? 0} active`}
+          icon="⌂"
+          color="purple"
+          onClick={() => onNavigate('/staff/admin/campuses')}
+        />
+
+        <MetricCard
+          title="Departments"
+          value={overview?.departments.length ?? 0}
+          caption={`${overview?.departments.filter((d) => d.active).length ?? 0} active`}
+          icon="▦"
+          color="orange"
+          onClick={() => onNavigate('/staff/admin/campuses')}
+        />
+      </section>
+
+      {/* Registration and onboarding */}
+      <div className="ac-section-heading">
+        <div>
+          <h2>User registration & onboarding</h2>
+          <p>Identity creation, independent approval and portal activation.</p>
+        </div>
+
+        <button
+          type="button"
+          className="ac-text-link"
+          onClick={() => onNavigate('/staff/registration')}
+        >
+          Open registration workspace →
+        </button>
+      </div>
+
+      <section className="ac-onboarding-grid">
+        <article className="ac-onboarding-card">
+          <span className="ac-onboarding-icon">▤</span>
+          <span className="ac-onboarding-label">All registration records</span>
+          <strong>{formatNumber(registration?.total ?? 0)}</strong>
+          <small>All categories</small>
+        </article>
+
+        <article className="ac-onboarding-card">
+          <span className="ac-onboarding-icon pending">◷</span>
+          <span className="ac-onboarding-label">Pending approval</span>
+          <strong>{formatNumber(registration?.pendingApproval ?? 0)}</strong>
+          <small>Awaiting independent review</small>
+        </article>
+
+        <article className="ac-onboarding-card">
+          <span className="ac-onboarding-icon invite">✉</span>
+          <span className="ac-onboarding-label">Awaiting activation</span>
+          <strong>{formatNumber(pendingInvitations)}</strong>
+          <small>Invitation sent, account not activated</small>
+        </article>
+
+        <article className="ac-onboarding-card">
+          <span className="ac-onboarding-icon active">✓</span>
+          <span className="ac-onboarding-label">Activated accounts</span>
+          <strong>{formatNumber(registration?.activated ?? 0)}</strong>
+          <small>Identity and portal access active</small>
+        </article>
+
+        <article className="ac-onboarding-card">
+          <span className="ac-onboarding-icon draft">✎</span>
+          <span className="ac-onboarding-label">Draft registrations</span>
+          <strong>{formatNumber(registration?.drafts ?? 0)}</strong>
+          <small>In preparation</small>
+        </article>
+
+        <article className="ac-onboarding-card">
+          <span className="ac-onboarding-icon duplicate">!</span>
+          <span className="ac-onboarding-label">Duplicate alerts</span>
+          <strong>{formatNumber(registration?.duplicateAlerts ?? 0)}</strong>
+          <small>Require review</small>
+        </article>
+      </section>
+
+      {/* Operational workspaces */}
+      <div className="ac-section-heading">
+        <div>
+          <h2>Administration workspaces</h2>
+          <p>Open the existing tools without duplicating their workflows.</p>
+        </div>
+      </div>
+
+      <section className="ac-workspace-grid">
+        <button
+          type="button"
+          className="ac-workspace-card"
+          onClick={() => onNavigate('/staff/admin/users')}
+        >
+          <span className="ac-workspace-icon">♙</span>
+          <span>
+            <strong>Users & RBAC</strong>
+            <small>Provision accounts, assign roles and manage granular permissions.</small>
+          </span>
+          <span className="ac-workspace-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="ac-workspace-card"
+          onClick={() => onNavigate('/staff/admin/campuses')}
+        >
+          <span className="ac-workspace-icon">⌂</span>
+          <span>
+            <strong>Campuses & departments</strong>
+            <small>Manage institutional locations and department records.</small>
+          </span>
+          <span className="ac-workspace-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="ac-workspace-card"
+          onClick={() => onNavigate('/staff/registration')}
+        >
+          <span className="ac-workspace-icon">▤</span>
+          <span>
+            <strong>Registration & onboarding</strong>
+            <small>Register students, staff, parents and external users.</small>
+          </span>
+          <span className="ac-workspace-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="ac-workspace-card"
+          onClick={() => onNavigate('/staff/admin/approvals')}
+        >
+          <span className="ac-workspace-icon">✓</span>
+          <span>
+            <strong>Governance workflows</strong>
+            <small>Review requests and record approval decisions.</small>
+          </span>
+          <span className="ac-workspace-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="ac-workspace-card"
+          onClick={() => onNavigate('/staff/admin/audit')}
+        >
+          <span className="ac-workspace-icon">◷</span>
+          <span>
+            <strong>Governance audit</strong>
+            <small>Review recorded institutional administration activity.</small>
+          </span>
+          <span className="ac-workspace-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="ac-workspace-card"
+          onClick={() => onNavigate('/staff/registration')}
+        >
+          <span className="ac-workspace-icon">#</span>
+          <span>
+            <strong>Numbering & activation</strong>
+            <small>Open registration numbering and activation management.</small>
+          </span>
+          <span className="ac-workspace-arrow">→</span>
+        </button>
+      </section>
+
+      {/* Workflows and audit */}
+      <section className="ac-bottom-grid">
+        <article className="ac-panel">
+          <SectionHeader
+            title="Pending governance workflows"
+            subtitle="Requests awaiting a recorded decision."
+            action={
+              <button
+                type="button"
+                className="ac-text-link"
+                onClick={() => onNavigate('/staff/admin/approvals')}
+              >
+                View all →
+              </button>
+            }
+          />
+
+          {pendingWorkflows.length === 0 ? (
+            <EmptyState message="There are no pending governance workflows." />
+          ) : (
+            <div className="ac-record-list">
+              {pendingWorkflows.slice(0, 6).map((workflow) => (
+                <div className="ac-record-row" key={workflow.id}>
+                  <span className="ac-record-symbol">◷</span>
+                  <div className="ac-record-main">
+                    <strong>{workflow.title}</strong>
+                    <small>
+                      {workflow.reference} · {workflow.category}
+                    </small>
+                    <small>
+                      Requested by {workflow.requestedByName}
+                    </small>
+                  </div>
+                  <span className="ac-status pending">Pending</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+
+        <article className="ac-panel">
+          <SectionHeader
+            title="Recent governance activity"
+            subtitle="Latest activity visible to your account."
+            action={
+              <button
+                type="button"
+                className="ac-text-link"
+                onClick={() => onNavigate('/staff/admin/audit')}
+              >
+                Audit trail →
+              </button>
+            }
+          />
+
+          {auditLogs.length === 0 ? (
+            <EmptyState message="No audit activity is available." />
+          ) : (
+            <div className="ac-record-list">
+              {auditLogs.map((log) => (
+                <div className="ac-record-row" key={log.id}>
+                  <span className="ac-audit-avatar">
+                    {initials(log.actorName || 'System')}
+                  </span>
+                  <div className="ac-record-main">
+                    <strong>{log.action}</strong>
+                    <small>{log.description}</small>
+                    <small>
+                      {log.actorName} · {log.actorRole}
+                    </small>
+                    <time dateTime={log.createdAt}>
+                      {formatDate(log.createdAt)}
+                    </time>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+      </section>
+
+      <footer className="ac-footer">
+        <span>HIGHTECH INTERNATIONAL COLLEGE</span>
+        <span>LEARN • INNOVATE • SUCCEED</span>
+        <span>
+          {refreshing ? 'Refreshing data…' : 'Automatic refresh every 60 seconds'}
+        </span>
+      </footer>
+    </main>
+  );
+}
+```
+
+## **2. Add the desktop and mobile styling**
+
+**File:** `src/modules/staff/pages/admin-command-center.css`
+
+```css
+.ac-dashboard {
+  width: 100%;
+  min-width: 0;
+  padding: 26px;
+  color: #172b43;
+  background: #f4f7fa;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.ac-dashboard *,
+.ac-dashboard *::before,
+.ac-dashboard *::after {
+  box-sizing: border-box;
+}
+
+.ac-welcome {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.ac-eyebrow {
+  margin-bottom: 9px;
+  color: #07845b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.ac-welcome h1 {
+  margin: 0;
+  color: #123b68;
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -1.1px;
+}
+
+.ac-welcome p {
+  margin: 9px 0 0;
+  color: #718196;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ac-welcome-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 15px;
+}
+
+.ac-welcome-tags span {
+  padding: 6px 10px;
+  border: 1px solid #e2e9f0;
+  border-radius: 20px;
+  color: #526a83;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.ac-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.ac-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ac-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.ac-button-primary {
+  color: #fff;
+  background: #123b68;
+}
+
+.ac-button-primary:hover {
+  background: #0b2949;
+}
+
+.ac-button-secondary {
+  border-color: #dce4ec;
+  color: #29435f;
+  background: #fff;
+}
+
+.ac-button-secondary:hover {
+  background: #f0f4f8;
+}
+
+.ac-health-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 29px;
+  padding: 16px 19px;
+  border: 1px solid #e1e9ed;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgb(17 43 72 / 3%);
+}
+
+.ac-health-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 190px;
+}
+
+.ac-health-main strong {
+  display: block;
+  color: #23405a;
+  font-size: 12px;
+}
+
+.ac-health-main p {
+  margin: 5px 0 0;
+  color: #8290a0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.ac-health-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border-radius: 50%;
+  background: #98a5b2;
+}
+
+.ac-health-dot.operational {
+  background: #079668;
+  box-shadow: 0 0 0 4px #e2f5ed;
+}
+
+.ac-health-dot.degraded {
+  background: #d69a28;
+  box-shadow: 0 0 0 4px #fff4dc;
+}
+
+.ac-health-dot.unavailable {
+  background: #c64a45;
+  box-shadow: 0 0 0 4px #ffeded;
+}
+
+.ac-health-details {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 28px;
+}
+
+.ac-health-details div {
+  min-width: 0;
+}
+
+.ac-health-details span,
+.ac-health-details strong {
+  display: block;
+}
+
+.ac-health-details span {
+  margin-bottom: 5px;
+  color: #91a0af;
+  font-size: 10px;
+}
+
+.ac-health-details strong {
+  overflow-wrap: anywhere;
+  color: #304b65;
+  font-size: 11px;
+}
+
+.ac-health-check {
+  padding: 9px 12px;
+  border: 1px solid #dce5ec;
+  border-radius: 7px;
+  color: #29435f;
+  background: #f8fafc;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ac-health-check:hover {
+  background: #edf3f8;
+}
+
+.ac-health-check:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.ac-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin: 27px 0 13px;
+}
+
+.ac-section-heading h2 {
+  margin: 0;
+  color: #123b68;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.ac-section-heading p {
+  margin: 5px 0 0;
+  color: #8492a2;
+  font-size: 11px;
+}
+
+.ac-data-label {
+  color: #07845b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ac-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.ac-metric-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 116px;
+  padding: 17px;
+  border: 1px solid #e4eaf0;
+  border-radius: 11px;
+  background: #fff;
+  text-align: left;
+  box-shadow: 0 3px 12px rgb(17 43 72 / 2%);
+}
+
+.ac-metric-card:not(:disabled) {
+  cursor: pointer;
+}
+
+.ac-metric-card:not(:disabled):hover {
+  border-color: #b9cbdc;
+  transform: translateY(-1px);
+}
+
+.ac-metric-card:disabled {
+  opacity: 1;
+}
+
+.ac-metric-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 10px;
+  font-size: 18px;
+}
+
+.ac-metric-icon.blue {
+  color: #2368a7;
+  background: #eaf3ff;
+}
+
+.ac-metric-icon.green {
+  color: #07845b;
+  background: #e5f5ed;
+}
+
+.ac-metric-icon.purple {
+  color: #7852b7;
+  background: #f1ebff;
+}
+
+.ac-metric-icon.orange {
+  color: #bd7422;
+  background: #fff3e3;
+}
+
+.ac-metric-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.ac-metric-title {
+  color: #6d7e91;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.ac-metric-copy strong {
+  margin-top: 9px;
+  color: #123b68;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+
+.ac-metric-copy small {
+  margin-top: 4px;
+  color: #98a4b1;
+  font-size: 10px;
+}
+
+.ac-metric-arrow {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  color: #9aabba;
+  font-size: 13px;
+}
+
+.ac-text-link {
+  padding: 5px 0;
+  border: 0;
+  color: #1769aa;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.ac-text-link:hover {
+  text-decoration: underline;
+}
+
+.ac-onboarding-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ac-onboarding-card {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr);
+  column-gap: 11px;
+  align-items: center;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #e5ebf0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.ac-onboarding-icon {
+  display: grid;
+  grid-row: span 3;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border-radius: 9px;
+  color: #2869a2;
+  background: #eaf3ff;
+  font-size: 16px;
+}
+
+.ac-onboarding-icon.pending {
+  color: #a56b16;
+  background: #fff3dc;
+}
+
+.ac-onboarding-icon.invite {
+  color: #7954b7;
+  background: #f2edff;
+}
+
+.ac-onboarding-icon.active {
+  color: #07845b;
+  background: #e5f5ed;
+}
+
+.ac-onboarding-icon.draft {
+  color: #536b82;
+  background: #edf2f6;
+}
+
+.ac-onboarding-icon.duplicate {
+  color: #b34d43;
+  background: #fff0ed;
+}
+
+.ac-onboarding-label {
+  overflow: hidden;
+  color: #697b8e;
+  font-size: 10px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.ac-onboarding-card strong {
+  margin-top: 5px;
+  color: #123b68;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.ac-onboarding-card small {
+  margin-top: 3px;
+  color: #99a5b1;
+  font-size: 9px;
+}
+
+.ac-workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ac-workspace-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 90px;
+  padding: 15px;
+  border: 1px solid #e5ebf0;
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ac-workspace-card:hover {
+  border-color: #b8cadb;
+  background: #fbfdff;
+}
+
+.ac-workspace-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border-radius: 9px;
+  color: #1769aa;
+  background: #eaf3ff;
+  font-size: 17px;
+}
+
+.ac-workspace-card > span:nth-child(2) {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.ac-workspace-card strong {
+  color: #29435d;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.ac-workspace-card small {
+  margin-top: 5px;
+  color: #8492a2;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.ac-workspace-arrow {
+  color: #92a1b0;
+  font-size: 16px;
+}
+
+.ac-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 25px;
+}
+
+.ac-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e4eaf0;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.ac-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 17px;
+  border-bottom: 1px solid #edf1f4;
+}
+
+.ac-section-header h2 {
+  margin: 0;
+  color: #123b68;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.ac-section-header p {
+  margin: 5px 0 0;
+  color: #8b99a8;
+  font-size: 10px;
+}
+
+.ac-record-list {
+  padding: 3px 16px;
+}
+
+.ac-record-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 0;
+  border-bottom: 1px solid #f0f3f6;
+}
+
+.ac-record-row:last-child {
+  border-bottom: 0;
+}
+
+.ac-record-symbol,
+.ac-audit-avatar {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  place-items: center;
+  border-radius: 9px;
+  color: #a56b16;
+  background: #fff3dc;
+  font-size: 13px;
+}
+
+.ac-audit-avatar {
+  color: #1769aa;
+  background: #eaf3ff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.ac-record-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ac-record-main strong {
+  color: #304961;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.ac-record-main small {
+  overflow-wrap: anywhere;
+  color: #8291a1;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.ac-record-main time {
+  color: #a0aab5;
+  font-size: 9px;
+}
+
+.ac-status {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 20px;
+  color: #986214;
+  background: #fff3dc;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.ac-empty-state {
+  display: grid;
+  min-height: 125px;
+  place-items: center;
+  padding: 20px;
+  color: #97a3af;
+  font-size: 11px;
+  text-align: center;
+}
+
+.ac-warning {
+  margin: 0 0 18px;
+  padding: 13px 16px;
+  border: 1px solid #f0d9a9;
+  border-radius: 9px;
+  color: #805a20;
+  background: #fff8e9;
+  font-size: 11px;
+}
+
+.ac-warning ul {
+  margin: 7px 0 0;
+  padding-left: 18px;
+}
+
+.ac-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+  padding: 15px 0 3px;
+  color: #94a0ad;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.3px;
+}
+
+.ac-loading {
+  display: grid;
+  min-height: 320px;
+  place-content: center;
+  justify-items: center;
+  color: #7c8b9a;
+  font-size: 12px;
+}
+
+.ac-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #dce7ef;
+  border-top-color: #07845b;
+  border-radius: 50%;
+  animation: ac-spin 0.8s linear infinite;
+}
+
+@keyframes ac-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 1150px) {
+  .ac-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ac-workspace-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .ac-health-panel {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .ac-health-details {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+
+  .ac-health-check {
+    margin-left: auto;
+  }
+
+  .ac-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .ac-dashboard {
+    padding: 17px 13px;
+  }
+
+  .ac-welcome {
+    flex-direction: column;
+  }
+
+  .ac-welcome-actions {
+    width: 100%;
+  }
+
+  .ac-welcome-actions .ac-button {
+    flex: 1;
+  }
+
+  .ac-onboarding-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ac-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ac-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ac-health-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .ac-health-check {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .ac-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ac-onboarding-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ac-welcome-actions {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-spinner {
+    animation: none;
+  }
+
+  .ac-metric-card {
+    transform: none !important;
+  }
+}
+```
+
+## **3. Correct the refresh lifecycle and React type**
+
+In `AdminCommandCenter.tsx`, make these small adjustments for cleaner TypeScript and request cancellation.
+
+Change the React import:
+
+```typescript
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+```
+
+Change `action?: React.ReactNode` to:
+
+```typescript
+action?: ReactNode;
+```
+
+Replace the existing `refresh` callback and `useEffect` with:
+
+```typescript
+const activeRequest = useRef<AbortController | null>(null);
+
+const runRefresh = useCallback(() => {
+  activeRequest.current?.abort();
+
+  const controller = new AbortController();
+  activeRequest.current = controller;
+
+  void loadDashboard(controller.signal);
+}, [loadDashboard]);
+
+useEffect(() => {
+  runRefresh();
+
+  const interval = window.setInterval(runRefresh, 60_000);
+
+  return () => {
+    window.clearInterval(interval);
+    activeRequest.current?.abort();
+  };
+}, [runRefresh]);
+```
+
+Then replace both refresh button handlers with:
+
+```typescript
+onClick={runRefresh}
+```
+
+Also make the API response validation in `fetchJson` explicit:
+
+```typescript
+if (
+  !response.ok ||
+  json?.success !== true ||
+  (url !== '/api/health' && !json?.data)
+) {
+  throw new Error(
+    json?.error || `Request failed: ${response.status}`
+  );
+}
+```
+
+## **4. Connect it to the existing staff router**
+
+Add the import in the file containing your existing `StaffDashboardRouter`:
+
+```typescript
+import AdminCommandCenter from
+  './pages/AdminCommandCenter';
+```
+
+In the existing role-specific dashboard selection, use:
+
+```typescript
+if (
+  activePath === '/staff/dashboard' &&
+  user.role === 'ADMIN'
+) {
+  return (
+    <AdminCommandCenter
+      user={user}
+      onNavigate={onNavigate}
+    />
+  );
+}
+```
+
+Place this before the existing fallback dashboard rendering. Preserve your existing `StaffAdminDashboard` routes for:
+
+- `/staff/admin/users`
+- `/staff/admin/campuses`
+- `/staff/admin/approvals`
+- `/staff/admin/audit`
+
+Also preserve the separate `SUPER_ADMIN` dashboard and the other staff role dashboards.
+
+## **5. Important system-health improvement**
+
+Your current `/api/health` endpoint returns the application status and service name. It does not independently verify a PostgreSQL connection or report process uptime.&#x20;
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+Therefore, this dashboard correctly reports API health and response time without falsely claiming that PostgreSQL is healthy.
+
+For the next backend improvement, I recommend a protected detailed health endpoint that checks:
+
+- API process availability.
+- PostgreSQL connection using a real database query.
+- Database query response time.
+- Storage provider availability.
+- Email/SMS provider configuration status, without exposing credentials.
+- Process uptime and last successful database check.
+
+## **6. Test the integration**
+
+Run these commands from the project root:
+
+```bash
+npm run typecheck
+```
+
+If the project uses separate API and frontend scripts, run the relevant checks:
+
+```bash
+npm run typecheck --workspace apps/api
+npm run typecheck --workspace apps/web
+```
+
+Then test the following in the browser:
+
+| Test                             | Expected result                           |
+| -------------------------------- | ----------------------------------------- |
+| Open `/staff/dashboard` as ADMIN | Admin Command Centre                      |
+| Open Users & RBAC                | Existing staff and student management     |
+| Open Registration                | Existing registration workspace           |
+| Open Campuses                    | Existing campus and department management |
+| Open Workflows                   | Existing approval workflow                |
+| Open Governance Audit            | Existing audit records                    |
+| Refresh dashboard                | Latest API information                    |
+| Resize to mobile                 | Responsive cards and navigation           |
+
+*These are implementation instructions, not a claim that the repository has been edited or tests have passed.*
+
+**My recommended next enhancement:** detailed system monitoring with genuine PostgreSQL health checks, uptime, storage monitoring, backup status, security alerts and provider connectivity. This will make the administration area a proper institutional operations console.

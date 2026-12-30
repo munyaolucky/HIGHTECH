@@ -126,6 +126,15 @@ const pool = isCloudSqlConfigured()
 
 export const db = drizzle(pool, { schema });
 
+export async function pingDatabase(): Promise<{ latencyMs: number }> {
+  if (isCloudSqlConfigured() && !global._postgresPool) {
+    await initializeDatabase();
+  }
+  const startedAt = Date.now();
+  await pool.query('SELECT 1');
+  return { latencyMs: Date.now() - startedAt };
+}
+
 const TRANSIENT_PG_CODES = new Set([
   '57P01',
   '57P02',

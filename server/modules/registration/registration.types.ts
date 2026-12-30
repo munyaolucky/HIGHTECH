@@ -62,3 +62,25 @@ export interface InvitationDispatchResponse {
   oneTimeActivationToken: string;
   activationUrl: string;
 }
+
+export interface RegistrarQueueItem {
+  id: string;
+  category: RegistrationCategory;
+  applicantName: string;
+  email: string;
+  phone: string;
+  applicationNumber: string;
+  registrationNumber: string | null;
+  programmeName: string | null;
+  campusName: string;
+  intakeName: string | null;
+  status: RegistrationStatus;
+  submittedAt: string | null;
+  updatedAt: string;
+  documentsTotal: number;
+  documentsVerified: number;
+  duplicateFlag: boolean;
+  createdById: string;
+  createdByName: string;
+  reviewerComment: string | null;
+}

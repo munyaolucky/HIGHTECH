@@ -20,6 +20,7 @@ export default function Academics({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState(initialDepartment ?? "ALL");
   const [selectedLevel, setSelectedLevel] = useState(initialLevel ?? "ALL");
+  const [selectedStudyMode, setSelectedStudyMode] = useState("ALL");
 
   useEffect(() => {
     setSelectedDepartment(initialDepartment ?? "ALL");
@@ -37,14 +38,26 @@ export default function Academics({
       .map((name) => ({ id: name, label: name })),
   ];
 
+  const studyModes = useMemo(() => {
+    const modes = new Set<string>();
+    for (const c of COURSES_CATALOGUE) {
+      for (const m of c.mode ?? []) {
+        if (m) modes.add(m);
+      }
+    }
+    return ["ALL", ...Array.from(modes).sort()];
+  }, [COURSES_CATALOGUE]);
+
   const levels = ["ALL", "Diploma", "Certificate", "Professional", "Short Course"];
 
   const filteredCourses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return COURSES_CATALOGUE.filter((course) => {
       const matchesSearch =
-        course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        course.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        course.overview.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        course.title.toLowerCase().includes(q) ||
+        course.code.toLowerCase().includes(q) ||
+        course.overview.toLowerCase().includes(q);
 
       const matchesDept =
         selectedDepartment === "ALL" || course.department === selectedDepartment;
@@ -52,9 +65,20 @@ export default function Academics({
       const matchesLevel =
         selectedLevel === "ALL" || course.level === selectedLevel;
 
-      return matchesSearch && matchesDept && matchesLevel;
+      const matchesStudyMode =
+        selectedStudyMode === "ALL" ||
+        (course.mode ?? []).some((m) => m.toLowerCase() === selectedStudyMode.toLowerCase());
+
+      return matchesSearch && matchesDept && matchesLevel && matchesStudyMode;
     });
-  }, [COURSES_CATALOGUE, searchQuery, selectedDepartment, selectedLevel]);
+  }, [COURSES_CATALOGUE, searchQuery, selectedDepartment, selectedLevel, selectedStudyMode]);
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setSelectedDepartment("ALL");
+    setSelectedLevel("ALL");
+    setSelectedStudyMode("ALL");
+  };
 
   return (
     <div className="space-y-12 pb-16">
@@ -79,10 +103,10 @@ export default function Academics({
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             {/* Search Input */}
-            <div className="md:col-span-6 relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+            <div className="md:col-span-4 relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" aria-hidden="true" />
               <input
-                type="text"
+                type="search"
                 aria-label="Search courses"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -107,8 +131,24 @@ export default function Academics({
               </select>
             </div>
 
-            {/* Level Filter */}
+            {/* Study Mode Filter */}
             <div className="md:col-span-3">
+              <select
+                aria-label="Filter by study mode"
+                value={selectedStudyMode}
+                onChange={(e) => setSelectedStudyMode(e.target.value)}
+                className="w-full py-2.5 px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-800 font-medium text-slate-700 dark:text-slate-100"
+              >
+                {studyModes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {mode === "ALL" ? "All Study Modes" : mode}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Level Filter */}
+            <div className="md:col-span-2">
               <select
                 aria-label="Filter by level"
                 value={selectedLevel}
@@ -128,15 +168,12 @@ export default function Academics({
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
             <div>
               Showing <strong className="text-slate-900 dark:text-slate-100">{filteredCourses.length}</strong> available courses
+              {coursesLoading && <span className="ml-2 text-slate-400">Updating…</span>}
             </div>
-            {(searchQuery || selectedDepartment !== "ALL" || selectedLevel !== "ALL") && (
+            {(searchQuery || selectedDepartment !== "ALL" || selectedLevel !== "ALL" || selectedStudyMode !== "ALL") && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedDepartment("ALL");
-                  setSelectedLevel("ALL");
-                }}
+                onClick={resetFilters}
                 className="text-xs text-red-600 dark:text-red-400 hover:underline font-semibold cursor-pointer"
               >
                 Reset Filters
@@ -170,11 +207,7 @@ export default function Academics({
             </p>
             <button
               type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setSelectedDepartment("ALL");
-                setSelectedLevel("ALL");
-              }}
+              onClick={resetFilters}
               className="text-xs font-bold text-[#153b70] dark:text-blue-400 hover:underline cursor-pointer"
             >
               Reset Filters

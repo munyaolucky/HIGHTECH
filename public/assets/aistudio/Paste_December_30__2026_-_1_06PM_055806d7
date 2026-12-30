@@ -1,0 +1,3014 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Student Lifecycle Management System**
+
+We will build this as an integrated system, not as separate, disconnected student-registration applications.
+
+The implementation will cover the complete lifecycle:
+
+**Prospect → Invitation → Application → Admission → Offer → Acceptance → Student Registration → Finance → Portal Activation → Academic Enrolment → Learning → Assessment → Results → Progression → Completion → Clearance → Graduation → Alumni.**
+
+## **Important implementation rules**
+
+1. **One permanent student identity:** a student must not receive a new student number every semester or whenever they change programmes.
+2. **Separate workflows:** an invitation is not an application, admission is not registration, and registration is not portal activation.
+3. **No duplicate databases:** use the existing HIGHTECH student, academic registration, finance, learning and examination models wherever they already exist.
+4. **Controlled approvals:** Admin can manage users and system operations, but cannot automatically approve academic, financial or graduation decisions.
+5. **Traceability:** every important decision must record who performed it, when it happened, the previous status, the new status and the reason.
+6. **Secure documents:** student identity documents and academic records must not be exposed through public file URLs.
+7. **Configurable rules:** admission requirements, fee conditions, progression rules and graduation requirements must be configurable by programme and awarding body.
+
+## **1. What already exists and what needs to be built**
+
+The available HIGHTECH source documentation identifies the following baseline:
+
+| Feature                                 | Existing position in the source |
+| --------------------------------------- | ------------------------------- |
+| Central users and authentication        | Existing                        |
+| Student profiles and status history     | Existing                        |
+| Programme catalogue                     | Existing, partial               |
+| Academic periods                        | Existing                        |
+| Academic registration                   | Existing                        |
+| Manual user registration and activation | Existing                        |
+| Admissions application interface        | Prototype                       |
+| Admissions PostgreSQL persistence       | Planned                         |
+| Examination and certification           | Existing modules, with gaps     |
+
+This distinction matters: building a second student profile, user account or academic registration table would create conflicting records. The admissions workflow is the main gap to address first.&#x20;
+
+HITECH_COLLEGE_FRONTEND_ALL_SOURCE.md
+
+HITECH_COLLEGE_FRONTEND_ALL_SOURCE.md
+
+HITECH_COLLEGE_COMPLETE_PLATFORM_CODE_MASTER.md
+
+
+
+## **2. Full feature scope**
+
+The complete implementation is divided into these deliverable groups:
+
+| Group                    | Features to implement or integrate                                          |
+| ------------------------ | --------------------------------------------------------------------------- |
+| A. Recruitment           | Enquiries, prospects, referrals, campaigns, school visits, follow-ups       |
+| B. Invitations           | Individual and bulk invitations, secure links, expiry, resend, cancellation |
+| C. Applications          | Online forms, drafts, validation, document upload, application tracking     |
+| D. Admissions            | Eligibility, document verification, interviews, reviews, decisions          |
+| E. Offers                | Offer letters, fee information, acceptance, rejection, expiry               |
+| F. Student conversion    | Duplicate detection, student number, SIS profile, programme assignment      |
+| G. Finance               | Invoices, M-Pesa, bank payments, sponsorship, instalments, receipts         |
+| H. Onboarding            | Account activation, password setup, email verification, profile completion  |
+| I. Academic registration | Academic periods, units, prerequisites, add/drop and approval               |
+| J. Learning              | Courses, lessons, timetable, attendance, LMS, library                       |
+| K. Assessments           | CATs, assignments, practicals, internal and external examinations           |
+| L. Results               | Marking, moderation, approval, publication, transcripts                     |
+| M. Progression           | Repeat units, resits, deferment, transfers, withdrawal, reinstatement       |
+| N. Completion            | Completion audit, outstanding requirements, departmental clearance          |
+| O. Graduation            | Graduation batches, candidate approval, certificates, transcripts           |
+| P. Alumni                | Graduate profiles, verification, alumni services and employment tracking    |
+
+**Reason for this order:** the system must establish a verified student identity before it can safely attach payments, academic records, examination results or graduation awards to that person.
+
+# **3. Phase A — Recruitment and invitation backend**
+
+We begin with recruitment and invitations. The applicant should be able to receive an invitation and apply without an administrator manually creating a student account.
+
+### **Workflow**
+
+Prospective studentStaff creates invitationPublic website enquiryProspect recordSecure invitation sentApplicant opens linkVerify invitation tokenStart applicationSubmit applicationAdmissions reviewApproved / Rejected / MoreinformationOffer issuedApplicant accepts offerConvert to existing SISstudent recordStart account activation
+
+## **3.1 Backend file structure**
+
+Use the existing admissions module rather than creating another competing module.
+
+```plaintext
+server/modules/admissions/
+├── admissions.types.ts
+├── admissions.validation.ts
+├── admissions.transitions.ts
+├── admissions.repository.ts
+├── admissions.service.ts
+├── admissions.routes.ts
+├── admissions.permissions.ts
+├── admissions.notifications.ts
+└── admissions.test.ts
+
+src/modules/admissions/
+├── AdmissionsDashboard.tsx
+├── ApplicationsPage.tsx
+├── InvitationsPage.tsx
+├── ApplicationReviewPage.tsx
+├── ApplicantApplicationPage.tsx
+├── AdmissionOfferPage.tsx
+├── admissions-api.ts
+├── admissions-types.ts
+└── admissions.css
+```
+
+**Why this structure?**
+
+- `types`: consistent data contracts.
+- `validation`: rejects incomplete or invalid submissions.
+- `transitions`: prevents illegal status changes.
+- `repository`: database persistence.
+- `service`: business rules and approvals.
+- `routes`: HTTP endpoints and authentication.
+- `permissions`: access control.
+- `notifications`: email and SMS delivery.
+- `test`: protects the admissions process against regressions.
+
+The master source specifies separate route, service, validation, permission and test layers.&#x20;
+
+HITECH_COLLEGE_COMPLETE_PLATFORM_CODE_MASTER.md
+
+
+
+## **3.2 Application and invitation types**
+
+File: `server/modules/admissions/admissions.types.ts`
+
+```typescript
+export type InvitationStatus =
+  | "CREATED"
+  | "SENT"
+  | "OPENED"
+  | "APPLICATION_STARTED"
+  | "ACCEPTED"
+  | "EXPIRED"
+  | "CANCELLED";
+
+export type ApplicationStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "DOCUMENT_REVIEW"
+  | "ACADEMIC_REVIEW"
+  | "INFORMATION_REQUIRED"
+  | "APPROVED"
+  | "REJECTED"
+  | "OFFER_ISSUED"
+  | "ACCEPTED"
+  | "WITHDRAWN"
+  | "EXPIRED"
+  | "CONVERTED";
+
+export type ApplicantSource =
+  | "WEBSITE"
+  | "INVITATION"
+  | "STUDENT_REFERRAL"
+  | "STAFF_REFERRAL"
+  | "SCHOOL_VISIT"
+  | "WALK_IN"
+  | "PARTNER"
+  | "OTHER";
+
+export type ReviewDecision =
+  | "APPROVE"
+  | "REJECT"
+  | "REQUEST_INFORMATION";
+
+export interface CreateInvitationInput {
+  fullName: string;
+  email: string;
+  phone: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId?: string;
+  message?: string;
+  expiresAt: string;
+}
+
+export interface CreateApplicationInput {
+  invitationToken?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  dateOfBirth: string;
+  nationality: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId?: string;
+  applicantSource: ApplicantSource;
+  previousInstitution?: string;
+  previousQualification?: string;
+  previousGrade?: string;
+  declarationAccepted: boolean;
+}
+
+export interface ApplicationReviewInput {
+  decision: ReviewDecision;
+  reason: string;
+  missingDocuments?: string[];
+  internalComment?: string;
+}
+
+export interface AdmissionOfferInput {
+  programmeId: string;
+  academicPeriodId: string;
+  campusId?: string;
+  reportingDate: string;
+  offerExpiresAt: string;
+  conditions: string[];
+}
+
+export interface AdmissionsActor {
+  id: string;
+  permissions: string[];
+  campusIds: string[];
+  departmentIds: string[];
+}
+
+export interface AdmissionsAuditEvent {
+  actorId: string;
+  entityType: "INVITATION" | "APPLICATION" | "OFFER";
+  entityId: string;
+  action: string;
+  reason?: string;
+  createdAt: Date;
+}
+```
+
+The applicant's details are captured separately from the permanent student record because an applicant is not yet an officially registered student.
+
+## **3.3 Status transition rules**
+
+File: `server/modules/admissions/admissions.transitions.ts`
+
+```typescript
+import type {
+  ApplicationStatus,
+  InvitationStatus,
+} from "./admissions.types";
+
+const applicationTransitions: Record<
+  ApplicationStatus,
+  ApplicationStatus[]
+> = {
+  DRAFT: ["SUBMITTED", "WITHDRAWN"],
+
+  SUBMITTED: [
+    "DOCUMENT_REVIEW",
+    "WITHDRAWN",
+  ],
+
+  DOCUMENT_REVIEW: [
+    "ACADEMIC_REVIEW",
+    "INFORMATION_REQUIRED",
+    "REJECTED",
+    "WITHDRAWN",
+  ],
+
+  ACADEMIC_REVIEW: [
+    "APPROVED",
+    "INFORMATION_REQUIRED",
+    "REJECTED",
+    "WITHDRAWN",
+  ],
+
+  INFORMATION_REQUIRED: [
+    "SUBMITTED",
+    "WITHDRAWN",
+  ],
+
+  APPROVED: [
+    "OFFER_ISSUED",
+    "WITHDRAWN",
+  ],
+
+  OFFER_ISSUED: [
+    "ACCEPTED",
+    "EXPIRED",
+    "WITHDRAWN",
+  ],
+
+  ACCEPTED: ["CONVERTED"],
+
+  CONVERTED: [],
+  REJECTED: [],
+  WITHDRAWN: [],
+  EXPIRED: [],
+};
+
+const invitationTransitions: Record<
+  InvitationStatus,
+  InvitationStatus[]
+> = {
+  CREATED: ["SENT", "CANCELLED"],
+  SENT: ["OPENED", "EXPIRED", "CANCELLED"],
+  OPENED: ["APPLICATION_STARTED", "EXPIRED", "CANCELLED"],
+  APPLICATION_STARTED: ["ACCEPTED", "EXPIRED", "CANCELLED"],
+  ACCEPTED: [],
+  EXPIRED: [],
+  CANCELLED: [],
+};
+
+export function assertApplicationTransition(
+  from: ApplicationStatus,
+  to: ApplicationStatus
+): void {
+  if (!applicationTransitions[from]?.includes(to)) {
+    throw new Error(
+      `Invalid application status transition: ${from} -> ${to}`
+    );
+  }
+}
+
+export function assertInvitationTransition(
+  from: InvitationStatus,
+  to: InvitationStatus
+): void {
+  if (!invitationTransitions[from]?.includes(to)) {
+    throw new Error(
+      `Invalid invitation status transition: ${from} -> ${to}`
+    );
+  }
+}
+```
+
+**Reason:** a rejected application must not be converted into a student. An offer must not be accepted after it expires. A converted application must not be converted a second time.
+
+## **3.4 Input validation**
+
+File: `server/modules/admissions/admissions.validation.ts`
+
+```typescript
+import type {
+  CreateApplicationInput,
+  CreateInvitationInput,
+  ApplicationReviewInput,
+  AdmissionOfferInput,
+} from "./admissions.types";
+
+function requiredString(
+  value: unknown,
+  field: string,
+  maxLength = 200
+): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`${field} is required.`);
+  }
+
+  const result = value.trim();
+
+  if (result.length > maxLength) {
+    throw new Error(`${field} is too long.`);
+  }
+
+  return result;
+}
+
+function validEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function validPhone(value: string): boolean {
+  // Accept Kenyan local and international formats.
+  return /^(\+254|254|0)[17]\d{8}$/.test(value);
+}
+
+function validDate(value: string, field: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`${field} must be a valid date.`);
+  }
+
+  return date.toISOString();
+}
+
+export function validateInvitation(
+  input: CreateInvitationInput
+): CreateInvitationInput {
+  const fullName = requiredString(input.fullName, "Full name");
+  const email = requiredString(input.email, "Email").toLowerCase();
+  const phone = requiredString(input.phone, "Phone");
+  const programmeId = requiredString(input.programmeId, "Programme");
+  const academicPeriodId = requiredString(
+    input.academicPeriodId,
+    "Academic period"
+  );
+
+  if (!validEmail(email)) {
+    throw new Error("Enter a valid email address.");
+  }
+
+  if (!validPhone(phone)) {
+    throw new Error("Enter a valid Kenyan mobile number.");
+  }
+
+  const expiresAt = validDate(input.expiresAt, "Invitation expiry");
+
+  if (new Date(expiresAt) <= new Date()) {
+    throw new Error("Invitation expiry must be in the future.");
+  }
+
+  return {
+    ...input,
+    fullName,
+    email,
+    phone,
+    programmeId,
+    academicPeriodId,
+    expiresAt,
+  };
+}
+
+export function validateApplication(
+  input: CreateApplicationInput
+): CreateApplicationInput {
+  const fullName = requiredString(input.fullName, "Full name");
+  const email = requiredString(input.email, "Email").toLowerCase();
+  const phone = requiredString(input.phone, "Phone");
+
+  if (!validEmail(email)) {
+    throw new Error("Enter a valid email address.");
+  }
+
+  if (!validPhone(phone)) {
+    throw new Error("Enter a valid Kenyan mobile number.");
+  }
+
+  if (!input.declarationAccepted) {
+    throw new Error("You must accept the applicant declaration.");
+  }
+
+  return {
+    ...input,
+    fullName,
+    email,
+    phone,
+    dateOfBirth: validDate(input.dateOfBirth, "Date of birth"),
+    programmeId: requiredString(input.programmeId, "Programme"),
+    academicPeriodId: requiredString(
+      input.academicPeriodId,
+      "Academic period"
+    ),
+    nationality: requiredString(input.nationality, "Nationality"),
+  };
+}
+
+export function validateReview(
+  input: ApplicationReviewInput
+): ApplicationReviewInput {
+  const reason = requiredString(input.reason, "Decision reason", 2000);
+
+  return {
+    ...input,
+    reason,
+    missingDocuments: input.missingDocuments ?? [],
+    internalComment: input.internalComment?.trim(),
+  };
+}
+
+export function validateOffer(
+  input: AdmissionOfferInput
+): AdmissionOfferInput {
+  const reportingDate = validDate(
+    input.reportingDate,
+    "Reporting date"
+  );
+
+  const offerExpiresAt = validDate(
+    input.offerExpiresAt,
+    "Offer expiry"
+  );
+
+  if (new Date(offerExpiresAt) <= new Date()) {
+    throw new Error("Offer expiry must be in the future.");
+  }
+
+  if (new Date(reportingDate) > new Date(offerExpiresAt)) {
+    throw new Error(
+      "Reporting date cannot be later than offer expiry."
+    );
+  }
+
+  return {
+    ...input,
+    reportingDate,
+    offerExpiresAt,
+    conditions: (input.conditions ?? []).map((x) =>
+      requiredString(x, "Offer condition", 500)
+    ),
+  };
+}
+```
+
+**Reason:** validation is performed on the server, not only in the application form. A user can bypass browser validation by sending an HTTP request directly.
+
+## **3.5 Secure invitation tokens**
+
+Invitation URLs must contain random, single-use tokens. Store only a hash of the token in the database.
+
+File: `server/modules/admissions/admissions.security.ts`
+
+```typescript
+import {
+  createHash,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
+
+export function createInvitationToken(): {
+  token: string;
+  tokenHash: string;
+} {
+  const token = randomBytes(32).toString("base64url");
+
+  return {
+    token,
+    tokenHash: hashInvitationToken(token),
+  };
+}
+
+export function hashInvitationToken(token: string): string {
+  return createHash("sha256")
+    .update(token)
+    .digest("hex");
+}
+
+export function verifyInvitationToken(
+  suppliedToken: string,
+  storedHash: string
+): boolean {
+  if (!suppliedToken || !storedHash) return false;
+
+  const supplied = Buffer.from(
+    hashInvitationToken(suppliedToken),
+    "hex"
+  );
+
+  const stored = Buffer.from(storedHash, "hex");
+
+  if (supplied.length !== stored.length) return false;
+
+  return timingSafeEqual(supplied, stored);
+}
+```
+
+**Reason:** storing raw invitation tokens means anyone who obtains a database backup could potentially use outstanding invitation links. Hashing reduces this risk.
+
+## **3.6 Database repository contract**
+
+File: `server/modules/admissions/admissions.repository.ts`
+
+This is the contract between the admissions service and PostgreSQL. It intentionally does not invent the names of your existing `users`, `student_profiles`, `programmes` or `academic_periods` columns.
+
+```typescript
+import type {
+  ApplicationStatus,
+  InvitationStatus,
+  ApplicantSource,
+  AdmissionsAuditEvent,
+} from "./admissions.types";
+
+export interface AdmissionInvitationRecord {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId: string | null;
+  tokenHash: string;
+  status: InvitationStatus;
+  expiresAt: Date;
+  createdById: string;
+  createdAt: Date;
+  openedAt: Date | null;
+  acceptedAt: Date | null;
+}
+
+export interface AdmissionApplicationRecord {
+  id: string;
+  applicationNumber: string;
+  invitationId: string | null;
+  fullName: string;
+  email: string;
+  phone: string;
+  dateOfBirth: Date;
+  nationality: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId: string | null;
+  applicantSource: ApplicantSource;
+  previousInstitution: string | null;
+  previousQualification: string | null;
+  previousGrade: string | null;
+  status: ApplicationStatus;
+  submittedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AdmissionReviewRecord {
+  id: string;
+  applicationId: string;
+  reviewerId: string;
+  decision: string;
+  reason: string;
+  missingDocuments: string[];
+  internalComment: string | null;
+  createdAt: Date;
+}
+
+export interface AdmissionOfferRecord {
+  id: string;
+  applicationId: string;
+  offerNumber: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId: string | null;
+  reportingDate: Date;
+  expiresAt: Date;
+  conditions: string[];
+  status: "ISSUED" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+  acceptedAt: Date | null;
+  createdById: string;
+  createdAt: Date;
+}
+
+export interface CreateInvitationRecord {
+  fullName: string;
+  email: string;
+  phone: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId: string | null;
+  tokenHash: string;
+  expiresAt: Date;
+  createdById: string;
+}
+
+export interface CreateApplicationRecord {
+  invitationId: string | null;
+  fullName: string;
+  email: string;
+  phone: string;
+  dateOfBirth: Date;
+  nationality: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId: string | null;
+  applicantSource: ApplicantSource;
+  previousInstitution: string | null;
+  previousQualification: string | null;
+  previousGrade: string | null;
+}
+
+export interface AdmissionsRepository {
+  createInvitation(
+    input: CreateInvitationRecord
+  ): Promise<AdmissionInvitationRecord>;
+
+  findInvitationByTokenHash(
+    tokenHash: string
+  ): Promise<AdmissionInvitationRecord | null>;
+
+  updateInvitationStatus(
+    id: string,
+    status: InvitationStatus,
+    eventDate?: Date
+  ): Promise<void>;
+
+  cancelInvitation(
+    id: string,
+    actorId: string,
+    reason: string
+  ): Promise<void>;
+
+  createApplication(
+    input: CreateApplicationRecord
+  ): Promise<AdmissionApplicationRecord>;
+
+  findApplicationById(
+    id: string
+  ): Promise<AdmissionApplicationRecord | null>;
+
+  findDuplicateActiveApplication(input: {
+    email: string;
+    programmeId: string;
+    academicPeriodId: string;
+  }): Promise<AdmissionApplicationRecord | null>;
+
+  listApplications(input: {
+    page: number;
+    pageSize: number;
+    status?: ApplicationStatus;
+    search?: string;
+    campusIds?: string[];
+  }): Promise<{
+    items: AdmissionApplicationRecord[];
+    total: number;
+  }>;
+
+  updateApplicationStatus(input: {
+    id: string;
+    status: ApplicationStatus;
+    submittedAt?: Date;
+  }): Promise<AdmissionApplicationRecord>;
+
+  createReview(input: {
+    applicationId: string;
+    reviewerId: string;
+    decision: string;
+    reason: string;
+    missingDocuments: string[];
+    internalComment: string | null;
+  }): Promise<AdmissionReviewRecord>;
+
+  createOffer(input: {
+    applicationId: string;
+    programmeId: string;
+    academicPeriodId: string;
+    campusId: string | null;
+    reportingDate: Date;
+    expiresAt: Date;
+    conditions: string[];
+    createdById: string;
+  }): Promise<AdmissionOfferRecord>;
+
+  findOfferByApplicationId(
+    applicationId: string
+  ): Promise<AdmissionOfferRecord | null>;
+
+  acceptOffer(input: {
+    offerId: string;
+    acceptedAt: Date;
+  }): Promise<AdmissionOfferRecord>;
+
+  appendAudit(event: AdmissionsAuditEvent): Promise<void>;
+
+  /**
+   * Must execute inside one database transaction:
+   * 1. lock the accepted application;
+   * 2. reject already-converted applications;
+   * 3. find or create the matching SIS student;
+   * 4. attach the programme and intake;
+   * 5. mark the application CONVERTED;
+   * 6. append an audit event.
+   *
+   * It must reuse the existing SIS service/model.
+   */
+  convertAcceptedApplication(input: {
+    applicationId: string;
+    actorId: string;
+    idempotencyKey: string;
+  }): Promise<{
+    studentProfileId: string;
+    studentNumber: string;
+    created: boolean;
+  }>;
+}
+```
+
+The `convertAcceptedApplication` transaction is deliberately part of the repository contract. It must call the existing SIS functionality rather than inserting a second student identity.
+
+## **3.7 Admissions service**
+
+File: `server/modules/admissions/admissions.service.ts`
+
+```typescript
+import { randomUUID } from "node:crypto";
+
+import type {
+  AdmissionsActor,
+  CreateApplicationInput,
+  CreateInvitationInput,
+  ApplicationReviewInput,
+  AdmissionOfferInput,
+} from "./admissions.types";
+
+import {
+  validateApplication,
+  validateInvitation,
+  validateOffer,
+  validateReview,
+} from "./admissions.validation";
+
+import {
+  assertApplicationTransition,
+  assertInvitationTransition,
+} from "./admissions.transitions";
+
+import {
+  createInvitationToken,
+  hashInvitationToken,
+} from "./admissions.security";
+
+import type {
+  AdmissionsRepository,
+} from "./admissions.repository";
+
+export interface AdmissionsNotifications {
+  sendInvitation(input: {
+    recipient: string;
+    name: string;
+    programmeId: string;
+    invitationUrl: string;
+    expiresAt: Date;
+  }): Promise<void>;
+
+  sendApplicationReceived(input: {
+    recipient: string;
+    name: string;
+    applicationNumber: string;
+  }): Promise<void>;
+
+  sendApplicationDecision(input: {
+    recipient: string;
+    name: string;
+    decision: string;
+    reason: string;
+  }): Promise<void>;
+
+  sendOffer(input: {
+    recipient: string;
+    name: string;
+    offerNumber: string;
+    offerUrl: string;
+  }): Promise<void>;
+}
+
+export interface AdmissionsCatalogue {
+  assertProgrammeAvailable(input: {
+    programmeId: string;
+    academicPeriodId: string;
+    campusId?: string;
+  }): Promise<void>;
+}
+
+export interface AdmissionsServiceConfig {
+  publicApplicationUrl: string;
+  publicOfferUrl: string;
+}
+
+export class AdmissionsService {
+  constructor(
+    private readonly repository: AdmissionsRepository,
+    private readonly notifications: AdmissionsNotifications,
+    private readonly catalogue: AdmissionsCatalogue,
+    private readonly config: AdmissionsServiceConfig
+  ) {}
+
+  private requirePermission(
+    actor: AdmissionsActor,
+    permission: string
+  ): void {
+    if (!actor.permissions.includes(permission)) {
+      throw new Error("You are not authorised to perform this action.");
+    }
+  }
+
+  async createInvitation(
+    actor: AdmissionsActor,
+    input: CreateInvitationInput
+  ) {
+    this.requirePermission(
+      actor,
+      "admissions.invitation.create"
+    );
+
+    const valid = validateInvitation(input);
+
+    await this.catalogue.assertProgrammeAvailable({
+      programmeId: valid.programmeId,
+      academicPeriodId: valid.academicPeriodId,
+      campusId: valid.campusId,
+    });
+
+    if (
+      valid.campusId &&
+      actor.campusIds.length &&
+      !actor.campusIds.includes(valid.campusId)
+    ) {
+      throw new Error("You cannot invite applicants for this campus.");
+    }
+
+    const { token, tokenHash } = createInvitationToken();
+
+    const invitation = await this.repository.createInvitation({
+      fullName: valid.fullName,
+      email: valid.email,
+      phone: valid.phone,
+      programmeId: valid.programmeId,
+      academicPeriodId: valid.academicPeriodId,
+      campusId: valid.campusId ?? null,
+      tokenHash,
+      expiresAt: new Date(valid.expiresAt),
+      createdById: actor.id,
+    });
+
+    const invitationUrl =
+      `${this.config.publicApplicationUrl}?invitation=${encodeURIComponent(token)}`;
+
+    try {
+      await this.notifications.sendInvitation({
+        recipient: invitation.email,
+        name: invitation.fullName,
+        programmeId: invitation.programmeId,
+        invitationUrl,
+        expiresAt: invitation.expiresAt,
+      });
+
+      await this.repository.updateInvitationStatus(
+        invitation.id,
+        "SENT"
+      );
+    } catch (error) {
+      // The invitation remains CREATED if delivery fails.
+      // An authorised staff member can resend it.
+      throw new Error(
+        "Invitation was created, but notification delivery failed."
+      );
+    }
+
+    await this.repository.appendAudit({
+      actorId: actor.id,
+      entityType: "INVITATION",
+      entityId: invitation.id,
+      action: "INVITATION_CREATED_AND_SENT",
+      createdAt: new Date(),
+    });
+
+    // Never return the stored hash.
+    return {
+      id: invitation.id,
+      email: invitation.email,
+      status: "SENT",
+      expiresAt: invitation.expiresAt,
+    };
+  }
+
+  async inspectInvitation(token: string) {
+    if (!token || token.length < 20 || token.length > 200) {
+      throw new Error("Invalid invitation.");
+    }
+
+    const tokenHash = hashInvitationToken(token);
+
+    const invitation =
+      await this.repository.findInvitationByTokenHash(tokenHash);
+
+    if (!invitation) {
+      throw new Error("Invitation not found.");
+    }
+
+    if (invitation.expiresAt <= new Date()) {
+      if (invitation.status !== "EXPIRED") {
+        await this.repository.updateInvitationStatus(
+          invitation.id,
+          "EXPIRED"
+        );
+      }
+
+      throw new Error("This invitation has expired.");
+    }
+
+    if (
+      invitation.status === "CANCELLED" ||
+      invitation.status === "ACCEPTED" ||
+      invitation.status === "EXPIRED"
+    ) {
+      throw new Error("This invitation is no longer active.");
+    }
+
+    if (invitation.status === "SENT") {
+      assertInvitationTransition("SENT", "OPENED");
+
+      await this.repository.updateInvitationStatus(
+        invitation.id,
+        "OPENED",
+        new Date()
+      );
+    }
+
+    return {
+      fullName: invitation.fullName,
+      email: invitation.email,
+      programmeId: invitation.programmeId,
+      academicPeriodId: invitation.academicPeriodId,
+      campusId: invitation.campusId,
+      expiresAt: invitation.expiresAt,
+    };
+  }
+
+  async createApplication(input: CreateApplicationInput) {
+    const valid = validateApplication(input);
+
+    await this.catalogue.assertProgrammeAvailable({
+      programmeId: valid.programmeId,
+      academicPeriodId: valid.academicPeriodId,
+      campusId: valid.campusId,
+    });
+
+    let invitationId: string | null = null;
+
+    if (valid.invitationToken) {
+      const tokenHash = hashInvitationToken(
+        valid.invitationToken
+      );
+
+      const invitation =
+        await this.repository.findInvitationByTokenHash(tokenHash);
+
+      if (!invitation || invitation.expiresAt <= new Date()) {
+        throw new Error("Invitation is invalid or expired.");
+      }
+
+      if (
+        invitation.email.toLowerCase() !== valid.email.toLowerCase()
+      ) {
+        throw new Error(
+          "The application email does not match the invitation."
+        );
+      }
+
+      if (
+        invitation.programmeId !== valid.programmeId ||
+        invitation.academicPeriodId !== valid.academicPeriodId
+      ) {
+        throw new Error(
+          "The programme and intake must match the invitation."
+        );
+      }
+
+      if (
+        invitation.status !== "OPENED" &&
+        invitation.status !== "APPLICATION_STARTED"
+      ) {
+        throw new Error("Invitation cannot be used again.");
+      }
+
+      invitationId = invitation.id;
+    }
+
+    const duplicate =
+      await this.repository.findDuplicateActiveApplication({
+        email: valid.email,
+        programmeId: valid.programmeId,
+        academicPeriodId: valid.academicPeriodId,
+      });
+
+    if (duplicate) {
+      throw new Error(
+        `An active application already exists: ${duplicate.applicationNumber}`
+      );
+    }
+
+    const application =
+      await this.repository.createApplication({
+        invitationId,
+        fullName: valid.fullName,
+        email: valid.email,
+        phone: valid.phone,
+        dateOfBirth: new Date(valid.dateOfBirth),
+        nationality: valid.nationality,
+        programmeId: valid.programmeId,
+        academicPeriodId: valid.academicPeriodId,
+        campusId: valid.campusId ?? null,
+        applicantSource: valid.applicantSource,
+        previousInstitution: valid.previousInstitution ?? null,
+        previousQualification: valid.previousQualification ?? null,
+        previousGrade: valid.previousGrade ?? null,
+      });
+
+    if (invitationId) {
+      await this.repository.updateInvitationStatus(
+        invitationId,
+        "ACCEPTED",
+        new Date()
+      );
+    }
+
+    await this.notifications.sendApplicationReceived({
+      recipient: application.email,
+      name: application.fullName,
+      applicationNumber: application.applicationNumber,
+    });
+
+    return {
+      id: application.id,
+      applicationNumber: application.applicationNumber,
+      status: application.status,
+    };
+  }
+
+  async submitApplication(
+    applicationId: string
+  ) {
+    const application =
+      await this.repository.findApplicationById(applicationId);
+
+    if (!application) {
+      throw new Error("Application not found.");
+    }
+
+    assertApplicationTransition(
+      application.status,
+      "SUBMITTED"
+    );
+
+    const updated =
+      await this.repository.updateApplicationStatus({
+        id: applicationId,
+        status: "SUBMITTED",
+        submittedAt: new Date(),
+      });
+
+    return {
+      id: updated.id,
+      applicationNumber: updated.applicationNumber,
+      status: updated.status,
+    };
+  }
+
+  async reviewApplication(
+    actor: AdmissionsActor,
+    applicationId: string,
+    input: ApplicationReviewInput
+  ) {
+    this.requirePermission(
+      actor,
+      "admissions.application.review"
+    );
+
+    const valid = validateReview(input);
+
+    const application =
+      await this.repository.findApplicationById(applicationId);
+
+    if (!application) {
+      throw new Error("Application not found.");
+    }
+
+    if (
+      application.campusId &&
+      actor.campusIds.length &&
+      !actor.campusIds.includes(application.campusId)
+    ) {
+      throw new Error("You cannot review this campus application.");
+    }
+
+    const nextStatus = {
+      APPROVE: "APPROVED",
+      REJECT: "REJECTED",
+      REQUEST_INFORMATION: "INFORMATION_REQUIRED",
+    } as const;
+
+    const status = nextStatus[valid.decision];
+
+    assertApplicationTransition(
+      application.status,
+      status
+    );
+
+    const review = await this.repository.createReview({
+      applicationId,
+      reviewerId: actor.id,
+      decision: valid.decision,
+      reason: valid.reason,
+      missingDocuments: valid.missingDocuments ?? [],
+      internalComment: valid.internalComment ?? null,
+    });
+
+    await this.repository.updateApplicationStatus({
+      id: applicationId,
+      status,
+    });
+
+    await this.repository.appendAudit({
+      actorId: actor.id,
+      entityType: "APPLICATION",
+      entityId: applicationId,
+      action: `APPLICATION_${valid.decision}`,
+      reason: valid.reason,
+      createdAt: new Date(),
+    });
+
+    await this.notifications.sendApplicationDecision({
+      recipient: application.email,
+      name: application.fullName,
+      decision: valid.decision,
+      reason: valid.reason,
+    });
+
+    return {
+      reviewId: review.id,
+      applicationId,
+      status,
+    };
+  }
+
+  async issueOffer(
+    actor: AdmissionsActor,
+    applicationId: string,
+    input: AdmissionOfferInput
+  ) {
+    this.requirePermission(
+      actor,
+      "admissions.offer.issue"
+    );
+
+    const valid = validateOffer(input);
+
+    const application =
+      await this.repository.findApplicationById(applicationId);
+
+    if (!application) {
+      throw new Error("Application not found.");
+    }
+
+    if (application.status !== "APPROVED") {
+      throw new Error(
+        "Only approved applications can receive an offer."
+      );
+    }
+
+    await this.catalogue.assertProgrammeAvailable({
+      programmeId: valid.programmeId,
+      academicPeriodId: valid.academicPeriodId,
+      campusId: valid.campusId,
+    });
+
+    if (
+      application.programmeId !== valid.programmeId ||
+      application.academicPeriodId !== valid.academicPeriodId
+    ) {
+      throw new Error(
+        "The offer must match the approved programme and intake."
+      );
+    }
+
+    const existing =
+      await this.repository.findOfferByApplicationId(applicationId);
+
+    if (existing) {
+      throw new Error("An offer already exists for this application.");
+    }
+
+    const offer = await this.repository.createOffer({
+      applicationId,
+      programmeId: valid.programmeId,
+      academicPeriodId: valid.academicPeriodId,
+      campusId: valid.campusId ?? null,
+      reportingDate: new Date(valid.reportingDate),
+      expiresAt: new Date(valid.offerExpiresAt),
+      conditions: valid.conditions,
+      createdById: actor.id,
+    });
+
+    await this.repository.updateApplicationStatus({
+      id: applicationId,
+      status: "OFFER_ISSUED",
+    });
+
+    await this.repository.appendAudit({
+      actorId: actor.id,
+      entityType: "OFFER",
+      entityId: offer.id,
+      action: "ADMISSION_OFFER_ISSUED",
+      createdAt: new Date(),
+    });
+
+    await this.notifications.sendOffer({
+      recipient: application.email,
+      name: application.fullName,
+      offerNumber: offer.offerNumber,
+      offerUrl: `${this.config.publicOfferUrl}/${offer.id}`,
+    });
+
+    return offer;
+  }
+
+  async acceptOffer(offerId: string) {
+    const offer = await this.repository.findOfferByApplicationId(
+      offerId
+    );
+
+    if (!offer) {
+      throw new Error("Admission offer not found.");
+    }
+
+    if (offer.status !== "ISSUED") {
+      throw new Error("This offer cannot be accepted.");
+    }
+
+    if (offer.expiresAt <= new Date()) {
+      throw new Error("This admission offer has expired.");
+    }
+
+    const accepted = await this.repository.acceptOffer({
+      offerId: offer.id,
+      acceptedAt: new Date(),
+    });
+
+    const application =
+      await this.repository.findApplicationById(
+        offer.applicationId
+      );
+
+    if (!application) {
+      throw new Error("Associated application not found.");
+    }
+
+    assertApplicationTransition(
+      application.status,
+      "ACCEPTED"
+    );
+
+    await this.repository.updateApplicationStatus({
+      id: application.id,
+      status: "ACCEPTED",
+    });
+
+    return {
+      offerId: accepted.id,
+      applicationId: application.id,
+      status: "ACCEPTED",
+    };
+  }
+
+  async convertToStudent(
+    actor: AdmissionsActor,
+    applicationId: string,
+    idempotencyKey?: string
+  ) {
+    this.requirePermission(
+      actor,
+      "admissions.application.convert"
+    );
+
+    const application =
+      await this.repository.findApplicationById(applicationId);
+
+    if (!application) {
+      throw new Error("Application not found.");
+    }
+
+    if (application.status !== "ACCEPTED") {
+      throw new Error(
+        "Only an accepted admission offer can be converted."
+      );
+    }
+
+    const key = idempotencyKey?.trim() || randomUUID();
+
+    const result =
+      await this.repository.convertAcceptedApplication({
+        applicationId,
+        actorId: actor.id,
+        idempotencyKey: key,
+      });
+
+    return {
+      studentProfileId: result.studentProfileId,
+      studentNumber: result.studentNumber,
+      created: result.created,
+      applicationStatus: "CONVERTED",
+    };
+  }
+}
+```
+
+**Important integration note:** this service is a business-logic implementation against a repository contract. The Drizzle repository, existing catalogue service, notification provider and current SIS conversion service must be connected before it is a working production feature. The repository contract is not a claim that those database methods already exist.
+
+## **3.8 Important security corrections before mounting the API**
+
+There are two additional protections required for production:
+
+- Put invitation tokens in the URL fragment (`#invitation=...`), not a query parameter, so ordinary HTTP access logs do not record the token.
+- Do not allow an offer to be accepted merely by knowing its database ID. Verify the applicant's identity and email before accepting it.
+
+Change the invitation URL in `createInvitation` to:
+
+```typescript
+const invitationUrl =
+  `${this.config.publicApplicationUrl}#invitation=${encodeURIComponent(token)}`;
+```
+
+The frontend reads the fragment and sends the token in a POST body.
+
+Also correct the offer lookup contract:
+
+```typescript
+// In admissions.repository.ts
+findOfferById(
+  offerId: string
+): Promise<AdmissionOfferRecord | null>;
+```
+
+Offer acceptance must receive an authenticated or verified applicant identity:
+
+```typescript
+async acceptOffer(input: {
+  offerId: string;
+  verifiedApplicantEmail: string;
+}) {
+  const offer = await this.repository.findOfferById(input.offerId);
+
+  if (!offer) {
+    throw new Error("Admission offer not found.");
+  }
+
+  if (offer.status !== "ISSUED") {
+    throw new Error("This offer is no longer available.");
+  }
+
+  if (offer.expiresAt <= new Date()) {
+    throw new Error("This admission offer has expired.");
+  }
+
+  const application = await this.repository.findApplicationById(
+    offer.applicationId
+  );
+
+  if (!application) {
+    throw new Error("Application not found.");
+  }
+
+  if (
+    application.email.toLowerCase() !==
+    input.verifiedApplicantEmail.toLowerCase()
+  ) {
+    throw new Error("Applicant identity verification failed.");
+  }
+
+  return this.repository.acceptOffer({
+    offerId: offer.id,
+    acceptedAt: new Date(),
+  });
+}
+```
+
+The verified email must come from the existing authentication or OTP verification process, not from an arbitrary request field.
+
+## **3.9 Admissions API routes**
+
+File: `server/modules/admissions/admissions.routes.ts`
+
+This route factory uses injected authentication and permission middleware. That allows it to be connected to the actual HIGHTECH permission implementation instead of introducing a second authentication system.
+
+```typescript
+import {
+  Router,
+  type Request,
+  type Response,
+  type NextFunction,
+  type RequestHandler,
+} from "express";
+
+import type { AdmissionsService } from "./admissions.service";
+import type { AdmissionsActor } from "./admissions.types";
+
+interface AdmissionsRequest extends Request {
+  user?: AdmissionsActor & {
+    verifiedEmail?: string;
+  };
+}
+
+interface AdmissionsRouteDependencies {
+  service: AdmissionsService;
+  authenticate: RequestHandler;
+  requirePermission: (
+    permission: string
+  ) => RequestHandler;
+  rateLimitPublic: RequestHandler;
+}
+
+function asyncRoute(
+  handler: (
+    req: AdmissionsRequest,
+    res: Response,
+    next: NextFunction
+  ) => Promise<unknown>
+): RequestHandler {
+  return (req, res, next) => {
+    void handler(req as AdmissionsRequest, res, next).catch(next);
+  };
+}
+
+function actorFrom(req: AdmissionsRequest): AdmissionsActor {
+  if (!req.user) {
+    throw new Error("Authentication required.");
+  }
+
+  return req.user;
+}
+
+function success(
+  res: Response,
+  data: unknown,
+  status = 200
+) {
+  return res.status(status).json({
+    success: true,
+    data,
+  });
+}
+
+function failure(
+  res: Response,
+  status: number,
+  code: string,
+  message: string
+) {
+  return res.status(status).json({
+    success: false,
+    code,
+    error: message,
+  });
+}
+
+export function createAdmissionsRouter(
+  deps: AdmissionsRouteDependencies
+) {
+  const router = Router();
+  const { service } = deps;
+
+  // Public invitation inspection.
+  // Rate-limit this endpoint to prevent token guessing.
+  router.post(
+    "/public/invitations/inspect",
+    deps.rateLimitPublic,
+    asyncRoute(async (req, res) => {
+      const token = String(req.body?.token ?? "");
+
+      const invitation = await service.inspectInvitation(token);
+
+      return success(res, invitation);
+    })
+  );
+
+  // Public applicant submission.
+  router.post(
+    "/public/applications",
+    deps.rateLimitPublic,
+    asyncRoute(async (req, res) => {
+      const result = await service.createApplication(req.body);
+
+      return success(res, result, 201);
+    })
+  );
+
+  // Applicant submits their saved application.
+  router.post(
+    "/public/applications/:id/submit",
+    deps.rateLimitPublic,
+    asyncRoute(async (req, res) => {
+      const result = await service.submitApplication(
+        req.params.id
+      );
+
+      return success(res, result);
+    })
+  );
+
+  // Staff routes.
+  router.use(deps.authenticate);
+
+  router.post(
+    "/invitations",
+    deps.requirePermission("admissions.invitation.create"),
+    asyncRoute(async (req, res) => {
+      const result = await service.createInvitation(
+        actorFrom(req),
+        req.body
+      );
+
+      return success(res, result, 201);
+    })
+  );
+
+  router.post(
+    "/applications/:id/reviews",
+    deps.requirePermission("admissions.application.review"),
+    asyncRoute(async (req, res) => {
+      const result = await service.reviewApplication(
+        actorFrom(req),
+        req.params.id,
+        req.body
+      );
+
+      return success(res, result);
+    })
+  );
+
+  router.post(
+    "/applications/:id/offers",
+    deps.requirePermission("admissions.offer.issue"),
+    asyncRoute(async (req, res) => {
+      const result = await service.issueOffer(
+        actorFrom(req),
+        req.params.id,
+        req.body
+      );
+
+      return success(res, result, 201);
+    })
+  );
+
+  router.post(
+    "/applications/:id/convert",
+    deps.requirePermission("admissions.application.convert"),
+    asyncRoute(async (req, res) => {
+      const result = await service.convertToStudent(
+        actorFrom(req),
+        req.params.id,
+        req.header("Idempotency-Key")
+      );
+
+      return success(res, result);
+    })
+  );
+
+  return router;
+}
+```
+
+### **API endpoint register**
+
+| Method | Endpoint                                         | Access                                                              |
+| ------ | ------------------------------------------------ | ------------------------------------------------------------------- |
+| POST   | `/api/admissions/public/invitations/inspect`     | Public, rate-limited                                                |
+| POST   | `/api/admissions/public/applications`            | Public, rate-limited                                                |
+| POST   | `/api/admissions/public/applications/:id/submit` | Public, rate-limited plus applicant ownership verification required |
+| POST   | `/api/admissions/invitations`                    | Admissions invitation permission                                    |
+| POST   | `/api/admissions/applications/:id/reviews`       | Admissions review permission                                        |
+| POST   | `/api/admissions/applications/:id/offers`        | Admissions offer permission                                         |
+| POST   | `/api/admissions/applications/:id/convert`       | Admissions conversion permission                                    |
+
+The public submission routes need applicant ownership or a separate secure application-session token before deployment. Rate limiting alone is not sufficient to protect an application.
+
+## **3.10 Permission keys**
+
+Add these to the existing permission registry and map them to the existing role catalogue. Do not simply grant every permission to Admin.
+
+File: `server/modules/admissions/admissions.permissions.ts`
+
+```typescript
+export const ADMISSIONS_PERMISSIONS = {
+  INVITATION_READ: "admissions.invitation.read",
+  INVITATION_CREATE: "admissions.invitation.create",
+  INVITATION_SEND: "admissions.invitation.send",
+  INVITATION_CANCEL: "admissions.invitation.cancel",
+
+  APPLICATION_READ: "admissions.application.read",
+  APPLICATION_CREATE: "admissions.application.create",
+  APPLICATION_UPDATE: "admissions.application.update",
+  APPLICATION_REVIEW: "admissions.application.review",
+  APPLICATION_APPROVE: "admissions.application.approve",
+  APPLICATION_REJECT: "admissions.application.reject",
+  APPLICATION_CONVERT: "admissions.application.convert",
+
+  DOCUMENT_READ: "admissions.document.read",
+  DOCUMENT_UPLOAD: "admissions.document.upload",
+  DOCUMENT_VERIFY: "admissions.document.verify",
+
+  OFFER_READ: "admissions.offer.read",
+  OFFER_ISSUE: "admissions.offer.issue",
+  OFFER_CANCEL: "admissions.offer.cancel",
+
+  REPORT_READ: "admissions.report.read",
+} as const;
+```
+
+Suggested role allocation:
+
+| Role                | Permissions                                                         |
+| ------------------- | ------------------------------------------------------------------- |
+| Admissions Officer  | Create invitations, view and process applications, upload documents |
+| Admissions Approver | Approve, reject and issue offers                                    |
+| Registrar           | View approved applications and convert accepted applicants          |
+| HOD                 | Review applications for assigned department                         |
+| Finance Officer     | View relevant offer and fee information; no admission approval      |
+| Admin               | User administration and explicitly granted operational permissions  |
+| Student             | Own application and offer access only                               |
+
+# **4. Phase B — Database persistence**
+
+The next critical piece is storing applications and invitations in PostgreSQL.
+
+The available source describes PostgreSQL and Drizzle as the existing database architecture, with `src/db/schema.ts` as the authoritative schema. It also identifies admissions persistence as a gap.&#x20;
+
+HITECH_COLLEGE_DATABASE_10000_PLUS.md
+
+HITECH_COLLEGE_FRONTEND_ALL_SOURCE.md
+
+
+
+**Do not create a second&#x20;**`students`**&#x20;table.** The admissions tables below are new application-workflow records. They will connect to existing programme, academic-period and SIS records through verified IDs.
+
+### **Required new tables**
+
+| Table                    | Purpose                                 |
+| ------------------------ | --------------------------------------- |
+| `admission_invitations`  | Invitation and token-hash records       |
+| `admission_applications` | Applicant details and application state |
+| `admission_reviews`      | Review decisions and reasons            |
+| `admission_offers`       | Official admission offers               |
+| `admission_documents`    | Supporting-document metadata            |
+| `admission_audit_events` | Immutable admissions activity history   |
+
+The database must enforce:
+
+- Unique application numbers.
+- Unique offer numbers.
+- Unique token hashes.
+- Indexes on email, programme, intake, status and campus.
+- Foreign keys to the real programme and academic-period tables once their exact exported definitions are mapped.
+- Transactional conversion to the existing SIS.
+- Idempotency on application conversion.
+
+## **4.1 Drizzle schema**
+
+File: `src/db/admissions.schema.ts`
+
+```typescript
+import {
+  pgTable,
+  uuid,
+  varchar,
+  text,
+  timestamp,
+  boolean,
+  jsonb,
+  integer,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+export const admissionInvitations = pgTable(
+  "admission_invitations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    fullName: varchar("full_name", { length: 200 }).notNull(),
+    email: varchar("email", { length: 254 }).notNull(),
+    phone: varchar("phone", { length: 20 }).notNull(),
+
+    programmeId: varchar("programme_id", { length: 100 }).notNull(),
+    academicPeriodId: varchar("academic_period_id", {
+      length: 100,
+    }).notNull(),
+    campusId: varchar("campus_id", { length: 100 }),
+
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+
+    status: varchar("status", { length: 40 })
+      .notNull()
+      .default("CREATED"),
+
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+    }).notNull(),
+
+    createdById: varchar("created_by_id", {
+      length: 100,
+    }).notNull(),
+
+    openedAt: timestamp("opened_at", {
+      withTimezone: true,
+    }),
+
+    acceptedAt: timestamp("accepted_at", {
+      withTimezone: true,
+    }),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    }).defaultNow().notNull(),
+
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+    }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("admission_invitation_token_hash_uq")
+      .on(table.tokenHash),
+
+    index("admission_invitation_email_idx")
+      .on(table.email),
+
+    index("admission_invitation_status_idx")
+      .on(table.status),
+
+    index("admission_invitation_period_idx")
+      .on(table.academicPeriodId),
+  ]
+);
+
+export const admissionApplications = pgTable(
+  "admission_applications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    applicationNumber: varchar("application_number", {
+      length: 50,
+    }).notNull(),
+
+    invitationId: uuid("invitation_id").references(
+      () => admissionInvitations.id,
+      { onDelete: "set null" }
+    ),
+
+    fullName: varchar("full_name", { length: 200 }).notNull(),
+    email: varchar("email", { length: 254 }).notNull(),
+    phone: varchar("phone", { length: 20 }).notNull(),
+
+    dateOfBirth: timestamp("date_of_birth", {
+      withTimezone: true,
+    }).notNull(),
+
+    nationality: varchar("nationality", { length: 100 }).notNull(),
+
+    programmeId: varchar("programme_id", {
+      length: 100,
+    }).notNull(),
+
+    academicPeriodId: varchar("academic_period_id", {
+      length: 100,
+    }).notNull(),
+
+    campusId: varchar("campus_id", { length: 100 }),
+
+    applicantSource: varchar("applicant_source", {
+      length: 40,
+    }).notNull(),
+
+    previousInstitution: varchar("previous_institution", {
+      length: 200,
+    }),
+
+    previousQualification: varchar("previous_qualification", {
+      length: 200,
+    }),
+
+    previousGrade: varchar("previous_grade", {
+      length: 100,
+    }),
+
+    status: varchar("status", { length: 40 })
+      .notNull()
+      .default("DRAFT"),
+
+    declarationAccepted: boolean("declaration_accepted")
+      .notNull()
+      .default(false),
+
+    submittedAt: timestamp("submitted_at", {
+      withTimezone: true,
+    }),
+
+    convertedStudentProfileId: varchar(
+      "converted_student_profile_id",
+      { length: 100 }
+    ),
+
+    convertedStudentNumber: varchar(
+      "converted_student_number",
+      { length: 100 }
+    ),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    }).defaultNow().notNull(),
+
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+    }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("admission_application_number_uq")
+      .on(table.applicationNumber),
+
+    index("admission_application_email_idx")
+      .on(table.email),
+
+    index("admission_application_status_idx")
+      .on(table.status),
+
+    index("admission_application_programme_period_idx")
+      .on(table.programmeId, table.academicPeriodId),
+
+    index("admission_application_campus_idx")
+      .on(table.campusId),
+  ]
+);
+
+export const admissionReviews = pgTable(
+  "admission_reviews",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => admissionApplications.id, {
+        onDelete: "restrict",
+      }),
+
+    reviewerId: varchar("reviewer_id", {
+      length: 100,
+    }).notNull(),
+
+    decision: varchar("decision", { length: 40 }).notNull(),
+
+    reason: text("reason").notNull(),
+
+    missingDocuments: jsonb("missing_documents")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+
+    internalComment: text("internal_comment"),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("admission_review_application_idx")
+      .on(table.applicationId),
+
+    index("admission_review_reviewer_idx")
+      .on(table.reviewerId),
+  ]
+);
+
+export const admissionOffers = pgTable(
+  "admission_offers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => admissionApplications.id, {
+        onDelete: "restrict",
+      }),
+
+    offerNumber: varchar("offer_number", {
+      length: 50,
+    }).notNull(),
+
+    programmeId: varchar("programme_id", {
+      length: 100,
+    }).notNull(),
+
+    academicPeriodId: varchar("academic_period_id", {
+      length: 100,
+    }).notNull(),
+
+    campusId: varchar("campus_id", { length: 100 }),
+
+    reportingDate: timestamp("reporting_date", {
+      withTimezone: true,
+    }).notNull(),
+
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+    }).notNull(),
+
+    conditions: jsonb("conditions")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+
+    status: varchar("status", { length: 30 })
+      .notNull()
+      .default("ISSUED"),
+
+    acceptedAt: timestamp("accepted_at", {
+      withTimezone: true,
+    }),
+
+    createdById: varchar("created_by_id", {
+      length: 100,
+    }).notNull(),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("admission_offer_number_uq")
+      .on(table.offerNumber),
+
+    uniqueIndex("admission_offer_application_uq")
+      .on(table.applicationId),
+
+    index("admission_offer_status_idx")
+      .on(table.status),
+  ]
+);
+
+export const admissionDocuments = pgTable(
+  "admission_documents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => admissionApplications.id, {
+        onDelete: "restrict",
+      }),
+
+    documentType: varchar("document_type", {
+      length: 80,
+    }).notNull(),
+
+    originalFileName: varchar("original_file_name", {
+      length: 255,
+    }).notNull(),
+
+    storageKey: text("storage_key").notNull(),
+
+    mimeType: varchar("mime_type", {
+      length: 100,
+    }).notNull(),
+
+    sizeBytes: integer("size_bytes").notNull(),
+
+    checksumSha256: varchar("checksum_sha256", {
+      length: 64,
+    }).notNull(),
+
+    verificationStatus: varchar("verification_status", {
+      length: 40,
+    }).notNull().default("PENDING"),
+
+    verifiedById: varchar("verified_by_id", {
+      length: 100,
+    }),
+
+    verificationReason: text("verification_reason"),
+
+    uploadedAt: timestamp("uploaded_at", {
+      withTimezone: true,
+    }).defaultNow().notNull(),
+
+    verifiedAt: timestamp("verified_at", {
+      withTimezone: true,
+    }),
+  },
+  (table) => [
+    index("admission_document_application_idx")
+      .on(table.applicationId),
+
+    index("admission_document_verification_idx")
+      .on(table.verificationStatus),
+  ]
+);
+
+export const admissionAuditEvents = pgTable(
+  "admission_audit_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    actorId: varchar("actor_id", {
+      length: 100,
+    }).notNull(),
+
+    entityType: varchar("entity_type", {
+      length: 40,
+    }).notNull(),
+
+    entityId: varchar("entity_id", {
+      length: 100,
+    }).notNull(),
+
+    action: varchar("action", {
+      length: 100,
+    }).notNull(),
+
+    reason: text("reason"),
+
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("admission_audit_entity_idx")
+      .on(table.entityType, table.entityId),
+
+    index("admission_audit_actor_idx")
+      .on(table.actorId),
+
+    index("admission_audit_created_idx")
+      .on(table.createdAt),
+  ]
+);
+```
+
+### **Connect the new schema**
+
+In the existing `src/db/schema.ts`, export the new tables:
+
+```typescript
+export {
+  admissionInvitations,
+  admissionApplications,
+  admissionReviews,
+  admissionOffers,
+  admissionDocuments,
+  admissionAuditEvents,
+} from "./admissions.schema";
+```
+
+Check the existing export style first to avoid duplicate names.
+
+**Important database decisions:**
+
+- `programmeId` and `academicPeriodId` are stored as references by identifier in this first schema draft. Before migration, add foreign keys using the actual exported table names and ID types in the current schema.
+- Do not make the audit table editable through normal application endpoints.
+- Do not store uploaded document bytes or public URLs in the application record. Use the existing secure document storage service.
+- Duplicate active applications must be prevented inside a database transaction, not only by checking the UI.
+
+## **4.2 Migration and verification**
+
+The source project documents these commands:
+
+```bash
+npm run db:generate
+```
+
+Review the generated SQL migration before applying it.
+
+```bash
+npm run db:migrate
+npm run db:check
+npm run lint
+npm test
+npm run build
+```
+
+Do not run the migration against production before checking the generated SQL, foreign keys, indexes and backup.
+
+# **5. Applicant-facing application form**
+
+The public website should have a simple application experience. The applicant should not need a staff account to begin an application.
+
+### **Application steps**
+
+1. Verify invitation, if invited.
+2. Enter personal details.
+3. Select programme and intake.
+4. Enter previous education.
+5. Upload required documents.
+6. Review information.
+7. Accept declaration.
+8. Submit application.
+9. Receive application number and confirmation.
+
+File: `src/modules/admissions/admissions-api.ts`
+
+```typescript
+export interface ApiResult<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...init.headers,
+    },
+  });
+
+  const result = await response.json() as ApiResult<T>;
+
+  if (!response.ok || !result.success || !result.data) {
+    throw new Error(
+      result.error || "Unable to complete your request."
+    );
+  }
+
+  return result.data;
+}
+
+export interface ApplicantProgramme {
+  id: string;
+  name: string;
+  departmentName: string;
+}
+
+export interface ApplicantAcademicPeriod {
+  id: string;
+  name: string;
+  applicationOpen: boolean;
+}
+
+export interface PublicInvitation {
+  fullName: string;
+  email: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId: string | null;
+  expiresAt: string;
+}
+
+export interface ApplicantForm {
+  invitationToken?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  dateOfBirth: string;
+  nationality: string;
+  programmeId: string;
+  academicPeriodId: string;
+  campusId?: string;
+  applicantSource:
+    | "WEBSITE"
+    | "INVITATION"
+    | "STUDENT_REFERRAL"
+    | "STAFF_REFERRAL"
+    | "SCHOOL_VISIT"
+    | "WALK_IN"
+    | "PARTNER"
+    | "OTHER";
+  previousInstitution?: string;
+  previousQualification?: string;
+  previousGrade?: string;
+  declarationAccepted: boolean;
+}
+
+export interface ApplicationReceipt {
+  id: string;
+  applicationNumber: string;
+  status: string;
+}
+
+export const admissionsApi = {
+  inspectInvitation(token: string) {
+    return request<PublicInvitation>(
+      "/api/admissions/public/invitations/inspect",
+      {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      }
+    );
+  },
+
+  submitApplication(input: ApplicantForm) {
+    return request<ApplicationReceipt>(
+      "/api/admissions/public/applications",
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      }
+    );
+  },
+};
+```
+
+File: `src/modules/admissions/ApplicantApplicationPage.tsx`
+
+```typescript
+import { useEffect, useState } from "react";
+import {
+  admissionsApi,
+  type ApplicantForm,
+  type ApplicantProgramme,
+  type ApplicantAcademicPeriod,
+  type ApplicationReceipt,
+} from "./admissions-api";
+
+interface Props {
+  programmes: ApplicantProgramme[];
+  periods: ApplicantAcademicPeriod[];
+}
+
+type FormErrors = Partial<
+  Record<keyof ApplicantForm, string>
+>;
+
+const initialForm: ApplicantForm = {
+  fullName: "",
+  email: "",
+  phone: "",
+  dateOfBirth: "",
+  nationality: "Kenyan",
+  programmeId: "",
+  academicPeriodId: "",
+  applicantSource: "WEBSITE",
+  previousInstitution: "",
+  previousQualification: "",
+  previousGrade: "",
+  declarationAccepted: false,
+};
+
+export default function ApplicantApplicationPage({
+  programmes,
+  periods,
+}: Props) {
+  const [form, setForm] = useState<ApplicantForm>(initialForm);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [loadingInvitation, setLoadingInvitation] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState("");
+  const [receipt, setReceipt] =
+    useState<ApplicationReceipt | null>(null);
+
+  useEffect(() => {
+    const fragment = window.location.hash.slice(1);
+    const params = new URLSearchParams(fragment);
+    const token = params.get("invitation");
+
+    if (!token) return;
+
+    setLoadingInvitation(true);
+
+    admissionsApi.inspectInvitation(token)
+      .then((invitation) => {
+        setForm((current) => ({
+          ...current,
+          invitationToken: token,
+          fullName: invitation.fullName,
+          email: invitation.email,
+          programmeId: invitation.programmeId,
+          academicPeriodId: invitation.academicPeriodId,
+          campusId: invitation.campusId ?? undefined,
+          applicantSource: "INVITATION",
+        }));
+
+        // Remove the token from the visible browser URL.
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname
+        );
+      })
+      .catch((error: Error) => {
+        setMessage(error.message);
+      })
+      .finally(() => {
+        setLoadingInvitation(false);
+      });
+  }, []);
+
+  function update<K extends keyof ApplicantForm>(
+    key: K,
+    value: ApplicantForm[K]
+  ) {
+    setForm((current) => ({
+      ...current,
+      [key]: value,
+    }));
+
+    setErrors((current) => ({
+      ...current,
+      [key]: undefined,
+    }));
+  }
+
+  function validate(): boolean {
+    const next: FormErrors = {};
+
+    if (!form.fullName.trim()) {
+      next.fullName = "Enter your full name.";
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      next.email = "Enter a valid email address.";
+    }
+
+    if (!/^(\+254|254|0)[17]\d{8}$/.test(form.phone)) {
+      next.phone = "Enter a valid Kenyan mobile number.";
+    }
+
+    if (!form.dateOfBirth) {
+      next.dateOfBirth = "Select your date of birth.";
+    }
+
+    if (!form.nationality.trim()) {
+      next.nationality = "Enter your nationality.";
+    }
+
+    if (!form.programmeId) {
+      next.programmeId = "Select a programme.";
+    }
+
+    if (!form.academicPeriodId) {
+      next.academicPeriodId = "Select an intake.";
+    }
+
+    if (!form.declarationAccepted) {
+      next.declarationAccepted =
+        "Accept the applicant declaration.";
+    }
+
+    setErrors(next);
+
+    return Object.keys(next).length === 0;
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setMessage("");
+
+    if (!validate()) return;
+
+    setSubmitting(true);
+
+    try {
+      const result = await admissionsApi.submitApplication(form);
+      setReceipt(result);
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Application could not be submitted."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loadingInvitation) {
+    return <main className="admission-page">
+      <p>Verifying your invitation...</p>
+    </main>;
+  }
+
+  if (receipt) {
+    return (
+      <main className="admission-page">
+        <section className="admission-success">
+          <h1>Application received</h1>
+          <p>
+            Your application has been received by
+            HIGHTECH INTERNATIONAL COLLEGE.
+          </p>
+          <strong>{receipt.applicationNumber}</strong>
+          <p>Status: {receipt.status}</p>
+          <p>
+            Keep this application number for future enquiries.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="admission-page">
+      <section className="admission-form-card">
+        <header>
+          <p className="admission-eyebrow">
+            HIGHTECH INTERNATIONAL COLLEGE
+          </p>
+          <h1>Student application</h1>
+          <p>
+            Complete the form below to apply for admission.
+          </p>
+        </header>
+
+        {message && (
+          <div className="admission-message" role="alert">
+            {message}
+          </div>
+        )}
+
+        <form onSubmit={submit} noValidate>
+          <fieldset>
+            <legend>Personal information</legend>
+
+            <label>
+              Full name
+              <input
+                value={form.fullName}
+                onChange={(e) =>
+                  update("fullName", e.target.value)
+                }
+                autoComplete="name"
+              />
+              {errors.fullName && (
+                <small>{errors.fullName}</small>
+              )}
+            </label>
+
+            <label>
+              Email address
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) =>
+                  update("email", e.target.value)
+                }
+                autoComplete="email"
+              />
+              {errors.email && <small>{errors.email}</small>}
+            </label>
+
+            <label>
+              Mobile number
+              <input
+                value={form.phone}
+                onChange={(e) =>
+                  update("phone", e.target.value)
+                }
+                placeholder="07XXXXXXXX or +2547XXXXXXXX"
+                autoComplete="tel"
+              />
+              {errors.phone && <small>{errors.phone}</small>}
+            </label>
+
+            <label>
+              Date of birth
+              <input
+                type="date"
+                value={form.dateOfBirth}
+                onChange={(e) =>
+                  update("dateOfBirth", e.target.value)
+                }
+              />
+              {errors.dateOfBirth && (
+                <small>{errors.dateOfBirth}</small>
+              )}
+            </label>
+
+            <label>
+              Nationality
+              <input
+                value={form.nationality}
+                onChange={(e) =>
+                  update("nationality", e.target.value)
+                }
+              />
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Programme selection</legend>
+
+            <label>
+              Programme
+              <select
+                value={form.programmeId}
+                onChange={(e) =>
+                  update("programmeId", e.target.value)
+                }
+              >
+                <option value="">Select programme</option>
+                {programmes.map((programme) => (
+                  <option
+                    key={programme.id}
+                    value={programme.id}
+                  >
+                    {programme.name} — {programme.departmentName}
+                  </option>
+                ))}
+              </select>
+              {errors.programmeId && (
+                <small>{errors.programmeId}</small>
+              )}
+            </label>
+
+            <label>
+              Intake
+              <select
+                value={form.academicPeriodId}
+                onChange={(e) =>
+                  update("academicPeriodId", e.target.value)
+                }
+              >
+                <option value="">Select intake</option>
+                {periods
+                  .filter((period) => period.applicationOpen)
+                  .map((period) => (
+                    <option key={period.id} value={period.id}>
+                      {period.name}
+                    </option>
+                  ))}
+              </select>
+              {errors.academicPeriodId && (
+                <small>{errors.academicPeriodId}</small>
+              )}
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Previous education</legend>
+
+            <label>
+              Previous institution
+              <input
+                value={form.previousInstitution}
+                onChange={(e) =>
+                  update("previousInstitution", e.target.value)
+                }
+              />
+            </label>
+
+            <label>
+              Previous qualification
+              <input
+                value={form.previousQualification}
+                onChange={(e) =>
+                  update("previousQualification", e.target.value)
+                }
+              />
+            </label>
+
+            <label>
+              Grade or result
+              <input
+                value={form.previousGrade}
+                onChange={(e) =>
+                  update("previousGrade", e.target.value)
+                }
+              />
+            </label>
+          </fieldset>
+
+          <label className="admission-declaration">
+            <input
+              type="checkbox"
+              checked={form.declarationAccepted}
+              onChange={(e) =>
+                update("declarationAccepted", e.target.checked)
+              }
+            />
+            I confirm that the information supplied is accurate
+            and agree to the college processing my application.
+          </label>
+
+          {errors.declarationAccepted && (
+            <small>{errors.declarationAccepted}</small>
+          )}
+
+          <button type="submit" disabled={submitting}>
+            {submitting ? "Submitting..." : "Submit application"}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
+```
+
+This form is the initial applicant interface. It still needs the existing programme and academic-period catalogue APIs, document upload, OTP verification and a secure applicant session before it can be deployed.
+
+## **5.1 Application form styling**
+
+File: `src/modules/admissions/admissions.css`
+
+```css
+.admission-page {
+  min-height: 100vh;
+  padding: 32px 16px;
+  background: #f4f6fa;
+  color: #172b45;
+}
+
+.admission-form-card {
+  width: min(100%, 820px);
+  margin: 0 auto;
+  padding: 32px;
+  background: #ffffff;
+  border: 1px solid #e1e7ef;
+  border-radius: 16px;
+  box-shadow: 0 12px 36px rgba(15, 35, 60, 0.06);
+}
+
+.admission-form-card header {
+  margin-bottom: 28px;
+}
+
+.admission-eyebrow {
+  color: #123b68;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+}
+
+.admission-form-card h1 {
+  margin: 8px 0;
+  color: #123b68;
+  font-size: clamp(25px, 4vw, 34px);
+}
+
+.admission-form-card fieldset {
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  padding: 20px;
+  margin: 20px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.admission-form-card legend {
+  padding: 0 8px;
+  font-weight: 700;
+  color: #123b68;
+}
+
+.admission-form-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.admission-form-card input,
+.admission-form-card select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #ffffff;
+  color: #172b45;
+  font: inherit;
+}
+
+.admission-form-card input:focus,
+.admission-form-card select:focus {
+  outline: 3px solid rgba(4, 120, 87, 0.14);
+  border-color: #047857;
+}
+
+.admission-form-card small {
+  color: #b42318;
+  font-weight: 500;
+}
+
+.admission-declaration {
+  flex-direction: row !important;
+  align-items: flex-start;
+  margin: 20px 0;
+}
+
+.admission-declaration input {
+  width: 18px;
+  min-height: 18px;
+  margin-top: 2px;
+}
+
+.admission-form-card button {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 9px;
+  background: #123b68;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admission-form-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admission-message {
+  padding: 12px;
+  border: 1px solid #f0b4b4;
+  background: #fff5f5;
+  color: #a11a1a;
+  border-radius: 8px;
+}
+
+.admission-success {
+  max-width: 620px;
+  margin: 70px auto;
+  background: white;
+  padding: 32px;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.admission-success strong {
+  display: block;
+  margin: 20px 0;
+  font-size: 24px;
+  color: #047857;
+}
+
+@media (max-width: 640px) {
+  .admission-form-card {
+    padding: 20px 16px;
+  }
+
+  .admission-form-card fieldset {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+}
+```
+
+# **6. Required tests**
+
+The following tests cover the most important admissions rules.
+
+File: `server/modules/admissions/admissions.test.ts`
+
+```typescript
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  assertApplicationTransition,
+  assertInvitationTransition,
+} from "./admissions.transitions";
+
+import {
+  createInvitationToken,
+  verifyInvitationToken,
+} from "./admissions.security";
+
+test("application can move from draft to submitted", () => {
+  assert.doesNotThrow(() => {
+    assertApplicationTransition("DRAFT", "SUBMITTED");
+  });
+});
+
+test("approved application can receive an offer", () => {
+  assert.doesNotThrow(() => {
+    assertApplicationTransition("APPROVED", "OFFER_ISSUED");
+  });
+});
+
+test("rejected application cannot be converted", () => {
+  assert.throws(() => {
+    assertApplicationTransition("REJECTED", "CONVERTED");
+  });
+});
+
+test("converted application is terminal", () => {
+  assert.throws(() => {
+    assertApplicationTransition("CONVERTED", "SUBMITTED");
+  });
+});
+
+test("sent invitation can be opened", () => {
+  assert.doesNotThrow(() => {
+    assertInvitationTransition("SENT", "OPENED");
+  });
+});
+
+test("accepted invitation cannot be reused", () => {
+  assert.throws(() => {
+    assertInvitationTransition("ACCEPTED", "OPENED");
+  });
+});
+
+test("invitation token is random and verifiable", () => {
+  const first = createInvitationToken();
+  const second = createInvitationToken();
+
+  assert.notEqual(first.token, second.token);
+
+  assert.equal(
+    verifyInvitationToken(first.token, first.tokenHash),
+    true
+  );
+
+  assert.equal(
+    verifyInvitationToken(second.token, first.tokenHash),
+    false
+  );
+});
+
+test("raw invitation token is not its stored hash", () => {
+  const result = createInvitationToken();
+
+  assert.notEqual(result.token, result.tokenHash);
+});
+```
+
+Run the existing project test script:
+
+```bash
+npm test
+```
+
+These are test cases to add; I have not run them against your current repository.
+
+# **7. What the staff admissions dashboard must contain**
+
+The staff interface should be task-oriented. Admissions staff should not have to open multiple unrelated pages to process one application.
+
+## **Admissions Command Centre**
+
+# **—**
+
+Applications
+
+All application records
+
+# **—**
+
+Pending review
+
+Require staff action
+
+# **—**
+
+Offers issued
+
+Awaiting response
+
+# **—**
+
+Accepted offers
+
+Awaiting student conversion
+
+**Main actions**
+
+Create invitation
+
+Manage applicants
+
+Review documents
+
+Process decisions
+
+Issue offers
+
+Convert accepted applicants
+
+Dashboard figures are intentionally blank until they are connected to real API results. Do not use invented statistics.
+
+## **Application detail page should have these tabs**
+
+| Tab              | Contents                                   |
+| ---------------- | ------------------------------------------ |
+| Overview         | Applicant identity and application status  |
+| Personal details | Contact and demographic details            |
+| Programme        | Programme, department, intake and campus   |
+| Education        | Previous qualifications                    |
+| Documents        | Uploaded evidence and verification history |
+| Reviews          | HOD and admissions reviews                 |
+| Interview        | Schedule, panel and interview outcome      |
+| Offer            | Offer details, acceptance and expiry       |
+| Activity         | Status changes and audit trail             |
+
+# **8. Remaining lifecycle features to implement**
+
+The following is the full implementation roadmap. Each group needs its own database integration, permissions, API, UI and tests.
+
+| Next group            | Detailed features                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| Recruitment           | Lead sources, referral codes, campaigns, follow-up tasks, prospect conversion                     |
+| Invitations           | Bulk CSV invitations, email/SMS templates, resend, expiry job, delivery logs                      |
+| Documents             | ID, certificates, transcripts, passport photos, file scanning, verification and rejection reasons |
+| Admissions            | Programme-specific entry rules, eligibility checks, scoring, interviews and appeals               |
+| Offers                | PDF offer letters, fee schedule, reporting instructions, electronic acceptance                    |
+| SIS conversion        | Student number sequence, duplicate detection, student profile, guardians and status history       |
+| Finance               | Fee assessment, invoices, Daraja, Paybill, C2B, reconciliation, sponsorship and instalments       |
+| Account activation    | One-time activation link, email/phone verification, password setup and first-login requirements   |
+| Academic registration | Unit selection, prerequisites, add/drop, approval and academic-period rules                       |
+| Learning              | Course enrolment, materials, assignments, timetable, attendance and practical sessions            |
+| Exams                 | CAT, online/physical/hybrid examinations, practical rubrics, marking and moderation               |
+| Results               | Approval, controlled release, resits, transcripts and progression                                 |
+| Completion            | Programme requirement audit, attachment verification and clearance                                |
+| Graduation            | Graduation batches, approved candidate lists, award records, certificates and QR verification     |
+| Alumni                | Alumni portal, employment survey, alumni events and certificate verification                      |
+
+## **9. Implementation rules for the next stages**
+
+These are important because the lifecycle contains multiple institutional approval boundaries.
+
+- **Recruitment:** a prospect record must not be treated as a student.
+- **Admission:** an application must not become an official student merely because it was submitted.
+- **Registration:** conversion must be atomic and idempotent.
+- **Finance:** M-Pesa callbacks must be verified and duplicate callbacks must not duplicate payments.
+- **Portal activation:** a student account must be linked to the existing user identity system.
+- **Academic registration:** a student must only register for units permitted by their curriculum and academic period.
+- **Examinations:** unapproved results must not be visible as official results.
+- **Graduation:** certificate issuance must follow academic, financial and awarding-body requirements.
+- **Alumni:** graduation records must remain available for future verification.
+
+HITECH_COLLEGE_COMPLETE_PLATFORM_CODE_MASTER.md
+
+## **10. What is delivered in this part**
+
+Design and code foundation provided
+
+- Admissions workflow and status model.
+- Invitation token security.
+- Input validation.
+- Repository contract.
+- Admissions service.
+- API route factory.
+- Permission catalogue.
+- Drizzle schema draft.
+- Applicant application form.
+- Responsive styling.
+- Initial unit tests.
+- Integration and security requirements.
+
+**Not yet implemented or verified:** the concrete Drizzle repository methods, existing authentication middleware wiring, application document upload, applicant OTP/session, notification-provider integration, staff dashboard API, offer acceptance authentication, SIS transaction adapter and database migration. These must be connected to the real source before the feature can be called complete.
+
+**Next implementation slice:** finish the actual Drizzle repository and transaction-based conversion into the existing SIS, then build the staff invitation dashboard, application review workspace, document verification, offer generation and applicant tracking. This is the correct next step because the forms and service logic need persistent, auditable records before the remaining lifecycle can depend on them.

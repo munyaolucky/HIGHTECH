@@ -2277,7 +2277,7 @@ export function StaffSettingsPage({
                 {permittedItems
                   .filter((i) => i.path !== '/staff/dashboard')
                   .map((item) => (
-                    <option key={item.path} value={item.path}>
+                    <option key={item.id} value={item.path}>
                       {item.label}
                     </option>
                   ))}

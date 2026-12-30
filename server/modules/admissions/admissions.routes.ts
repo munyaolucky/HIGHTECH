@@ -45,6 +45,7 @@ import { isReferralsPgReady } from '../referrals/ensure-tables.ts';
 import { generateRegistrationNumber } from './registration-number.service.ts';
 import { validateApplicationProgramme } from './admissionsValidation.ts';
 import onboardingRoutes, { getOnboardingDashboardData } from './onboarding.routes.ts';
+import applicantInvitationsRoutes from './applicant-invitations.routes.ts';
 
 const router = Router();
 const memoryAdmissions = createMemoryAdmissionStore();
@@ -1713,5 +1714,6 @@ router.get(
 );
 
 router.use('/onboarding', onboardingRoutes);
+router.use('/', applicantInvitationsRoutes);
 
 export default router;

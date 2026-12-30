@@ -15,6 +15,8 @@ import type {
   WebsiteAuditLogRecord,
   WebsiteContentStatus,
   WebsiteMediaAssetRecord,
+  WebsiteMediaAssociationEntityType,
+  WebsiteMediaAssociationRecord,
   WebsiteMediaFolderRecord,
   WebsiteMediaKind,
   WebsiteMediaVersion,
@@ -1011,4 +1013,141 @@ export function listCmsAuditLogs(
       return true;
     })
     .slice(0, limit);
+}
+
+const VALID_MEDIA_ASSOCIATION_ENTITY_TYPES = new Set<WebsiteMediaAssociationEntityType>([
+  'DEPARTMENT',
+  'PROGRAMME',
+  'EVENT',
+  'NEWS',
+  'ANNOUNCEMENT',
+  'PAGE',
+]);
+
+export function ensureCmsMediaAssociationsSlice(db: PortalDatabase): WebsiteMediaAssociationRecord[] {
+  if (!Array.isArray(db.websiteMediaAssociations)) {
+    db.websiteMediaAssociations = [];
+  }
+  return db.websiteMediaAssociations;
+}
+
+export function listMediaAssociations(
+  db: PortalDatabase,
+  mediaId: string,
+): { ok: true; associations: WebsiteMediaAssociationRecord[] } | { ok: false; status: number; error: string } {
+  const { assets } = ensureCmsMediaSlice(db);
+  const asset = assets.find((a) => a.id === mediaId);
+  if (!asset) {
+    return { ok: false, status: 404, error: 'Media asset not found.' };
+  }
+  const associations = ensureCmsMediaAssociationsSlice(db)
+    .filter((item) => item.mediaId === mediaId)
+    .sort((a, b) => a.displayOrder - b.displayOrder || b.createdAt.localeCompare(a.createdAt));
+  return { ok: true, associations };
+}
+
+export function createMediaAssociation(
+  db: PortalDatabase,
+  payload: Record<string, unknown>,
+  actor: CmsActor,
+): { ok: true; association: WebsiteMediaAssociationRecord } | { ok: false; status: number; error: string } {
+  const mediaId = String(payload.mediaId ?? '').trim();
+  const entityTypeRaw = String(payload.entityType ?? '').trim().toUpperCase() as WebsiteMediaAssociationEntityType;
+  const entityId = String(payload.entityId ?? '').trim().slice(0, 120);
+  const usage = String(payload.usage ?? '').trim().slice(0, 120);
+  const displayOrderRaw = Number(payload.displayOrder ?? 0);
+  const displayOrder = Number.isFinite(displayOrderRaw) && displayOrderRaw >= 0 ? Math.floor(displayOrderRaw) : 0;
+
+  if (!mediaId) {
+    return { ok: false, status: 400, error: 'A valid mediaId is required.' };
+  }
+  if (!VALID_MEDIA_ASSOCIATION_ENTITY_TYPES.has(entityTypeRaw)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'entityType must be DEPARTMENT, PROGRAMME, EVENT, NEWS, ANNOUNCEMENT, or PAGE.',
+    };
+  }
+  if (!entityId) {
+    return { ok: false, status: 400, error: 'Target content identifier (entityId) is required.' };
+  }
+  if (!usage) {
+    return { ok: false, status: 400, error: 'Usage label is required (e.g., Hero banner, Gallery, Brochure).' };
+  }
+
+  const { assets } = ensureCmsMediaSlice(db);
+  const asset = assets.find((a) => a.id === mediaId);
+  if (!asset) {
+    return { ok: false, status: 404, error: 'Media asset not found.' };
+  }
+
+  const associations = ensureCmsMediaAssociationsSlice(db);
+  const duplicate = associations.find(
+    (item) =>
+      item.mediaId === mediaId &&
+      item.entityType === entityTypeRaw &&
+      item.entityId.toLowerCase() === entityId.toLowerCase() &&
+      item.usage.toLowerCase() === usage.toLowerCase(),
+  );
+  if (duplicate) {
+    return { ok: false, status: 409, error: 'This media file is already attached with the same usage label.' };
+  }
+
+  const record: WebsiteMediaAssociationRecord = {
+    id: `wma-${crypto.randomUUID().slice(0, 10)}`,
+    mediaId,
+    entityType: entityTypeRaw,
+    entityId,
+    usage,
+    displayOrder,
+    createdById: actor.id,
+    createdByName: actor.fullName,
+    createdAt: new Date().toISOString(),
+  };
+
+  associations.unshift(record);
+  appendCmsAudit(db, {
+    entityType: 'MEDIA_ASSET',
+    entityId: asset.id,
+    entityLabel: asset.title,
+    action: 'MEDIA_ASSOCIATED',
+    actorId: actor.id,
+    actorName: actor.fullName,
+    actorRole: actor.roleTitle || 'Staff',
+    detail: `Attached "${asset.title}" to ${entityTypeRaw} (${entityId}) as "${usage}".`,
+  });
+
+  return { ok: true, association: record };
+}
+
+export function removeMediaAssociation(
+  db: PortalDatabase,
+  associationId: string,
+  actor: CmsActor,
+): { ok: true; removed: WebsiteMediaAssociationRecord } | { ok: false; status: number; error: string } {
+  const associations = ensureCmsMediaAssociationsSlice(db);
+  const index = associations.findIndex((item) => item.id === associationId);
+  if (index === -1) {
+    return { ok: false, status: 404, error: 'Media association was not found.' };
+  }
+
+  const association = associations[index];
+  const { assets } = ensureCmsMediaSlice(db);
+  const asset = assets.find((a) => a.id === association.mediaId);
+
+  // Detach the association record only; never delete the original media file.
+  associations.splice(index, 1);
+
+  appendCmsAudit(db, {
+    entityType: 'MEDIA_ASSET',
+    entityId: association.mediaId,
+    entityLabel: asset?.title ?? association.mediaId,
+    action: 'MEDIA_DISASSOCIATED',
+    actorId: actor.id,
+    actorName: actor.fullName,
+    actorRole: actor.roleTitle || 'Staff',
+    detail: `Detached "${asset?.title ?? association.mediaId}" from ${association.entityType} (${association.entityId}) [${association.usage}].`,
+  });
+
+  return { ok: true, removed: association };
 }

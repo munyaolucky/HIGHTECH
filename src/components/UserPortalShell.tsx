@@ -109,6 +109,7 @@ export default function UserPortalShell({
   const displayCampus = user?.campus?.trim() || 'Campus not assigned';
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarSearch, setSidebarSearch] = useState('');
+  const [recentOpen, setRecentOpen] = useState(true);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
@@ -399,7 +400,10 @@ export default function UserPortalShell({
           >
             <Bell size={17} />
             {unreadChannelCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-md bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+              <span
+                key={unreadChannelCount}
+                className="ht-notif-badge absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-md bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+              >
                 {unreadChannelCount}
               </span>
             )}
@@ -518,26 +522,26 @@ export default function UserPortalShell({
       )}
 
       <div className="flex flex-1 min-h-0">
-        {/* DARK NAVY SIDEBAR MENU */}
+        {/* DARK NAVY COMPACT ERP SIDEBAR MENU */}
         <aside
-          className={`fixed lg:sticky top-16 left-0 z-30 bg-gradient-to-b from-[#092b5d] to-[#061f46] text-white p-3 pt-4 flex flex-col scrollview-dark transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
+          className={`fixed lg:sticky top-16 left-0 z-30 bg-[#102D50] text-white p-2.5 pt-3 flex flex-col scrollview-dark border-r border-white/10 transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
             sidebarCollapsed
-              ? 'lg:w-20 lg:overflow-visible lg:min-h-[calc(100vh-4rem)] lg:h-auto w-64 h-[calc(100vh-4rem)] overflow-y-auto'
-              : 'w-64 h-[calc(100vh-4rem)] overflow-y-auto'
+              ? 'lg:w-[68px] lg:overflow-visible lg:min-h-[calc(100vh-4rem)] lg:h-auto w-[240px] h-[calc(100vh-4rem)] overflow-y-auto'
+              : 'w-[240px] h-[calc(100vh-4rem)] overflow-y-auto'
           } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         >
           {!sidebarCollapsed && (
-            <div className="mb-3 relative">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-200/75" />
+            <div className="mb-2.5 relative shrink-0">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-blue-200/75" aria-hidden="true" />
               <input
                 type="search"
                 value={sidebarSearch}
                 onChange={(e) => setSidebarSearch(e.target.value)}
-                placeholder="Filter menu..."
+                placeholder="Search menu..."
                 aria-label="Filter sidebar navigation"
-                className="w-full rounded-lg border border-white/15 bg-white/10 py-1.5 pl-8 pr-7 text-xs text-white placeholder:text-blue-200/70 outline-none focus:border-amber-300"
+                className="w-full rounded-lg border border-white/15 bg-white/10 py-1.5 pl-7 pr-11 text-xs text-white placeholder:text-blue-200/70 outline-none focus:border-[#047857] focus:bg-white/15"
               />
-              {sidebarSearch && (
+              {sidebarSearch ? (
                 <button
                   type="button"
                   onClick={() => setSidebarSearch('')}
@@ -546,28 +550,38 @@ export default function UserPortalShell({
                 >
                   <X size={12} />
                 </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCommandOpen(true)}
+                  aria-label="Open command palette"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-blue-100 hover:bg-white/20"
+                >
+                  ⌘K
+                </button>
               )}
             </div>
           )}
 
-          <nav aria-label={`${config.portalTitle} navigation`} className="space-y-1">
+          <nav aria-label={`${config.portalTitle} navigation`} className="space-y-0.5">
             <div className="group/uover relative">
               <button
                 type="button"
                 onClick={openOverview}
-                title={sidebarCollapsed ? 'My Dashboard Overview' : undefined}
+                title={sidebarCollapsed ? 'My Dashboard Overview' : 'Portal overview and quick access'}
+                aria-label={sidebarCollapsed ? 'My Dashboard Overview' : undefined}
                 aria-current={isOverview ? 'page' : undefined}
-                className={`w-full min-h-[40px] px-3 rounded-lg flex items-center gap-3 text-xs font-semibold text-left transition-all duration-150 motion-reduce:transition-none ${
+                className={`w-full min-h-[34px] px-2.5 py-1.5 rounded-lg flex items-center gap-2.5 text-[12.5px] font-semibold text-left transition-colors duration-150 motion-reduce:transition-none ${
                   sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
                 } ${
                   isOverview
-                    ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
+                    ? 'bg-[#047857] text-white'
                     : 'text-blue-50 hover:bg-white/10'
                 }`}
               >
                 <Home size={16} className="shrink-0" />
                 {!sidebarCollapsed && (
-                  <span className="flex-1 whitespace-nowrap truncate">My Dashboard Overview</span>
+                  <span className="flex-1 whitespace-nowrap truncate">Overview</span>
                 )}
               </button>
               {sidebarCollapsed && (
@@ -597,9 +611,9 @@ export default function UserPortalShell({
                         type="button"
                         onClick={() => selectTab(item.id)}
                         aria-current={active ? 'page' : undefined}
-                        className={`flex-1 min-w-0 min-h-[36px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-semibold text-left transition-colors ${
+                        className={`flex-1 min-w-0 min-h-[34px] px-2.5 py-1.5 rounded-lg flex items-center gap-2.5 text-[12.5px] font-semibold text-left transition-colors ${
                           active
-                            ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
+                            ? 'bg-[#047857] text-white'
                             : 'text-blue-50 hover:bg-white/10'
                         }`}
                       >
@@ -650,11 +664,11 @@ export default function UserPortalShell({
                             onClick={() => selectTab(item.id)}
                             title={sidebarCollapsed ? `${item.label} — ${item.description}` : item.description}
                             aria-current={active ? 'page' : undefined}
-                            className={`flex-1 min-w-0 min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-semibold text-left transition-all duration-150 motion-reduce:transition-none ${
+                            className={`flex-1 min-w-0 min-h-[34px] px-2.5 py-1.5 rounded-lg flex items-center gap-2.5 text-[12.5px] font-medium text-left transition-colors duration-150 motion-reduce:transition-none ${
                               sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
                             } ${
                               active
-                                ? 'bg-gradient-to-r from-[#0875e8] to-[#1761c6] text-white shadow-sm'
+                                ? 'bg-[#047857] text-white font-semibold'
                                 : 'text-blue-50 hover:bg-white/10'
                             }`}
                           >
@@ -696,25 +710,36 @@ export default function UserPortalShell({
             );
           })}
 
-          {/* RECENTLY VISITED */}
+          {/* RECENTLY VISITED (COLLAPSIBLE, MAX 4) */}
           {!sidebarCollapsed && recentItems.length > 0 && (
-            <div className="mt-4 pt-3 border-t border-white/10">
-              <p className="px-3 mb-1.5 flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-blue-200/80">
-                <Clock size={11} /> Recently Visited
-              </p>
-              <div className="space-y-1">
-                {recentItems.map((item) => (
-                  <button
-                    key={`rec-${item.id}`}
-                    type="button"
-                    onClick={() => selectTab(item.id)}
-                    className="w-full px-3 py-1.5 rounded-lg text-[11px] font-medium text-blue-100/90 hover:bg-white/10 flex items-center justify-between text-left"
-                  >
-                    <span className="truncate">{item.label}</span>
-                    <ArrowRight size={11} className="opacity-70 shrink-0" />
-                  </button>
-                ))}
-              </div>
+            <div className="mt-3 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setRecentOpen((open) => !open)}
+                aria-expanded={recentOpen}
+                className="w-full px-2.5 py-1 mb-0.5 flex items-center justify-between text-[11px] font-bold tracking-wide text-blue-200/85 hover:text-white rounded-md hover:bg-white/5"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Clock size={11} aria-hidden="true" /> Recent
+                </span>
+                {recentOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+              </button>
+              {recentOpen && (
+                <div className="space-y-0.5">
+                  {recentItems.map((item) => (
+                    <button
+                      key={`rec-${item.id}`}
+                      type="button"
+                      title={item.description}
+                      onClick={() => selectTab(item.id)}
+                      className="w-full px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium text-blue-100/90 hover:bg-white/10 flex items-center justify-between text-left"
+                    >
+                      <span className="truncate">{item.label}</span>
+                      <ArrowRight size={11} className="opacity-70 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

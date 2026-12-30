@@ -8,6 +8,7 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
+import FeeBreakdownChart from '../components/FeeBreakdownChart';
 import FeeDocumentToolbar from '../components/FeeDocumentToolbar';
 import {
   downloadFeeStatementPdf,
@@ -252,6 +253,9 @@ export default function FeeStatementPage({ onNavigate, onNotify }: StudentFeesPa
           </strong>
         </div>
       </section>
+
+      {/* Interactive Recharts Fee Breakdown Chart */}
+      <FeeBreakdownChart statement={statement} />
 
       {/* Detailed Fee Statement Ledger Table */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">

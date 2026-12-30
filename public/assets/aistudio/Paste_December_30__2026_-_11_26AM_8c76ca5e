@@ -1,0 +1,1227 @@
+# **Phase 4 — Complete student dashboard and student self-service**
+
+This phase builds the student-facing workspace for HIGHTECH INTERNATIONAL COLLEGE. The objective is to make common student tasks easy to find without exposing students to the full administration menu.
+
+The student should have one dashboard with these sections:
+
+**Student Portal**
+
+Student view
+
+**My Profile**
+
+Personal details and documents
+
+**My Learning**
+
+Courses, modules and lessons
+
+**Attendance**
+
+Attendance and timetable
+
+**Assessments**
+
+CATs, assignments and exams
+
+**Fees & Payments**
+
+Statements and M-Pesa payments
+
+**Results & Certificates**
+
+Approved results and awards
+
+## **1. Student dashboard data types**
+
+**File:** `src/features/student/types/student-dashboard.types.ts`
+
+```typescript
+
+export type StudentAdmissionStatus =
+  | 'PENDING'
+  | 'DOCUMENTS_REQUIRED'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export type StudentRegistrationStatus =
+  | 'NOT_STARTED'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'RETURNED';
+
+export interface StudentIdentity {
+  id: string;
+  admissionNumber: string;
+  registrationNumber?: string | null;
+  fullName: string;
+  programmeName: string;
+  campusName: string;
+  intakeName: string;
+  admissionStatus: StudentAdmissionStatus;
+  registrationStatus: StudentRegistrationStatus;
+  profileCompletion: number;
+}
+
+export interface StudentDashboardSummary {
+  identity: StudentIdentity;
+
+  academics: {
+    enrolledModules: number;
+    pendingAssignments: number;
+    upcomingAssessments: number;
+    attendancePercentage: number | null;
+    currentAcademicPeriod: string;
+  };
+
+  finance: {
+    totalFees: number;
+    amountPaid: number;
+    outstandingBalance: number;
+    currency: 'KES';
+  };
+
+  nextAssessment?: {
+    id: string;
+    title: string;
+    assessmentType: string;
+    startsAt: string;
+    venue?: string | null;
+  } | null;
+
+  announcements: Array<{
+    id: string;
+    title: string;
+    message: string;
+    publishedAt: string;
+  }>;
+}
+
+```
+
+## **2. Student API service**
+
+**File:** `src/features/student/services/student-portal.service.ts`
+
+These are proposed frontend API contracts. Match them to the existing student, registration, finance and examination routes before connecting them.
+
+```typescript
+
+import type {
+  StudentDashboardSummary,
+} from '../types/student-dashboard.types';
+
+const BASE = '/api/student';
+
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await fetch(`${BASE}${path}`, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      ...options.headers,
+      ...(options.body instanceof FormData
+        ? {}
+        : { 'Content-Type': 'application/json' }),
+    },
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(
+      body?.message ?? `Request failed (${response.status})`,
+    );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export const studentPortalService = {
+  getDashboard() {
+    return apiRequest<StudentDashboardSummary>('/dashboard');
+  },
+
+  getProfile() {
+    return apiRequest('/profile');
+  },
+
+  updateProfile(data: Record<string, unknown>) {
+    return apiRequest('/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getRegistration() {
+    return apiRequest('/academic-registration');
+  },
+
+  submitRegistration() {
+    return apiRequest('/academic-registration/submit', {
+      method: 'POST',
+    });
+  },
+
+  getModules() {
+    return apiRequest('/modules');
+  },
+
+  getTimetable() {
+    return apiRequest('/timetable');
+  },
+
+  getAttendance() {
+    return apiRequest('/attendance');
+  },
+
+  getAssessments() {
+    return apiRequest('/assessments');
+  },
+
+  getResults() {
+    return apiRequest('/results');
+  },
+
+  getFeeStatement() {
+    return apiRequest('/finance/statement');
+  },
+};
+
+```
+
+## **3. Student dashboard page**
+
+**File:** `src/features/student/pages/StudentDashboardPage.tsx`
+
+```typescript
+
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+
+import {
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  Wallet,
+  GraduationCap,
+  FileCheck,
+  ArrowRight,
+  AlertCircle,
+} from 'lucide-react';
+
+import DashboardStatCard from '../../../components/dashboard/DashboardStatCard';
+import DashboardWelcome from '../../../components/dashboard/DashboardWelcome';
+
+import { studentPortalService } from '../services/student-portal.service';
+
+import type {
+  StudentDashboardSummary,
+} from '../types/student-dashboard.types';
+
+import './student-dashboard.css';
+
+function money(value: number) {
+  return new Intl.NumberFormat('en-KE', {
+    style: 'currency',
+    currency: 'KES',
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+export default function StudentDashboardPage() {
+  const [data, setData] =
+    useState<StudentDashboardSummary | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    studentPortalService.getDashboard()
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch((err: Error) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="student-loading">
+        Loading your student dashboard...
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="student-error">
+        <AlertCircle size={20} />
+        <span>{error || 'Dashboard information is unavailable.'}</span>
+        <button onClick={() => window.location.reload()}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const student = data.identity;
+
+  return (
+    <div className="student-dashboard">
+      <DashboardWelcome
+        name={student.fullName}
+        role="Student"
+        campus={student.campusName}
+      />
+
+      {student.admissionStatus !== 'APPROVED' && (
+        <section className="student-action-notice">
+          <AlertCircle size={18} />
+
+          <div>
+            <strong>Admission action required</strong>
+            <p>
+              Your admission status is {student.admissionStatus
+                .replaceAll('_', ' ').toLowerCase()}.
+              Check the admission section for the next step.
+            </p>
+          </div>
+
+          <Link to="/portal/student/admission">
+            View status <ArrowRight size={14} />
+          </Link>
+        </section>
+      )}
+
+      <section className="student-identity-card">
+        <div>
+          <span>Registration number</span>
+          <strong>
+            {student.registrationNumber || 'Not yet assigned'}
+          </strong>
+        </div>
+
+        <div>
+          <span>Programme</span>
+          <strong>{student.programmeName}</strong>
+        </div>
+
+        <div>
+          <span>Academic period</span>
+          <strong>{data.academics.currentAcademicPeriod}</strong>
+        </div>
+
+        <div>
+          <span>Intake</span>
+          <strong>{student.intakeName}</strong>
+        </div>
+      </section>
+
+      <section className="dashboard-grid">
+        <DashboardStatCard
+          title="Enrolled Modules"
+          value={data.academics.enrolledModules}
+          subtitle="Current period"
+          icon={BookOpen}
+        />
+
+        <DashboardStatCard
+          title="Attendance"
+          value={
+            data.academics.attendancePercentage == null
+              ? '—'
+              : `${data.academics.attendancePercentage}%`
+          }
+          subtitle="Recorded attendance"
+          icon={CalendarDays}
+        />
+
+        <DashboardStatCard
+          title="Pending Assignments"
+          value={data.academics.pendingAssignments}
+          subtitle="Requires attention"
+          icon={ClipboardList}
+        />
+
+        <DashboardStatCard
+          title="Outstanding Fees"
+          value={money(data.finance.outstandingBalance)}
+          subtitle="Current account balance"
+          icon={Wallet}
+        />
+      </section>
+
+      <div className="student-dashboard-columns">
+        <section className="dashboard-section">
+          <div className="dashboard-section-heading">
+            <h2>My learning</h2>
+            <Link to="/portal/student/courses">View all</Link>
+          </div>
+
+          <div className="student-action-list">
+            <Link to="/portal/student/courses">
+              <BookOpen size={18} />
+              <span>
+                <strong>My Courses</strong>
+                <small>View enrolled modules and learning materials</small>
+              </span>
+              <ArrowRight size={15} />
+            </Link>
+
+            <Link to="/portal/student/timetable">
+              <CalendarDays size={18} />
+              <span>
+                <strong>My Timetable</strong>
+                <small>View classes and scheduled sessions</small>
+              </span>
+              <ArrowRight size={15} />
+            </Link>
+
+            <Link to="/portal/student/assignments">
+              <ClipboardList size={18} />
+              <span>
+                <strong>Assignments</strong>
+                <small>Submit work and check deadlines</small>
+              </span>
+              <ArrowRight size={15} />
+            </Link>
+
+            <Link to="/portal/student/examinations">
+              <FileCheck size={18} />
+              <span>
+                <strong>Examinations</strong>
+                <small>View CATs, exams and practical assessments</small>
+              </span>
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+        </section>
+
+        <section className="dashboard-section">
+          <div className="dashboard-section-heading">
+            <h2>Next assessment</h2>
+            <Link to="/portal/student/examinations">
+              View all
+            </Link>
+          </div>
+
+          {data.nextAssessment ? (
+            <div className="student-next-assessment">
+              <span className="student-assessment-type">
+                {data.nextAssessment.assessmentType}
+              </span>
+
+              <h3>{data.nextAssessment.title}</h3>
+
+              <p>
+                {new Date(
+                  data.nextAssessment.startsAt,
+                ).toLocaleString()}
+              </p>
+
+              {data.nextAssessment.venue && (
+                <small>{data.nextAssessment.venue}</small>
+              )}
+            </div>
+          ) : (
+            <p className="student-empty">
+              No upcoming assessments are currently available.
+            </p>
+          )}
+        </section>
+      </div>
+
+      <section className="dashboard-section">
+        <div className="dashboard-section-heading">
+          <h2>College announcements</h2>
+          <Link to="/portal/student/announcements">
+            View all
+          </Link>
+        </div>
+
+        {data.announcements.length ? (
+          <div className="student-announcements">
+            {data.announcements.map((announcement) => (
+              <article key={announcement.id}>
+                <strong>{announcement.title}</strong>
+                <p>{announcement.message}</p>
+                <small>
+                  {new Date(
+                    announcement.publishedAt,
+                  ).toLocaleDateString()}
+                </small>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="student-empty">
+            There are no new announcements.
+          </p>
+        )}
+      </section>
+
+      <section className="student-quick-links">
+        <Link to="/portal/student/finance">
+          <Wallet size={17} /> Pay fees
+        </Link>
+
+        <Link to="/portal/student/results">
+          <GraduationCap size={17} /> View results
+        </Link>
+
+        <Link to="/portal/student/profile">
+          <FileCheck size={17} /> Complete profile
+        </Link>
+      </section>
+    </div>
+  );
+}
+
+```
+
+## **4. Student dashboard styling**
+
+**File:** `src/features/student/pages/student-dashboard.css`
+
+```css
+
+.student-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.student-loading,
+.student-error,
+.student-empty {
+  padding: 20px;
+  color: #718096;
+  font-size: 12px;
+}
+
+.student-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #a73535;
+  background: #fff5f5;
+  border-radius: 9px;
+}
+
+.student-error button {
+  margin-left: auto;
+  padding: 7px 12px;
+  color: white;
+  background: #123b68;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.student-action-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  color: #805b17;
+  background: #fff8e9;
+  border: 1px solid #f0dfb8;
+  border-radius: 9px;
+}
+
+.student-action-notice > div {
+  flex: 1;
+}
+
+.student-action-notice strong {
+  font-size: 12px;
+}
+
+.student-action-notice p {
+  margin: 4px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.student-action-notice a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #805b17;
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.student-identity-card {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 15px;
+  background: white;
+  border: 1px solid #e7ecf1;
+  border-radius: 10px;
+}
+
+.student-identity-card > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.student-identity-card span {
+  color: #8390a0;
+  font-size: 10px;
+}
+
+.student-identity-card strong {
+  overflow-wrap: anywhere;
+  color: #203e5b;
+  font-size: 12px;
+}
+
+.student-dashboard-columns {
+  display: grid;
+  grid-template-columns: 1.2fr .8fr;
+  gap: 14px;
+}
+
+.student-action-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.student-action-list a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 2px;
+  color: #315775;
+  border-bottom: 1px solid #edf0f4;
+  text-decoration: none;
+}
+
+.student-action-list a:last-child {
+  border-bottom: 0;
+}
+
+.student-action-list a > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.student-action-list strong {
+  color: #28445e;
+  font-size: 11px;
+}
+
+.student-action-list small {
+  color: #8794a2;
+  font-size: 10px;
+}
+
+.student-next-assessment {
+  padding: 12px;
+  background: #f5f8fb;
+  border-radius: 8px;
+}
+
+.student-assessment-type {
+  color: #24618d;
+  font-size: 9px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.student-next-assessment h3 {
+  margin: 9px 0;
+  color: #1d3d5b;
+  font-size: 14px;
+}
+
+.student-next-assessment p,
+.student-next-assessment small {
+  color: #718096;
+  font-size: 10px;
+}
+
+.student-announcements article {
+  padding: 12px 0;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.student-announcements article:last-child {
+  border-bottom: 0;
+}
+
+.student-announcements strong {
+  color: #24435f;
+  font-size: 12px;
+}
+
+.student-announcements p {
+  color: #738398;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.student-announcements small {
+  color: #9aa5b1;
+  font-size: 9px;
+}
+
+.student-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.student-quick-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 13px;
+  color: #123b68;
+  background: white;
+  border: 1px solid #e5eaf0;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+@media (max-width: 850px) {
+  .student-dashboard-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .student-identity-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .student-action-notice {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .student-action-notice a {
+    margin-left: 28px;
+  }
+}
+
+```
+
+## **5. Student profile completion**
+
+The first time a student signs in, the portal should guide them through profile completion. It should not force the student to fill every field at once.
+
+Recommended workflow:
+
+1. **Verify account**
+
+   Confirm the invitation, email or phone verification and require a password change when applicable.
+2. **Confirm personal details**
+
+   Name, date of birth, contacts, address and emergency contact.
+3. **Upload required documents**
+
+   ID or birth certificate, previous academic certificates, passport photo and other admission requirements.
+4. **Office verification**
+
+   Registrar reviews the submitted information and documents, returns incomplete records or approves them.
+5. **Registration activation**
+
+   Assign or confirm the official registration number according to the college's registration rules.
+
+**File:** `src/features/student/types/student-profile.types.ts`
+
+```typescript
+
+export type StudentDocumentType =
+  | 'NATIONAL_ID'
+  | 'BIRTH_CERTIFICATE'
+  | 'PASSPORT_PHOTO'
+  | 'KCSE_CERTIFICATE'
+  | 'ACADEMIC_TRANSCRIPT'
+  | 'LEAVING_CERTIFICATE'
+  | 'OTHER';
+
+export type StudentDocumentStatus =
+  | 'NOT_UPLOADED'
+  | 'UPLOADED'
+  | 'UNDER_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED';
+
+export interface StudentProfile {
+  id: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  dateOfBirth?: string;
+  gender?: string;
+  postalAddress?: string;
+  physicalAddress?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  profileCompletion: number;
+  documents: StudentProfileDocument[];
+}
+
+export interface StudentProfileDocument {
+  id: string;
+  type: StudentDocumentType;
+  fileName: string;
+  status: StudentDocumentStatus;
+  rejectionReason?: string;
+  uploadedAt?: string;
+  required: boolean;
+}
+
+```
+
+## **6. Student profile document upload**
+
+**File:** `src/features/student/components/StudentDocumentUpload.tsx`
+
+This component should use the college's existing document/media service where available. Do not store student documents in a publicly accessible folder.
+
+```typescript
+
+import { useRef, useState } from 'react';
+import {
+  Upload,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react';
+
+interface StudentDocumentUploadProps {
+  documentType: string;
+  label: string;
+  required?: boolean;
+  onUpload: (file: File) => Promise<void>;
+}
+
+export default function StudentDocumentUpload({
+  documentType,
+  label,
+  required = false,
+  onUpload,
+}: StudentDocumentUploadProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+
+  async function handleFile(selected?: File) {
+    if (!selected) return;
+
+    setError('');
+    setSuccess(false);
+
+    const allowedTypes = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ];
+
+    if (!allowedTypes.includes(selected.type)) {
+      setError('Upload a PDF, JPG, PNG or WebP file.');
+      return;
+    }
+
+    if (selected.size > 5 * 1024 * 1024) {
+      setError('The maximum file size is 5 MB.');
+      return;
+    }
+
+    setFile(selected);
+  }
+
+  async function submit() {
+    if (!file) return;
+
+    setUploading(true);
+    setError('');
+
+    try {
+      await onUpload(file);
+      setSuccess(true);
+      setFile(null);
+
+      if (inputRef.current) {
+        inputRef.current.value = '';
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Document upload failed.',
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="student-document-upload">
+      <div className="student-document-heading">
+        <FileText size={19} />
+
+        <div>
+          <strong>{label}</strong>
+          <small>
+            {required ? 'Required document' : 'Optional document'}
+          </small>
+        </div>
+      </div>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp"
+        onChange={(event) =>
+          handleFile(event.target.files?.[0])
+        }
+        hidden
+      />
+
+      <button
+        type="button"
+        className="student-document-select"
+        onClick={() => inputRef.current?.click()}
+      >
+        <Upload size={15} />
+        Select document
+      </button>
+
+      {file && (
+        <div className="student-document-selected">
+          <span>{file.name}</span>
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={submit}
+          >
+            {uploading ? 'Uploading...' : 'Upload'}
+          </button>
+        </div>
+      )}
+
+      {success && (
+        <p className="student-document-success">
+          <CheckCircle2 size={14} />
+          Document uploaded for verification.
+        </p>
+      )}
+
+      {error && (
+        <p className="student-document-error">
+          <AlertCircle size={14} />
+          {error}
+        </p>
+      )}
+
+      <input type="hidden" value={documentType} readOnly />
+    </div>
+  );
+}
+
+```
+
+**Important security requirements for the backend:**
+
+- Verify the logged-in student's identity and ownership.
+- Check file extension, MIME type and actual file signature.
+- Scan uploads for malware before making them available.
+- Generate random storage keys; never trust user-supplied file paths.
+- Keep files private and deliver them through authorised download endpoints.
+- Maintain upload history, reviewer identity and verification status.
+- Do not allow students to mark their own documents as verified.
+
+## **7. Student document upload styling**
+
+**File:** `src/features/student/components/student-document-upload.css`
+
+```css
+
+.student-document-upload {
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #e6ebf1;
+  border-radius: 9px;
+}
+
+.student-document-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #315c82;
+}
+
+.student-document-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.student-document-heading strong {
+  color: #29465f;
+  font-size: 11px;
+}
+
+.student-document-heading small {
+  color: #8995a3;
+  font-size: 9px;
+}
+
+.student-document-select,
+.student-document-selected button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px 11px;
+  color: #123b68;
+  background: #edf3f9;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.student-document-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  color: #607286;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.student-document-selected button {
+  flex-shrink: 0;
+  margin-top: 0;
+  color: white;
+  background: #123b68;
+}
+
+.student-document-selected button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.student-document-success,
+.student-document-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 10px;
+}
+
+.student-document-success {
+  color: #18794e;
+}
+
+.student-document-error {
+  color: #b42318;
+}
+
+```
+
+## **8. Student document upload API contract**
+
+The frontend component needs an upload service. Add this to `student-portal.service.ts` only after matching the endpoint to the existing document system.
+
+```typescript
+
+export async function uploadStudentDocument(
+  documentType: string,
+  file: File,
+) {
+  const form = new FormData();
+
+  form.append('documentType', documentType);
+  form.append('file', file);
+
+  const response = await fetch(
+    '/api/student/documents',
+    {
+      method: 'POST',
+      credentials: 'include',
+      body: form,
+    },
+  );
+
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+
+    throw new Error(
+      result?.message ?? 'Unable to upload document.',
+    );
+  }
+
+  return response.json();
+}
+
+```
+
+## **9. Student dashboard route registration**
+
+**File:** `src/features/student/student.routes.tsx`
+
+```typescript
+
+import { Route } from 'react-router-dom';
+
+import StudentDashboardPage from './pages/StudentDashboardPage';
+
+// These page components are to be implemented in the
+// corresponding student feature modules.
+import StudentProfilePage from './pages/StudentProfilePage';
+import StudentCoursesPage from './pages/StudentCoursesPage';
+import StudentTimetablePage from './pages/StudentTimetablePage';
+import StudentAssignmentsPage from './pages/StudentAssignmentsPage';
+import StudentExaminationsPage from './pages/StudentExaminationsPage';
+import StudentResultsPage from './pages/StudentResultsPage';
+import StudentFinancePage from './pages/StudentFinancePage';
+import StudentAdmissionPage from './pages/StudentAdmissionPage';
+
+export function StudentRoutes() {
+  return (
+    <>
+      <Route
+        path="/portal/student"
+        element={<StudentDashboardPage />}
+      />
+
+      <Route
+        path="/portal/student/profile"
+        element={<StudentProfilePage />}
+      />
+
+      <Route
+        path="/portal/student/courses"
+        element={<StudentCoursesPage />}
+      />
+
+      <Route
+        path="/portal/student/timetable"
+        element={<StudentTimetablePage />}
+      />
+
+      <Route
+        path="/portal/student/assignments"
+        element={<StudentAssignmentsPage />}
+      />
+
+      <Route
+        path="/portal/student/examinations"
+        element={<StudentExaminationsPage />}
+      />
+
+      <Route
+        path="/portal/student/results"
+        element={<StudentResultsPage />}
+      />
+
+      <Route
+        path="/portal/student/finance"
+        element={<StudentFinancePage />}
+      />
+
+      <Route
+        path="/portal/student/admission"
+        element={<StudentAdmissionPage />}
+      />
+    </>
+  );
+}
+
+```
+
+This route fragment must be inserted inside the existing router and protected by the existing student authentication and RBAC middleware. It is not a replacement for the college's route registry.
+
+## **10. Final student menu**
+
+Use short labels to keep the sidebar compact.
+
+| Menu          | Student sees                     |
+| ------------- | -------------------------------- |
+| Home          | Dashboard                        |
+| My Profile    | Personal details, documents      |
+| Admission     | Admission progress               |
+| Registration  | Academic registration            |
+| Learning      | Courses, modules, lessons        |
+| Timetable     | Class schedules                  |
+| Attendance    | Attendance records               |
+| Assessments   | CATs, assignments, practicals    |
+| Examinations  | Exam schedule and instructions   |
+| Results       | Approved results                 |
+| Fees          | Statements, payments, receipts   |
+| Certificates  | Eligible and issued certificates |
+| Library       | Books and borrowing              |
+| Support       | Help and support tickets         |
+| Notifications | College announcements            |
+| Settings      | Password and security            |
+
+## **11. What the complete student workflow should enforce**
+
+| Workflow     | Student action                    | Office responsibility            |
+| ------------ | --------------------------------- | -------------------------------- |
+| Admission    | Complete application              | Review and approve               |
+| First login  | Verify account                    | Activate invitation              |
+| Profile      | Complete details                  | Verify records                   |
+| Documents    | Upload files                      | Review and verify                |
+| Registration | Submit registration               | Approve registration             |
+| Learning     | Access enrolled modules           | Assign modules                   |
+| Attendance   | View records                      | Lecturer records attendance      |
+| Assessments  | Submit permitted work             | Lecturer marks and moderates     |
+| Examinations | View schedule and sit exams       | Examination office manages exams |
+| Results      | View approved results             | Approve and publish              |
+| Fees         | Pay and view statements           | Finance reconciles payments      |
+| Certificates | Request or download when eligible | Verify and authorise issuance    |
+
+**Important:** A student must not receive an official registration number merely because they created an account. The number should be assigned through the approved registrar workflow, with duplicate prevention and an auditable record.
+
+## **Next phase**
+
+Phase 5 should implement the **student academic registration, admission verification and registrar dashboard together**. That is where the student submits information, the registrar reviews documents, returns corrections, approves registration and assigns the official registration number.
+
+The implementation should reuse the existing student registration and document modules rather than create parallel systems.

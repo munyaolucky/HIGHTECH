@@ -64,6 +64,11 @@ import {
 } from '../../services/studentPortalService';
 import ScrollView from '../../components/ScrollView';
 import { PortalConfirmDialog } from '../../components/ui/PortalUI';
+import {
+  PortalHeroBanner,
+  PortalMetricTile,
+  PortalQuickTile,
+} from '../../components/portal/PortalDashboardCards';
 import { MobileCompanionTab } from './components/MobileStudentCompanion';
 import { useStudentMasterProfile } from './hooks/useStudentMasterProfile';
 import StudentAnalyticsRow from './components/StudentAnalyticsRow';
@@ -843,7 +848,10 @@ export default function StudentDashboard({
             >
               <Bell size={20} />
               {unreadNotifications.length > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <span
+                  key={unreadNotifications.length}
+                  className="ht-notif-badge absolute top-1 right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                >
                   {unreadNotifications.length}
                 </span>
               )}
@@ -1089,48 +1097,78 @@ export default function StudentDashboard({
                 <PortalSeasonalGreeting />
 
                 {/* CAMPUS HERO BANNER */}
-                <section className="portal-panel relative min-h-[250px] rounded-2xl overflow-hidden text-white flex items-center bg-[#0a3671]">
-                  <img
-                    src={campusHeroUrl}
-                    alt="HIGHTECH INTERNATIONAL COLLEGE Nairobi Main Campus"
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#052352]/95 via-[#052a5b]/85 to-[#052a5b]/25" />
-
-                  <div className="relative z-10 p-6 sm:p-10 max-w-xl space-y-3">
-                    <span className="text-[11px] font-extrabold tracking-widest text-[#fbc52e]">
-                      {profile.registrationNumber} · {profile.programme}
-                    </span>
-                    <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
-                      Welcome back, {profile.fullName.split(' ')[0]}
-                    </h2>
-                    <p className="text-sm sm:text-base text-blue-100 font-medium">
-                      {profile.campus} · {profile.academicYear} {profile.semester} —{' '}
-                      {pendingAssignments.length} pending assignment(s) · Nominal Roll:{' '}
-                      {state.semesterReported ? 'Reported' : 'Action Required'}
-                    </p>
-                    <div className="pt-1 flex flex-wrap gap-3">
+                <PortalHeroBanner
+                  variant="student"
+                  eyebrow={`${profile.registrationNumber} · ${profile.programme}`}
+                  title={`Welcome back, ${profile.fullName.split(' ')[0]}`}
+                  subtitle={`${profile.campus} · ${profile.academicYear} ${profile.semester} — ${pendingAssignments.length} pending assignment(s) · Nominal Roll: ${state.semesterReported ? 'Reported' : 'Action Required'}`}
+                  portalLabel="Student Portal"
+                  backgroundImage={campusHeroUrl}
+                  imageAlt="HIGHTECH INTERNATIONAL COLLEGE Nairobi Main Campus"
+                  actions={
+                    <>
                       <button
                         type="button"
                         onClick={() => navigate('programme')}
-                        className="px-5 py-2.5 bg-[#ffc400] hover:bg-[#ffda54] text-[#092b5d] text-xs font-extrabold rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#064e3b] transition-colors hover:bg-emerald-50 whitespace-nowrap"
                       >
-                        Explore Your Programme <ArrowRight size={16} />
+                        <span>Explore Your Programme</span>
+                        <ArrowRight size={15} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         onClick={() => navigate('finance')}
-                        className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-lg border border-white/25 whitespace-nowrap shrink-0 transition-colors"
+                        className="inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25 whitespace-nowrap tabular-nums"
                       >
                         Balance: KES {fin.balance.toLocaleString()}
                       </button>
-                    </div>
-                  </div>
+                    </>
+                  }
+                  footerMeta={
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck size={14} aria-hidden="true" />
+                      <span>{profile.status}</span>
+                    </span>
+                  }
+                />
 
-                  <div className="hidden sm:flex items-center gap-1.5 absolute right-6 bottom-4 z-10 text-xs font-bold text-blue-100">
-                    <ShieldCheck size={15} /> Student Portal · {profile.status}
-                  </div>
+                {/* 4-COLUMN LIVE STUDENT KPI ROW */}
+                <section
+                  aria-label="Student key indicators"
+                  className="portal-card-stagger hidden sm:grid grid-cols-2 gap-4 xl:grid-cols-4"
+                >
+                  <PortalMetricTile
+                    label="My Courses"
+                    value={state.units.length}
+                    description="Registered units"
+                    icon={BookOpen}
+                    tone="blue"
+                    onClick={() => navigate('course-registration')}
+                  />
+                  <PortalMetricTile
+                    label="Attendance"
+                    value={`${profile.attendanceRate}%`}
+                    description={profile.attendanceRate >= 75 ? 'Exam eligible' : 'Below 75% target'}
+                    icon={CalendarCheck}
+                    tone="teal"
+                    onClick={() => navigate('attendance')}
+                  />
+                  <PortalMetricTile
+                    label="Pending Assignments"
+                    value={pendingAssignments.length}
+                    description="Due soon"
+                    icon={ClipboardList}
+                    tone="amber"
+                    onClick={() => navigate('timetable')}
+                  />
+                  <PortalMetricTile
+                    label="Outstanding Fees"
+                    value={`KES ${fin.balance.toLocaleString()}`}
+                    description={`${fin.percentPaid}% cleared`}
+                    icon={Wallet}
+                    tone={fin.balance > 0 ? 'rose' : 'emerald'}
+                    onClick={() => navigate('finance')}
+                  />
                 </section>
 
                 {/* MOBILE-FIRST COMPANION TRACKER RINGS & QUICK HUB (<1024px) */}
@@ -1356,43 +1394,207 @@ export default function StudentDashboard({
                   onNotify={notify}
                 />
 
-                {/* 6 QUICK ACTION ITEMS (SINGLE-ELEVATION ARCHITECTURAL RAIL) */}
-                <section aria-label="Quick student actions">
-                  <ScrollView
-                    direction="horizontal"
-                    snap
-                    showArrows
-                    hideScrollbar
-                    fadeColor={isDark ? 'from-[#0B1322]' : 'from-[#F6F8FB]'}
-                    ariaLabel="Quick actions horizontal scrollview"
-                  >
-                    <div className="portal-card-stagger flex xl:grid xl:grid-cols-6 gap-3 pb-1">
-                      {QUICK_ACTIONS.map((action) => {
-                        const Icon = action.icon;
-                        return (
+                {/* MOCKUP-INSPIRED 3-COLUMN STUDENT BENTO: QUICK LINKS · NEXT ASSESSMENT · ANNOUNCEMENTS */}
+                {(() => {
+                  const nextAssessment = state.assessments.find(
+                    (a) =>
+                      a.status === 'Pending' ||
+                      a.status === 'In progress' ||
+                      a.status === 'Upcoming'
+                  );
+                  const nextAssignment = pendingAssignments[0];
+                  const quickTiles: Array<{
+                    label: string;
+                    icon: React.ComponentType<{ size?: number; className?: string }>;
+                    tone: 'blue' | 'sky' | 'emerald' | 'teal' | 'amber' | 'rose' | 'indigo';
+                    page: StudentPortalSection;
+                  }> = [
+                    { label: 'My Courses', icon: BookOpen, tone: 'blue', page: 'course-registration' },
+                    { label: 'Timetable', icon: CalendarDays, tone: 'sky', page: 'timetable' },
+                    { label: 'Assignments', icon: ClipboardList, tone: 'amber', page: 'elearning' },
+                    { label: 'Results', icon: BarChart3, tone: 'indigo', page: 'results' },
+                    { label: 'Fees & Pay', icon: CreditCard, tone: 'rose', page: 'fees-pay' },
+                    { label: 'My Docs', icon: FileText, tone: 'teal', page: 'documents' },
+                    { label: 'Library', icon: BookMarked, tone: 'emerald', page: 'library' },
+                    { label: 'Support', icon: Headphones, tone: 'blue', page: 'support' },
+                  ];
+
+                  return (
+                    <section
+                      aria-label="Student quick links, next assessment, and announcements"
+                      className="grid grid-cols-1 gap-5 items-stretch xl:grid-cols-3"
+                    >
+                      {/* Quick Links */}
+                      <div className="portal-panel flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                        <div className="mb-4 flex items-center justify-between gap-2">
+                          <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
+                            Quick Links
+                          </h2>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            {QUICK_ACTIONS.length + 2} shortcuts
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                          {quickTiles.map((tile) => (
+                            <PortalQuickTile
+                              key={tile.label}
+                              label={tile.label}
+                              icon={tile.icon}
+                              tone={tile.tone}
+                              onClick={() => navigate(tile.page)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Next Assessment */}
+                      <div className="portal-panel flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                        <div className="mb-4 flex items-center justify-between gap-2">
+                          <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
+                            Next Assessment
+                          </h2>
                           <button
-                            key={action.page}
                             type="button"
-                            onClick={() => navigate(action.page)}
-                            className="portal-card bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#1769AA] dark:hover:border-blue-500 scrollview-snap-item min-w-[205px] xl:min-w-0 rounded-xl p-3.5 min-h-[70px] flex items-center gap-3 text-left group"
+                            onClick={() => navigate('examinations')}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1769AA] hover:underline dark:text-blue-400 whitespace-nowrap"
                           >
-                            <span className="w-9 h-9 rounded-lg bg-[#eef4fd] dark:bg-slate-800 text-[#1769AA] dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:bg-[#1769AA] group-hover:text-white transition-colors">
-                              <Icon size={18} />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <strong className="block text-xs font-semibold text-[#102D50] dark:text-white leading-tight truncate">
-                                {action.title}
-                              </strong>
-                              <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                                {action.description}
-                              </span>
-                            </span>
+                            <span>View All</span>
+                            <ArrowRight size={13} aria-hidden="true" />
                           </button>
-                        );
-                      })}
-                    </div>
-                  </ScrollView>
-                </section>
+                        </div>
+
+                        {nextAssessment ? (
+                          <div className="flex flex-1 flex-col justify-between gap-4 rounded-xl border border-blue-100 bg-[#f4f8ff] p-4 dark:border-blue-900/50 dark:bg-blue-950/30">
+                            <div className="space-y-2.5">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1769AA] dark:text-blue-400">
+                                {nextAssessment.status}
+                              </p>
+                              <h3 className="text-sm font-extrabold leading-snug text-[#102D50] dark:text-white">
+                                {nextAssessment.title}
+                              </h3>
+                              <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                                <p className="flex items-center gap-2 font-mono tabular-nums">
+                                  <CalendarDays size={14} className="shrink-0 text-[#1769AA] dark:text-blue-400" aria-hidden="true" />
+                                  <span>{nextAssessment.deadline}</span>
+                                </p>
+                                <p className="flex items-center gap-2">
+                                  <MapPin size={14} className="shrink-0 text-[#1769AA] dark:text-blue-400" aria-hidden="true" />
+                                  <span className="truncate">{nextAssessment.venue}</span>
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => navigate('examinations')}
+                              className="inline-flex w-fit items-center gap-2 rounded-xl bg-[#102D50] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#1769AA] dark:bg-[#047857] dark:hover:bg-[#059669]"
+                            >
+                              <span>View Details</span>
+                              <ArrowRight size={13} aria-hidden="true" />
+                            </button>
+                          </div>
+                        ) : nextAssignment ? (
+                          <div className="flex flex-1 flex-col justify-between gap-4 rounded-xl border border-amber-100 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/25">
+                            <div className="space-y-2">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                Pending Assignment
+                              </p>
+                              <h3 className="text-sm font-extrabold leading-snug text-[#102D50] dark:text-white">
+                                {nextAssignment.title}
+                              </h3>
+                              <p className="flex items-center gap-2 font-mono text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                                <Clock size={14} className="shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                                <span>{nextAssignment.dueLabel}</span>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => navigate('timetable')}
+                              className="inline-flex w-fit items-center gap-2 rounded-xl bg-[#102D50] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#1769AA]"
+                            >
+                              <span>Open Assignment</span>
+                              <ArrowRight size={13} aria-hidden="true" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+                            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-[#047857] dark:bg-emerald-950/60 dark:text-emerald-300">
+                              <CheckCircle2 size={18} aria-hidden="true" />
+                            </span>
+                            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              No upcoming assessments scheduled right now.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Announcements */}
+                      <div className="portal-panel flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                        <div className="mb-4 flex items-center justify-between gap-2">
+                          <h2 className="text-sm font-bold text-[#102D50] dark:text-white">
+                            Announcements
+                          </h2>
+                          <button
+                            type="button"
+                            onClick={() => navigate('notifications')}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1769AA] hover:underline dark:text-blue-400 whitespace-nowrap"
+                          >
+                            <span>View All</span>
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {engState.notifications.length === 0 ? (
+                          <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+                            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                              <Bell size={18} aria-hidden="true" />
+                            </span>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              No announcements posted yet.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {engState.notifications.slice(0, 4).map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  engagementService.markNotificationRead(item.id);
+                                  refresh();
+                                  navigate(resolveNotificationSection(item.category, item.title));
+                                }}
+                                className="flex w-full items-start gap-3 py-3 text-left transition-colors first:pt-0 last:pb-0 hover:opacity-85"
+                              >
+                                <span
+                                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                                    item.read
+                                      ? 'bg-slate-300 dark:bg-slate-600'
+                                      : 'bg-[#059669]'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    className={`truncate text-xs font-bold ${
+                                      item.read
+                                        ? 'text-slate-600 dark:text-slate-300'
+                                        : 'text-[#102D50] dark:text-white'
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </p>
+                                  <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                    {new Date(item.createdAt).toLocaleDateString()}
+                                  </p>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  );
+                })()}
 
                 {/* MAIN 2-COLUMN DASHBOARD GRID */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -1985,7 +2187,10 @@ export default function StudentDashboard({
         >
           <Bell size={19} />
           {unreadNotifications.length > 0 && (
-            <span className="absolute top-1.5 right-3 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+            <span
+              key={unreadNotifications.length}
+              className="ht-notif-badge absolute top-1.5 right-3 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums"
+            >
               {unreadNotifications.length}
             </span>
           )}

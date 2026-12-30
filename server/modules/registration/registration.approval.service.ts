@@ -147,6 +147,16 @@ export const registrationApprovalService = {
       throw new RegistrationHttpError(403, authCheck.reason ?? 'Not authorized to decide this category.');
     }
 
+    // Idempotent retry: repeated approve on an already-approved record returns existing number without consuming a sequence
+    if (decision === 'APPROVED' && record.status === 'APPROVED' && record.registrationNumber) {
+      return sanitizeRecordForViewer(actor, record);
+    }
+
+    // Idempotent retry for start-review when already UNDER_REVIEW
+    if (decision === 'UNDER_REVIEW' && record.status === 'UNDER_REVIEW') {
+      return sanitizeRecordForViewer(actor, record);
+    }
+
     if (!['SUBMITTED', 'UNDER_REVIEW'].includes(record.status)) {
       throw new RegistrationHttpError(
         409,
@@ -159,6 +169,18 @@ export const registrationApprovalService = {
         400,
         'Mandatory comments (at least 5 characters) are required when rejecting or requesting changes.'
       );
+    }
+
+    // Document verification gate: supporting student documents must be explicitly verified before approval
+    if (decision === 'APPROVED' && record.category === 'STUDENT' && record.documents.length > 0) {
+      const unverifiedDocs = record.documents.filter((doc) => !doc.verified);
+      if (unverifiedDocs.length > 0) {
+        const names = unverifiedDocs.map((doc) => doc.docType).join(', ');
+        throw new RegistrationHttpError(
+          409,
+          `All supporting documents must be verified before approving this student registration. Unverified: ${names}.`
+        );
+      }
     }
 
     const now = new Date().toISOString();

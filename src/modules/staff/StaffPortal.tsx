@@ -1,51 +1,24 @@
 import { useAuth } from '../../auth/useAuth';
-import SessionExpired from '../../components/portal/SessionExpired';
-import SessionLoading from '../../components/portal/SessionLoading';
+import PortalAccess from '../../components/portal/PortalAccess';
 import { STAFF_ACCOUNTS, type StaffRole } from '../../config/staff-navigation';
 import type { PortalRole } from '../../types';
 import StaffLayout from './StaffLayout';
 
-export default function StaffPortal({
-  initialPath = '/staff/dashboard',
+function StaffPortalWorkspace({
+  initialPath,
   onSwitchPortal,
   onOpenActivationPage,
   onOpenPublicPreview,
-  onSignIn,
   onLogout,
 }: {
-  initialRole?: StaffRole;
-  initialPath?: string;
+  initialPath: string;
   onSwitchPortal?: (portal: PortalRole) => void;
   onOpenActivationPage?: (token?: string) => void;
   onOpenPublicPreview?: (publicPath: string) => void;
-  onSignIn?: () => void;
   onLogout: () => void;
 }) {
-  const { user, isAuthenticated, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <SessionLoading message="Verifying your HIGHTECH INTERNATIONAL COLLEGE staff session..." />
-    );
-  }
-
-  if (!isAuthenticated || !user) {
-    return (
-      <SessionExpired
-        message="Your staff session has expired. Please sign in again to continue."
-        onSignIn={() => {
-          if (onSignIn) {
-            onSignIn();
-          } else {
-            onLogout();
-          }
-        }}
-        onNavigateHome={onLogout}
-      />
-    );
-  }
-
-  const assignedRole = String(user.primaryRole ?? '').toUpperCase();
+  const { user } = useAuth();
+  const assignedRole = String(user?.primaryRole ?? '').toUpperCase();
   const EXTENDED_STAFF_ROLE_BASE: Record<string, StaffRole> = {
     SUPER_ADMIN: 'ADMIN',
     DEPUTY_PRINCIPAL: 'PRINCIPAL',
@@ -70,5 +43,49 @@ export default function StaffPortal({
       onOpenPublicPreview={onOpenPublicPreview}
       onLogout={onLogout}
     />
+  );
+}
+
+export default function StaffPortal({
+  initialPath = '/staff/dashboard',
+  onSwitchPortal,
+  onOpenActivationPage,
+  onOpenPublicPreview,
+  onSignIn,
+  onLogout,
+}: {
+  initialRole?: StaffRole;
+  initialPath?: string;
+  onSwitchPortal?: (portal: PortalRole) => void;
+  onOpenActivationPage?: (token?: string) => void;
+  onOpenPublicPreview?: (publicPath: string) => void;
+  onSignIn?: () => void;
+  onLogout: () => void;
+}) {
+  const handleRedirect = (path: string) => {
+    if (path === '/portal/login' && onSignIn) {
+      onSignIn();
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.location.replace(path);
+    }
+  };
+
+  return (
+    <PortalAccess
+      portalType="staff"
+      loadingMessage="Verifying your HIGHTECH INTERNATIONAL COLLEGE staff session..."
+      onRedirect={handleRedirect}
+      onNavigateHome={onLogout}
+    >
+      <StaffPortalWorkspace
+        initialPath={initialPath}
+        onSwitchPortal={onSwitchPortal}
+        onOpenActivationPage={onOpenActivationPage}
+        onOpenPublicPreview={onOpenPublicPreview}
+        onLogout={onLogout}
+      />
+    </PortalAccess>
   );
 }

@@ -31,6 +31,7 @@ import AdmissionsVerificationPanel from "./AdmissionsVerificationPanel";
 import AdmissionsOnboardingDashboard from "./AdmissionsOnboardingDashboard";
 import RegistrarEnrolmentQueue from "./RegistrarEnrolmentQueue";
 import AdmissionsApplicationQueue from "./AdmissionsApplicationQueue";
+import ApplicantInvitationsPanel from "./ApplicantInvitationsPanel";
 
 interface AdmissionsPortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -126,6 +127,7 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
     | "admissions_docs"
     | "referrals"
     | "recruitment"
+    | "invitations"
     | "catalogue_queue"
   >("admissions", "applications");
 
@@ -544,6 +546,17 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
           }`}
         >
           <Megaphone size={16} /> Recruitment Centre
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("invitations")}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            activeTab === "invitations"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Send size={16} /> Applicant Invitations
         </button>
         <button
           type="button"
@@ -1125,6 +1138,9 @@ export default function AdmissionsPortal({ onSwitchPortal }: AdmissionsPortalPro
 
       {/* RECRUITMENT CENTRE CRM TAB */}
       {activeTab === "recruitment" && <RecruitmentCentrePanel />}
+
+      {/* APPLICANT INVITATIONS TAB (SLMS Phase A) */}
+      {activeTab === "invitations" && <ApplicantInvitationsPanel />}
 
       {/* INLINE MISSING DOCUMENTS REQUEST MODAL */}
       {docRequestApp && (

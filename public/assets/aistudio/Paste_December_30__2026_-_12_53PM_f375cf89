@@ -1,0 +1,737 @@
+# **HIGHTECH INTERNATIONAL COLLEGE — Complete Student Lifecycle Structure**
+
+The best approach is to build **one integrated Student Lifecycle Management System (SLMS)** that manages a student from the first enquiry or invitation, through application, admission, registration, learning, examinations, clearance and graduation, up to alumni management.
+
+The most important design principle is:
+
+**Inviting a student, admitting a student, registering a student and activating a student portal account are four different processes.** They must be connected, but they must not be treated as the same action.
+
+## **Student lifecycle at a glance**
+
+1. **Student enquiry and recruitment**
+
+   Prospective student discovers the college, requests information or is referred.
+2. **Invitation and application**
+
+   College invites the applicant, or the applicant applies independently.
+3. **Application review and admission**
+
+   Admissions team checks documents, qualifications and entry requirements.
+4. **Offer and acceptance**
+
+   Applicant receives an admission offer and accepts or declines it.
+5. **Student registration**
+
+   Registrar creates or confirms the official student academic record.
+6. **Finance and fee clearance**
+
+   Finance verifies fees, sponsorship, payment plans and required deposits.
+7. **Portal activation and onboarding**
+
+   Student receives login credentials, verifies their account and completes their profile.
+8. **Academic registration and enrolment**
+
+   Student is assigned to a programme, intake, academic year, semester and units.
+9. **Learning and student services**
+
+   Lectures, attendance, LMS, library, practicals, welfare and communication.
+10. **Continuous assessment and examinations**
+
+    CATs, assignments, practical assessments, internal exams and external examinations.
+11. **Results and academic progression**
+
+    Marks, moderation, transcripts, supplementary exams, resits and progression decisions.
+12. **Completion and graduation eligibility**
+
+    Academic audit, financial clearance, library clearance and departmental approval.
+13. **Graduation and certification**
+
+    Graduation approval, certificate production, transcript and award records.
+14. **Alumni management**
+
+    Graduate records, employment tracking, alumni communication and verification.
+
+## **1. Student recruitment and invitation**
+
+The system should support three ways of getting a prospective student into the college.
+
+| Method             | How it works                                             | Responsible person          |
+| ------------------ | -------------------------------------------------------- | --------------------------- |
+| Online application | Applicant visits the website and applies                 | Applicant                   |
+| College invitation | Staff invites a prospective student                      | Admissions/authorised staff |
+| Referral           | Existing student, staff member or partner refers someone | Referrer                    |
+
+### **Invitation workflow**
+
+[Welcome Centre | Undergraduate admissions - Concordia University](https://images.openai.com/static-rsc-4/5xEfayOzWrQRYaS4SSa3QJs-qo20GuDBAlBHcuWbYFyuuNawBhUbvMQam1KViY2K2NORPz2VDj2PUpabouTBPsHyyhQVCcf1rMU1XTZl5mB1SjcYg3FAyjOFliQPyzw34S7NenN97LXk7Wm-B9OY3s5wjKvOyXaoyphpTKAXf5o?purpose=inline)
+
+[concordia.ca](https://www.concordia.ca/admissions/undergraduate/welcome-centre.html?utm_source=chatgpt.com)
+
+1. Staff opens Student Recruitment.
+2. Staff enters the applicant's name and contact information.
+3. Staff selects the intended programme and intake.
+4. System generates a unique invitation reference.
+5. System sends an invitation through email or SMS.
+6. Applicant opens a secure invitation link.
+7. Applicant verifies their email or mobile number.
+8. Applicant completes the application form.
+9. Application enters the admissions review queue.
+
+**Important:** An invitation is not an admission letter. It does not create a fully admitted student or guarantee a place.
+
+Recommended statuses:
+
+`INVITED → OPENED → ACCEPTED_INVITATION → APPLICATION_STARTED → APPLICATION_SUBMITTED`
+
+Other possible outcomes:
+
+`EXPIRED | DECLINED | CANCELLED`
+
+## **2. Student application and admission**
+
+[В Томском политехе открыто 479 платных мест для абитуриентов | ТПУ](https://images.openai.com/static-rsc-4/Ez762Xx5RedJ-BVa9bqYd0EVyx3PmsNnjmPU5c0Dcw7RnuXWTWCnq30TCmjfOTsMD6eV01z_3IWoTshbxRMt5RbQpj7XBLwUFsoVloSKShO19xaGso9rWqeBRTMadsCtZXKArOYOlQBPKXc9gEJVtMFeIAP_jA3ZE7aaAmdp-cY?purpose=inline)
+
+[news.tpu.ru](https://news.tpu.ru/news/v-tomskom-politekhe-otkryto-479-platnykh-mest-dlya-abiturientov/?utm_source=chatgpt.com)
+
+Create an Admissions Management module with the following sections:
+
+| Section             | Information required                                |
+| ------------------- | --------------------------------------------------- |
+| Personal details    | Full name, date of birth, gender, nationality       |
+| Contact information | Phone, email, address                               |
+| Next of kin         | Name, relationship and contact                      |
+| Education           | Previous school, qualifications, grades             |
+| Programme choice    | Programme, department, campus                       |
+| Intake              | Admission period and academic year                  |
+| Documents           | ID/passport, certificates, transcripts, photographs |
+| Declaration         | Applicant confirmation and consent                  |
+
+### **Admission review process**
+
+1. Applicant submits the application.
+2. Admissions officer checks completeness.
+3. Admissions officer verifies supporting documents.
+4. Department reviews programme entry requirements where necessary.
+5. Admissions officer recommends an outcome.
+6. Authorised admissions approver makes the decision.
+7. System records the decision and audit history.
+
+Admission outcomes:
+
+- `PENDING_REVIEW`
+- `DOCUMENTS_REQUIRED`
+- `UNDER_REVIEW`
+- `APPROVED`
+- `CONDITIONALLY_APPROVED`
+- `REJECTED`
+- `WITHDRAWN`
+
+### **Admission offer**
+
+When approved, the system generates an official admission offer containing:
+
+- Student/applicant name.
+- Admission reference.
+- Programme and department.
+- Campus.
+- Intake and reporting date.
+- Programme duration.
+- Entry requirements and conditions.
+- Fee structure and payment instructions.
+- Acceptance deadline.
+- College contact details.
+
+The applicant can accept or decline the offer online.
+
+**Do not create the final student academic registration merely because an applicant has been approved.** First record the offer and its acceptance.
+
+## **3. Official student registration**
+
+This is where the applicant becomes an official student in the institution's Student Information System (SIS).
+
+[How Odisha’s Student Academic Management System eased admission travails for colleges, aspirants and guardians, ETGovernment](https://images.openai.com/static-rsc-4/F0RLPkVxJ-LXrvFRxPUW5xIXsarDZ2Y05iZiluEFtd7lfAIuygFD7t-Eth-maLlIcVUAE8OkcHTJbu4vtJgcjkn0Qly3er99WHOPazg2nyVW4xzb4BCMNbIBMW1SAOrXq8850KjC-rpqK6yVRvF-O3YYyivyYhJEgp4ENhuVNm4?purpose=inline)
+
+[government.economictimes.indiatimes.com](https://government.economictimes.indiatimes.com/news/education/how-odishas-student-academic-management-system-eased-admission-travails-for-colleges-aspirants-and-guardians/96873044?utm_source=chatgpt.com)
+
+### **Registration process**
+
+1. Applicant accepts the admission offer.
+2. Registrar opens the accepted application.
+3. Registrar confirms personal and academic details.
+4. Registrar checks identity and required documents.
+5. Registrar confirms programme, campus and intake.
+6. System generates a unique admission number/student number.
+7. System creates the official student record.
+8. Registrar confirms registration.
+9. System generates a registration confirmation document.
+
+Example student number format:
+
+`HTC/ICT/2027/0001`
+
+The number should be generated automatically and must be unique.
+
+### **Important registration distinction**
+
+| Record                | Purpose                                               |
+| --------------------- | ----------------------------------------------------- |
+| Applicant             | Person seeking admission                              |
+| Admission offer       | College's offer of a place                            |
+| Student record        | Official institutional student identity               |
+| Academic registration | Registration for a specific academic period and units |
+| Portal account        | Login identity and access to online services          |
+
+One student should have one permanent student identity, even if they change programmes, defer, transfer or return after an approved break.
+
+## **4. Finance, payment and sponsorship**
+
+The Finance module should connect to the student record, not operate as a separate student database.
+
+[Business Office](https://images.openai.com/static-rsc-4/A5hXYAIvy6aelUTjzxV0LK2VTUDvOzC8kuT0FUENhadrvCyBE-mKv7LWoMQ9wwfGJeKOJPdc_YhGNKRuLuk6v3Oup66hjPnuasKUaPC0EEOV8Gtf_dcii0HIlL6-3rE3WN06QxVjCi-IfQmLmSR1LMhm0jabui1tf0sslWo3-dI?purpose=inline)
+
+[swcciowa.edu](https://www.swcciowa.edu/business-office?utm_source=chatgpt.com)
+
+Required functionality:
+
+- Programme fee structures.
+- Application and admission fees.
+- Registration fees.
+- Tuition fees.
+- Examination fees.
+- Practical and laboratory fees.
+- Accommodation fees, where applicable.
+- Scholarships and bursaries.
+- Sponsor payments.
+- M-Pesa Daraja STK Push.
+- Paybill and bank payments.
+- Instalment plans.
+- Receipts and statements.
+- Credit balances and refunds.
+- Fee balances and financial clearance.
+
+**Payment verification:** A student must not be marked as paid simply because they upload a payment screenshot. The system should verify the transaction through the payment provider, bank reconciliation or authorised finance approval.
+
+Recommended finance statuses:
+
+`UNASSESSED → INVOICED → PARTIALLY_PAID → PAID`
+
+Additional statuses:
+
+`SPONSORED | PAYMENT_PLAN | OVERDUE | REFUND_PENDING | REFUNDED`
+
+The college should configure which financial requirements apply to admission, registration, examinations and graduation.
+
+## **5. Student portal activation and onboarding**
+
+[SharkLink | Nova Southeastern University | Nova Southeastern University](https://images.openai.com/static-rsc-4/8aQRWA7u6QiDhOe36ssTaBjJ82U_TqXYXW3K4WOXa07LTC4KKeiQ_s4qunK1thkoCMDibUJ4cgfjAEHZuULkT50URAwwnHKq5EATCJRnwnN_AQiSprgRMmuKfyEhYFQ82KSdPTF4qzIWWj51BbRU9ift8AKx3p7vJXs3Z4RdldM?purpose=inline)
+
+[nova.edu](https://www.nova.edu/oiit/sharklink.html?utm_source=chatgpt.com)
+
+After the official student record has been created, the system can initiate portal activation.
+
+### **Activation process**
+
+1. System creates or links the student's user account.
+2. Student receives an activation link by email or SMS.
+3. Student verifies their identity.
+4. Student sets a password.
+5. Student accepts portal terms and privacy notice.
+6. Student completes their profile.
+7. Student uploads outstanding documents.
+8. Student receives access according to their status and permissions.
+
+### **First login**
+
+Require the student to:
+
+- Change their temporary password.
+- Verify contact details.
+- Complete their profile.
+- Add next-of-kin information.
+- Review programme and admission details.
+- Review the student handbook.
+- Read important college notices.
+
+Use role-based access control (RBAC). A student should never receive staff or administrator permissions.
+
+### **Student dashboard**
+
+[Student Management System designs, themes, templates and downloadable graphic elements on Dribbble](https://images.openai.com/static-rsc-4/SFg2h1RafO6-p7jyFORJXbZnfv8fK7Ro7OkROUIsTz3-VxWxCg5q2PufNqSnIwLTJ3ltJPA2HYXpu8tS1W7OEm70ptJURCjXgmmNzsUwzYPp2qsbqdT6uHjGkjsZgEgINI8LmBdd35M56DgbXvEd5tcbWA4n5VfG_4CRTBPPtDc?purpose=inline)
+
+**Desktop dashboard**
+
+[MyEdu Ethiopia | School Management System, Student Information System & Online School Payments](https://images.openai.com/static-rsc-4/_Sgs45t8BTPMOmEC1dP2oCcUdONbAj_M6SX1uZVaNUwfpmPyDwLeLND_2gAa2ytIRLj74I2I_01wsdDkUBfVqK_I9lLa-aJ_sQgZsbVB82wrZ3bOFl1chtyFXlv18zbrVGh7HFiCiX2nTZvpWMcVgJQ7DwA-QW9zIE8fpFGmA3A?purpose=inline)
+
+**Mobile dashboard**
+
+Keep the student menu simple:
+
+1. Dashboard
+2. My Profile
+3. My Admission
+4. Academic Registration
+5. My Courses
+6. Timetable
+7. Attendance
+8. Learning Materials
+9. Assignments and CATs
+10. Examinations
+11. Results
+12. Finance and Fees
+13. Library
+14. Student Services
+15. Notifications
+16. Help and Support
+
+## **6. Academic registration and enrolment**
+
+This is different from the initial student registration.
+
+Every academic period should have its own registration record.
+
+### **Academic registration workflow**
+
+`STUDENT → ACADEMIC YEAR → SEMESTER → PROGRAMME → CLASS/GROUP → UNITS`
+
+For example:
+
+- Student: HTC/ICT/2027/0001
+- Department: ICT & Computer Science
+- Programme: Diploma in Information Communication Technology
+- Intake: January 2027
+- Academic year: 2027
+- Semester: Semester 1
+- Class: ICT-DIP-2027-A
+- Units: Approved Semester 1 units
+
+The system should check:
+
+- Student's admission and academic status.
+- Programme curriculum.
+- Unit prerequisites.
+- Previous academic performance.
+- Outstanding academic requirements.
+- Required finance clearance.
+- Available class or practical capacity.
+
+Only authorised staff should override registration restrictions, and every override should be audited.
+
+## **7. Learning, attendance and student services**
+
+[Software development and robots: showcasing re... | UWC](https://images.openai.com/static-rsc-4/_F5-8efLdz4q2RxCpnFLBSQ0gUjNAMn8njkplb3UJCaaqKsUnPI-zv2hxKrCsfTDY33MeODNtYDQAi3FXqAsa3jmQ4xDmMmjMkTiIZ3Ze5yHsKCzWCAM02zWvC0fsFyaYArrHQve7bX5sSLD-j58W3jPTvNp_IzRiVYEWz-wGmg?purpose=inline)
+
+[uwc.ac.za](https://www.uwc.ac.za/news-and-announcements/news/software-development-and-robots-showcasing-real-world-skills-at-uwc?utm_source=chatgpt.com)
+
+This is the main teaching and learning stage.
+
+The system should connect the following modules:
+
+| Module                | Main functionality                          |
+| --------------------- | ------------------------------------------- |
+| Learning Management   | Notes, videos, materials, lessons           |
+| Timetable             | Lectures, exams, practical sessions         |
+| Attendance            | Class attendance and reports                |
+| Assignments           | Submission, marking and feedback            |
+| Practical assessments | Tasks, evidence and rubrics                 |
+| Library               | Books, borrowing and digital resources      |
+| Communication         | Email, SMS, announcements and notifications |
+| Student welfare       | Counselling, complaints and support         |
+| Discipline            | Cases, actions and appeals                  |
+| Accommodation         | Hostel allocation where applicable          |
+| Industrial attachment | Placement, supervision and assessment       |
+
+A student should only access the classes, learning materials and assessments assigned to their registered programme and academic period.
+
+## **8. CATs, examinations and assessments**
+
+[Mount Carmel College Karukadom](https://images.openai.com/static-rsc-4/GMYIvWA-qwCKgygXIoOwGqEcejJ2fkZfaYb6GSFvhmlnbtqHiFU9pJZFfVlSr6QdqMxHtRLH3fN145egm54vV1QiLxaaOGg_J65mBccAF0bAVyuBw8s0NS975IEQMy5QZAG4feJ3pFBY6r07mPKLST8wNJ6QNVwt0bvNSDrQrdk?purpose=inline)
+
+[mymathews.com](https://www.mymathews.com/college/mount-carmel-college-karukadom/?utm_source=chatgpt.com)
+
+The Examination Management module should support four assessment types:
+
+1. Continuous assessment tests (CATs).
+2. Practical assessments.
+3. Internal examinations.
+4. External examinations.
+
+### **Assessment process**
+
+`SCHEDULE → NOTIFY → CONDUCT → SUBMIT → MARK → MODERATE → APPROVE → RELEASE`
+
+The platform should support:
+
+- Online and physical exams.
+- Hybrid assessments.
+- Question banks.
+- Multiple-choice and written questions.
+- Practical rubrics.
+- Lecturer marking.
+- AI-assisted marking with human approval.
+- Examination attendance.
+- Absentee management.
+- Malpractice records.
+- Moderation and approval.
+- Resits and supplementary examinations.
+- Examination board decisions.
+- Results publication.
+
+### **Results management**
+
+Each unit should have a result record containing:
+
+- Student.
+- Academic period.
+- Unit.
+- CAT marks.
+- Practical marks.
+- Examination marks.
+- Total marks.
+- Grade.
+- Lecturer.
+- Moderator.
+- Approval status.
+
+The system must keep a history of result changes and prevent unapproved marks from appearing on official transcripts.
+
+## **9. Academic progression, deferment and transfer**
+
+Not every student will progress normally. Build this into the system from the beginning.
+
+| Student situation         | System process                       |
+| ------------------------- | ------------------------------------ |
+| Passes all required units | Progress to next semester/year       |
+| Fails a unit              | Supplementary or repeat              |
+| Misses an exam            | Approved special examination process |
+| Defers studies            | Deferment approval                   |
+| Changes programme         | Programme transfer                   |
+| Changes campus            | Campus transfer                      |
+| Takes a break             | Approved academic interruption       |
+| Withdraws                 | Withdrawal approval                  |
+| Returns to college        | Re-admission/reactivation            |
+| Completes programme       | Completion assessment                |
+
+Use academic rules defined per programme, qualification and awarding body. Do not hard-code one progression rule for all qualifications.
+
+## **10. Completion, clearance and graduation**
+
+[Spring International Training College | Excellence in Education](https://images.openai.com/static-rsc-4/qlqgn5YPrRi6fCmuTqBcWWl9VrViJ24VjUGgVljFH0iaEJfG0miy14fDv7KjfZiLDtfRmXtQ0oxv7r0issZ5E2Gy5_pPJcGnLB435BaSFOgQTpXrlIBx6ovjcQU4Gs_uLa-exya-_ICSX_1p-EgIYT2JqqYDTy2lZl_WjNQVi0c?purpose=inline)
+
+[sitc-tvet.ac.ke](https://sitc-tvet.ac.ke/?utm_source=chatgpt.com)
+
+Graduation should be a controlled institutional process, not an automatic action after the final examination.
+
+### **A. Academic completion audit**
+
+The system checks:
+
+- All required units completed.
+- Required credits or competencies achieved.
+- Required practical assessments completed.
+- Required industrial attachment completed, where applicable.
+- Required examinations passed.
+- Supplementary or repeat requirements resolved.
+- External awarding-body requirements met.
+
+### **B. Student clearance**
+
+## **Graduation clearance checklist**
+
+**Clearance progress**
+
+# **0/8**
+
+Academic department clearance
+
+Examination office clearance
+
+Finance clearance
+
+Library clearance
+
+Laboratory and equipment clearance
+
+Hostel clearance, where applicable
+
+Student affairs clearance
+
+Registrar verification
+
+Illustrative checklist only. In the real portal, each department must submit its own authorised clearance decision.
+
+### **C. Graduation approval**
+
+1. Department submits eligible candidates.
+2. Examinations office validates results.
+3. Registrar performs the final academic audit.
+4. Finance and other departments confirm clearance.
+5. Examination board or relevant academic authority approves the candidates.
+6. Principal/authorised institutional authority approves the graduation list.
+7. External awarding body requirements are confirmed where applicable.
+8. System generates the approved graduation register.
+
+### **D. Certificate and transcript production**
+
+Generate:
+
+- Official academic transcript.
+- Certificate or award document.
+- Graduation invitation.
+- Graduation programme.
+- Student completion letter.
+- Certificate verification reference.
+- Alumni identification number.
+
+Certificates should only be issued under the applicable awarding body's rules and after the required approval.
+
+### **E. Alumni management**
+
+When a student graduates:
+
+- Student academic record becomes `GRADUATED`.
+- Alumni profile is created or activated.
+- Qualification and graduation details are recorded.
+- Certificate verification remains available.
+- Alumni can update contact and employment details.
+- College can send alumni news and invitations.
+
+The historical student academic record must remain intact.
+
+## **11. The complete system modules**
+
+I recommend structuring the HIGHTECH portal around these connected modules.
+
+| No. | Module                          | Main users                  |
+| --- | ------------------------------- | --------------------------- |
+| 1   | Student Recruitment & Referrals | Admissions, Marketing       |
+| 2   | Invitation Management           | Admissions                  |
+| 3   | Online Applications             | Applicants, Admissions      |
+| 4   | Admissions & Selection          | Admissions, Departments     |
+| 5   | Student Registration            | Registrar                   |
+| 6   | Student Records (SIS)           | Registrar, authorised staff |
+| 7   | Finance & Payments              | Finance                     |
+| 8   | User Registration & Onboarding  | Admin, Registrar            |
+| 9   | Student Portal                  | Students                    |
+| 10  | Academic Registration           | Registrar, Students         |
+| 11  | Programme & Curriculum          | Academic Office             |
+| 12  | Learning Management             | Lecturers, Students         |
+| 13  | Timetable & Attendance          | Lecturers, Students         |
+| 14  | Assessment & Examinations       | Examination Office          |
+| 15  | Results & Progression           | Lecturers, Registrar        |
+| 16  | Student Welfare & Services      | Student Affairs             |
+| 17  | Industrial Attachment           | Attachment Office           |
+| 18  | Completion & Clearance          | All relevant departments    |
+| 19  | Graduation & Certification      | Registrar, Principal        |
+| 20  | Alumni Management               | Alumni Office               |
+
+## **12. Roles and responsibilities**
+
+This separation is important to prevent unauthorised approvals.
+
+| Role                    | Main responsibility                                       |
+| ----------------------- | --------------------------------------------------------- |
+| Super Admin             | Platform configuration, technical administration          |
+| Admin                   | User provisioning, invitations and system administration  |
+| Admissions Officer      | Applications and admission processing                     |
+| Admissions Approver     | Approves admission decisions                              |
+| Registrar               | Official student records and academic registration        |
+| Finance Officer         | Invoices, payments and financial clearance                |
+| HOD                     | Departmental academic review and completion               |
+| Lecturer                | Teaching, attendance, assessment and marks                |
+| Examination Officer     | Examination administration and results                    |
+| Principal               | Institutional academic oversight and authorised approvals |
+| Student Affairs Officer | Welfare, discipline and student services                  |
+| Librarian               | Library records and clearance                             |
+| Student                 | Applications, academic registration and student services  |
+| Parent/Sponsor          | Limited, consent-based access to relevant information     |
+| Alumni                  | Graduate profile and alumni services                      |
+
+The Admin role should not automatically approve admissions, examination results, financial clearance or graduation. Those decisions belong to the responsible institutional authorities.
+
+## **13. Recommended student status lifecycle**
+
+Keep one main student status, with separate admission, financial and academic statuses. This avoids an unmanageable list of combined statuses.
+
+**Main student status**
+
+1. **PRE_ADMISSION** — Applicant is being processed.
+2. **ADMITTED** — Admission approved and offer accepted.
+3. **REGISTERED** — Official student record created.
+4. **ACTIVE** — Student is enrolled and undertaking studies.
+5. **DEFERRED** — Studies temporarily suspended with approval.
+6. **SUSPENDED** — Student temporarily restricted under an approved process.
+7. **WITHDRAWN** — Student has formally withdrawn.
+8. **COMPLETED** — Academic requirements completed and verified.
+9. **GRADUATED** — Award formally approved and recorded.
+10. **ALUMNI** — Student has entered the alumni lifecycle.
+
+A student may also have a separate financial status, academic progression status and portal access status. For example, a student can be `ACTIVE` academically but have an outstanding financial balance.
+
+## **14. Recommended database structure**
+
+For the existing HIGHTECH architecture (Express, TypeScript, Drizzle and PostgreSQL), I would organise the data into these groups.
+
+| Database group   | Main tables                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| Recruitment      | `prospective_students`, `referrals`, `student_invitations`                            |
+| Applications     | `applications`, `application_documents`, `application_choices`                        |
+| Admissions       | `admission_decisions`, `admission_offers`, `offer_acceptances`                        |
+| Student identity | `students`, `student_profiles`, `student_contacts`, `student_guardians`               |
+| Registration     | `student_registrations`, `registration_documents`                                     |
+| Finance          | `student_invoices`, `student_payments`, `payment_allocations`, `student_sponsorships` |
+| Onboarding       | `student_onboarding_tasks`, `account_activations`                                     |
+| Academics        | `academic_periods`, `academic_registrations`, `registered_units`                      |
+| Learning         | `learning_courses`, `lessons`, `learning_materials`, `attendance_records`             |
+| Assessments      | `assessments`, `exam_attempts`, `assessment_marks`, `approved_results`                |
+| Progression      | `progression_decisions`, `deferments`, `transfers`, `repeat_records`                  |
+| Completion       | `completion_audits`, `student_clearances`                                             |
+| Graduation       | `graduation_batches`, `graduation_candidates`, `graduation_approvals`                 |
+| Certification    | `certificates`, `transcripts`, `certificate_verifications`                            |
+| Alumni           | `alumni_profiles`, `alumni_employment_records`                                        |
+| Governance       | `approval_workflows`, `audit_logs`, `notifications`                                   |
+
+These are logical table names for the design, not a recommendation to create duplicate tables. Your existing schema already has many student, academic, finance and examination models. Map the lifecycle onto those existing models first.
+
+## **15. Recommended navigation for staff and students**
+
+Keep the menus simple and make the workflows visible.
+
+## **Staff portal — Student Management**
+
+ADMISSIONS & STUDENT SERVICES
+
+**Recruitment**
+
+Prospects and referrals
+
+**Invitations**
+
+Invite applicants
+
+**Applications**
+
+Review applications
+
+**Admissions**
+
+Offers and decisions
+
+**Registration**
+
+Official student records
+
+**Student Directory**
+
+Search student records
+
+**Academic Registration**
+
+Intakes and units
+
+**Progression**
+
+Transfers and deferments
+
+**Examinations**
+
+CATs and results
+
+**Completion**
+
+Academic audits
+
+**Clearance**
+
+Department approvals
+
+**Graduation**
+
+Candidates and awards
+
+**Alumni**
+
+Graduate records
+
+## **Student portal**
+
+**Dashboard**
+
+My Profile
+
+My Programme
+
+Academic Registration
+
+My Timetable
+
+My Learning
+
+Attendance
+
+Assignments & CATs
+
+Examinations & Results
+
+Fees & Payments
+
+Library
+
+Student Services
+
+Completion & Graduation
+
+## **16. Technical implementation order**
+
+I recommend implementing this in phases so that the registration process works before adding the advanced academic features.
+
+| Phase | Implementation                                         | Completion target               |
+| ----- | ------------------------------------------------------ | ------------------------------- |
+| 1     | Recruitment, referrals and invitations                 | Applicants can enter the system |
+| 2     | Applications, document uploads and admission decisions | Admission can be approved       |
+| 3     | Admission offers and acceptance                        | Applicants accept offers        |
+| 4     | Official student registration and student numbers      | Student record created          |
+| 5     | Finance integration and portal activation              | Student can onboard             |
+| 6     | Academic registration and unit enrolment               | Student can begin studies       |
+| 7     | Learning, timetable and attendance                     | Teaching process operational    |
+| 8     | CATs, practicals, exams and results                    | Assessment process operational  |
+| 9     | Progression, deferment and transfer                    | Academic lifecycle controlled   |
+| 10    | Completion, clearance and graduation                   | Graduation process operational  |
+| 11    | Certificates, transcripts and alumni                   | Full lifecycle completed        |
+
+**My recommendation:** Start with Phases 1–5 as one complete admission-to-registration workflow, then connect the existing SIS, finance, LMS and examination modules. Do not create a second student database or duplicate your existing academic registration and examination models.
+
+The final architecture should look like this:
+
+**HIGHTECH INTERNATIONAL COLLEGE**
+
+Integrated College Management Platform
+
+**Admissions**
+
+Recruitment · Invitation · Application · Offer
+
+**Registration**
+
+Student identity · Documents · Onboarding
+
+**Finance**
+
+Fees · M-Pesa · Sponsorship · Receipts
+
+**Academics**
+
+Programmes · Units · Timetables · LMS
+
+**Examinations**
+
+CATs · Practicals · Exams · Results
+
+**Student Services**
+
+Welfare · Library · Communication
+
+**Completion → Clearance → Graduation → Alumni**
+
+All modules share one student identity, controlled permissions and a complete audit trail.
+
+The next implementation should be **Phase 1: Student Recruitment, Referral and Invitation Management**, including the database models, API endpoints, staff dashboard, applicant-facing application link, email/SMS notifications, permissions and audit logs.

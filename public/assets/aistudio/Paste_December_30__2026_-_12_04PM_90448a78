@@ -1,0 +1,1136 @@
+I can proceed without waiting for another ZIP. I found the HIGHTECH source bundle in your Library, including the existing dashboard, authentication, permissions, student, registrar, finance and staff modules.
+
+**Important architecture decision:** I will extend that programme rather than create a second portal. The existing stack is React 19, Vite, Express 4, Drizzle ORM and PostgreSQL. I will preserve its authentication, role catalogue, database and API contracts.&#x20;
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+I’ll deliver this in working-sized code phases. The first phase is the shared responsive portal foundation; subsequent phases will connect the actual admin and student features. This is implementation code, not a claim that your repository has already been modified.
+
+## **Phase 1 — Shared dashboard UI foundation**
+
+The existing project already contains staff navigation, a staff dashboard router, student dashboard components and authentication gates. We should extend those rather than replace them.&#x20;
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+The following additions establish the shared visual components used by both dashboards.
+
+### **1.&#x20;**`src/components/portal/DashboardUI.tsx`
+
+```typescript
+
+import type { ReactNode } from "react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Bell,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  CreditCard,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  Menu,
+  Search,
+  Settings,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
+
+export type DashboardRole = "ADMIN" | "STUDENT";
+
+type DashboardShellProps = {
+  role: DashboardRole;
+  name: string;
+  subtitle?: string;
+  children: ReactNode;
+};
+
+type StatCardProps = {
+  label: string;
+  value: string;
+  detail: string;
+  trend?: "up" | "down" | "neutral";
+  icon: ReactNode;
+};
+
+const adminLinks = [
+  { label: "Dashboard", href: "/portal/staff", icon: LayoutDashboard },
+  { label: "Students", href: "/portal/students", icon: GraduationCap },
+  { label: "Staff", href: "/portal/staff/members", icon: Users },
+  { label: "Admissions", href: "/portal/admissions", icon: FileText },
+  { label: "Academics", href: "/portal/academics", icon: BookOpen },
+  { label: "Finance", href: "/portal/finance", icon: Wallet },
+  { label: "Reports", href: "/portal/reports", icon: FileText },
+  { label: "Settings", href: "/portal/settings", icon: Settings },
+];
+
+const studentLinks = [
+  { label: "Dashboard", href: "/portal/student", icon: LayoutDashboard },
+  { label: "My Courses", href: "/portal/student/courses", icon: BookOpen },
+  { label: "Timetable", href: "/portal/student/timetable", icon: CalendarDays },
+  { label: "Assignments", href: "/portal/student/assignments", icon: FileText },
+  { label: "Examinations", href: "/portal/student/examinations", icon: GraduationCap },
+  { label: "Results", href: "/portal/student/results", icon: CheckCircle2 },
+  { label: "Fees", href: "/portal/student/finance", icon: CreditCard },
+];
+
+export function DashboardShell({
+  role,
+  name,
+  subtitle = "HI-TECH INTERNATIONAL COLLEGE",
+  children,
+}: DashboardShellProps) {
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const links = role === "ADMIN" ? adminLinks : studentLinks;
+  const title = role === "ADMIN" ? "Administration" : "Student Portal";
+
+  return (
+    <div className="ht-dashboard">
+      {mobileOpen && (
+        <button
+          className="ht-mobile-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      <aside className={`ht-sidebar ${mobileOpen ? "is-open" : ""}`}>
+        <div className="ht-brand">
+          <div className="ht-brand-mark">HT</div>
+          <div>
+            <strong>HIGHTECH</strong>
+            <span>INTERNATIONAL COLLEGE</span>
+          </div>
+          <button
+            className="ht-close-mobile"
+            aria-label="Close menu"
+            onClick={() => setMobileOpen(false)}
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        <div className="ht-sidebar-label">{title}</div>
+        <nav className="ht-navigation" aria-label="Portal navigation">
+          {links.map((item, index) => {
+            const Icon = item.icon;
+            return (
+              <a
+                key={item.href}
+                href={item.href}
+                className={`ht-nav-link ${index === 0 ? "active" : ""}`}
+                onClick={() => setMobileOpen(false)}
+              >
+                <Icon size={18} />
+                <span>{item.label}</span>
+                <ChevronRight className="ht-nav-chevron" size={15} />
+              </a>
+            );
+          })}
+        </nav>
+
+        <div className="ht-sidebar-footer">
+          <span className="ht-online-dot" />
+          Secure college portal
+        </div>
+      </aside>
+
+      <main className="ht-main">
+        <header className="ht-topbar">
+          <div className="ht-topbar-left">
+            <button
+              className="ht-icon-button ht-menu-button"
+              aria-label="Open navigation"
+              onClick={() => setMobileOpen(true)}
+            >
+              <Menu size={20} />
+            </button>
+            <div className="ht-search">
+              <Search size={17} />
+              <input aria-label="Search portal" placeholder="Search..." />
+              <kbd>⌘ K</kbd>
+            </div>
+          </div>
+
+          <div className="ht-topbar-right">
+            <button className="ht-icon-button" aria-label="Notifications">
+              <Bell size={19} />
+              <i className="ht-notification-dot" />
+            </button>
+            <div className="ht-user">
+              <div className="ht-avatar">{initials(name)}</div>
+              <div className="ht-user-copy">
+                <strong>{name}</strong>
+                <span>{role === "ADMIN" ? "Administrator" : "Student"}</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <section className="ht-page">
+          <div className="ht-page-heading">
+            <div>
+              <span className="ht-eyebrow">{subtitle}</span>
+              <h1>{role === "ADMIN" ? "Admin Dashboard" : "My Dashboard"}</h1>
+              <p>
+                {role === "ADMIN"
+                  ? "Your institutional overview and daily operations."
+                  : "Your learning, academic progress and college services."}
+              </p>
+            </div>
+            <span className="ht-date">
+              <CalendarDays size={16} />
+              Academic Portal
+            </span>
+          </div>
+          {children}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function initials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+export function StatCard({
+  label,
+  value,
+  detail,
+  trend = "neutral",
+  icon,
+}: StatCardProps) {
+  return (
+    <article className="ht-stat-card">
+      <div className="ht-stat-top">
+        <span>{label}</span>
+        <div className="ht-stat-icon">{icon}</div>
+      </div>
+      <strong className="ht-stat-value">{value}</strong>
+      <div className="ht-stat-detail">
+        {trend === "up" && <ArrowUpRight size={15} />}
+        {trend === "down" && <ArrowDownRight size={15} />}
+        <span>{detail}</span>
+      </div>
+    </article>
+  );
+}
+
+export function SectionHeading({
+  title,
+  action,
+}: {
+  title: string;
+  action?: string;
+}) {
+  return (
+    <div className="ht-section-heading">
+      <h2>{title}</h2>
+      {action && <a href="#">{action} <ChevronRight size={15} /></a>}
+    </div>
+  );
+}
+
+export function EmptyPanel({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="ht-empty-panel">
+      <Clock3 size={22} />
+      <strong>{title}</strong>
+      <p>{description}</p>
+    </div>
+  );
+}
+
+// React import is intentionally explicit for projects using the classic JSX transform.
+import React from "react";
+
+```
+
+### **2.&#x20;**`src/components/portal/dashboard.css`
+
+```css
+
+:root {
+  --ht-navy: #123b68;
+  --ht-navy-dark: #0b2949;
+  --ht-blue: #1d5d91;
+  --ht-green: #07845b;
+  --ht-green-light: #e8f5ef;
+  --ht-red: #c83d46;
+  --ht-cream: #f7f8f5;
+  --ht-surface: #ffffff;
+  --ht-text: #1b2b3c;
+  --ht-muted: #718096;
+  --ht-border: #e6ebf0;
+  --ht-sidebar-width: 252px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.ht-dashboard {
+  display: flex;
+  min-height: 100vh;
+  background: var(--ht-cream);
+  color: var(--ht-text);
+  font-family: Inter, Arial, sans-serif;
+}
+
+.ht-sidebar {
+  width: var(--ht-sidebar-width);
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 15px;
+  color: #fff;
+  background: var(--ht-navy-dark);
+}
+
+.ht-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 55px;
+  padding: 0 7px 23px;
+  border-bottom: 1px solid #ffffff20;
+}
+
+.ht-brand-mark {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+  color: var(--ht-navy-dark);
+  background: #fff;
+  font-weight: 900;
+  letter-spacing: -1px;
+}
+
+.ht-brand strong,
+.ht-brand span {
+  display: block;
+}
+
+.ht-brand strong {
+  font-size: 15px;
+  letter-spacing: .8px;
+}
+
+.ht-brand span {
+  margin-top: 4px;
+  color: #c4d2e1;
+  font-size: 9px;
+  letter-spacing: .9px;
+}
+
+.ht-close-mobile {
+  display: none;
+  margin-left: auto;
+  color: white;
+  border: 0;
+  background: transparent;
+}
+
+.ht-sidebar-label {
+  padding: 27px 10px 12px;
+  color: #9fb3c8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+}
+
+.ht-navigation {
+  display: grid;
+  gap: 5px;
+}
+
+.ht-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: #d8e3ef;
+  text-decoration: none;
+  font-size: 13px;
+  transition: background .18s ease, color .18s ease;
+}
+
+.ht-nav-link:hover {
+  color: #fff;
+  background: #ffffff12;
+}
+
+.ht-nav-link.active {
+  color: #fff;
+  background: var(--ht-green);
+  font-weight: 700;
+}
+
+.ht-nav-chevron {
+  margin-left: auto;
+  opacity: .45;
+}
+
+.ht-sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: auto;
+  padding: 16px 10px 4px;
+  color: #c4d2e1;
+  font-size: 11px;
+  border-top: 1px solid #ffffff20;
+}
+
+.ht-online-dot,
+.ht-notification-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #37c98a;
+}
+
+.ht-main {
+  width: calc(100% - var(--ht-sidebar-width));
+  min-width: 0;
+  margin-left: var(--ht-sidebar-width);
+}
+
+.ht-topbar {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 34px;
+  background: #fff;
+  border-bottom: 1px solid var(--ht-border);
+}
+
+.ht-topbar-left,
+.ht-topbar-right,
+.ht-user {
+  display: flex;
+  align-items: center;
+}
+
+.ht-topbar-left,
+.ht-topbar-right {
+  gap: 20px;
+}
+
+.ht-search {
+  width: min(350px, 38vw);
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  color: var(--ht-muted);
+  border: 1px solid var(--ht-border);
+  border-radius: 8px;
+  background: #fafbfd;
+}
+
+.ht-search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  color: var(--ht-text);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+
+.ht-search kbd {
+  padding: 3px 5px;
+  border: 1px solid var(--ht-border);
+  border-radius: 4px;
+  white-space: nowrap;
+  font-size: 10px;
+}
+
+.ht-icon-button {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ht-border);
+  border-radius: 9px;
+  color: var(--ht-navy);
+  background: #fff;
+  cursor: pointer;
+}
+
+.ht-notification-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  border: 1px solid #fff;
+}
+
+.ht-user {
+  gap: 10px;
+}
+
+.ht-avatar {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--ht-navy);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ht-user-copy strong,
+.ht-user-copy span {
+  display: block;
+}
+
+.ht-user-copy strong {
+  font-size: 12px;
+}
+
+.ht-user-copy span {
+  margin-top: 4px;
+  color: var(--ht-muted);
+  font-size: 10px;
+}
+
+.ht-page {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 32px 34px 50px;
+}
+
+.ht-page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.ht-eyebrow {
+  color: var(--ht-green);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.ht-page-heading h1 {
+  margin: 9px 0 6px;
+  color: var(--ht-navy-dark);
+  font-size: clamp(25px, 3vw, 32px);
+  letter-spacing: -.8px;
+}
+
+.ht-page-heading p {
+  margin: 0;
+  color: var(--ht-muted);
+  font-size: 13px;
+}
+
+.ht-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 1px solid var(--ht-border);
+  border-radius: 8px;
+  color: var(--ht-navy);
+  background: #fff;
+  font-size: 11px;
+}
+
+.ht-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.ht-stat-card {
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid var(--ht-border);
+  border-radius: 12px;
+  background: var(--ht-surface);
+  box-shadow: 0 2px 8px #17324d06;
+}
+
+.ht-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ht-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ht-stat-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--ht-green);
+  background: var(--ht-green-light);
+}
+
+.ht-stat-value {
+  display: block;
+  margin-top: 17px;
+  color: var(--ht-navy-dark);
+  font-size: 27px;
+  letter-spacing: -.7px;
+}
+
+.ht-stat-detail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  color: var(--ht-muted);
+  font-size: 10px;
+}
+
+.ht-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin: 28px 0 15px;
+}
+
+.ht-section-heading h2 {
+  margin: 0;
+  color: var(--ht-navy-dark);
+  font-size: 16px;
+}
+
+.ht-section-heading a {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ht-green);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ht-empty-panel {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 35px 18px;
+  border: 1px dashed #cbd5df;
+  border-radius: 12px;
+  color: var(--ht-muted);
+  background: #fff;
+  text-align: center;
+}
+
+.ht-empty-panel strong {
+  color: var(--ht-navy);
+  font-size: 13px;
+}
+
+.ht-empty-panel p {
+  max-width: 360px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.ht-menu-button {
+  display: none;
+}
+
+.ht-mobile-backdrop {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .ht-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ht-page {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .ht-topbar {
+    padding: 0 24px;
+  }
+}
+
+@media (max-width: 720px) {
+  .ht-sidebar {
+    width: min(290px, 86vw);
+    transform: translateX(-105%);
+    transition: transform .22s ease;
+    box-shadow: 15px 0 40px #06182b20;
+  }
+
+  .ht-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .ht-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    width: 100%;
+    border: 0;
+    background: #06182b80;
+  }
+
+  .ht-close-mobile {
+    display: block;
+  }
+
+  .ht-main {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .ht-topbar {
+    height: 64px;
+    padding: 0 15px;
+  }
+
+  .ht-topbar-left,
+  .ht-topbar-right {
+    gap: 10px;
+  }
+
+  .ht-menu-button {
+    display: grid;
+  }
+
+  .ht-search {
+    width: min(48vw, 260px);
+    height: 37px;
+  }
+
+  .ht-search kbd {
+    display: none;
+  }
+
+  .ht-user-copy {
+    display: none;
+  }
+
+  .ht-page {
+    padding: 24px 15px 35px;
+  }
+
+  .ht-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: 22px;
+  }
+
+  .ht-page-heading h1 {
+    font-size: 25px;
+  }
+
+  .ht-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ht-stat-card {
+    padding: 14px;
+  }
+
+  .ht-stat-value {
+    font-size: 23px;
+  }
+
+  .ht-stat-top {
+    align-items: flex-start;
+    font-size: 10px;
+  }
+
+  .ht-stat-icon {
+    width: 31px;
+    height: 31px;
+  }
+}
+
+@media (max-width: 360px) {
+  .ht-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ht-search {
+    width: 42vw;
+  }
+}
+
+```
+
+### **3.&#x20;**`src/modules/portal/AdminDashboard.tsx`
+
+```typescript
+
+import {
+  Users,
+  GraduationCap,
+  Wallet,
+  ClipboardCheck,
+  CalendarDays,
+} from "lucide-react";
+import {
+  DashboardShell,
+  StatCard,
+  SectionHeading,
+  EmptyPanel,
+} from "../../components/portal/DashboardUI";
+import "../../components/portal/dashboard.css";
+
+type Props = {
+  name: string;
+  summary: {
+    totalStudents: number;
+    activeStaff: number;
+    pendingAdmissions: number;
+    outstandingFees: string;
+  };
+};
+
+export default function AdminDashboard({ name, summary }: Props) {
+  return (
+    <DashboardShell role="ADMIN" name={name}>
+      <div className="ht-stat-grid">
+        <StatCard
+          label="Total students"
+          value={summary.totalStudents.toLocaleString()}
+          detail="Current student records"
+          icon={<GraduationCap size={19} />}
+        />
+        <StatCard
+          label="Active staff"
+          value={summary.activeStaff.toLocaleString()}
+          detail="Active staff records"
+          icon={<Users size={19} />}
+        />
+        <StatCard
+          label="Pending admissions"
+          value={summary.pendingAdmissions.toLocaleString()}
+          detail="Applications awaiting review"
+          icon={<ClipboardCheck size={19} />}
+        />
+        <StatCard
+          label="Outstanding fees"
+          value={summary.outstandingFees}
+          detail="Unpaid student balances"
+          icon={<Wallet size={19} />}
+        />
+      </div>
+
+      <div className="ht-section-heading">
+        <SectionHeading title="Institutional operations" />
+      </div>
+
+      <div className="ht-stat-grid">
+        <StatCard
+          label="Admissions"
+          value="Open module"
+          detail="Review applications"
+          icon={<ClipboardCheck size={19} />}
+        />
+        <StatCard
+          label="Academic calendar"
+          value="View schedule"
+          detail="Manage academic periods"
+          icon={<CalendarDays size={19} />}
+        />
+        <StatCard
+          label="Student management"
+          value="Open records"
+          detail="View authorised student records"
+          icon={<GraduationCap size={19} />}
+        />
+        <StatCard
+          label="Finance"
+          value="Open finance"
+          detail="View authorised finance reports"
+          icon={<Wallet size={19} />}
+        />
+      </div>
+
+      <SectionHeading title="Pending activities" action="View all" />
+      <EmptyPanel
+        title="Connect the activity feed"
+        description="The live admissions, finance and staff workflow queues will appear here when connected to their existing authorised APIs."
+      />
+    </DashboardShell>
+  );
+}
+
+```
+
+### **4.&#x20;**`src/modules/student/StudentDashboard.tsx`
+
+```typescript
+
+import {
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  FileText,
+  Wallet,
+} from "lucide-react";
+import {
+  DashboardShell,
+  StatCard,
+  SectionHeading,
+  EmptyPanel,
+} from "../../components/portal/DashboardUI";
+import "../../components/portal/dashboard.css";
+
+type Props = {
+  name: string;
+  registrationNumber: string;
+  programme: string;
+  summary: {
+    enrolledUnits: number;
+    attendancePercentage: number;
+    pendingAssignments: number;
+    outstandingBalance: string;
+  };
+};
+
+export default function StudentDashboard({
+  name,
+  registrationNumber,
+  programme,
+  summary,
+}: Props) {
+  return (
+    <DashboardShell role="STUDENT" name={name}>
+      <section className="ht-student-welcome">
+        <div>
+          <span className="ht-eyebrow">STUDENT OVERVIEW</span>
+          <h2>Welcome back, {name}</h2>
+          <p>{programme}</p>
+          <small>Registration: {registrationNumber}</small>
+        </div>
+        <GraduationMark />
+      </section>
+
+      <div className="ht-stat-grid">
+        <StatCard
+          label="Enrolled units"
+          value={String(summary.enrolledUnits)}
+          detail="Current academic period"
+          icon={<BookOpen size={19} />}
+        />
+        <StatCard
+          label="Attendance"
+          value={`${summary.attendancePercentage}%`}
+          detail="Recorded attendance"
+          icon={<CheckCircle2 size={19} />}
+        />
+        <StatCard
+          label="Assignments"
+          value={String(summary.pendingAssignments)}
+          detail="Pending submissions"
+          icon={<FileText size={19} />}
+        />
+        <StatCard
+          label="Fee balance"
+          value={summary.outstandingBalance}
+          detail="Current outstanding amount"
+          icon={<Wallet size={19} />}
+        />
+      </div>
+
+      <SectionHeading title="My learning" action="View courses" />
+      <EmptyPanel
+        title="Your courses will appear here"
+        description="Enrolled units, learning materials, lessons and lecturer information will load from your authorised student learning services."
+      />
+
+      <SectionHeading title="Upcoming activities" action="View timetable" />
+      <EmptyPanel
+        title="No activities loaded"
+        description="Your timetable, CATs, examinations and assignment deadlines will appear here."
+      />
+
+      <SectionHeading title="Student services" />
+      <div className="ht-stat-grid">
+        <StatCard
+          label="Timetable"
+          value="Open"
+          detail="View your classes"
+          icon={<CalendarDays size={19} />}
+        />
+        <StatCard
+          label="Results"
+          value="Open"
+          detail="View released results"
+          icon={<CheckCircle2 size={19} />}
+        />
+        <StatCard
+          label="Assignments"
+          value="Open"
+          detail="Submit coursework"
+          icon={<FileText size={19} />}
+        />
+        <StatCard
+          label="Fees"
+          value="Open"
+          detail="View statements and payments"
+          icon={<Wallet size={19} />}
+        />
+      </div>
+    </DashboardShell>
+  );
+}
+
+function GraduationMark() {
+  return (
+    <div className="ht-graduation-mark">
+      <BookOpen size={37} />
+    </div>
+  );
+}
+
+```
+
+Add this to `dashboard.css`:
+
+```css
+
+.ht-student-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 20px;
+  padding: 25px;
+  border-radius: 13px;
+  color: white;
+  background: linear-gradient(115deg, #123b68, #087b5b);
+}
+
+.ht-student-welcome h2 {
+  margin: 9px 0 6px;
+  font-size: 23px;
+}
+
+.ht-student-welcome p {
+  margin: 0 0 8px;
+  color: #e1eee9;
+  font-size: 13px;
+}
+
+.ht-student-welcome small {
+  color: #d1e4dc;
+  font-size: 11px;
+}
+
+.ht-student-welcome .ht-eyebrow {
+  color: #b7f1d5;
+}
+
+.ht-graduation-mark {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid #ffffff40;
+  border-radius: 18px;
+  color: white;
+  background: #ffffff18;
+}
+
+@media (max-width: 480px) {
+  .ht-student-welcome {
+    padding: 19px;
+  }
+
+  .ht-graduation-mark {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+```
+
+## **Integration requirements**
+
+The example pages deliberately accept dashboard data through props. They do not invent real student totals, fee balances or attendance records.
+
+Before mounting them:
+
+- Map the admin page to the existing staff dashboard router.
+- Map the student page to the existing student dashboard router.
+- Replace the example menu links with the canonical permission-filtered navigation.
+- Load summary data from the existing APIs.
+- Preserve the existing session and server-side access checks.
+
+**Verification:** These are proposed additive files; I have not run them against your repository. The project baseline specifies Node 22+, with `npm run lint`, `npm test` and `npm run build` as its checks.&#x20;
+
+HIGHTECH_ALL_USER_DASHBOARDS_PERMISSIONS_SOURCE.md
+
+
+
+## **Full programme delivery order**
+
+| Phase | Implementation                                |
+| ----- | --------------------------------------------- |
+| 1     | Shared responsive dashboard foundation        |
+| 2     | Existing authentication and role integration  |
+| 3     | Admin dashboard, KPIs and operational widgets |
+| 4     | Student dashboard and profile                 |
+| 5     | Admissions and student registration           |
+| 6     | Courses, lessons and timetable                |
+| 7     | Attendance and assignments                    |
+| 8     | CATs, examinations and results                |
+| 9     | Fees, Daraja M-Pesa and receipts              |
+| 10    | Documents and media                           |
+| 11    | Notifications and communications              |
+| 12    | Reports, settings, audit and security         |
+| 13    | Mobile optimisation and tests                 |
+
+The next implementation section is **Phase 2: connecting the shared portal to the existing HIGHTECH authentication, permissions and route registry**, without creating a competing login or role system.

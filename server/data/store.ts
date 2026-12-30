@@ -49,6 +49,7 @@ import type {
   WebsiteCmsShareLogRecord,
   WebsiteCmsUploadLimitConfig,
   WebsiteMediaAssetRecord,
+  WebsiteMediaAssociationRecord,
   WebsiteMediaFolderRecord,
   WebsiteStaffProfileRecord,
 } from '../modules/website/website.types.ts';
@@ -61,6 +62,10 @@ import {
   type IntegrationAuditEvent,
   type IntegrationRegistryConfig,
 } from '../../shared/integrations.ts';
+import type {
+  ApplicantInvitationAuditEntry,
+  ApplicantInvitationRecord,
+} from '../modules/admissions/applicant-invitations.service.ts';
 import type { ReceptionOfficeState } from '../modules/reception/reception.types.ts';
 import type { ExamRemarkRequestRecord } from '../modules/exams/remarks/examRemark.types.ts';
 import {
@@ -1214,6 +1219,7 @@ export interface PortalDatabase {
   websiteAuditLogs: WebsiteAuditLogRecord[];
   websiteMediaFolders?: WebsiteMediaFolderRecord[];
   websiteMediaAssets?: WebsiteMediaAssetRecord[];
+  websiteMediaAssociations?: WebsiteMediaAssociationRecord[];
   websiteCmsPages?: WebsiteCmsPageRecord[];
   websiteCmsNavItems?: WebsiteCmsNavItemRecord[];
   websiteCmsContent?: WebsiteCmsContentRecord[];
@@ -1225,6 +1231,8 @@ export interface PortalDatabase {
   integrations?: IntegrationRegistryConfig;
   integrationAuditLogs?: IntegrationAuditEvent[];
   admissionApplications: AdmissionApplicationRecord[];
+  applicantInvitations?: ApplicantInvitationRecord[];
+  applicantInvitationAuditLogs?: ApplicantInvitationAuditEntry[];
   studentReferralCodes: StudentReferralCodeRecord[];
   studentReferralVisits: StudentReferralVisitRecord[];
   studentReferralCampaign?: StudentReferralCampaignConfig;
@@ -3168,6 +3176,9 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
     websiteMediaAssets: Array.isArray(loaded.websiteMediaAssets)
       ? loaded.websiteMediaAssets
       : undefined,
+    websiteMediaAssociations: Array.isArray(loaded.websiteMediaAssociations)
+      ? loaded.websiteMediaAssociations
+      : undefined,
     websiteCmsPages: Array.isArray(loaded.websiteCmsPages) ? loaded.websiteCmsPages : undefined,
     websiteCmsNavItems: Array.isArray(loaded.websiteCmsNavItems) ? loaded.websiteCmsNavItems : undefined,
     websiteCmsContent: Array.isArray(loaded.websiteCmsContent) ? loaded.websiteCmsContent : undefined,
@@ -3188,6 +3199,12 @@ function hydrateDatabaseDefaults(loaded: Partial<PortalDatabase>): PortalDatabas
       loaded.integrations && typeof loaded.integrations === 'object'
         ? loaded.integrations
         : seed.integrations ?? createDefaultIntegrationConfig(),
+    applicantInvitations: Array.isArray(loaded.applicantInvitations)
+      ? loaded.applicantInvitations
+      : undefined,
+    applicantInvitationAuditLogs: Array.isArray(loaded.applicantInvitationAuditLogs)
+      ? loaded.applicantInvitationAuditLogs
+      : undefined,
     integrationAuditLogs: Array.isArray(loaded.integrationAuditLogs)
       ? loaded.integrationAuditLogs
       : seed.integrationAuditLogs ?? [],

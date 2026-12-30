@@ -1155,19 +1155,26 @@ export default function App() {
                   onLaunchStudentDashboard={() => navigateToPortal("student")}
                 />
               ) : route.role === "student" ? (
-                <StudentDashboard
-                  initialSection={route.studentInitialSection}
-                  onSectionPathChange={(targetPath) => {
-                    if (
-                      typeof window !== "undefined" &&
-                      window.location.pathname !== targetPath
-                    ) {
-                      window.history.pushState({}, "", targetPath);
-                    }
-                  }}
-                  onSwitchPortal={(role) => navigateToPortal(role)}
-                  onLogout={() => navigateToWebsite("home", false)}
-                />
+                <ProtectedRoute
+                  portalType="student"
+                  allowedRoles={["STUDENT"]}
+                  onRedirect={(dest) => navigateToPortal(dest)}
+                  onNavigateHome={() => navigateToWebsite("home", false)}
+                >
+                  <StudentDashboard
+                    initialSection={route.studentInitialSection}
+                    onSectionPathChange={(targetPath) => {
+                      if (
+                        typeof window !== "undefined" &&
+                        window.location.pathname !== targetPath
+                      ) {
+                        window.history.pushState({}, "", targetPath);
+                      }
+                    }}
+                    onSwitchPortal={(role) => navigateToPortal(role)}
+                    onLogout={() => navigateToWebsite("home", false)}
+                  />
+                </ProtectedRoute>
               ) : route.role === "staff" ? (
                 <StaffPortal
                   initialRole={route.authenticatedStaffRole}

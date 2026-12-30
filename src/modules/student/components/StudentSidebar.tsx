@@ -9,6 +9,8 @@ import {
   CalendarCheck,
   CalendarDays,
   ChevronDown,
+  ChevronRight,
+  Clock,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
@@ -50,6 +52,7 @@ import {
   StudentPortalSection,
 } from '../../../types/studentPortal';
 import CollegeLogo from '../../../components/CollegeLogo';
+import { MAX_RECENT_PAGES } from '../../../components/navigation/portal-navigation.utils';
 
 type IconType = React.ComponentType<{ size?: number; className?: string }>;
 
@@ -253,6 +256,7 @@ export default function StudentSidebar({
   onLogoutClick,
 }: StudentSidebarProps) {
   const [menuQuery, setMenuQuery] = useState('');
+  const [recentOpen, setRecentOpen] = useState(true);
   const [pins, setPins] = usePersistentList('ht.student.nav.pins', []);
   const [recents, setRecents] = usePersistentList('ht.student.nav.recent', []);
   const activeGroupId = GROUP_OF.get(activePage);
@@ -262,6 +266,16 @@ export default function StudentSidebar({
     activeGroupId && activeGroupId !== 'learn' ? ['learn', activeGroupId] : ['learn']
   );
 
+  // Close mobile drawer on Escape
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen, onCloseMobile]);
+
   // Auto-open the group that holds the current page.
   useEffect(() => {
     if (activeGroupId && !openGroups.includes(activeGroupId)) {
@@ -270,12 +284,12 @@ export default function StudentSidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeGroupId]);
 
-  // Track recently visited pages (most recent first, max 5).
+  // Track recently visited pages (most recent first, max 4).
   useEffect(() => {
     const leaf = ALL_LEAVES.find((l) => isLeafActive(l, activePage));
     if (!leaf || leaf.page === 'dashboard') return;
     if (recents[0] === leaf.page) return;
-    setRecents([leaf.page, ...recents.filter((r) => r !== leaf.page)].slice(0, 5));
+    setRecents([leaf.page, ...recents.filter((r) => r !== leaf.page)].slice(0, MAX_RECENT_PAGES));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePage]);
 
@@ -303,7 +317,7 @@ export default function StudentSidebar({
     .filter((r) => !pins.includes(r))
     .map((p) => byPage.get(p as StudentPortalSection))
     .filter((l): l is NavLeaf => Boolean(l) && !isLeafActive(l as NavLeaf, activePage))
-    .slice(0, 3);
+    .slice(0, MAX_RECENT_PAGES);
 
   const togglePin = (page: string) =>
     setPins(pins.includes(page) ? pins.filter((p) => p !== page) : [...pins, page].slice(0, 6));
@@ -348,23 +362,29 @@ export default function StudentSidebar({
       <div key={`${opts?.groupLabel ?? ''}-${leaf.page}`} className="group/row relative flex items-center">
         <a
           href={leaf.path}
+          title={leaf.label}
           aria-current={active ? 'page' : undefined}
           onClick={(e) => go(e, leaf.page)}
           className={`flex flex-1 min-w-0 items-center gap-2.5 rounded-lg whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none ${FOCUS} ${
-            sub ? 'min-h-[36px] px-2.5 py-1.5 text-[12.5px]' : 'min-h-[40px] px-3 py-2 text-[13px]'
+            sub ? 'min-h-[32px] px-2.5 py-1 text-[12px]' : 'min-h-[34px] px-2.5 py-1.5 text-[12.5px]'
           } ${
             active
-              ? 'bg-[#1769aa] text-white font-semibold'
-              : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white font-medium'
+              ? 'bg-[#047857] text-white font-semibold'
+              : 'text-[#d5e1ee] hover:bg-white/10 hover:text-white font-medium'
           }`}
         >
-          <Icon size={sub ? 15 : 17} className="shrink-0 opacity-90" />
+          <Icon size={sub ? 14 : 16} className="shrink-0 opacity-90" />
           <span className="flex-1 truncate">{leaf.label}</span>
           {opts?.groupLabel && <span className="text-[10px] text-[#9ec0e6] shrink-0">{opts.groupLabel}</span>}
           {unread > 0 ? (
-            <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">{unread}</span>
+            <span
+              key={unread}
+              className="ht-notif-badge--subtle rounded bg-[#f2b84b]/20 px-1.5 py-0.5 text-[10px] font-mono tabular-nums font-bold text-[#f2b84b] leading-none"
+            >
+              {unread}
+            </span>
           ) : (
-            leaf.badgeText && <span className="text-[11px] font-medium text-[#9ec0e6]">{leaf.badgeText}</span>
+            leaf.badgeText && <span className="text-[10px] font-medium text-[#9ec0e6]">{leaf.badgeText}</span>
           )}
         </a>
         {opts?.showPin !== false && (
@@ -373,11 +393,11 @@ export default function StudentSidebar({
             onClick={() => togglePin(leaf.page)}
             aria-label={isPinned ? `Unpin ${leaf.label}` : `Pin ${leaf.label} to top`}
             aria-pressed={isPinned}
-            className={`absolute right-1 grid place-items-center w-7 h-7 rounded-md text-[#cbd9e8] hover:text-white hover:bg-white/15 ${FOCUS} ${
+            className={`absolute right-1 grid place-items-center w-6 h-6 rounded-md text-[#cbd9e8] hover:text-white hover:bg-white/15 ${FOCUS} ${
               isPinned ? 'opacity-100 text-[#f2b84b]' : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'
             } ${unread > 0 || leaf.badgeText ? 'hidden' : ''}`}
           >
-            {isPinned ? <PinOff size={13} /> : <Pin size={13} />}
+            {isPinned ? <PinOff size={12} /> : <Pin size={12} />}
           </button>
         )}
       </div>
@@ -389,16 +409,20 @@ export default function StudentSidebar({
     <div key={key} className="group/tip relative">
       <a
         href={path}
+        title={label}
         aria-current={active ? 'page' : undefined}
         aria-label={label}
         onClick={(e) => go(e, page)}
-        className={`relative flex w-full min-h-[40px] items-center justify-center rounded-lg transition-colors motion-reduce:transition-none ${FOCUS} ${
-          active ? 'bg-[#1769aa] text-white' : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white'
+        className={`relative flex w-full min-h-[36px] items-center justify-center rounded-lg transition-colors motion-reduce:transition-none ${FOCUS} ${
+          active ? 'bg-[#047857] text-white' : 'text-[#d5e1ee] hover:bg-white/10 hover:text-white'
         }`}
       >
-        <Icon size={18} className="opacity-90" />
+        <Icon size={17} className="opacity-90" />
         {count > 0 && (
-          <span className="absolute top-1 right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#f2b84b] text-[#102d50] text-[9px] font-bold grid place-items-center tabular-nums">
+          <span
+            key={count}
+            className="ht-notif-badge ht-notif-badge--gold absolute top-0.5 right-1.5 min-w-[14px] h-[14px] px-1 rounded-sm bg-[#f2b84b] text-[#102d50] text-[9px] font-bold grid place-items-center tabular-nums"
+          >
             {count}
           </span>
         )}
@@ -422,18 +446,18 @@ export default function StudentSidebar({
         aria-label="HIGHTECH INTERNATIONAL COLLEGE Student Sidebar"
         className={`fixed lg:sticky top-[64px] left-0 z-30 bg-[#102d50] text-white flex flex-col border-r border-white/10 transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
           sidebarCollapsed
-            ? 'lg:w-[74px] lg:min-h-[calc(100vh-64px)] lg:h-auto h-[calc(100vh-64px)]'
-            : 'w-[272px] min-w-[272px] h-[calc(100vh-64px)]'
+            ? 'lg:w-[68px] lg:min-h-[calc(100vh-64px)] lg:h-auto h-[calc(100vh-64px)]'
+            : 'w-[240px] min-w-[240px] h-[calc(100vh-64px)]'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         {/* Brand & collapse */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10">
+        <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-white/10 shrink-0">
           {!sidebarCollapsed && (
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <CollegeLogo size="xs" />
-              <div className="min-w-0">
-                <strong className="block text-[11px] font-bold tracking-tight leading-tight">HIGHTECH INTERNATIONAL COLLEGE</strong>
-                <small className="block text-[11px] text-[#b8cde3] truncate">Student Portal</small>
+              <div className="min-w-0 leading-tight">
+                <strong className="block text-xs font-extrabold tracking-tight truncate">HIGHTECH</strong>
+                <small className="block text-[10px] text-[#b8cde3] truncate">Student Portal</small>
               </div>
             </div>
           )}
@@ -452,7 +476,7 @@ export default function StudentSidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close student navigation"
-            className={`lg:hidden grid place-items-center w-10 h-10 rounded-lg hover:bg-white/10 ${FOCUS}`}
+            className={`lg:hidden grid place-items-center w-9 h-9 rounded-lg hover:bg-white/10 ${FOCUS}`}
           >
             <X size={18} />
           </button>
@@ -460,8 +484,8 @@ export default function StudentSidebar({
 
         {/* Jump-to filter */}
         {!sidebarCollapsed && (
-          <div className="px-3 pt-3">
-            <div className="bg-white/7 border border-white/10 rounded-lg px-2.5 py-1.5 flex items-center gap-2 focus-within:border-[#f2b84b] focus-within:bg-white/10">
+          <div className="px-2.5 pt-2.5 shrink-0">
+            <div className="bg-white/10 border border-white/15 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 focus-within:border-[#047857] focus-within:bg-white/15">
               <Search size={13} className="text-[#a9bfd6] shrink-0" aria-hidden="true" />
               <input
                 value={menuQuery}
@@ -473,14 +497,18 @@ export default function StudentSidebar({
                     setMenuQuery('');
                   }
                 }}
-                placeholder="Find a page (fees, results, id...)"
+                placeholder="Search menu..."
                 aria-label="Filter student sidebar menu"
                 className="w-full bg-transparent text-xs text-white placeholder:text-[#a9bfd6] focus:outline-none"
               />
-              {menuQuery && (
+              {menuQuery ? (
                 <button type="button" onClick={() => setMenuQuery('')} aria-label="Clear menu filter" className="text-[#cbd9e8] hover:text-white">
-                  <X size={13} />
+                  <X size={12} />
                 </button>
+              ) : (
+                <span className="rounded border border-white/20 bg-white/10 px-1 py-0.5 font-mono text-[9px] text-[#cbd9e8] shrink-0">
+                  ⌘K
+                </span>
               )}
             </div>
           </div>
@@ -525,16 +553,29 @@ export default function StudentSidebar({
                 </div>
               )}
 
-              {/* Recent */}
+              {/* Recent (collapsible, max 4) */}
               {recent.length > 0 && (
-                <div className="pt-3">
-                  <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[#95aec9]">Recent</div>
-                  <div className="space-y-0.5">{recent.map((l) => renderLeaf(l, { showPin: false }))}</div>
+                <div className="pt-2 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setRecentOpen((v) => !v)}
+                    aria-expanded={recentOpen}
+                    className="w-full px-2.5 py-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-[#95aec9] hover:text-white rounded-md hover:bg-white/5"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Clock size={12} aria-hidden="true" />
+                      <span>Recent</span>
+                    </span>
+                    {recentOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                  </button>
+                  {recentOpen && (
+                    <div className="space-y-0.5 mt-0.5">{recent.map((l) => renderLeaf(l, { showPin: false }))}</div>
+                  )}
                 </div>
               )}
 
               {/* Task groups */}
-              <div className="pt-3 space-y-1">
+              <div className="pt-2 space-y-0.5">
                 {NAV_GROUPS.map((g) => {
                   const open = openGroups.includes(g.id);
                   const GIcon = g.icon;
@@ -548,18 +589,22 @@ export default function StudentSidebar({
                         onClick={() => toggleGroup(g.id)}
                         aria-expanded={open}
                         aria-controls={panelId}
-                        className={`flex w-full min-h-[40px] items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-left transition-colors motion-reduce:transition-none ${FOCUS} ${
-                          groupActive && !open ? 'bg-[#1769aa] text-white font-semibold' : groupActive ? 'text-white font-semibold' : 'text-[#d5e1ee] hover:bg-white/8 hover:text-white font-medium'
+                        className={`flex w-full min-h-[34px] items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12.5px] text-left transition-colors motion-reduce:transition-none ${FOCUS} ${
+                          groupActive && !open
+                            ? 'bg-[#047857] text-white font-semibold'
+                            : groupActive
+                            ? 'text-white font-semibold'
+                            : 'text-[#d5e1ee] hover:bg-white/10 hover:text-white font-medium'
                         }`}
                       >
-                        <GIcon size={17} className="shrink-0 opacity-90" />
+                        <GIcon size={16} className="shrink-0 opacity-90" />
                         <span className="flex-1 truncate">{g.label}</span>
-                        {count > 0 && <span className="text-[11px] font-mono tabular-nums font-bold text-[#f2b84b]">{count}</span>}
+                        {count > 0 && <span className="text-[10px] font-mono tabular-nums font-bold text-[#f2b84b]">{count}</span>}
                         <span className="text-[10px] text-[#95aec9] tabular-nums">{g.items.length}</span>
-                        <ChevronDown size={15} className={`shrink-0 opacity-75 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+                        <ChevronDown size={14} className={`shrink-0 opacity-75 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
                       </button>
                       {open && (
-                        <div id={panelId} className="mt-0.5 mb-1.5 ml-4 pl-2.5 border-l border-white/15 space-y-0.5">
+                        <div id={panelId} className="mt-0.5 mb-1 ml-3 pl-2 border-l border-white/10 space-y-0.5">
                           {g.items.map((l) => renderLeaf(l, { sub: true }))}
                         </div>
                       )}

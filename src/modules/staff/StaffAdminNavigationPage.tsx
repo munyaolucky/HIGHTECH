@@ -230,7 +230,7 @@ export default function StaffAdminNavigationPage({
             className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100"
           >
             {MASTER_NAV_NODES.map((node) => (
-              <option key={node.path} value={node.path}>
+              <option key={node.id} value={node.path}>
                 {node.label} ({node.path})
               </option>
             ))}
@@ -286,7 +286,7 @@ export default function StaffAdminNavigationPage({
                 const labelVal = config.labelOverrides[node.path] ?? node.label;
                 const groupVal = config.groupOverrides[node.path] ?? node.group;
                 return (
-                  <tr key={node.path} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <tr key={node.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                     <td className="py-2.5 pr-3">
                       <button
                         type="button"

@@ -321,6 +321,26 @@ export interface WebsiteMediaAssetRecord {
   updatedAt: string;
 }
 
+export type WebsiteMediaAssociationEntityType =
+  | 'DEPARTMENT'
+  | 'PROGRAMME'
+  | 'EVENT'
+  | 'NEWS'
+  | 'ANNOUNCEMENT'
+  | 'PAGE';
+
+export interface WebsiteMediaAssociationRecord {
+  id: string;
+  mediaId: string;
+  entityType: WebsiteMediaAssociationEntityType;
+  entityId: string;
+  usage: string;
+  displayOrder: number;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+}
+
 export type WebsiteCmsSectionType =
   | 'HERO'
   | 'RICH_TEXT'

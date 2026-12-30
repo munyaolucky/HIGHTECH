@@ -632,6 +632,96 @@ export const staffService = {
     };
   },
 
+  getAdminDashboardSummary(user: AuthenticatedSessionUser) {
+    const db = getDb();
+    const allowedTokens = new Set(
+      (user.allowedCampuses ?? [])
+        .map((c) => c.trim().toLowerCase())
+        .filter((c) => c.length > 0)
+    );
+    const isUnrestricted =
+      allowedTokens.has('*') || allowedTokens.has('all campuses');
+
+    const scopedCampuses = db.campuses.filter((c) => {
+      if (isUnrestricted) return true;
+      if (allowedTokens.size === 0) return false;
+      return (
+        allowedTokens.has(c.id.toLowerCase()) ||
+        allowedTokens.has(c.code.toLowerCase()) ||
+        allowedTokens.has(c.name.toLowerCase())
+      );
+    });
+    const scopedCampusIds = new Set(scopedCampuses.map((c) => c.id));
+    const scopedCampusNames = new Set(
+      scopedCampuses.map((c) => c.name.trim().toLowerCase())
+    );
+
+    const matchesCampusByIdOrName = (campusId?: string, campusName?: string) => {
+      if (isUnrestricted) return true;
+      if (allowedTokens.size === 0) return false;
+      const idMatch = campusId ? scopedCampusIds.has(campusId) : false;
+      const nameMatch = campusName
+        ? allowedTokens.has(campusName.trim().toLowerCase()) ||
+          scopedCampusNames.has(campusName.trim().toLowerCase())
+        : false;
+      return idMatch || nameMatch;
+    };
+
+    const totalStudents = db.studentAccounts.filter((s) =>
+      matchesCampusByIdOrName(s.campusId, s.campusName)
+    ).length;
+
+    const totalStaff = db.staffAccounts.filter((s) =>
+      matchesCampusByIdOrName(s.campusId, s.campus)
+    ).length;
+
+    const totalDepartments = db.departments.filter((d) =>
+      isUnrestricted ? true : scopedCampusIds.has(d.campusId)
+    ).length;
+
+    const pendingInvitations = db.staffInvitations.filter(
+      (item) =>
+        item.status === 'PENDING' &&
+        matchesCampusByIdOrName(item.campusId, item.campusName)
+    ).length;
+
+    const pendingWorkflows = db.approvalWorkflows.filter(
+      (item) =>
+        item.status === 'PENDING' &&
+        matchesCampusByIdOrName(undefined, item.campusName)
+    ).length;
+
+    const recentActivities = getVisibleActivities(db, user)
+      .filter((entry) =>
+        isUnrestricted
+          ? true
+          : Boolean(entry.campusId && scopedCampusIds.has(entry.campusId))
+      )
+      .slice(0, 8)
+      .map((item) => ({
+        id: item.id,
+        action: item.action,
+        description: item.description,
+        createdAt: item.createdAt,
+      }));
+
+    return {
+      generatedAt: new Date().toISOString(),
+      campusScope: isUnrestricted
+        ? 'All Campuses'
+        : scopedCampuses.map((c) => c.name).join(', ') || 'No assigned campus',
+      metrics: {
+        totalStudents,
+        totalStaff,
+        totalCampuses: scopedCampuses.length,
+        totalDepartments,
+        pendingInvitations,
+        pendingWorkflows,
+      },
+      recentActivities,
+    };
+  },
+
   async createStaffInvitation(
     actor: AuthenticatedSessionUser,
     input: {

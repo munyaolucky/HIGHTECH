@@ -44,6 +44,24 @@ export const registrationController = {
     }
   },
 
+  listQueue(req: Request, res: Response): void {
+    try {
+      const rawCat = typeof req.query.category === 'string' ? req.query.category.toUpperCase() : '';
+      const category =
+        rawCat === 'ALL'
+          ? 'ALL'
+          : (['STUDENT', 'STAFF', 'PARENT', 'ALUMNI', 'CONTRACTOR', 'PARTNER', 'GUEST'].includes(rawCat)
+              ? rawCat
+              : 'STUDENT') as 'STUDENT' | 'STAFF' | 'PARENT' | 'ALUMNI' | 'CONTRACTOR' | 'PARTNER' | 'GUEST' | 'ALL';
+      const status = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : undefined;
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+      const data = registrationService.getRegistrarQueue(req.staffUser!, { category, status, search });
+      res.json({ success: true, data });
+    } catch (err) {
+      handleError(res, err);
+    }
+  },
+
   getById(req: Request, res: Response): void {
     try {
       const data = registrationService.getById(req.staffUser!, String(req.params.id));
@@ -166,6 +184,42 @@ export const registrationController = {
   },
 
   requestChanges(req: Request, res: Response): void {
+    const parsed = validateCommentBody(req.body, true);
+    if (!parsed.ok) {
+      res.status(400).json({ success: false, error: parsed.error });
+      return;
+    }
+    try {
+      const updated = registrationService.reviewRegistration(
+        req.staffUser!,
+        String(req.params.id),
+        { decision: 'CHANGES_REQUESTED', comment: parsed.data.comments }
+      );
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      handleError(res, err);
+    }
+  },
+
+  startReview(req: Request, res: Response): void {
+    const parsed = validateCommentBody(req.body, false);
+    if (!parsed.ok) {
+      res.status(400).json({ success: false, error: parsed.error });
+      return;
+    }
+    try {
+      const updated = registrationService.reviewRegistration(
+        req.staffUser!,
+        String(req.params.id),
+        { decision: 'UNDER_REVIEW', comment: parsed.data.comments || undefined }
+      );
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      handleError(res, err);
+    }
+  },
+
+  returnForCorrection(req: Request, res: Response): void {
     const parsed = validateCommentBody(req.body, true);
     if (!parsed.ok) {
       res.status(400).json({ success: false, error: parsed.error });

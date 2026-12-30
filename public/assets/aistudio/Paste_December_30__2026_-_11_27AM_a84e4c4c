@@ -1,0 +1,1141 @@
+# **Phase 5 — Admissions, student registration and registrar approval**
+
+This phase connects the applicant, student and registrar workflows into one controlled process.
+
+The most important design decision is that **admission approval, student registration and portal activation are separate stages**. A student should not be considered fully registered simply because an account has been created.
+
+The HIGHTECH platform specification already identifies application verification, onboarding, student records and concurrency-safe registration number generation as separate capabilities. It also specifies an existing central document management module, which should be reused rather than replaced.&#x20;
+
+HITECH_COLLEGE_COMPLETE_PLATFORM_CODE_MASTER.md
+
+HITECH_COLLEGE_FRONTEND_ALL_SOURCE.md
+
+HITECH_COLLEGE_COMPLETE_PLATFORM_CODE_MASTER.md
+
+
+
+## **1. Complete workflow**
+
+## **Applicant to registered student**
+
+1. **Applicant creates account**
+
+   Email/phone verification and application number.
+2. **Applicant submits application**
+
+   Programme, intake, study mode, personal information and documents.
+3. **Admissions officer reviews**
+
+   Checks eligibility, supporting documents and application details.
+4. **Admission decision**
+
+   Approve, reject or request corrections; generate an offer where approved.
+5. **Applicant accepts offer**
+
+   Confirms admission and completes required onboarding.
+6. **Registrar verifies registration**
+
+   Confirms student identity, programme, intake, documents and registration requirements.
+7. **Official registration number generated**
+
+   Central generator prevents duplicate numbers.
+8. **Student portal activated**
+
+   Student changes temporary password, completes profile and accesses enrolled services.
+
+## **2. Registration statuses**
+
+**File:** `src/features/registration/types/registration.types.ts`
+
+```typescript
+
+export type ApplicationStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'ACTION_REQUIRED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'OFFER_ISSUED'
+  | 'OFFER_ACCEPTED'
+  | 'WITHDRAWN';
+
+export type StudentOnboardingStatus =
+  | 'NOT_STARTED'
+  | 'INVITED'
+  | 'FIRST_LOGIN'
+  | 'PROFILE_INCOMPLETE'
+  | 'DOCUMENTS_PENDING'
+  | 'DOCUMENTS_VERIFIED'
+  | 'FINANCE_PENDING'
+  | 'REGISTRATION_PENDING'
+  | 'REGISTERED'
+  | 'ACTIVE'
+  | 'SUSPENDED';
+
+export type RegistrationReviewStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'RETURNED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export interface RegistrationChecklistItem {
+  code: string;
+  label: string;
+  required: boolean;
+  completed: boolean;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  remarks?: string;
+}
+
+export interface StudentRegistrationRecord {
+  id: string;
+  applicationId: string;
+  studentId: string;
+  programmeId: string;
+  campusId: string;
+  intakeId: string;
+  academicPeriodId: string;
+  status: RegistrationReviewStatus;
+  registrationNumber?: string;
+  checklist: RegistrationChecklistItem[];
+  submittedAt?: string;
+  approvedAt?: string;
+  approvedBy?: string;
+  returnedReason?: string;
+}
+
+```
+
+## **3. Registration number generation**
+
+Use a central generator, not a number created in the browser.
+
+Suggested format:
+
+Example registration number
+
+# **HIT/STU/2027/0001**
+
+Institution / Student / Registration year / Sequential number
+
+Rules:
+
+1. Each approved registration receives one unique number.
+2. Two registrar users approving records simultaneously must not receive the same number.
+3. A retry must return the existing number, not generate another.
+4. Rejected and withdrawn applications do not consume student registration numbers.
+5. Registration number changes require a controlled correction process and audit record.
+6. Never reuse a previously issued number.
+
+**Proposed PostgreSQL migration:** `server/db/migrations/XXXX_student_registration_sequences.sql`
+
+```sql
+
+CREATE TABLE IF NOT EXISTS student_registration_sequences (
+    institution_code VARCHAR(20) NOT NULL,
+    registration_year INTEGER NOT NULL,
+    last_number BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (institution_code, registration_year),
+    CONSTRAINT student_registration_sequences_nonnegative
+      CHECK (last_number >= 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+  student_registration_number_unique
+ON students (registration_number)
+WHERE registration_number IS NOT NULL;
+
+```
+
+The index assumes the existing student table is named `students` and has a `registration_number` column. Check the actual schema before applying this migration. If the existing schema uses different names, adapt the migration rather than creating a second student table.
+
+**Registration service logic:** `server/modules/registration/registration-number.service.ts`
+
+```typescript
+
+import type {
+  NodePgDatabase,
+} from 'drizzle-orm/node-postgres';
+
+import { sql } from 'drizzle-orm';
+
+interface RegistrationNumberResult {
+  registrationNumber: string;
+}
+
+export async function generateRegistrationNumber(
+  tx: NodePgDatabase,
+  institutionCode: string,
+  year: number,
+): Promise<RegistrationNumberResult> {
+  if (!/^[A-Z0-9]{2,10}$/.test(institutionCode)) {
+    throw new Error('Invalid institution code.');
+  }
+
+  if (!Number.isInteger(year) || year < 2020 || year > 2100) {
+    throw new Error('Invalid registration year.');
+  }
+
+  const result = await tx.execute(sql`
+    INSERT INTO student_registration_sequences (
+      institution_code,
+      registration_year,
+      last_number
+    )
+    VALUES (
+      ${institutionCode},
+      ${year},
+      1
+    )
+    ON CONFLICT (institution_code, registration_year)
+    DO UPDATE SET
+      last_number =
+        student_registration_sequences.last_number + 1,
+      updated_at = NOW()
+    RETURNING last_number
+  `);
+
+  const row = result.rows[0] as
+    | { last_number: number | string }
+    | undefined;
+
+  if (!row) {
+    throw new Error('Registration number generation failed.');
+  }
+
+  const sequence = Number(row.last_number);
+
+  return {
+    registrationNumber:
+      `${institutionCode}/STU/${year}/${String(sequence).padStart(4, '0')}`,
+  };
+}
+
+```
+
+This function must run inside the same database transaction that approves the registration and saves the assigned number. The unique constraint remains the final safeguard.
+
+## **4. Registrar registration approval service**
+
+**File:** `server/modules/registration/registration-approval.service.ts`
+
+This is an integration template. Replace the illustrative repository methods with the existing student, admission, document and audit services.
+
+```typescript
+
+export interface RegistrationApprovalInput {
+  registrationId: string;
+  registrarId: string;
+  institutionCode: string;
+  registrationYear: number;
+  remarks?: string;
+}
+
+export interface RegistrationApprovalResult {
+  registrationId: string;
+  registrationNumber: string;
+  status: 'APPROVED';
+  approvedAt: Date;
+}
+
+interface RegistrationApprovalRepository {
+  transaction<T>(
+    callback: (tx: any) => Promise<T>,
+  ): Promise<T>;
+
+  getRegistrationForUpdate(
+    tx: any,
+    registrationId: string,
+  ): Promise<any>;
+
+  getApplication(tx: any, applicationId: string): Promise<any>;
+
+  getStudent(tx: any, studentId: string): Promise<any>;
+
+  getRequiredDocuments(
+    tx: any,
+    studentId: string,
+  ): Promise<any[]>;
+
+  assignRegistrationNumber(
+    tx: any,
+    studentId: string,
+    registrationNumber: string,
+  ): Promise<void>;
+
+  approveRegistration(
+    tx: any,
+    registrationId: string,
+    registrarId: string,
+    registrationNumber: string,
+    remarks?: string,
+  ): Promise<void>;
+
+  writeAudit(
+    tx: any,
+    event: {
+      actorId: string;
+      action: string;
+      entityId: string;
+      metadata: Record<string, unknown>;
+    },
+  ): Promise<void>;
+}
+
+export function createRegistrationApprovalService(
+  repository: RegistrationApprovalRepository,
+  generateNumber: (
+    tx: any,
+    institutionCode: string,
+    year: number,
+  ) => Promise<{ registrationNumber: string }>,
+) {
+  return {
+    async approve(
+      input: RegistrationApprovalInput,
+    ): Promise<RegistrationApprovalResult> {
+      return repository.transaction(async (tx) => {
+        const registration =
+          await repository.getRegistrationForUpdate(
+            tx,
+            input.registrationId,
+          );
+
+        if (!registration) {
+          throw new Error('Registration record not found.');
+        }
+
+        if (registration.status === 'APPROVED') {
+          if (!registration.registrationNumber) {
+            throw new Error(
+              'Approved record has no registration number.',
+            );
+          }
+
+          return {
+            registrationId: registration.id,
+            registrationNumber: registration.registrationNumber,
+            status: 'APPROVED',
+            approvedAt: registration.approvedAt,
+          };
+        }
+
+        if (!['SUBMITTED', 'UNDER_REVIEW'].includes(
+          registration.status,
+        )) {
+          throw new Error(
+            'Registration is not ready for approval.',
+          );
+        }
+
+        const application = await repository.getApplication(
+          tx,
+          registration.applicationId,
+        );
+
+        if (!application ||
+            application.status !== 'OFFER_ACCEPTED') {
+          throw new Error(
+            'An accepted admission offer is required.',
+          );
+        }
+
+        const student = await repository.getStudent(
+          tx,
+          registration.studentId,
+        );
+
+        if (!student) {
+          throw new Error('Student record not found.');
+        }
+
+        if (student.registrationNumber) {
+          throw new Error(
+            'Student already has a registration number.',
+          );
+        }
+
+        const documents = await repository.getRequiredDocuments(
+          tx,
+          student.id,
+        );
+
+        const outstanding = documents.filter(
+          (document) =>
+            document.required &&
+            document.status !== 'VERIFIED',
+        );
+
+        if (outstanding.length) {
+          throw new Error(
+            'Required documents must be verified first.',
+          );
+        }
+
+        const generated = await generateNumber(
+          tx,
+          input.institutionCode,
+          input.registrationYear,
+        );
+
+        await repository.assignRegistrationNumber(
+          tx,
+          student.id,
+          generated.registrationNumber,
+        );
+
+        await repository.approveRegistration(
+          tx,
+          registration.id,
+          input.registrarId,
+          generated.registrationNumber,
+          input.remarks,
+        );
+
+        await repository.writeAudit(tx, {
+          actorId: input.registrarId,
+          action: 'STUDENT_REGISTRATION_APPROVED',
+          entityId: registration.id,
+          metadata: {
+            studentId: student.id,
+            registrationNumber: generated.registrationNumber,
+            remarks: input.remarks ?? null,
+          },
+        });
+
+        return {
+          registrationId: registration.id,
+          registrationNumber: generated.registrationNumber,
+          status: 'APPROVED',
+          approvedAt: new Date(),
+        };
+      });
+    },
+  };
+}
+
+```
+
+Do not treat this service as production-ready until the repository is implemented against the real Drizzle schema, permission checks are added at the route boundary, and transaction and concurrency tests pass.
+
+## **5. Registrar API routes**
+
+**File:** `server/modules/registration/registration.routes.ts`
+
+```typescript
+
+import { Router } from 'express';
+
+// Replace these illustrative imports with the project's
+// actual authentication and permission middleware.
+import { requireAuth } from '../../middleware/require-auth';
+import { requirePermission } from '../../middleware/require-permission';
+
+import {
+  registrationController,
+} from './registration.controller';
+
+const router = Router();
+
+router.use(requireAuth);
+
+router.get(
+  '/queue',
+  requirePermission('student.registration.view'),
+  registrationController.listQueue,
+);
+
+router.get(
+  '/:registrationId',
+  requirePermission('student.registration.view'),
+  registrationController.getOne,
+);
+
+router.post(
+  '/:registrationId/start-review',
+  requirePermission('student.registration.review'),
+  registrationController.startReview,
+);
+
+router.post(
+  '/:registrationId/return',
+  requirePermission('student.registration.review'),
+  registrationController.returnForCorrection,
+);
+
+router.post(
+  '/:registrationId/approve',
+  requirePermission('student.registration.approve'),
+  registrationController.approve,
+);
+
+router.post(
+  '/:registrationId/reject',
+  requirePermission('student.registration.approve'),
+  registrationController.reject,
+);
+
+export default router;
+
+```
+
+Register this router through the existing API module registry. Do not create duplicate permission IDs if equivalent permissions already exist.
+
+## **6. Registrar dashboard queue**
+
+**File:** `src/features/registration/pages/RegistrarQueuePage.tsx`
+
+```typescript
+
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+
+interface RegistrationQueueItem {
+  id: string;
+  applicantName: string;
+  applicationNumber: string;
+  programmeName: string;
+  campusName: string;
+  intakeName: string;
+  status: string;
+  submittedAt: string;
+}
+
+interface QueueResponse {
+  items: RegistrationQueueItem[];
+  total: number;
+}
+
+export default function RegistrarQueuePage() {
+  const [items, setItems] = useState<RegistrationQueueItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    fetch('/api/registrations/queue', {
+      credentials: 'include',
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error('Unable to load registration queue.');
+        }
+
+        return response.json() as Promise<QueueResponse>;
+      })
+      .then((result) => {
+        if (active) setItems(result.items);
+      })
+      .catch((err: Error) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <section className="registrar-page">
+      <div className="registrar-page-heading">
+        <div>
+          <h1>Student Registration</h1>
+          <p>Review applications and approve student registration.</p>
+        </div>
+        <span>{items.length} records</span>
+      </div>
+
+      {error && <p className="registrar-error">{error}</p>}
+
+      {loading ? (
+        <p>Loading registration queue...</p>
+      ) : (
+        <div className="registrar-table-wrap">
+          <table className="registrar-table">
+            <thead>
+              <tr>
+                <th>Applicant</th>
+                <th>Programme</th>
+                <th>Campus</th>
+                <th>Intake</th>
+                <th>Status</th>
+                <th>Submitted</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <strong>{item.applicantName}</strong>
+                    <small>{item.applicationNumber}</small>
+                  </td>
+
+                  <td>{item.programmeName}</td>
+                  <td>{item.campusName}</td>
+                  <td>{item.intakeName}</td>
+                  <td>
+                    <span className="registrar-status">
+                      {item.status.replaceAll('_', ' ')}
+                    </span>
+                  </td>
+                  <td>
+                    {new Date(
+                      item.submittedAt,
+                    ).toLocaleDateString()}
+                  </td>
+                  <td>
+                    <Link
+                      to={`/staff/registrations/${item.id}`}
+                    >
+                      Review
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+
+              {!items.length && (
+                <tr>
+                  <td colSpan={7}>
+                    No registration records awaiting review.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+```
+
+## **7. Registrar review page**
+
+**File:** `src/features/registration/pages/RegistrationReviewPage.tsx`
+
+```typescript
+
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+
+interface RegistrationDetail {
+  id: string;
+  applicantName: string;
+  applicationNumber: string;
+  programmeName: string;
+  campusName: string;
+  intakeName: string;
+  status: string;
+  documents: Array<{
+    id: string;
+    name: string;
+    status: string;
+    required: boolean;
+  }>;
+}
+
+export default function RegistrationReviewPage() {
+  const { registrationId } = useParams();
+  const navigate = useNavigate();
+
+  const [record, setRecord] =
+    useState<RegistrationDetail | null>(null);
+
+  const [remarks, setRemarks] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    fetch(`/api/registrations/${registrationId}`, {
+      credentials: 'include',
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error('Unable to load registration.');
+        }
+
+        return response.json();
+      })
+      .then((data) => {
+        if (active) setRecord(data);
+      })
+      .catch((err: Error) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [registrationId]);
+
+  async function performAction(
+    action: 'approve' | 'return' | 'reject',
+  ) {
+    if (!registrationId) return;
+
+    if (action !== 'approve' && !remarks.trim()) {
+      setError('Provide a reason for this decision.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Confirm registration ${action}?`,
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        `/api/registrations/${registrationId}/${action}`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ remarks }),
+        },
+      );
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          result?.message ?? 'Unable to process decision.',
+        );
+      }
+
+      navigate('/staff/registrations');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'An error occurred.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <p>Loading registration...</p>;
+
+  if (!record) {
+    return <p>{error || 'Registration not found.'}</p>;
+  }
+
+  return (
+    <section className="registrar-review">
+      <header>
+        <h1>Registration Review</h1>
+        <p>Application: {record.applicationNumber}</p>
+      </header>
+
+      {error && <div className="registrar-error">{error}</div>}
+
+      <div className="registrar-review-card">
+        <h2>Applicant details</h2>
+
+        <dl>
+          <dt>Full name</dt>
+          <dd>{record.applicantName}</dd>
+
+          <dt>Programme</dt>
+          <dd>{record.programmeName}</dd>
+
+          <dt>Campus</dt>
+          <dd>{record.campusName}</dd>
+
+          <dt>Intake</dt>
+          <dd>{record.intakeName}</dd>
+
+          <dt>Current status</dt>
+          <dd>{record.status}</dd>
+        </dl>
+      </div>
+
+      <div className="registrar-review-card">
+        <h2>Document verification</h2>
+
+        {record.documents.map((document) => (
+          <div
+            className="registrar-document-row"
+            key={document.id}
+          >
+            <div>
+              <strong>{document.name}</strong>
+              <small>
+                {document.required ? 'Required' : 'Optional'}
+              </small>
+            </div>
+
+            <span>{document.status}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="registrar-review-card">
+        <label htmlFor="remarks">
+          Decision remarks
+        </label>
+
+        <textarea
+          id="remarks"
+          value={remarks}
+          onChange={(event) => setRemarks(event.target.value)}
+          placeholder="Explain missing documents or corrections required..."
+          rows={4}
+        />
+
+        <div className="registrar-actions">
+          <button
+            disabled={saving}
+            onClick={() => performAction('return')}
+          >
+            Return for correction
+          </button>
+
+          <button
+            disabled={saving}
+            onClick={() => performAction('reject')}
+          >
+            Reject
+          </button>
+
+          <button
+            disabled={saving}
+            onClick={() => performAction('approve')}
+          >
+            {saving ? 'Processing...' : 'Approve registration'}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+```
+
+**Production improvement:** document verification should be performed through a separate authorised verification action. The registrar review page should display the actual verification record, not allow a document to be verified just because the registration is being approved.
+
+## **8. Registrar page styling**
+
+**File:** `src/features/registration/pages/registrar.css`
+
+```css
+
+.registrar-page,
+.registrar-review {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.registrar-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.registrar-page-heading h1,
+.registrar-review h1 {
+  margin: 0;
+  color: #123b68;
+  font-size: 20px;
+}
+
+.registrar-page-heading p,
+.registrar-review header p {
+  color: #8491a0;
+  font-size: 11px;
+}
+
+.registrar-page-heading > span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.registrar-table-wrap {
+  overflow-x: auto;
+  background: white;
+  border: 1px solid #e6ebf1;
+  border-radius: 9px;
+}
+
+.registrar-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  text-align: left;
+}
+
+.registrar-table th,
+.registrar-table td {
+  padding: 12px;
+  border-bottom: 1px solid #edf0f4;
+  white-space: nowrap;
+}
+
+.registrar-table th {
+  color: #64748b;
+  background: #f7f9fb;
+  font-weight: 650;
+}
+
+.registrar-table td {
+  color: #40566b;
+}
+
+.registrar-table td strong,
+.registrar-table td small {
+  display: block;
+}
+
+.registrar-table td small {
+  margin-top: 4px;
+  color: #96a1ad;
+  font-size: 9px;
+}
+
+.registrar-table a {
+  color: #24618d;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.registrar-status {
+  padding: 4px 7px;
+  color: #805b17;
+  background: #fff5dd;
+  border-radius: 5px;
+  font-size: 9px;
+}
+
+.registrar-review-card {
+  padding: 17px;
+  background: white;
+  border: 1px solid #e6ebf1;
+  border-radius: 9px;
+}
+
+.registrar-review-card h2 {
+  margin: 0 0 13px;
+  color: #23435f;
+  font-size: 14px;
+}
+
+.registrar-review-card dl {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.registrar-review-card dt {
+  color: #8491a0;
+}
+
+.registrar-review-card dd {
+  margin: 0;
+  color: #344e65;
+  font-weight: 600;
+}
+
+.registrar-document-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #edf0f4;
+  font-size: 11px;
+}
+
+.registrar-document-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.registrar-document-row small {
+  color: #8b98a5;
+  font-size: 9px;
+}
+
+.registrar-document-row > span {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.registrar-review-card label {
+  display: block;
+  margin-bottom: 7px;
+  color: #344e65;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.registrar-review-card textarea {
+  width: 100%;
+  padding: 10px;
+  color: #344e65;
+  border: 1px solid #dfe6ed;
+  border-radius: 7px;
+  font: inherit;
+  resize: vertical;
+}
+
+.registrar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.registrar-actions button {
+  padding: 9px 12px;
+  color: #123b68;
+  background: #edf3f9;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.registrar-actions button:last-child {
+  color: white;
+  background: #123b68;
+}
+
+.registrar-actions button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.registrar-error {
+  padding: 10px;
+  color: #a73535;
+  background: #fff1f1;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .registrar-review-card dl {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .registrar-review-card dd {
+    margin-bottom: 9px;
+  }
+}
+
+```
+
+## **9. Student registration menu**
+
+Update the student menu with a short navigation structure:
+
+**File:** `src/config/portal-navigation/student-navigation.ts`
+
+Add or merge these entries with the existing menu rather than replacing it.
+
+```typescript
+
+{
+  id: 'admission',
+  label: 'Admission',
+  icon: 'clipboard-check',
+  path: '/portal/student/admission',
+},
+{
+  id: 'registration',
+  label: 'Registration',
+  icon: 'user-check',
+  path: '/portal/student/registration',
+},
+{
+  id: 'profile',
+  label: 'My Profile',
+  icon: 'user-round',
+  path: '/portal/student/profile',
+},
+{
+  id: 'documents',
+  label: 'My Documents',
+  icon: 'file-text',
+  path: '/portal/student/documents',
+},
+
+```
+
+## **10. Registrar permissions**
+
+Add permissions only if equivalent permissions do not already exist in the HIGHTECH permission registry.
+
+| Permission                           | Access                                 |
+| ------------------------------------ | -------------------------------------- |
+| `student.registration.view`          | View registration records              |
+| `student.registration.review`        | Start and review records               |
+| `student.registration.return`        | Return records for corrections         |
+| `student.registration.approve`       | Approve registration                   |
+| `student.registration.reject`        | Reject registration                    |
+| `student.documents.view`             | View authorised documents              |
+| `student.documents.verify`           | Verify student documents               |
+| `student.registration.number.assign` | Assign or correct registration numbers |
+
+A user who can view registrations must not automatically be able to approve them. The server must enforce permissions, campus scope and audit logging on every action.
+
+## **11. Acceptance tests**
+
+Before considering Phase 5 complete, test these scenarios:
+
+| Test                                      | Expected result                           |
+| ----------------------------------------- | ----------------------------------------- |
+| Applicant submits application             | Application number created                |
+| Missing document                          | Registration cannot be approved           |
+| Document rejected                         | Student sees correction request           |
+| Registrar returns record                  | Student can correct and resubmit          |
+| Unaccepted offer                          | Registration approval blocked             |
+| Two simultaneous approvals                | Unique registration numbers               |
+| Repeated approval request                 | Existing number returned                  |
+| Unauthorised staff member                 | HTTP 403                                  |
+| Student views another student's documents | HTTP 403 or 404                           |
+| Registration approved                     | Audit entry created                       |
+| Student logs in first time                | Password change enforced where configured |
+| Portal activation                         | Student sees their assigned records only  |
+
+The project specification also requires document ownership, version history, permission-checked downloads and audit trails.&#x20;
+
+HITECH_COLLEGE_COMPLETE_PLATFORM_CODE_MASTER.md
+
+
+
+## **Phase 5 completion boundary**
+
+The code above defines the proposed workflow and integration points. It has not been applied to your repository or tested against the current database. The actual Drizzle schema, existing route registration, permission constants and document service must be inspected before migration or deployment.
+
+**Next: Phase 6 — Student fees, M-Pesa Daraja STK Push, payment callbacks, fee allocation, receipts, statements and finance officer approval.** This will connect the student payment experience to the college finance module without allowing a browser payment confirmation to mark fees as paid.

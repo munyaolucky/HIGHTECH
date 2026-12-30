@@ -35,6 +35,8 @@ import {
   type CmsMediaOverview,
   type CmsMediaVisibility,
 } from './cmsMediaApi';
+import MediaPreview from './MediaPreview';
+import MediaUsagePanel from './MediaUsagePanel';
 
 const ACCEPTED_EXTENSIONS =
   '.jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.mov,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.epub,.mp3,.wav,.m4a,.zip';
@@ -1118,10 +1120,10 @@ export default function CmsMediaLibraryPanel({
         )}
       </section>
 
-      {/* Preview Modal */}
+      {/* Preview & Usage Details Modal */}
       {previewAsset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
-          <div className="w-full max-w-4xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 overflow-y-auto">
+          <div className="my-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-[#102D50] dark:text-white">
@@ -1141,42 +1143,7 @@ export default function CmsMediaLibraryPanel({
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-auto rounded-xl bg-slate-100 dark:bg-slate-950 p-2 flex items-center justify-center">
-              {previewAsset.kind === 'IMAGE' ? (
-                <img
-                  src={previewAsset.previewUrl}
-                  alt={previewAsset.title}
-                  className="max-h-[56vh] w-auto rounded-lg object-contain"
-                />
-              ) : previewAsset.kind === 'VIDEO' ? (
-                <video
-                  src={previewAsset.previewUrl}
-                  controls
-                  className="max-h-[56vh] w-full rounded-lg bg-black"
-                />
-              ) : previewAsset.kind === 'AUDIO' ? (
-                <div className="w-full max-w-md py-8 px-4 space-y-3 text-center">
-                  <Music size={36} className="mx-auto text-[#1769AA]" />
-                  <audio src={previewAsset.previewUrl} controls className="w-full" />
-                </div>
-              ) : previewAsset.extension === '.pdf' ? (
-                <iframe
-                  title={previewAsset.title}
-                  src={previewAsset.previewUrl}
-                  className="h-[56vh] w-full rounded-lg bg-white"
-                />
-              ) : (
-                <div className="py-12 px-6 text-center space-y-2">
-                  {renderKindIcon(previewAsset.kind, 36)}
-                  <p className="text-sm font-semibold text-[#102D50] dark:text-white">
-                    Inline preview not available for {previewAsset.extension.toUpperCase()}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Scan status: {previewAsset.scanStatus} · {previewAsset.scanSummary}
-                  </p>
-                </div>
-              )}
-            </div>
+            <MediaPreview asset={previewAsset} />
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
@@ -1198,6 +1165,8 @@ export default function CmsMediaLibraryPanel({
                 <Download size={14} /> Open File
               </a>
             </div>
+
+            <MediaUsagePanel mediaId={previewAsset.id} onNotice={onNotice} />
           </div>
         </div>
       )}

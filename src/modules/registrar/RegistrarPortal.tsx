@@ -22,6 +22,8 @@ import ModuleDocumentRepository from "../documents/ModuleDocumentRepository";
 import RegistrarEnrolmentQueue from "../admissions/RegistrarEnrolmentQueue";
 import SisLifecyclePanel from "../sis/SisLifecyclePanel";
 import ParentLinkApprovalPanel from "../parent-portal/ParentLinkApprovalPanel";
+import RegistrarQueuePage from "../../features/registration/pages/RegistrarQueuePage";
+import RegistrationReviewPage from "../../features/registration/pages/RegistrationReviewPage";
 
 interface RegistrarPortalProps {
   onSwitchPortal?: (role: PortalRole) => void;
@@ -76,8 +78,9 @@ interface RegistrarOverviewResponse {
 
 export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps) {
   const [activeTab, setActiveTab] = useSyncedPortalTab<
-    "students" | "enrolment_queue" | "academic_reg" | "requests" | "transcripts" | "certificates" | "verification" | "student_records" | "sis_lifecycle" | "parent_links"
+    "students" | "registration_review" | "enrolment_queue" | "academic_reg" | "requests" | "transcripts" | "certificates" | "verification" | "student_records" | "sis_lifecycle" | "parent_links"
   >("registrar", "students");
+  const [selectedRegistrationId, setSelectedRegistrationId] = useState<string | null>(null);
   const [overview, setOverview] = useState<RegistrarOverviewResponse>({
     chiefRegistrarName: "Office of the Academic Registrar",
     enrolledStudents: [],
@@ -311,6 +314,20 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
         </button>
         <button
           type="button"
+          onClick={() => {
+            setSelectedRegistrationId(null);
+            setActiveTab("registration_review");
+          }}
+          className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
+            activeTab === "registration_review"
+              ? "border-blue-600 text-blue-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <ClipboardCheck size={16} /> Registration Review
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveTab("enrolment_queue")}
           className={`pb-3 px-4 text-xs font-bold transition border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeTab === "enrolment_queue"
@@ -409,6 +426,17 @@ export default function RegistrarPortal({ onSwitchPortal }: RegistrarPortalProps
           <ShieldCheck size={16} /> Parent Links
         </button>
       </div>
+
+      {/* PHASE 5 REGISTRATION REVIEW QUEUE & DETAIL */}
+      {activeTab === "registration_review" &&
+        (selectedRegistrationId ? (
+          <RegistrationReviewPage
+            registrationId={selectedRegistrationId}
+            onBack={() => setSelectedRegistrationId(null)}
+          />
+        ) : (
+          <RegistrarQueuePage onSelectRegistration={(id) => setSelectedRegistrationId(id)} />
+        ))}
 
       {/* REGISTRAR FINAL ENROLMENT QUEUE TAB */}
       {activeTab === "enrolment_queue" && <RegistrarEnrolmentQueue mode="registrar" />}
